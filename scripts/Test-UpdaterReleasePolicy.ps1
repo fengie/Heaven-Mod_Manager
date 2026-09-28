@@ -29,6 +29,10 @@ $evidence=Get-UpdaterPublicationDecision -CurrentBuild 20 -CurrentSourceSha $cur
 Assert-Equal $false $evidence.Publish 'evidence-only publish'
 Assert-Equal 'no-release-input-change' $evidence.Reason 'evidence-only reason'
 
+$docsOnly=Get-UpdaterPublicationDecision -CurrentBuild 20 -CurrentSourceSha $current -RemoteMainSha $current -PreviousBuild 19 -PreviousSourceSha $previous -ChangedPaths @('docs/ARCHITECTURE.md','README.md','legacy-v7/README.txt')
+Assert-Equal $false $docsOnly.Publish 'docs-only publish'
+Assert-Equal 'no-release-input-change' $docsOnly.Reason 'docs-only reason'
+
 $product=Get-UpdaterPublicationDecision -CurrentBuild 20 -CurrentSourceSha $current -RemoteMainSha $current -PreviousBuild 19 -PreviousSourceSha $previous -ChangedPaths @('_AGENT_CONTEXT/CURRENT_STATE.md','src/MhwModManager.Updater/UpdateRuntime.cs')
 Assert-Equal $true $product.Publish 'product publish'
 Assert-Equal 'release-input-change' $product.Reason 'product reason'
