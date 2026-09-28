@@ -12,7 +12,7 @@ function Get-UpdaterBuildFromTag {
 function Test-UpdaterReleaseRelevantPath {
   param([Parameter(Mandatory=$true)][string]$Path)
   $normalized=$Path.Replace('\','/').TrimStart('/')
-  foreach($prefix in @('src/','data/','docs/','scripts/','legacy-v7/')){
+  foreach($prefix in @('src/','data/','scripts/')){
     if($normalized.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){return $true}
   }
 
@@ -23,12 +23,7 @@ function Test-UpdaterReleaseRelevantPath {
     'Directory.Packages.props',
     'NuGet.config',
     'global.json',
-    'README.md',
-    'CHANGELOG.md',
-    'VERSION.txt',
-    'VALIDATION.md',
-    'Open Startup Logs.bat',
-    'OPEN MASTER DEBUG LOG.bat'
+    'VERSION.txt'
   )
   return $rootFiles -icontains $normalized
 }
