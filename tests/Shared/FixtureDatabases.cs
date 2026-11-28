@@ -18,31 +18,44 @@ internal sealed class FixtureDatabases
         return database;
     }
 
-    public async ValueTask DeleteFixtureAsync(string root)
+    public ValueTask DeleteFixtureAsync(string root)
     {
+        var failures = new List<Exception>();
         foreach (var database in databases)
-        {
-            if (!File.Exists(database.DatabasePath))
-                continue;
-
-            await using var connection = await database.OpenAsync(CancellationToken.None);
-            SqliteConnection.ClearPool(connection);
-        }
+            TryCleanup(database.ClearConnectionPool);
 
         for (var index = junctions.Count - 1; index >= 0; index--)
         {
             var junction = junctions[index];
-            FileAttributes attributes;
-            try { attributes = File.GetAttributes(junction); }
-            catch (FileNotFoundException) { continue; }
-            catch (DirectoryNotFoundException) { continue; }
-
-            if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) ==
-                (FileAttributes.Directory | FileAttributes.ReparsePoint))
-                Directory.Delete(junction, recursive: false);
+            TryCleanup(() => UnlinkJunction(junction));
         }
 
         if (Directory.Exists(root))
-            Directory.Delete(root, recursive: true);
+            TryCleanup(() => Directory.Delete(root, recursive: true));
+        if (failures.Count > 0)
+            throw new AggregateException($"Could not fully remove fixture '{root}'.", failures);
+
+        return ValueTask.CompletedTask;
+
+        void TryCleanup(Action cleanup)
+        {
+            try { cleanup(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException)
+            {
+                failures.Add(error);
+            }
+        }
+    }
+
+    private static void UnlinkJunction(string path)
+    {
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(path); }
+        catch (FileNotFoundException) { return; }
+        catch (DirectoryNotFoundException) { return; }
+
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) ==
+            (FileAttributes.Directory | FileAttributes.ReparsePoint))
+            Directory.Delete(path, recursive: false);
     }
 }
