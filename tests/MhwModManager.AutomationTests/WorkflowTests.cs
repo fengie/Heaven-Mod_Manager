@@ -9,25 +9,23 @@ using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class WorkflowTests : IDisposable
+public sealed class WorkflowTests : IAsyncLifetime
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-workflows-" + Guid.NewGuid().ToString("N"));
+    private readonly FixtureDatabases databases = new();
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public WorkflowTests() => Directory.CreateDirectory(root);
-    public void Dispose() { try { Directory.Delete(root, true); } catch (IOException) { } }
-    private async Task<ManagerDatabase> DatabaseAsync()
-    {
-        var db = new ManagerDatabase(Path.Combine(root, Guid.NewGuid().ToString("N") + ".db"));
-        await db.InitializeAsync(Token);
-        return db;
-    }
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
+    private Task<ManagerDatabase> DatabaseAsync() =>
+        databases.CreateAsync(Path.Combine(root, Guid.NewGuid().ToString("N") + ".db"), Token);
     private async Task SeedAsync(ManagerDatabase db, string id, bool enabled = false, string? nexusFile = null)
     {
         await db.UpsertModAsync(new(id, id, id, Path.Combine(root, id), enabled, 1, NexusModId: "42", NexusFileId: nexusFile, NexusVersion: "1"), Token);
         await db.ReplaceModFilesAsync(id, [new(id, @"nativePC\a.tex", new string('a', 64), null, 1, DateTimeOffset.UtcNow, FileClass.Texture)], Token);
     }
-    private static void CreateDirectoryJunction(string link, string target)
+    private void CreateDirectoryJunction(string link, string target)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var info = new ProcessStartInfo("cmd.exe", $"/d /c mklink /J \"{link}\" \"{target}\"")
@@ -45,6 +43,7 @@ public sealed class WorkflowTests : IDisposable
             var output = process.StandardOutput.ReadToEnd();
             throw new IOException($"Could not create test junction '{link}' -> '{target}'. Exit={process.ExitCode}; stdout={output}; stderr={error}");
         }
+        databases.TrackJunction(link);
         Assert.True((File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0);
     }
 

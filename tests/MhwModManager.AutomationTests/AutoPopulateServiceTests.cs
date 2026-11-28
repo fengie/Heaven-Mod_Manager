@@ -6,9 +6,10 @@ using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class AutoPopulateServiceTests : IDisposable
+public sealed class AutoPopulateServiceTests : IAsyncLifetime
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "MhwAutoPopulateTests-" + Guid.NewGuid().ToString("N"));
+    private readonly FixtureDatabases databases = new();
 
     public AutoPopulateServiceTests() => Directory.CreateDirectory(root);
 
@@ -743,12 +744,8 @@ public sealed class AutoPopulateServiceTests : IDisposable
         Assert.All(await db.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
     }
 
-    private async Task<ManagerDatabase> CreateDbAsync(string name)
-    {
-        var db = new ManagerDatabase(Path.Combine(root, name));
-        await db.InitializeAsync(TestContext.Current.CancellationToken);
-        return db;
-    }
+    private Task<ManagerDatabase> CreateDbAsync(string name) =>
+        databases.CreateAsync(Path.Combine(root, name), TestContext.Current.CancellationToken);
 
     private async Task<ModDescriptor> AddModAsync(
         ManagerDatabase db,
@@ -767,11 +764,6 @@ public sealed class AutoPopulateServiceTests : IDisposable
     private static ModFileDescriptor ModFile(string mod, string path, string sha, FileClass fileClass) =>
         new(mod, path, sha, null, 1, DateTimeOffset.UtcNow, fileClass);
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }
