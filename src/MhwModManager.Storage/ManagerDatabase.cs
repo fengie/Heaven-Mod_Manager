@@ -52,6 +52,13 @@ public sealed class ManagerDatabase
         }.ToString();
     }
 
+    internal void ClearConnectionPool()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        using var connection = new SqliteConnection(connectionString);
+        SqliteConnection.ClearPool(connection);
+    }
+
     public string DatabasePath { get; }
 
     public async Task InitializeAsync(CancellationToken ct = default)

@@ -1,11 +1,12 @@
 using System.Globalization;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class CatalogRepositoryTests : IDisposable
+public sealed class CatalogRepositoryTests : IAsyncLifetime
 {
     private static readonly string[] ExpectedTieIdentityOrder =
         ["nexus:tie-01", "nexus:tie-02", "nexus:tie-03", "nexus:tie-04"];
@@ -13,12 +14,13 @@ public sealed class CatalogRepositoryTests : IDisposable
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "mhwmm-catalog-" + Guid.NewGuid().ToString("N"));
 
+    private readonly FixtureDatabases fixtureDatabases = new();
+
     public CatalogRepositoryTests() => Directory.CreateDirectory(root);
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch { }
-    }
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public ValueTask DisposeAsync() => fixtureDatabases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task Persists_normalized_item_files_provenance_and_cache_metadata()
@@ -582,8 +584,7 @@ public sealed class CatalogRepositoryTests : IDisposable
 
     private async Task<CatalogRepository> CreateRepositoryAsync(string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await fixtureDatabases.CreateAsync(Path.Combine(root, name, "manager.db"), TestToken);
         var repository = new CatalogRepository(db);
         await repository.UpsertSourceAsync("Nexus Mods", CatalogComplianceFixture.Active("nexus"), TestToken);
         return repository;
