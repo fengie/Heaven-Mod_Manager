@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text.Json;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using Xunit;
@@ -177,6 +178,32 @@ public sealed class GameModIntakeTests : IDisposable
             Games, "anonymous.zip", paths, "nier-automata");
         Assert.Equal(GameModIntakeKind.Unknown, declared.Kind);
         Assert.Null(declared.GameId);
+    }
+
+    [Fact]
+    public void Removes_a_monitored_folder_while_a_reader_holds_the_previous_settings_snapshot()
+    {
+        var sources = Directory.CreateDirectory(home + "-sources");
+        try
+        {
+            var selected = sources.CreateSubdirectory("selected").FullName;
+            var sibling = sources.CreateSubdirectory("sibling").FullName;
+            var sentinel = Path.Combine(selected, "keep.txt");
+            File.WriteAllText(sentinel, "original download");
+            var state = Path.Combine(home, "State");
+            var sorter = new GameModIntakeService(home, state, () => Games);
+            sorter.AddSource(selected);
+            sorter.AddSource(sibling);
+
+            using var previous = new FileStream(Path.Combine(state, "mod-intake-folders.json"),
+                FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            sorter.RemoveSource(selected);
+
+            Assert.Equal(new[] { sibling }, sorter.LoadSources());
+            Assert.Equal(new[] { selected, sibling }, JsonSerializer.Deserialize<string[]>(previous));
+            Assert.Equal("original download", File.ReadAllText(sentinel));
+        }
+        finally { sources.Delete(recursive: true); }
     }
 
     [Fact]
