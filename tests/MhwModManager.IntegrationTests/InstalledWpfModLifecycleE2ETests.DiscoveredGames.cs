@@ -463,8 +463,12 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             UiTimeout, "confirm selected watched folder", ct));
         await opening.WaitAsync(UiTimeout, ct);
         var state = Path.Combine(run.ManagerHome, "State", "mod-intake-folders.json");
-        bool Watching() => File.Exists(state) && (JsonSerializer.Deserialize<string[]>(File.ReadAllText(state)) ?? [])
-            .Contains(target.FullName, StringComparer.OrdinalIgnoreCase);
+        bool Watching()
+        {
+            if (!File.Exists(state)) return false;
+            using var reader = new FileStream(state, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            return (JsonSerializer.Deserialize<string[]>(reader) ?? []).Contains(target.FullName, StringComparer.OrdinalIgnoreCase);
+        }
         await WaitForAsync(Watching, UiTimeout, "persisted selected watched folder", ct);
         if (run.FirstGame.IsMonsterHunterWorld)
         {
