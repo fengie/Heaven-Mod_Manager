@@ -54,6 +54,7 @@ public sealed class ManagerDatabase
 
     internal void ClearConnectionPool()
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         using var connection = new SqliteConnection(connectionString);
         SqliteConnection.ClearPool(connection);
     }
