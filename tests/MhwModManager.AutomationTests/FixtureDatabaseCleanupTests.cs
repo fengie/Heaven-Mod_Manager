@@ -1,4 +1,5 @@
 using Xunit;
+using MhwModManager.Testing;
 
 namespace MhwModManager.AutomationTests;
 

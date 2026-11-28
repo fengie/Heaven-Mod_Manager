@@ -6,6 +6,7 @@ using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
 using Xunit;
+using MhwModManager.Testing;
 
 namespace MhwModManager.AutomationTests;
 

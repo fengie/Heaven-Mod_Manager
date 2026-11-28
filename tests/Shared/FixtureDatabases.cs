@@ -1,7 +1,7 @@
 using Microsoft.Data.Sqlite;
 using MhwModManager.Storage;
 
-namespace MhwModManager.AutomationTests;
+namespace MhwModManager.Testing;
 
 internal sealed class FixtureDatabases
 {
