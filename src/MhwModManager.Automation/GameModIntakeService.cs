@@ -91,7 +91,7 @@ public sealed class GameModIntakeService
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!File.Exists(settingsPath)) return [];
         RefuseReparseComponents(settingsPath);
-        using var reader = new FileStream(settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var reader = new FileStream(settingsPath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         if (reader.Length > 16 * 1024)
             throw new InvalidDataException("Auto-sort source configuration exceeds its 16 KiB limit.");
         using var textReader = new StreamReader(reader, Encoding.UTF8, true, 1024, leaveOpen: true);
@@ -1562,17 +1562,21 @@ public sealed class GameModIntakeService
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         Directory.CreateDirectory(stateRoot);
-        SaveAtomic(settingsPath, JsonSerializer.Serialize(sources, PrettyJson));
+        SaveAtomic(settingsPath, JsonSerializer.Serialize(sources, PrettyJson), replaceExistingSnapshot: true);
     }
 
-    private static void SaveAtomic(string path, string contents)
+    private static void SaveAtomic(string path, string contents, bool replaceExistingSnapshot = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var temp = path + ".intake-" + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             File.WriteAllText(temp, contents);
-            File.Move(temp, path, overwrite: true);
+            // A scan can keep reading its open configuration snapshot during an update.
+            if (replaceExistingSnapshot && File.Exists(path))
+                File.Replace(temp, path, destinationBackupFileName: null);
+            else
+                File.Move(temp, path, overwrite: true);
         }
         finally
         {

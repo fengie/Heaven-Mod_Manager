@@ -8,6 +8,9 @@
     <WarningsAsErrors>$(WarningsAsErrors);xUnit1051</WarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/FixtureDatabases.cs" Link="FixtureDatabases.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- UseWPF switches the SDK's generated implicit-usings set. Restore the
          standard Microsoft.NET.Sdk globals that this existing test project
          relied on before enabling WPF/UI Automation references. -->

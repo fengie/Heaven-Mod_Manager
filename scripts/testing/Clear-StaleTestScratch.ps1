@@ -1,33 +1,51 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1,720)]
-    [int]$MinimumAgeHours=24
+    [int]$MinimumAgeHours=24,
+    [switch]$IncludeStandaloneBuildScratch
 )
 
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 
+. (Join-Path $PSScriptRoot 'AcceptanceScratch.ps1')
 $markerName='.mhw-test-scratch.json'
-$tempRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\')
+$tempRoot=Get-MhwAcceptanceTempRoot
 $patterns=@(
-    @{ Pattern='MhwManagerSelfTest-*'; Owner='MhwManagerSelfTest' },
-    @{ Pattern='mhw-updater-installed-e2e-*'; Owner='UpdaterInstalledClientE2ETests' }
+    @{ Root=$tempRoot; Pattern='MhwManagerSelfTest-*'; Owner='MhwManagerSelfTest'; StandaloneBuild=$false },
+    @{ Root=$tempRoot; Pattern='mhw-updater-installed-e2e-*'; Owner='UpdaterInstalledClientE2ETests'; StandaloneBuild=$false }
+    @{ Root=$tempRoot; Pattern='mhw-acceptance-*'; Owner='MhwAcceptanceScratch'; StandaloneBuild=$false }
 )
+$currentBoot = $null
+$localMachine = $null
+if ($IncludeStandaloneBuildScratch) {
+    $currentBoot = Get-MhwWindowsBootTime
+    $buildRoot = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path 'artifacts'
+    if ($null -ne $currentBoot -and (Test-Path -LiteralPath $buildRoot)) {
+        $buildRoot = Get-MhwAcceptanceTempRoot -ScratchRoot $buildRoot
+        $localMachine = Get-MhwStandaloneBuildMachineId $buildRoot
+        if ($localMachine) {
+            $patterns += @{ Root=$buildRoot; Pattern='mhw-acceptance-*'; Owner='MhwAcceptanceScratch'; StandaloneBuild=$true }
+        }
+    }
+}
 $now=[DateTime]::UtcNow
 $removed=0
 $skipped=0
 $failed=0
 
+function Convert-MarkerTime($Value) {
+    if($Value -is [DateTime]) { return $Value.ToUniversalTime() }
+    return [DateTimeOffset]::Parse([string]$Value, [Globalization.CultureInfo]::InvariantCulture).UtcDateTime
+}
+
 function Test-SameProcess($Marker) {
     $pidValue=0
-    if(-not [int]::TryParse([string]$Marker.processId,[ref]$pidValue) -or $pidValue -le 0){ return $false }
+    if(-not [int]::TryParse([string]$Marker.processId,[ref]$pidValue) -or $pidValue -le 0){ return $true }
     $process=Get-Process -Id $pidValue -ErrorAction SilentlyContinue
     if($null -eq $process){ return $false }
     try {
-        $expected=[DateTime]::Parse(
-            [string]$Marker.processStartUtc,
-            [Globalization.CultureInfo]::InvariantCulture,
-            [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()
+        $expected=Convert-MarkerTime $Marker.processStartUtc
         $actual=$process.StartTime.ToUniversalTime()
         return [Math]::Abs(($actual-$expected).TotalSeconds) -lt 2
     } catch {
@@ -53,7 +71,7 @@ function Remove-WithRetry([string]$Path) {
 }
 
 foreach($spec in $patterns){
-    Get-ChildItem -LiteralPath $tempRoot -Directory -Filter $spec.Pattern -Force -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-ChildItem -LiteralPath $spec.Root -Directory -Filter $spec.Pattern -Force -ErrorAction SilentlyContinue | ForEach-Object {
         $root=$_.FullName
         $markerPath=Join-Path $root $markerName
         if(($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or -not (Test-Path -LiteralPath $markerPath -PathType Leaf)){
@@ -62,20 +80,52 @@ foreach($spec in $patterns){
         }
 
         try {
+            if((Get-Item -LiteralPath $markerPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){
+                $script:skipped++
+                return
+            }
             $marker=Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
             if($marker.schema -cne 'mhw-test-scratch/v1' -or $marker.owner -cne $spec.Owner){
                 $script:skipped++
                 return
             }
-            $created=[DateTime]::Parse(
-                [string]$marker.createdUtc,
-                [Globalization.CultureInfo]::InvariantCulture,
-                [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()
+            $created=Convert-MarkerTime $marker.createdUtc
             if(($now-$created).TotalHours -lt $MinimumAgeHours -or (Test-SameProcess $marker)){
                 $script:skipped++
                 return
             }
 
+            if($spec.Owner -ceq 'MhwAcceptanceScratch'){
+                if ($spec.StandaloneBuild) {
+                    # A later boot only rules out workers on the machine that created this build.
+                    $machine = $marker.PSObject.Properties['standaloneBuildMachineId']
+                    $boot = $marker.PSObject.Properties['standaloneBuildBootUtc']
+                    if ($null -eq $machine -or $machine.Value -cnotmatch '^[0-9a-f]{64}$' -or
+                        $machine.Value -cne $localMachine -or $null -eq $boot) {
+                        $script:skipped++
+                        return
+                    }
+                    $recordedBoot = Convert-MarkerTime $boot.Value
+                    $producerStart = Convert-MarkerTime $marker.processStartUtc
+                    if ($recordedBoot -gt $producerStart -or $producerStart -gt $created -or $created -ge $currentBoot) {
+                        $script:skipped++
+                        return
+                    }
+                } else {
+                    # A launcher PID cannot establish the liveness of detached workers.
+                    $reclaim=$marker.PSObject.Properties['reclaimAfterProducerExit']
+                    if($null -eq $reclaim -or $reclaim.Value -isnot [bool] -or !$reclaim.Value){
+                        $script:skipped++
+                        return
+                    }
+                }
+                if($marker.token -cnotmatch '^[a-f0-9]{32}$' -or $_.Name -cne ('mhw-acceptance-'+$marker.token) -or
+                    [string]$marker.processId -notmatch '^[1-9][0-9]*$'){
+                    $script:skipped++
+                    return
+                }
+                Assert-MhwAcceptanceScratchTree $root -ScratchRoot $spec.Root
+            }
             Remove-WithRetry $root
             $script:removed++
             Write-Host ('Removed stale marked test scratch: '+$root)

@@ -25,6 +25,32 @@ The workflow runs only on disposable GitHub-hosted windows-2025 VMs, not on a se
 
 The harness stops only the process it launched and deletes only a marker-verified GUID-named scratch root. The workflow outputs source SHA, published candidate executable SHA-256 and test result counts. It never shares raw user game paths or credentials. If the hosted UI cannot expose a native dialog or controls, the test fails rather than silently converting to an in-process unit test.
 
+## Local acceptance scratch
+
+Use `scripts/testing/Run-Tests.ps1` for standalone source verification. Its
+test assemblies and build intermediates are created under a run-owned
+artifacts directory and removed when the command returns. Pass
+`-KeepBuildOutputs` when you need the normal project `bin` and `obj` directories
+for a subsequent command. On Windows, the next standalone run can reclaim an
+interrupted run's marked build directory after 24 hours and a verified restart
+of the creating Windows installation on the same hardware. The marker stores
+a digest of the installation and hardware IDs. Network volumes and markers
+without matching machine evidence are excluded from stale collection.
+Direct `dotnet` commands use the SDK's ordinary output locations.
+
+For manual probes, dot-source `scripts/testing/AcceptanceScratch.ps1` and call
+`New-MhwAcceptanceScratch`. Put generated installs, builds, extracted packages and
+copied fixture state under the returned `Path`. Store reviewed scripts and compact
+receipts separately. After the probe and its children exit, pass the returned
+object to `Remove-MhwAcceptanceScratch` from `finally`.
+
+`Test-UpdaterPackage.ps1` opts into stale collection because ZIP extraction and
+verification run in the creating process. Pass `-ReclaimAfterProducerExit` only
+when the run has no workers that could outlive that process. The normal test
+runner can reclaim eligible scratch after 24 hours once the producer has exited.
+For probes that start installers or other workers, the default keeps abandoned
+scratch for review. Keep original inputs and any evidence you need outside it.
+
 ## Manual bulk intake behavior
 
 For manual multi-archive, folder and single multi-mod-pack inputs, approved packages routed

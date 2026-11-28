@@ -3,16 +3,22 @@ using System.IO.Compression;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class HardeningTests : IDisposable
+public sealed class HardeningTests : IAsyncLifetime
 {
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "mhwmm-v81-hardening-" + Guid.NewGuid().ToString("N"));
+    private readonly FixtureDatabases fixtureDatabases = new();
+
     public HardeningTests() => Directory.CreateDirectory(root);
-    public void Dispose() { try { Directory.Delete(root, true); } catch { } }
+
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+
+    public ValueTask DisposeAsync() => fixtureDatabases.DeleteFixtureAsync(root);
 
     private async Task<(string game, ManagerDatabase db, HashingService hashing, BlobStore blobs)> CreateAsync(
         string name,
@@ -21,8 +27,7 @@ public sealed class HardeningTests : IDisposable
         var game = Path.Combine(root, name, "game");
         var state = Path.Combine(root, name, "state");
         Directory.CreateDirectory(Path.Combine(game, "nativePC"));
-        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await fixtureDatabases.CreateAsync(Path.Combine(state, "manager.db"), TestToken);
         var hashing = new HashingService();
         var blobs = new BlobStore(Path.Combine(state, "blobs"), db, atomicReplaceBackend);
         return (game, db, hashing, blobs);
@@ -67,7 +72,7 @@ public sealed class HardeningTests : IDisposable
         return (string?)await command.ExecuteScalarAsync(TestToken);
     }
 
-    private static void CreateDirectoryJunction(string link, string target)
+    private void CreateDirectoryJunction(string link, string target)
     {
         if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException();
         var info=new ProcessStartInfo("cmd.exe",$"/d /c mklink /J \"{link}\" \"{target}\"")
@@ -85,6 +90,7 @@ public sealed class HardeningTests : IDisposable
             var output=process.StandardOutput.ReadToEnd();
             throw new IOException($"Could not create test junction '{link}' -> '{target}'. Exit={process.ExitCode}; stdout={output}; stderr={error}");
         }
+        fixtureDatabases.TrackJunction(link);
         Assert.True((File.GetAttributes(link)&FileAttributes.ReparsePoint)!=0);
     }
 

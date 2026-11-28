@@ -6,13 +6,15 @@ using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
 using Xunit;
+using MhwModManager.Testing;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class AutomationServiceTests : IDisposable
+public sealed class AutomationServiceTests : IAsyncLifetime
 {
     private static readonly JsonSerializerOptions TestJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string root=Path.Combine(Path.GetTempPath(),"MhwAutomationTests-"+Guid.NewGuid().ToString("N"));
+    private readonly FixtureDatabases databases = new();
     public AutomationServiceTests()=>Directory.CreateDirectory(root);
 
     [Fact]
@@ -1033,7 +1035,7 @@ public sealed class AutomationServiceTests : IDisposable
         await db.ExecuteAsync("INSERT INTO launch_history(id,started_at,ended_at,mode,success,startup_survived,state_json,details) VALUES($i,$s,$e,'Modded',$ok,$ok,$j,'test')",new Dictionary<string,object?>{{"$i",id},{"$s",started.ToString("O",System.Globalization.CultureInfo.InvariantCulture)},{"$e",started.AddSeconds(15).ToString("O",System.Globalization.CultureInfo.InvariantCulture)},{"$ok",success?1:0},{"$j",json}},TestContext.Current.CancellationToken);
     }
 
-    private static void CreateDirectoryJunction(string link,string target)
+    private void CreateDirectoryJunction(string link,string target)
     {
         var info=new ProcessStartInfo("cmd.exe",$"/d /c mklink /J \"{link}\" \"{target}\"")
         {
@@ -1046,11 +1048,14 @@ public sealed class AutomationServiceTests : IDisposable
         process.WaitForExit();
         if(process.ExitCode!=0)
             throw new IOException($"Could not create test junction '{link}' -> '{target}'. Exit={process.ExitCode}; stdout={process.StandardOutput.ReadToEnd()}; stderr={process.StandardError.ReadToEnd()}");
+        databases.TrackJunction(link);
         Assert.True((File.GetAttributes(link)&FileAttributes.ReparsePoint)!=0);
     }
 
-    private async Task<ManagerDatabase> CreateDbAsync(string name){var db=new ManagerDatabase(Path.Combine(root,name));await db.InitializeAsync(TestContext.Current.CancellationToken);return db;}
+    private Task<ManagerDatabase> CreateDbAsync(string name) =>
+        databases.CreateAsync(Path.Combine(root, name), TestContext.Current.CancellationToken);
     private async Task SeedModAsync(ManagerDatabase db,string id,string name)=>await db.UpsertModAsync(new(id,name,name,Path.Combine(root,id),true,1),TestContext.Current.CancellationToken);
     private static ModFileDescriptor ModFile(string mod,string path,string sha,FileClass cls)=>new(mod,path,sha,null,1,DateTimeOffset.UtcNow,cls);
-    public void Dispose(){try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}GC.SuppressFinalize(this);}
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }
