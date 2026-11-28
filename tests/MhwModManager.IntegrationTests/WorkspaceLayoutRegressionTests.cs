@@ -58,6 +58,28 @@ public sealed class WorkspaceLayoutRegressionTests
     }
 
     [Fact]
+    public void WorkspaceResizePersistsWhileAReaderHoldsThePreviousSettingsSnapshot()
+    {
+        var root = Directory.CreateTempSubdirectory("manager-workspace-");
+        var path = Path.Combine(root.FullName, "settings.json");
+        try
+        {
+            var store = ManagerSettingsStore.Load(path);
+            store.Update(settings => settings.Workspace = WorkspaceLayout.Default with { SidebarWidth = 228 });
+            var previousBytes = File.ReadAllBytes(path);
+
+            using var previous = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            store.Update(settings => settings.Workspace = WorkspaceLayout.Default with { SidebarWidth = 272 });
+
+            Assert.Equal(272d, ManagerSettingsStore.Load(path).Current.Workspace!.SidebarWidth);
+            using var snapshot = new MemoryStream();
+            previous.CopyTo(snapshot);
+            Assert.Equal(previousBytes, snapshot.ToArray());
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Fact]
     public Task ReorderedHeaderVisualsKeepCanonicalChildrenAndKeyboardOrder() =>
         IsolatedWpfSession.RunAsync((_, _) =>
         {
