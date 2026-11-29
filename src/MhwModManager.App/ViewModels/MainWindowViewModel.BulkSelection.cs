@@ -118,8 +118,8 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        // Marks select targets, never authorize live writes. Batch UI updates
-        // while preserving all other pending choices and the user's marks.
+        // Selection identifies targets, never authorizes live writes. Batch UI
+        // updates while preserving every other pending choice.
         suppressChanged = true;
         try { foreach (var row in targets) row.StagedEnabled = enabled; }
         finally { suppressChanged = false; Changed(); }

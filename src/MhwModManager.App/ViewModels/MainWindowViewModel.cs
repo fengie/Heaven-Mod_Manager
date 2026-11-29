@@ -217,7 +217,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return $"{VisibleModCount} managed mod(s) shown. Select All marks visible rows; bulk actions affect the marked rows, including any hidden by filters.";
+            return $"{VisibleModCount} managed mod(s) shown. Select All selects visible managed rows; bulk staging affects only the currently selected visible managed rows.";
         }
     }
 
