@@ -382,6 +382,36 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }
         await process.WaitForExitAsync(ct);
         passed.Add("Launch registered fixture and verify process path and startup");
+        if (game.IsMonsterHunterWorld)
+        {
+            // Keep the same Manager process and profile alive across three
+            // distinct fixture launches; do not reuse a stale launch receipt.
+            for (var expected = 2; expected <= 3; expected++)
+            {
+                File.Delete(run.LaunchReceipt);
+                File.Delete(run.LaunchReceipt + ".done");
+                await Click("Launch Game");
+                try
+                {
+                    await WaitForAsync(() => File.Exists(run.LaunchReceipt) && File.ReadAllLines(run.LaunchReceipt).Length == 3,
+                        UiTimeout, "fresh repeated fixture launch", ct);
+                    var nextLaunch = File.ReadAllLines(run.LaunchReceipt);
+                    Assert.True(PathRules.Comparer.Equals(run.FirstGame.ExecutablePath, nextLaunch[0]));
+                    Assert.True(PathRules.Comparer.Equals(run.FirstGame.GameRoot, nextLaunch[1]));
+                    using var nextProcess = System.Diagnostics.Process.GetProcessById(int.Parse(nextLaunch[2], System.Globalization.CultureInfo.InvariantCulture));
+                    var catalog = run.OpenCatalog();
+                    await using var connection = await catalog.OpenAsync(ct);
+                    await using var successful = connection.CreateCommand();
+                    successful.CommandText = "SELECT COUNT(*) FROM launch_history WHERE mode='Modded' AND success=1 AND startup_survived=1";
+                    await WaitForAsync(() => (long)successful.ExecuteScalar()! == expected,
+                        UiTimeout, "committed repeated successful launch", ct);
+                    File.WriteAllText(run.LaunchReceipt + ".done", "");
+                    await nextProcess.WaitForExitAsync(ct);
+                }
+                finally { File.WriteAllText(run.LaunchReceipt + ".done", ""); }
+            }
+            passed.Add("Three consecutive launches and exits in one Manager session");
+        }
 
         // A saved enable that has never been applied must survive vanilla play as a
         // choice, without being silently deployed when the game exits.
