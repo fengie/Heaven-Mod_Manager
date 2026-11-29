@@ -1834,6 +1834,18 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <TextBlock Foreground="{StaticResource Text}" FontSize="12" Margin="0,3,0,0"
+                               Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}"
+                               TextWrapping="Wrap" MaxHeight="76" ToolTip="{Binding ApplyFeedback}"
+                               AutomationProperties.Name="Last apply result" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ApplyFeedback}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                     <Button Content="Reset Layout" Click="OnResetWorkspaceLayout" AutomationProperties.Name="Reset workspace layout"
