@@ -57,6 +57,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     [ObservableProperty]private string statusText="Ready.";
     [ObservableProperty]private string footerText="Ready";
     [ObservableProperty]private string launchFeedback="";
+    [ObservableProperty]private string applyFeedback="";
     [ObservableProperty]private string busyTitle="Working…";
     [ObservableProperty]private string busyDetail="";
     [ObservableProperty]private bool busyProgressIndeterminate=true;
@@ -1173,7 +1174,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             MessageBoxButton.YesNo,
             MessageBoxImage.Question)!=MessageBoxResult.Yes)
         {
-            StatusText="Apply cancelled. No game files were changed.";
+            StatusText=FooterText=ApplyFeedback="Apply cancelled. No game files were changed.";
             return;
         }
         ReviewRetryVisibility=Visibility.Collapsed;
@@ -1264,6 +1265,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             if(enabledAfter.Length>0)await s.Database.MarkRevalidationAsync(enabledAfter,"Validated by a successful deployment after the current game build was observed.",false,ct);
             await RefreshAnalysis(ct);
             await RefreshActivity(ct);
+            StatusText=committedMessage;
         }
         catch(Exception ex)
         {
@@ -1271,7 +1273,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             s.Log.Warning(ex,"Deployment committed; follow-up status refresh failed.");
             StatusText=committedMessage+" Status refresh failed; use Refresh Mod Status to retry the read.";
         }
-    });
+    },reportApplyResult:confirm);
         if(StagedCount>0 || rulesNeedApply)ReviewRetryVisibility=Visibility.Visible;
     }
 
@@ -2151,7 +2153,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         public Dictionary<string,ConflictOptionRow> Options{get;}=new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private async Task RunBusy(string operationName,string title,string detail,bool cancellable,Func<CancellationToken,Task> action,bool rethrowOnFailure=false,bool reportLaunchResult=false)
+    private async Task RunBusy(string operationName,string title,string detail,bool cancellable,Func<CancellationToken,Task> action,bool rethrowOnFailure=false,bool reportLaunchResult=false,bool reportApplyResult=false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"operation={operationName}; title={title}; cancellable={cancellable}");
         if(!programUpdateHandoffGate.TryBeginForeground())
@@ -2159,6 +2161,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             PreserveDeniedAutomaticChange(operationName);
             MasterDebugLog.Write("UI-COMMAND", $"IGNORED operation={operationName}; updater handoff or another foreground operation owns the gate");
             if(reportLaunchResult)StatusText=FooterText=LaunchFeedback="Launch blocked: another operation or program update is in progress. Retry when it finishes.";
+            if(reportApplyResult)StatusText=FooterText=ApplyFeedback="Apply blocked: another operation or program update is in progress. Retry when it finishes. Pending choices are retained.";
             if(rethrowOnFailure)throw new InvalidOperationException($"Startup operation {operationName} could not acquire the foreground gate.");
             return;
         }
@@ -2168,12 +2171,14 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             PreserveDeniedAutomaticChange(operationName);
             MasterDebugLog.Write("UI-COMMAND", $"IGNORED operation={operationName}; another operation is already busy");
             if(reportLaunchResult)StatusText=FooterText=LaunchFeedback="Launch blocked: another operation is already in progress. Retry when it finishes.";
+            if(reportApplyResult)StatusText=FooterText=ApplyFeedback="Apply blocked: another operation is already in progress. Retry when it finishes. Pending choices are retained.";
             if(rethrowOnFailure)throw new InvalidOperationException($"Startup operation {operationName} was blocked by an existing foreground operation.");
             return;
         }
         busyCts=new CancellationTokenSource();
         BusyTitle=title;BusyDetail=detail;
         if(reportLaunchResult)LaunchFeedback="Checking game and mod readiness…";
+        if(reportApplyResult)StatusText=FooterText=ApplyFeedback=$"Checking {StagedCount} pending mod change(s)…";
         BusyProgressIndeterminate=true;BusyProgressPercent=0;BusyProgressSummary=string.Empty;
         BusyItemProgressVisibility=Visibility.Collapsed;BusyItemProgressPercent=0;BusyItemProgressLabel=string.Empty;
         BusyElapsedText="Elapsed: 0s";BusyOperationId=string.Empty;
@@ -2198,12 +2203,14 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                     $"operation={operationName}; telemetryId={id}; masterTraceId={MasterDebugLog.CurrentOperationId}");
                 await action(ct);
             },new Dictionary<string,object?>{{"title",title},{"stagedMods",StagedCount}},busyCts.Token);
-            FooterText=reportLaunchResult?LaunchFeedback:$"{title} finished in {sw.Elapsed.TotalSeconds:F1}s";
+            if(reportApplyResult)ApplyFeedback=StatusText;
+            FooterText=reportLaunchResult?LaunchFeedback:reportApplyResult?ApplyFeedback:$"{title} finished in {sw.Elapsed.TotalSeconds:F1}s";
         }
         catch(OperationCanceledException)
         {
             StatusText=reportLaunchResult?"Launch observation cancelled; the game may already be running.":$"{title} cancelled.";
             if(reportLaunchResult)LaunchFeedback=StatusText;
+            if(reportApplyResult)ApplyFeedback=StatusText;
             FooterText=StatusText;
             if(rethrowOnFailure)throw;
         }
@@ -2212,7 +2219,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var assessment=ExceptionPolicy.Assess(ex);
             StatusText=$"{assessment.UserSummary} {ex.Message}";
             if(reportLaunchResult)LaunchFeedback=StatusText;
-            FooterText=reportLaunchResult?StatusText:$"{title} failed — {assessment.Category}";
+            if(reportApplyResult)ApplyFeedback=StatusText;
+            FooterText=reportLaunchResult||reportApplyResult?StatusText:$"{title} failed — {assessment.Category}";
             s.Log.Error(ex,"UI operation {Operation} failed with category {Category}",operationName,assessment.Category);
             if(rethrowOnFailure)throw;
         }
