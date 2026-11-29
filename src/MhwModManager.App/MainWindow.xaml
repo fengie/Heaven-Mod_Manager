@@ -395,13 +395,13 @@
                                 <Button Content="{Binding SupersededViewLabel}" Command="{Binding SetModViewCommand}" CommandParameter="Superseded" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Show enabled mods whose files have been fully replaced."/>
                             </WrapPanel>
                             <WrapPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,8,0,0" KeyboardNavigation.TabNavigation="Continue">
-                                <TextBlock Text="BULK MARKING" Style="{StaticResource Eyebrow}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <Button Content="Select All" Command="{Binding SelectAllVisibleCommand}" IsEnabled="{Binding HasVisibleMods}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0"
-                                        ToolTip="Mark all managed mods shown by the current filters. Does not change activation." AutomationProperties.Name="Select all visible mods" AutomationProperties.HelpText="{Binding VisibleBulkScopeHelp}"/>
-                                <Button Content="Deselect All" Command="{Binding ClearBulkSelectionCommand}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0"
-                                        ToolTip="Clear all marks, including those hidden by filters. Does not change activation." AutomationProperties.Name="Deselect all selected mods" AutomationProperties.HelpText="{Binding VisibleBulkScopeHelp}"/>
-                                <Button Content="Stage enable selected" Command="{Binding EnableSelectedCommand}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource PrimaryButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage marked mods on. Apply Mod Changes is required to write game files."/>
-                                <Button Content="Stage disable selected" Command="{Binding DisableSelectedCommand}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage marked mods off. Apply Mod Changes is required to write game files."/>
+                                <TextBlock Text="ROW SELECTION" Style="{StaticResource Eyebrow}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <Button Content="Select All" Click="OnSelectAllVisibleMods" IsEnabled="{Binding HasVisibleMods}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0"
+                                        ToolTip="Select managed rows shown by the current filters. Does not change activation." AutomationProperties.Name="Select all visible mods" AutomationProperties.HelpText="{Binding VisibleBulkScopeHelp}"/>
+                                <Button Content="Deselect All" Click="OnDeselectAllMods" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0"
+                                        ToolTip="Clear row selection. Does not change activation." AutomationProperties.Name="Deselect all selected mods" AutomationProperties.HelpText="{Binding VisibleBulkScopeHelp}"/>
+                                <Button Content="Stage enable selected" Command="{Binding EnableSelectedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource PrimaryButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage selected mods on. Apply Mod Changes is required to write game files."/>
+                                <Button Content="Stage disable selected" Command="{Binding DisableSelectedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage selected mods off. Apply Mod Changes is required to write game files."/>
                                 <Button Content="Auto Select Mods" Command="{Binding AutoPopulateCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Find and stage a compatible set from the active game library and Inbox. Review pending choices, then Apply Mod Changes."/>
                                 <Button Content="{Binding RefreshVisibleLabel}" Command="{Binding ReindexVisibleCommand}" IsEnabled="{Binding HasVisibleMods}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5"
                                         ToolTip="{Binding VisibleBulkScopeHelp}"/>
@@ -419,8 +419,6 @@
                                     <TextBox Width="140" Margin="0,0,6,4" Text="{Binding NewSavedViewName,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="New library view name" ToolTip="Name for current search and filters"/>
                                     <Button Content="Save or update view" Command="{Binding SaveLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <Button Content="Favorites" Command="{Binding SetModViewCommand}" CommandParameter="Favorites" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Show explicitly favorited managed packages."/>
-                                    <Button Content="Mark highlighted" Command="{Binding MarkHighlightedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Use Ctrl or Shift to highlight a range in the list, then mark only those rows. No activation."/>
-                                    <Button Content="Unmark highlighted" Command="{Binding UnmarkHighlightedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Remove marks from highlighted rows without disabling them."/>
                                     <Button Content="{Binding FavoriteActionLabel}" Command="{Binding ToggleFavoriteCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,0"/>
                                     <TextBox Width="180" Text="{Binding CustomCategoryText,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Custom category" ToolTip="Leave blank to restore detected category"/>
                                     <Button Content="Set category" Command="{Binding AssignCustomCategoryCommand}" Style="{StaticResource QuietButton}" Margin="6,0,0,0"/>
@@ -436,7 +434,7 @@
 
                     <Grid x:Name="ModLibraryRegion" Grid.Row="2">
                         <Border CornerRadius="9" ClipToBounds="True" BorderBrush="{StaticResource Border}" BorderThickness="1">
-                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="VisibleWhenSelected" RowHeight="58" AutomationProperties.Name="Mod library">
+                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="VisibleWhenSelected" RowHeight="58" AutomationProperties.Name="Mod library">
                             <DataGrid.ItemContainerStyleSelector>
                                 <vm:LibraryRowStyleSelector>
                                     <vm:LibraryRowStyleSelector.ExternalStyle>
@@ -526,13 +524,6 @@
                                 </DataTemplate>
                             </DataGrid.RowDetailsTemplate>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="MARK" Width="56">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <CheckBox IsEnabled="{Binding CanStage}" IsChecked="{Binding BulkSelected,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="{Binding DisplayName,StringFormat='Select {0} for bulk action'}" ToolTip="Select for a bulk action. This does not activate the mod."/>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
                                 <DataGridTemplateColumn Header="STAGED ON" Width="72">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>

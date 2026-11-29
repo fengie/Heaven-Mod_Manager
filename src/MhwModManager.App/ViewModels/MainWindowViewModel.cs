@@ -731,17 +731,9 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 : null;
             if (pending is not null && discoveryUserEdits is not null)
                 foreach(var edit in discoveryUserEdits) pending[edit.Key]=edit.Value;
-            var marked = Mods.Where(row=>row.BulkSelected).ToDictionary(row=>row.Id,
-                row=>row.Members.Select(member=>member.Id).ToHashSet(PathRules.Comparer), PathRules.Comparer);
+            // Row selection belongs to the current visible collection. Do not
+            // recreate hidden selection from rows replaced by a refresh.
             var rows=logical.Select(m=>new ModRowViewModel(m,Changed,pending,RecordUserChoice,NotifyBulkSelection)).ToArray();
-            suppressBulkSelectionNotifications = true;
-            try
-            {
-                foreach (var row in rows)
-                    row.BulkSelected = row.CanStage && marked.TryGetValue(row.Id, out var prior) &&
-                        prior.SetEquals(row.Members.Select(member=>member.Id));
-            }
-            finally { suppressBulkSelectionNotifications = false; }
             var rowsByMember=rows.SelectMany(row=>row.Members.Select(member=>(member.Id,row)))
                 .ToDictionary(x=>x.Id,x=>x.row,StringComparer.OrdinalIgnoreCase);
             foreach(var group in suggestions.GroupBy(s=>s.ChildModId,StringComparer.OrdinalIgnoreCase))
