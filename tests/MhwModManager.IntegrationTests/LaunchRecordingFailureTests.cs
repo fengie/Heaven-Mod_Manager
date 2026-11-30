@@ -15,8 +15,10 @@ public sealed class LaunchProbeEnvironment
 [Collection(LaunchProbeEnvironment.Name)]
 public sealed class LaunchRecordingFailureTests
 {
-    [Fact]
-    public Task HistoryWriteFailurePreservesObservedStartupAndRecoveryEvidence() =>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task HistoryWriteFailurePreservesObservedProcessAndRecoveryEvidence(bool exitsDuringStartup) =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
             var game = services.Paths.Game;
@@ -52,6 +54,7 @@ public sealed class LaunchRecordingFailureTests
             const string receiptVariable = "MHW_DISPOSABLE_GAME_RECEIPT";
             const string saveVariable = "MOD_MANAGER_SAVE_PATH";
             var receiptPath = Path.Combine(services.Paths.ToolRoot, "launch-receipt.txt");
+            var probeDone = receiptPath + ".done";
             var savePath = Path.Combine(services.Paths.ToolRoot, "fixture-save.bin");
             await File.WriteAllTextAsync(savePath, "disposable save", ct);
             var priorReceiptVariable = Environment.GetEnvironmentVariable(receiptVariable);
@@ -63,21 +66,32 @@ public sealed class LaunchRecordingFailureTests
                 Environment.SetEnvironmentVariable(receiptVariable, receiptPath);
                 Environment.SetEnvironmentVariable(saveVariable, savePath);
 
-                var result = await services.Automation.LaunchAndObserveAsync(
-                    LaunchMode.Modded, TimeSpan.FromSeconds(2), ct);
+                // The same probe exits cleanly as soon as it sees this marker.
+                if (exitsDuringStartup)
+                    await File.WriteAllTextAsync(probeDone, string.Empty, ct);
+                var startupWindow = exitsDuringStartup ? TimeSpan.FromSeconds(15) : TimeSpan.FromSeconds(2);
+                var result = await services.Automation.LaunchAndObserveAsync(LaunchMode.Modded, startupWindow, ct);
 
                 Assert.True(File.Exists(receiptPath), result.Message);
                 var receipt = await File.ReadAllLinesAsync(receiptPath, ct);
                 Assert.Equal(3, receipt.Length);
                 Assert.Equal(game.ExecutablePath, receipt[0], ignoreCase: true);
                 Assert.Equal(game.GameRoot, receipt[1], ignoreCase: true);
-                probe = Process.GetProcessById(int.Parse(receipt[2], CultureInfo.InvariantCulture));
-                Assert.False(probe.HasExited);
+                if (exitsDuringStartup)
+                {
+                    observedProbeExit = result.ExitCode;
+                }
+                else
+                {
+                    probe = Process.GetProcessById(int.Parse(receipt[2], CultureInfo.InvariantCulture));
+                    Assert.False(probe.HasExited);
+                }
 
                 Assert.True(result.Started, result.Message);
-                Assert.True(result.StartupSurvived, result.Message);
-                Assert.Null(result.ExitCode);
-                Assert.Contains("survived the startup observation window", result.Message, StringComparison.Ordinal);
+                Assert.Equal(!exitsDuringStartup, result.StartupSurvived);
+                Assert.Equal(exitsDuringStartup ? 0 : (int?)null, result.ExitCode);
+                Assert.Contains(exitsDuringStartup ? "exited during startup" : "survived the startup observation window",
+                    result.Message, StringComparison.Ordinal);
                 Assert.Contains("Launch history could not be saved", result.Message, StringComparison.Ordinal);
 
                 await using var connection = await services.Database.OpenAsync(ct);
@@ -91,7 +105,7 @@ public sealed class LaunchRecordingFailureTests
             {
                 Environment.SetEnvironmentVariable(receiptVariable, priorReceiptVariable);
                 Environment.SetEnvironmentVariable(saveVariable, priorSaveVariable);
-                await File.WriteAllTextAsync(receiptPath + ".done", string.Empty, CancellationToken.None);
+                await File.WriteAllTextAsync(probeDone, string.Empty, CancellationToken.None);
                 using (probe)
                 {
                     if (probe is not null)
