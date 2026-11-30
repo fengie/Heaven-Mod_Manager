@@ -4,6 +4,7 @@
     <RootNamespace>MhwModManager.Updater</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="MhwModManager.IntegrationTests" />
     <ProjectReference Include="../MhwModManager.Core/MhwModManager.Core.csproj" />
     <ProjectReference Include="..\MhwModManager.Filesystem\MhwModManager.Filesystem.csproj" />
   </ItemGroup>

@@ -17,9 +17,16 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
         candidate.Manifest.Validate();
         var updaterRoot = GetUpdaterRoot();
         EnsureUpdaterRoot(updaterRoot);
-        var capacity = UpdateStorageCapacityPolicy.EnsureCanStage(
-            candidate.Manifest,
-            updaterRoot);
+        return await StageInUpdaterRootAsync(candidate, token, updaterRoot,
+            manifest => UpdateStorageCapacityPolicy.EnsureCanStage(manifest, updaterRoot), ct);
+    }
+
+    internal async Task<StagedUpdate> StageInUpdaterRootAsync(
+        UpdateCandidate candidate, string? token, string updaterRoot,
+        Func<UpdateManifest, UpdateStorageCapacityEstimate> checkCapacity, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod($"build={candidate.Manifest.BuildNumber}");
+        var capacity = checkCapacity(candidate.Manifest);
         writeLog(
             $"update storage preflight passed build={candidate.Manifest.BuildNumber} "
             + $"available={capacity.AvailableBytes} required={capacity.RequiredAvailableBytes}");
