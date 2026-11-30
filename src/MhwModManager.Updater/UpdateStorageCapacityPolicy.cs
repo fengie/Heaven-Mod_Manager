@@ -2,6 +2,14 @@ using MhwModManager.Core;
 
 namespace MhwModManager.Updater;
 
+public sealed class UpdateStorageCapacityException : IOException
+{
+    internal UpdateStorageCapacityException(string message) : base(message)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+    }
+}
+
 public sealed record UpdateStorageCapacityEstimate(
     long ArtifactBytes,
     long ExtractionReserveBytes,
@@ -83,7 +91,7 @@ public static class UpdateStorageCapacityPolicy
         var estimate = Estimate(manifest, availableBytes);
         if (!estimate.HasCapacity)
         {
-            throw new IOException(
+            throw new UpdateStorageCapacityException(
                 "Not enough free disk space to stage the program update safely. "
                 + $"Available={estimate.AvailableBytes} bytes; "
                 + $"required={estimate.RequiredAvailableBytes} bytes "

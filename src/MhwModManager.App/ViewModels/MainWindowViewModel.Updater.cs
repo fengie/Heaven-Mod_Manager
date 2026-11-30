@@ -15,6 +15,17 @@ public sealed partial class MainWindowViewModel
     private Task? stagedProgramHandoffTask;
     private bool programUpdaterStarted;
     private bool stagedProgramUpdateRequestedManually;
+    private readonly string? programUpdateInstallRoot;
+    private readonly Func<CancellationToken, Task<StagedUpdate?>>? checkAndStageProgramUpdate;
+
+    internal MainWindowViewModel(
+        AppServices services, string installRoot, Func<CancellationToken, Task<StagedUpdate?>> checkAndStage)
+        : this(services)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        programUpdateInstallRoot = installRoot;
+        checkAndStageProgramUpdate = checkAndStage;
+    }
 
     [ObservableProperty] private string currentProgramBuildText = "Program build unavailable";
     [ObservableProperty] private string programUpdateStatus = "Program updater has not checked yet.";
@@ -69,7 +80,7 @@ public sealed partial class MainWindowViewModel
     private async Task CheckAndStageProgramUpdateAsync(bool manual, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"manual={manual}");
-        var installRoot = UpdateClientService.GetInstallRoot();
+        var installRoot = programUpdateInstallRoot ?? UpdateClientService.GetInstallRoot();
         if (!UpdateClientService.CanSelfUpdate(installRoot))
         {
             ProgramUpdateStatus =
@@ -96,7 +107,9 @@ public sealed partial class MainWindowViewModel
         try
         {
             ProgramUpdateStatus = "Checking for a verified program update…";
-            var staged = await s.Updater.CheckAndStageAsync(s.BuildIdentity, ct);
+            var staged = checkAndStageProgramUpdate is null
+                ? await s.Updater.CheckAndStageAsync(s.BuildIdentity, ct)
+                : await checkAndStageProgramUpdate(ct);
             if (staged is null)
             {
                 LatestProgramBuildText =
@@ -124,6 +137,11 @@ public sealed partial class MainWindowViewModel
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             if (manual) ProgramUpdateStatus = "Program update check cancelled.";
+        }
+        catch (UpdateStorageCapacityException ex)
+        {
+            ProgramUpdateStatus = ex.Message + " The current build remains active.";
+            s.Log.Warning(ex,"Program updater could not stage the update because available space is insufficient.");
         }
         catch (UnauthorizedAccessException)
         {
