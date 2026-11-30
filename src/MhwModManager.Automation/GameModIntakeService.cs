@@ -811,6 +811,7 @@ public sealed class GameModIntakeService
     private static IntakeExtractionProgress? CreateExtractionProgress(
         IProgress<GameModIntakeProgress>? progress, int completed, int total, string source)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         return progress is null ? null : new IntakeExtractionProgress(progress, completed, total, source);
     }
 
@@ -818,9 +819,12 @@ public sealed class GameModIntakeService
         IProgress<GameModIntakeProgress> progress, int completed, int total, string source)
         : IProgress<ArchiveExtractionProgress>
     {
-        public void Report(ArchiveExtractionProgress update) =>
+        public void Report(ArchiveExtractionProgress update)
+        {
+            using var trace = MasterDebugLog.BeginMethod();
             progress.Report(new(completed, total, source,
                 FormattableString.Invariant($"Extracting {update.CompletedBytes} / {update.TotalBytes} bytes")));
+        }
     }
 
     private async Task ClassifyAndRouteAsync(
