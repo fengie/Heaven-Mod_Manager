@@ -87,6 +87,7 @@ public sealed class FeatureVerificationMatrixTests
         var error = await errors;
         Assert.True(process.ExitCode == 0, actual + Environment.NewLine + error);
         Assert.Contains("PASS: Feature line evidence", actual, StringComparison.Ordinal);
+        Assert.Contains("PASS: Feature coverage summary", actual, StringComparison.Ordinal);
     }
 
     private static int RequiredPaths(string root, JsonElement feature, string property)

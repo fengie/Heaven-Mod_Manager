@@ -62,6 +62,66 @@ try {
     $rejected = $false
     try { & $reader -RepositoryRoot $root -MatrixPath $matrix -ReportPaths @($a,$a) -SourceSha $sha -Suite All | Out-Null } catch { $rejected = $true }
     if (!$rejected) { throw 'Duplicate report identity was accepted.' }
+    # Execute the ordinary GitHub feature summary against bounded data. Parse the
+    # report sections without running the opt-in coverage collection.
+    $measure = Join-Path $PSScriptRoot 'Measure-ProjectCoverage.ps1'
+    $parseErrors = $null
+    $reportAst = [System.Management.Automation.Language.Parser]::ParseFile($measure, [ref]$null, [ref]$parseErrors)
+    if ($parseErrors.Count) { throw 'Coverage report script failed to parse.' }
+    $formatter = $reportAst.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+            $node.Name -eq 'Format-FeatureLinePercent'
+    }, $true)
+    if ($null -ne $formatter) { . ([scriptblock]::Create($formatter.Extent.Text)) }
+    $summaryBlock = $reportAst.Find({
+        param($node)
+        $node -is [System.Management.Automation.Language.IfStatementAst] -and
+            $node.Clauses[0].Item1.Extent.Text.Contains('$env:GITHUB_STEP_SUMMARY')
+    }, $true)
+    if ($null -eq $summaryBlock) { throw 'Production coverage summary was not found.' }
+
+    $cases = @(
+        @{ Id='nonzero'; Covered=1; Total=200001; Rounded=0; Missing=0; Expected='<0.001%' }
+        @{ Id='noncertain'; Covered=200000; Total=200001; Rounded=100; Missing=0; Expected='>99.999%' }
+        @{ Id='lower-bound'; Covered=1; Total=100000; Rounded=0; Missing=0; Expected='0.001%' }
+        @{ Id='upper-bound'; Covered=99999; Total=100000; Rounded=100; Missing=0; Expected='99.999%' }
+        @{ Id='rounded-zero'; Covered=1; Total=20001; Rounded=0; Missing=0; Expected='0.005%' }
+        @{ Id='rounded-full'; Covered=20000; Total=20001; Rounded=100; Missing=0; Expected='99.995%' }
+        @{ Id='true-zero'; Covered=0; Total=2; Rounded=0; Missing=0; Expected='0%' }
+        @{ Id='true-full'; Covered=2; Total=2; Rounded=100; Missing=0; Expected='100%' }
+        @{ Id='ordinary'; Covered=1; Total=2; Rounded=50; Missing=0; Expected='50%' }
+        @{ Id='unmeasured'; Covered=0; Total=0; Rounded=$null; Missing=1; Expected='Not measured' }
+    )
+    $featureEvidence = $result
+    $featureEvidence.features = @($cases | ForEach-Object {
+        [pscustomobject]@{
+            id=$_.Id; coveredLines=$_.Covered; lines=$_.Total; linePercent=$_.Rounded
+            uninstrumentedPaths=@('src/A/Layout.xaml' | Select-Object -First $_.Missing)
+        }
+    })
+    $beforeRender = ConvertTo-Json -InputObject $featureEvidence -Depth 10 -Compress
+    $summary = @()
+    $sourceSha = $sha
+    $Suite = 'All'
+    $oldSummary = $env:GITHUB_STEP_SUMMARY
+    $summaryPath = Join-Path $root 'feature-summary.md'
+    try {
+        $env:GITHUB_STEP_SUMMARY = $summaryPath
+        . ([scriptblock]::Create($summaryBlock.Extent.Text))
+    }
+    finally { $env:GITHUB_STEP_SUMMARY = $oldSummary }
+    $rendered = Get-Content -LiteralPath $summaryPath
+    foreach ($case in $cases) {
+        $expected = "| $($case.Id) | $($case.Covered) | $($case.Total) | $($case.Expected) | $($case.Missing) |"
+        if ($rendered -cnotcontains $expected) {
+            throw "Coverage report omitted expected row: $expected"
+        }
+    }
+    if ((ConvertTo-Json -InputObject $featureEvidence -Depth 10 -Compress) -cne $beforeRender) {
+        throw 'Coverage report formatting changed the line-evidence data.'
+    }
+    Write-Host 'PASS: Feature coverage summary preserves exact endpoints, rounded interior values, counts and unmeasured evidence.'
     Write-Host 'PASS: Feature line evidence deduplicates source lines, separates missing paths and rejects ambiguous or invalid evidence.'
 }
 finally {

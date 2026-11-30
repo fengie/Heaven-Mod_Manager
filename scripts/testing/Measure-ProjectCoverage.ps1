@@ -8,6 +8,23 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+function Format-FeatureLinePercent($Feature) {
+    $total = [long]$Feature.lines
+    $covered = [long]$Feature.coveredLines
+    if ($total -eq 0) { return 'Not measured' }
+    if ($covered -eq 0) { return '0%' }
+    if ($covered -eq $total) { return '100%' }
+
+    if ($covered * 100000 -lt $total) { return '<0.001%' }
+    if (($total - $covered) * 100000 -lt $total) { return '>99.999%' }
+
+    # Retain the ordinary precision unless it would imply an exact endpoint.
+    if ($Feature.linePercent -eq 0 -or $Feature.linePercent -eq 100) {
+        return "$([Math]::Round(100.0 * $covered / $total, 3))%"
+    }
+    return "$($Feature.linePercent)%"
+}
+
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 # Authoritative measurement binds the entire invocation to a clean checkout.
 # Generated evidence must be under ignored output or outside the checkout.
@@ -113,7 +130,7 @@ if (-not [string]::IsNullOrWhiteSpace($env:GITHUB_STEP_SUMMARY)) {
     $lines += '| Feature | Covered lines | Instrumented lines | Line % | Uninstrumented mapped paths |'
     $lines += '|---|---:|---:|---:|---:|'
     foreach ($feature in $featureEvidence.features) {
-        $percentage = if ($null -ne $feature.linePercent) { "$($feature.linePercent)%" } else { 'Not measured' }
+        $percentage = Format-FeatureLinePercent $feature
         $lines += "| $($feature.id) | $($feature.coveredLines) | $($feature.lines) | $percentage | $($feature.uninstrumentedPaths.Count) |"
     }
     $lines += ''
