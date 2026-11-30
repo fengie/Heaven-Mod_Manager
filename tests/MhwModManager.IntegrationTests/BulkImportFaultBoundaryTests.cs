@@ -191,6 +191,71 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
     }
 
     [Fact]
+    public async Task Solid_mod_import_reports_decoding_and_cancels_before_any_publication()
+    {
+        // The same two nativePC package layouts as the existing multi-mod ZIP test,
+        // packed as one solid 7z block with synthetic text payloads and no timestamps.
+        // Keep the tiny fixture inline so verification needs no packer or network.
+        var original = Convert.FromBase64String(
+            """
+            N3q8ryccAAStOGteGQEAAAAAAAAjAAAAAAAAAMD/OevgVRcAfV0AKZ5Jx3eqw+J02qy/KaRtCz2RFKApKLfo
+            7i1hrAagtz5jU7CdYZ1gNkoOVe9MhGYA7Re7zZwZT9NsqcHo6dDpHqxMvehUeIl7PNVePkK9b4bZp8Gf
+            WmpH8nSYzmP2ct+M3kvkPoQnGYpi+kRfWM6Ih526aOefNQ6tYlKmAAAAAACBMweuD9Uvw85WbCkfSB2Y9
+            E1YhH5ZUbx8JRRts4o+iO/dr6K6HgqM4FMVQydfmlfWr36GeR4AjxIPk6rFnT2EJmLLWUVRcl3XUroX7
+            AqlsoQYVtI/zPhgnrO21f8FewXI/kcMmpIJQ3VZNHoCkE/pIwIrc8iBYykOmwimcjDhpPFf4iunSx+oI
+            WdSOIbubaEZABcGgIUBCYCUAAcLAQABIwMBAQVdABAAAAyA9goBhfRkbAAA
+            """);
+        var source = Directory.CreateDirectory(Path.Combine(root, "Downloads"));
+        var archive = Path.Combine(source.FullName, "SyntheticSolidMods.7z");
+        await File.WriteAllBytesAsync(archive, original, TestToken);
+        var state = Path.Combine(root, "Manager", "State");
+        var scratch = Directory.CreateDirectory(Path.Combine(state, "ModIntakeScratch"));
+        var sentinel = Path.Combine(scratch.FullName, "unrelated.txt");
+        await File.WriteAllTextAsync(sentinel, "keep", TestToken);
+        var inbox = Path.Combine(root, "Manager", "Mods by Game", "monster-hunter-world", "Inbox");
+        var receipts = Path.Combine(state, "mod-intake-receipts.json");
+        var stages = new List<string>();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var progress = new InlineProgress<GameModIntakeProgress>(update =>
+        {
+            if (!update.Stage.StartsWith("Extracting ", StringComparison.Ordinal)) return;
+            Assert.Equal(archive, update.CurrentPath);
+            Assert.Equal(0, update.Completed);
+            Assert.Equal(1, update.Total);
+            stages.Add(update.Stage);
+            if (stages.Count == 1)
+            {
+                // Let the existing decoder throttle elapse before its first small payload.
+                Thread.Sleep(300);
+                return;
+            }
+            cancel.Cancel();
+        });
+
+        var intake = CreateIntake();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => intake.ImportPathsAsync([archive], progress, cancel.Token));
+
+        Assert.Equal(["Extracting 0 / 21784 bytes", "Extracting 10752 / 21784 bytes"], stages);
+        Assert.Equal(original, await File.ReadAllBytesAsync(archive, TestToken));
+        Assert.True(!Directory.Exists(inbox) || !Directory.EnumerateFileSystemEntries(inbox).Any());
+        Assert.False(File.Exists(receipts));
+        Assert.Equal(sentinel, Assert.Single(Directory.GetFileSystemEntries(scratch.FullName)));
+
+        var recoveryUpdates = new List<GameModIntakeProgress>();
+        var recovered = await intake.ImportPathsAsync([archive],
+            new InlineProgress<GameModIntakeProgress>(recoveryUpdates.Add), TestToken);
+        Assert.Equal(2, recovered.Routed);
+        Assert.Contains(recoveryUpdates, update =>
+            update.Stage == "Extracting 21784 / 21784 bytes" && update.Completed == 0);
+        Assert.Equal("Completed", recoveryUpdates[^1].Stage);
+        Assert.Equal(2, Directory.GetDirectories(inbox).Length);
+        Assert.True(File.Exists(receipts));
+        Assert.Equal(original, await File.ReadAllBytesAsync(archive, TestToken));
+        Assert.Equal(sentinel, Assert.Single(Directory.GetFileSystemEntries(scratch.FullName)));
+    }
+
+    [Fact]
     public async Task Retry_after_receipt_write_failure_adopts_intact_staged_archive()
     {
         var source = Path.Combine(root, "Downloads");

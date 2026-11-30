@@ -259,7 +259,8 @@ public sealed class GameModIntakeService
                                     games, items, receipts, ct, gameContextHint: exactGameContext,
                                     copyProgress: (copied, length) => progress?.Report(new(
                                         index, inputs.Length, archivePath,
-                                        $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")))
+                                        $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
+                                    extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, archivePath))
                                     .ConfigureAwait(false);
                             }
                             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -290,7 +291,8 @@ public sealed class GameModIntakeService
                             games, items, receipts, ct,
                             copyProgress: (copied, length) => progress?.Report(new(
                                 index, inputs.Length, full,
-                                $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")))
+                                $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
+                            extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, full))
                             .ConfigureAwait(false);
                     else
                         items.Add(new(full, null, GameModIntakeStatus.NeedsReview,
@@ -806,12 +808,28 @@ public sealed class GameModIntakeService
         }
     }
 
+    private static IntakeExtractionProgress? CreateExtractionProgress(
+        IProgress<GameModIntakeProgress>? progress, int completed, int total, string source)
+    {
+        return progress is null ? null : new IntakeExtractionProgress(progress, completed, total, source);
+    }
+
+    private sealed class IntakeExtractionProgress(
+        IProgress<GameModIntakeProgress> progress, int completed, int total, string source)
+        : IProgress<ArchiveExtractionProgress>
+    {
+        public void Report(ArchiveExtractionProgress update) =>
+            progress.Report(new(completed, total, source,
+                FormattableString.Invariant($"Extracting {update.CompletedBytes} / {update.TotalBytes} bytes")));
+    }
+
     private async Task ClassifyAndRouteAsync(
         string sourceRoot, string source, bool isDirectory, IReadOnlyList<GameProfile> games,
         List<GameModIntakeItem> output, HashSet<string> receipts, CancellationToken ct,
         int nestedDepth = 0, IntakeBudget? budget = null, string? provenance = null,
         string? gameContextHint = null, string? manualGameId = null,
-        Action<long, long>? copyProgress = null)
+        Action<long, long>? copyProgress = null,
+        IProgress<ArchiveExtractionProgress>? extractionProgress = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         budget ??= new IntakeBudget(collectionCopyBudget);
@@ -885,7 +903,8 @@ public sealed class GameModIntakeService
                         throw new InvalidDataException("Nested mod-pack output exhausted its cumulative byte budget.");
                     var extracted = Path.Combine(scratch,SafePackageName(Path.GetFileNameWithoutExtension(source)));
                     await archive.ExtractSafelyAsync(source, extracted, trustedRoot,
-                        new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes), ct)
+                        new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes),
+                        extractionProgress, ct)
                         .ConfigureAwait(false);
                     long expandedBytes = 0;
                     foreach (var file in SnapshotFolderFiles(extracted, ct))
@@ -933,7 +952,7 @@ public sealed class GameModIntakeService
                                 await ClassifyAndRouteAsync(extracted, child,
                                     candidate.Kind == ModBoundaryKind.Folder,
                                     games, output, receipts, ct, nestedDepth + 1, budget, childProvenance,
-                                    childGameContextHint).ConfigureAwait(false);
+                                    childGameContextHint, extractionProgress: extractionProgress).ConfigureAwait(false);
                             }
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
