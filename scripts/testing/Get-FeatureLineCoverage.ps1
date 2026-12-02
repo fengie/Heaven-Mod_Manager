@@ -27,6 +27,7 @@ foreach ($feature in $matrix.features) {
         if (!$mapped.ContainsKey($relative)) {
             $mapped.Add($relative,[pscustomobject]@{
                 path=$relative; featureCount=0
+                sourceLineCount=[System.IO.File]::ReadAllLines((Join-Path $root $relative)).Length
                 lines=(New-Object 'System.Collections.Generic.HashSet[int]')
                 covered=(New-Object 'System.Collections.Generic.HashSet[int]')
             })
@@ -92,7 +93,8 @@ foreach ($report in $ReportPaths) {
             $number = 0
             $hits = [long]0
             if (![int]::TryParse($line.GetAttribute('number'),[Globalization.NumberStyles]::None,
-                    [Globalization.CultureInfo]::InvariantCulture,[ref]$number) -or $number -le 0 -or
+                    [Globalization.CultureInfo]::InvariantCulture,[ref]$number) -or
+                $number -le 0 -or $number -gt $row.sourceLineCount -or
                 ![long]::TryParse($line.GetAttribute('hits'),[Globalization.NumberStyles]::None,
                     [Globalization.CultureInfo]::InvariantCulture,[ref]$hits)) {
                 throw "Invalid Cobertura line evidence for $($row.path) in $full"
