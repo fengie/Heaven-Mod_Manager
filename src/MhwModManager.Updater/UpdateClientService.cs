@@ -406,23 +406,16 @@ public sealed class UpdateClientService : IDisposable
         var pendingPath = Path.Combine(
             updaterRoot,
             UpdateProtocol.PendingFileName);
-        UpdatePathSafety.EnsureExistingComponentsNotReparse(
-            updaterRoot,
-            pendingPath);
-        if (!File.Exists(pendingPath)) return null;
-
-        var pending = JsonSerializer.Deserialize<StagedUpdate>(
-                          await File.ReadAllTextAsync(
-                              pendingPath,
-                              ct),
-                          UpdateProtocol.Json)
-                      ?? throw new InvalidDataException(
-                          "Pending update state is empty.");
-        pending.Manifest.Validate();
-        if (pending.Manifest.BuildNumber <= current.BuildNumber)
+        StagedUpdate? pending;
+        using (UpdatePackageStager.AcquirePendingStateLease(pendingPath))
         {
-            File.Delete(pendingPath);
-            return null;
+            pending = await UpdatePackageStager.ReadPendingStateAsync(pendingPath, ct);
+            if (pending is null) return null;
+            if (pending.Manifest.BuildNumber <= current.BuildNumber)
+            {
+                File.Delete(pendingPath);
+                return null;
+            }
         }
 
         var stagingRoot = Path.GetFullPath(

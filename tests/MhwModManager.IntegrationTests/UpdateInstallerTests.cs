@@ -56,6 +56,47 @@ public sealed class UpdateInstallerTests : IDisposable
         Assert.False(Directory.Exists(fixture.Request.BackupRoot));
     }
 
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public async Task Confirmation_consumes_only_its_pending_staging_attempt(
+        bool sameAttempt, bool newerBuild, bool writerOwnsPending)
+    {
+        var fixture = await CreateFixtureAsync();
+        var request = fixture.Request;
+        var installer = new UpdateInstaller();
+        await installer.ApplyAsync(request, TestToken);
+
+        var manifest = newerBuild ? request.Manifest with { BuildNumber = request.Manifest.BuildNumber + 1 } : request.Manifest;
+        var stagingRoot = sameAttempt ? request.StagingRoot : Path.Combine(updaterTestRoot, "staging",
+            $"{manifest.BuildNumber}-{Guid.NewGuid():N}", "payload");
+        var productPath = Path.Combine(stagingRoot, UpdateProtocol.ProductManifestFileName);
+        if (!sameAttempt)
+        {
+            Directory.CreateDirectory(stagingRoot);
+            foreach (var file in Directory.EnumerateFiles(request.StagingRoot))
+                File.Copy(file, Path.Combine(stagingRoot, Path.GetFileName(file)));
+            await UpdatePackageVerifier.VerifyAsync(stagingRoot, manifest.ProductManifestSha256, TestToken);
+        }
+        var pending = JsonSerializer.SerializeToUtf8Bytes(new StagedUpdate(manifest, stagingRoot, productPath), UpdateProtocol.Json);
+        await File.WriteAllBytesAsync(request.PendingPath, pending, TestToken);
+
+        using var pendingWriter = writerOwnsPending ? UpdateMutexLease.Acquire(request.PendingPath, TimeSpan.Zero) : null;
+        await installer.ConfirmAsync(request, TestToken);
+
+        Assert.Equal(UpdateJournalPhase.Confirmed, (await ReadJournalAsync(request.JournalPath)).Phase);
+        if (sameAttempt && !writerOwnsPending)
+            Assert.False(File.Exists(request.PendingPath));
+        else
+        {
+            Assert.True(File.Exists(request.PendingPath), "Confirmation removed a pending marker it did not own.");
+            Assert.Equal(pending, await File.ReadAllBytesAsync(request.PendingPath, TestToken));
+            await UpdatePackageVerifier.VerifyAsync(stagingRoot, manifest.ProductManifestSha256, TestToken);
+        }
+    }
+
     [Fact]
     public async Task Cancellation_after_first_replacement_restores_exact_previous_payload()
     {
