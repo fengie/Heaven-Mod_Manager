@@ -32,6 +32,8 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             + $"available={capacity.AvailableBytes} required={capacity.RequiredAvailableBytes}");
         var stageRoot = Path.Combine(updaterRoot, "staging",
             $"{candidate.Manifest.BuildNumber}-{Guid.NewGuid():N}");
+        // Cleanup must not reclaim this attempt before its pending pointer is published.
+        using var stagingLease = UpdateMutexLease.Acquire(stageRoot, TimeSpan.Zero);
         UpdatePathSafety.CreateDirectorySafely(updaterRoot, stageRoot);
         var archivePath = Path.Combine(stageRoot, candidate.Manifest.ArtifactName);
         var payloadRoot = Path.Combine(stageRoot, "payload");

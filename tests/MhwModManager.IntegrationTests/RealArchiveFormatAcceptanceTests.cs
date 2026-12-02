@@ -178,6 +178,48 @@ public sealed class RealArchiveFormatAcceptanceTests : IDisposable
         Assert.Equal(originalBytes, await File.ReadAllBytesAsync(archivePath, TestToken));
     }
 
+    [Fact]
+    public async Task SolidRar5CancellationOnSecondMemberRemovesOnlyInterruptedOutput()
+    {
+        var archivePath = await Materialize("Rar5.solid.rar", 60046);
+        var original = await File.ReadAllBytesAsync(archivePath, TestToken);
+        var output = Directory.CreateDirectory(Path.Combine(home, "later-cancellation")).FullName;
+        var sentinel = Path.Combine(output, "keep.txt");
+        await File.WriteAllTextAsync(sentinel, "owned", TestToken);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        string? completed = null;
+        string? interrupted = null;
+        byte[]? completedBytes = null;
+        var inspector = new ArchiveInspector((point, path) =>
+        {
+            if (point != ArchiveExtractionFaultPoint.BeforePayloadWrite)
+                return;
+            completed ??= path;
+            if (path == completed)
+                return;
+
+            interrupted = path;
+            completedBytes = File.ReadAllBytes(completed);
+            cts.Cancel();
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            inspector.ExtractSafelyAsync(archivePath, output, home, cts.Token));
+
+        Assert.NotNull(completed);
+        Assert.NotNull(interrupted);
+        Assert.NotNull(completedBytes);
+        Assert.NotEmpty(completedBytes);
+        Assert.Equal(completedBytes, await File.ReadAllBytesAsync(completed, TestToken));
+        Assert.False(File.Exists(interrupted));
+        var remaining = Directory.GetFiles(output, "*", SearchOption.AllDirectories);
+        Assert.Equal(2, remaining.Length);
+        Assert.Contains(sentinel, remaining);
+        Assert.Contains(completed, remaining);
+        Assert.Equal("owned", await File.ReadAllTextAsync(sentinel, TestToken));
+        Assert.Equal(original, await File.ReadAllBytesAsync(archivePath, TestToken));
+    }
+
     [Theory]
     [InlineData("Rar4.rar", 59998)]
     [InlineData("Rar5.solid.rar", 60046)]
