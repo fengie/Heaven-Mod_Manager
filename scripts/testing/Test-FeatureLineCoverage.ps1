@@ -59,6 +59,18 @@ try {
     $rejected = $false
     try { & $reader -RepositoryRoot $root -MatrixPath $matrix -ReportPaths @($b) -SourceSha $sha -Suite Integration | Out-Null } catch { $rejected = $true }
     if (!$rejected) { throw 'Invalid line number was credited.' }
+
+    $lastLine = '<coverage><packages><package><classes><class filename="src/A/Engine.cs"><lines><line number="4" hits="1"/></lines></class></classes></package></packages></coverage>'
+    Set-Content -LiteralPath $b -Encoding UTF8 -Value $lastLine
+    $boundary = & $reader -RepositoryRoot $root -MatrixPath $matrix -ReportPaths @($b) -SourceSha $sha -Suite Integration
+    if ($boundary.mappedLines -ne 1 -or $boundary.coveredMappedLines -ne 1) {
+        throw 'The last line of the exact source file was not credited.'
+    }
+    Set-Content -LiteralPath $b -Encoding UTF8 -Value $lastLine.Replace('number="4"', 'number="5"')
+    $rejected = $false
+    try { & $reader -RepositoryRoot $root -MatrixPath $matrix -ReportPaths @($b) -SourceSha $sha -Suite Integration | Out-Null } catch { $rejected = $true }
+    if (!$rejected) { throw 'A line beyond the end of the exact source file was credited.' }
+
     $rejected = $false
     try { & $reader -RepositoryRoot $root -MatrixPath $matrix -ReportPaths @($a,$a) -SourceSha $sha -Suite All | Out-Null } catch { $rejected = $true }
     if (!$rejected) { throw 'Duplicate report identity was accepted.' }
