@@ -1511,14 +1511,37 @@ public sealed class GameModIntakeService
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var path = Path.Combine(stateRoot, "mod-intake-receipts.json");
-        if (!File.Exists(path)) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         RefuseReparseComponents(path);
-        // Readers may overlap the atomic same-directory rename on another process.
-        // Share-delete lets them finish reading the old complete file snapshot.
-        using var reader = new FileStream(path, FileMode.Open, FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete);
-        var entries = JsonSerializer.Deserialize<string[]>(reader)
-            ?? throw new InvalidDataException("Mod intake receipt index was empty.");
+        string[] entries;
+        try
+        {
+            // Share-delete lets a reader finish its snapshot across an atomic replacement.
+            using var reader = new FileStream(path, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+            entries = JsonSerializer.Deserialize<string[]>(reader)
+                ?? throw new InvalidDataException("Mod intake receipt index was empty.");
+        }
+        catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // An open can also report a missing path when a file obstructs a parent directory.
+            for (var parent = new DirectoryInfo(stateRoot); parent is not null; parent = parent.Parent)
+            {
+                FileAttributes attributes;
+                try
+                {
+                    attributes = File.GetAttributes(parent.FullName);
+                }
+                catch (IOException parentError) when (parentError is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    continue;
+                }
+                if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+                    throw new InvalidDataException("The mod intake receipt index requires an unlinked state directory.");
+
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            }
+            throw;
+        }
         if (entries.Length > MaxReceiptEntries || entries.Any(entry => entry is null || entry.Length != 64 || entry.Any(ch => !Uri.IsHexDigit(ch))))
             throw new InvalidDataException("Mod intake receipt index is malformed or exceeds its supported limit.");
         return new HashSet<string>(entries, StringComparer.OrdinalIgnoreCase);
