@@ -97,6 +97,73 @@ public sealed class UpdateInstallerTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Repeated_successful_updates_keep_only_bounded_terminal_history()
+    {
+        var installer = new UpdateInstaller();
+        var transactionRoot = Path.Combine(updaterTestRoot, "transactions");
+        var terminalJournals = new List<string>();
+        var now = DateTimeOffset.UtcNow;
+
+        for (var build = 2; build <= 6; build++)
+        {
+            var attempt = Path.Combine(UpdatePackageStager.GetUpdaterRoot(), "staging", $"{build}-{Guid.NewGuid():N}");
+            var staging = Path.Combine(attempt, "payload");
+            try
+            {
+                var fixture = build == 2
+                    ? await CreateFixtureAsync(stagingRoot: staging)
+                    : await CreateStagedFixtureAsync("app.exe", staging, build, $"APP-{build}");
+                var transactionId = UpdateRequestStore.CreateBoundTransactionId(
+                    fixture.Request.Manifest, installRoot, staging, managerHomeRoot: null);
+                var transaction = Path.Combine(transactionRoot, transactionId);
+                Directory.CreateDirectory(transaction);
+                var request = fixture.Request with
+                {
+                    BackupRoot = Path.Combine(transaction, "backup"),
+                    JournalPath = Path.Combine(transaction, "journal.json")
+                };
+                var archive = Path.Combine(attempt, request.Manifest.ArtifactName);
+                await File.WriteAllTextAsync(archive, "archive bytes", TestToken);
+                await WriteJsonAsync(request.PendingPath, new StagedUpdate(request.Manifest, staging,
+                    Path.Combine(staging, UpdateProtocol.ProductManifestFileName)));
+                var stagedApp = await File.ReadAllBytesAsync(Path.Combine(staging, "app.exe"), TestToken);
+
+                await installer.ApplyAsync(request, TestToken);
+                Assert.Equal(UpdateJournalPhase.AppliedAwaitingHealth, (await ReadJournalAsync(request.JournalPath)).Phase);
+                Assert.True(Directory.Exists(request.BackupRoot));
+                await installer.ConfirmAsync(request, TestToken);
+
+                Assert.Equal(UpdateJournalPhase.Confirmed, (await ReadJournalAsync(request.JournalPath)).Phase);
+                Assert.Equal(build, (await ReadMarkerAsync(Path.Combine(installRoot, UpdateProtocol.InstallMarkerFileName))).Build.BuildNumber);
+                Assert.Equal(stagedApp, await File.ReadAllBytesAsync(Path.Combine(installRoot, "app.exe"), TestToken));
+                Assert.False(File.Exists(request.PendingPath));
+                Assert.False(Directory.Exists(attempt));
+                Assert.False(Directory.Exists(request.BackupRoot));
+
+                // Establish generation order without sleeps or filesystem timestamp ties.
+                var generationTime = now.AddMinutes(build - 10).UtcDateTime;
+                File.SetLastWriteTimeUtc(request.JournalPath, generationTime);
+                Directory.SetLastWriteTimeUtc(transaction, generationTime);
+                terminalJournals.Add(request.JournalPath);
+                await UpdateStorageMaintenance.CleanupRootAsync(updaterTestRoot, now, TimeSpan.FromHours(1), null, TestToken);
+
+                var expectedJournals = terminalJournals.TakeLast(2).ToArray();
+                Assert.Equal(expectedJournals.Select(Path.GetDirectoryName).Order(), Directory.EnumerateDirectories(transactionRoot).Order());
+                Assert.Equal(expectedJournals.Order(),
+                    Directory.EnumerateFiles(transactionRoot, "*", SearchOption.AllDirectories).Order());
+                Assert.Equal("USER-MOD", await File.ReadAllTextAsync(Path.Combine(installRoot, "Mods", "mine.mod"), TestToken));
+                Assert.Equal("USER-STATE", await File.ReadAllTextAsync(Path.Combine(installRoot, "State", "user.dat"), TestToken));
+                Assert.Equal("UNKNOWN", await File.ReadAllTextAsync(Path.Combine(installRoot, "notes.txt"), TestToken));
+            }
+            finally
+            {
+                if (Directory.Exists(staging))
+                    UpdateStorageMaintenance.DeleteConfirmedStagingBestEffort(staging, build);
+            }
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1109,12 +1176,17 @@ public sealed class UpdateInstallerTests : IDisposable
             oldIdentity, oldExecutable, oldProductHash);
         await WriteJsonAsync(Path.Combine(installRoot, UpdateProtocol.InstallMarkerFileName), oldMarker);
 
-        var stage = stagingRoot ?? Path.Combine(updaterTestRoot, "stage");
+        return await CreateStagedFixtureAsync(newExecutable, stagingRoot ?? Path.Combine(updaterTestRoot, "stage"), 2, "NEW-APP");
+    }
+
+    private async Task<UpdateFixture> CreateStagedFixtureAsync(
+        string newExecutable, string stage, int build, string executableContents)
+    {
         Directory.CreateDirectory(stage);
-        await File.WriteAllTextAsync(Path.Combine(stage, newExecutable), "NEW-APP", TestToken);
+        await File.WriteAllTextAsync(Path.Combine(stage, newExecutable), executableContents, TestToken);
         await File.WriteAllTextAsync(Path.Combine(stage, "new.dll"), "NEW-LIB", TestToken);
         var newIdentity = new UpdateBuildIdentity(1, UpdateProtocol.Channel, "8.8.0",
-            "sha-new-abcdef", 2, DateTimeOffset.UtcNow);
+            "sha-new-abcdef", build, DateTimeOffset.UtcNow);
         await WriteJsonAsync(Path.Combine(stage, UpdateProtocol.BuildIdentityFileName), newIdentity);
         var newManifest = new ProductFileManifest(1,
         [
