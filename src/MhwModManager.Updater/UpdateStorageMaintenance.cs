@@ -289,6 +289,7 @@ public static class UpdateStorageMaintenance
 
     private static async Task<string?> ReadPendingStagingAttemptAsync(string updaterRoot, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var pendingPath = Path.Combine(updaterRoot, UpdateProtocol.PendingFileName);
         UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, pendingPath);
         string json;
