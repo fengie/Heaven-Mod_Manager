@@ -117,6 +117,32 @@ $forceIntent=Get-UpdaterReleaseIntentDecision -CurrentVersion '8.8.86' -ForcePub
 Assert-Equal $true $forceIntent.Publish 'manual force permits same-version publication'
 Assert-Equal 'manual-force-publish' $forceIntent.Reason 'manual force reason'
 
+
+# A version collision is legitimate only when the accumulated immutable-release
+# delta has no product inputs. The last PR alone is not a release baseline.
+foreach($path in @('src/MhwModManager.Updater/UpdateInstaller.cs','data/Armor Database.csv','Directory.Packages.props','Directory.Build.targets','global.json','scripts/build/Build-Release.ps1','scripts/diagnostics/Master-Debug.ps1','legacy-v7/manager.ps1','Open Startup Logs.bat')){
+  Assert-Equal $true (Test-UpdaterProductChangePath -Path $path) "product debt path $path"
+}
+foreach($path in @('tests/MhwModManager.IntegrationTests/UpdaterTests.cs','docs/testing/INSTALLED-WPF-ACCEPTANCE.md','README.md','CHANGELOG.md','AGENTS.md','_AGENT_CONTEXT/EVIDENCE/x.log','.verification/function-status.json','scripts/testing/Test-UpdaterReleasePolicy.ps1','scripts/ci/Verify-HeavenRepoPolicy.ps1','scripts/release/UpdaterReleasePolicy.ps1','.github/workflows/windows-release-gate.yml')){
+  Assert-Equal $false (Test-UpdaterProductChangePath -Path $path) "nonproduct debt path $path"
+}
+$debt=Get-UpdaterReleaseDebtDecision -CurrentVersion '8.8.86' -ChangedPaths @('src/MhwModManager.Updater/UpdateInstaller.cs','tests/MhwModManager.IntegrationTests/UpdaterTests.cs','Directory.Packages.props')
+Assert-Equal $true $debt.ReleaseRequired 'accumulated same-version product changes require serialized release'
+Assert-Equal 'unpublished-product-changes' $debt.Reason 'release debt reason'
+Assert-Equal '8.8.87' $debt.NextVersion 'next serialized patch'
+Assert-Equal 2 $debt.ProductPaths.Count 'debt includes product paths only'
+$nonProductDebt=Get-UpdaterReleaseDebtDecision -CurrentVersion '8.8.86' -ChangedPaths @('tests/MhwModManager.IntegrationTests/UpdaterTests.cs','docs/testing/INSTALLED-WPF-ACCEPTANCE.md','_AGENT_CONTEXT/EVIDENCE/x.log')
+Assert-Equal $false $nonProductDebt.ReleaseRequired 'test/docs/evidence-only delta does not require a product patch'
+Assert-Equal 'no-unpublished-product-changes' $nonProductDebt.Reason 'nonproduct skip reason'
+$exactDebt=Get-UpdaterReleaseDebtDecision -CurrentVersion '8.8.86' -ChangedPaths @()
+Assert-Equal $false $exactDebt.ReleaseRequired 'exact published source remains idempotent'
+$renameDebt=Get-UpdaterReleaseDebtDecision -CurrentVersion '8.8.86' -ChangedPaths @('src/MhwModManager.App/Removed.cs','docs/archive/Removed.cs')
+Assert-Equal $true $renameDebt.ReleaseRequired 'deleted or moved product path still requires release'
+$invalidDebtRejected=$false
+try{[void](Get-UpdaterReleaseDebtDecision -CurrentVersion 'invalid' -ChangedPaths @('src/x.cs'))}catch{$invalidDebtRejected=$true}
+Assert-Equal $true $invalidDebtRejected 'malformed release version fails closed'
+
+
 $supersededE2E=Get-UpdaterInstalledClientE2EDecision -SourceSha $current -RemoteMainSha $previous -ExactReleaseFound $false -SameVersionReleaseFound $false -MainRelation 'ahead'
 Assert-Equal $false $supersededE2E.RunE2E 'superseded non-publishing source skips installed-client E2E'
 Assert-Equal 'superseded-before-publication' $supersededE2E.Reason 'superseded non-publishing source reason'
