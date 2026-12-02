@@ -1,6 +1,10 @@
-# v8.8.148 — intake and recovery validation
+# v8.8.149 — updater storage and archive intake
 
-The v8.8.148 source combines #997 and #1002–#1010 on build 658’s verified main. Verify combined native tests, immutable publication and packaged update/rollback before reporting release acceptance. Physical verification remains under #793/#946.
+Verify v8.8.149 on exact current main, publish its immutable updater package and verify real installed-client update and rollback. The predecessor v8.8.148/build 659 from a62526ae passed Windows Gate 46111708080 and actual hosted update/rollback 46112736318. Physical acceptance remains under #793/#946; track release debt under #1048.
+
+## v8.8.148 — verified predecessor
+
+[Build 659](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-659), exact source `a62526ae7470d7f07132c57ec266a53a2c7d4025`, remains the latest independently observed immutable publication pending v8.8.149 acceptance.
 
 ## v8.8.147 - immutable release verified
 

@@ -1,3 +1,9 @@
+# v8.8.149 — December 2, 2026
+
+- Show progress while decoding solid archives and refuse obstructed intake receipts before staging. [#1024](https://github.com/fengie/Heaven-Mod_Manager/pull/1024), [#1045](https://github.com/fengie/Heaven-Mod_Manager/pull/1045)
+- Report insufficient updater storage and protect active staging, newer pending update attempts, and bounded repeated confirmation storage. [#1025](https://github.com/fengie/Heaven-Mod_Manager/pull/1025), [#1031](https://github.com/fengie/Heaven-Mod_Manager/pull/1031), [#1043](https://github.com/fengie/Heaven-Mod_Manager/pull/1043), [#1047](https://github.com/fengie/Heaven-Mod_Manager/pull/1047)
+- Update Serilog and SharpCompress together with notices; add regressions for launch recovery, archive cancellation, coverage and test scratch lifecycle. [#1029](https://github.com/fengie/Heaven-Mod_Manager/pull/1029), [#1042](https://github.com/fengie/Heaven-Mod_Manager/pull/1042), [#1044](https://github.com/fengie/Heaven-Mod_Manager/pull/1044), [#1046](https://github.com/fengie/Heaven-Mod_Manager/pull/1046)
+
 # v8.8.148 — November 27, 2026
 
 - Serialize save snapshots and validate archive limits, import leases, download paths and Windows filenames before writing files.
