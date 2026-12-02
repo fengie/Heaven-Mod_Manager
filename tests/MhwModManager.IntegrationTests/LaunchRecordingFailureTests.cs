@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using Xunit;
@@ -15,14 +17,27 @@ public sealed class LaunchProbeEnvironment
 [Collection(LaunchProbeEnvironment.Name)]
 public sealed class LaunchRecordingFailureTests
 {
+    private enum RecordingFault { None, History, Recovery }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public Task HistoryWriteFailurePreservesObservedProcessAndRecoveryEvidence(bool exitsDuringStartup) =>
+        VerifyLaunchRecordingAsync(exitsDuringStartup, RecordingFault.History);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task RecoveryWriteFailurePreservesCommittedSuccessfulLaunch(bool failRecovery) =>
+        VerifyLaunchRecordingAsync(exitsDuringStartup: false, failRecovery ? RecordingFault.Recovery : RecordingFault.None);
+
+    private static Task VerifyLaunchRecordingAsync(bool exitsDuringStartup, RecordingFault fault) =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
             var game = services.Paths.Game;
             await CompileGameLaunchProbeAsync(game.ExecutablePath, ct);
+            if (fault != RecordingFault.History)
+                await services.GameBuild.CheckAsync(ct);
 
             var modSource = Directory.CreateDirectory(Path.Combine(services.Paths.ToolRoot, "source mod"));
             await File.WriteAllTextAsync(Path.Combine(modSource.FullName, "sample.bin"), "disposable mod", ct);
@@ -33,23 +48,33 @@ public sealed class LaunchRecordingFailureTests
             Assert.NotEmpty(plan.Changes);
             Assert.True((await services.Executor.ApplyAsync(plan, "Deploy disposable sample", ct: ct)).Success);
 
-            const string recoveryKey = "automation:last-known-good";
             await services.LastGood.RecordAsync("previous snapshot", ct);
-            var priorRecovery = await services.Database.GetSettingAsync(recoveryKey, ct);
-            Assert.NotNull(priorRecovery);
+            var priorRecovery = await ReadRecoveryBytesAsync();
             await services.Trust.RecordLaunchAsync([mod.Id], success: true, rollback: false, ct: ct);
             var priorTrust = await services.Trust.GetAsync(mod.Id, ct);
             Assert.NotNull(priorTrust);
 
-            await services.Database.ExecuteAsync(
-                """
-                CREATE TRIGGER fail_launch_history
-                BEFORE INSERT ON launch_history
-                BEGIN
-                    SELECT RAISE(ABORT, 'injected launch-history write failure');
-                END;
-                """,
-                ct: ct);
+            if (fault == RecordingFault.History)
+                await services.Database.ExecuteAsync(
+                    """
+                    CREATE TRIGGER fail_launch_history
+                    BEFORE INSERT ON launch_history
+                    BEGIN
+                        SELECT RAISE(ABORT, 'injected launch-history write failure');
+                    END;
+                    """, ct: ct);
+            if (fault == RecordingFault.Recovery)
+                await services.Database.ExecuteAsync(
+                    """
+                    CREATE TRIGGER fail_last_known_good
+                    BEFORE UPDATE OF value ON settings
+                    WHEN NEW.key = 'automation:last-known-good'
+                      AND EXISTS (SELECT 1 FROM launch_history WHERE mode = 'Modded' AND success = 1 AND startup_survived = 1)
+                      AND EXISTS (SELECT 1 FROM mod_trust WHERE mod_id = 'recording-test' AND successful_launches = 2)
+                    BEGIN
+                        SELECT RAISE(ABORT, 'injected last-known-good write failure after history and trust');
+                    END;
+                    """, ct: ct);
 
             const string receiptVariable = "MHW_DISPOSABLE_GAME_RECEIPT";
             const string saveVariable = "MOD_MANAGER_SAVE_PATH";
@@ -92,14 +117,67 @@ public sealed class LaunchRecordingFailureTests
                 Assert.Equal(exitsDuringStartup ? 0 : (int?)null, result.ExitCode);
                 Assert.Contains(exitsDuringStartup ? "exited during startup" : "survived the startup observation window",
                     result.Message, StringComparison.Ordinal);
-                Assert.Contains("Launch history could not be saved", result.Message, StringComparison.Ordinal);
-
+                var recoveryBytes = await ReadRecoveryBytesAsync();
                 await using var connection = await services.Database.OpenAsync(ct);
                 await using var command = connection.CreateCommand();
-                command.CommandText = "SELECT COUNT(*) FROM launch_history";
-                Assert.Equal(0L, (long)(await command.ExecuteScalarAsync(ct))!);
-                Assert.Equal(priorTrust, await services.Trust.GetAsync(mod.Id, ct));
-                Assert.Equal(priorRecovery, await services.Database.GetSettingAsync(recoveryKey, ct));
+                if (fault == RecordingFault.History)
+                {
+                    Assert.Contains("Launch history could not be saved", result.Message, StringComparison.Ordinal);
+                    command.CommandText = "SELECT COUNT(*) FROM launch_history";
+                    Assert.Equal(0L, (long)(await command.ExecuteScalarAsync(ct))!);
+                    Assert.Equal(priorTrust, await services.Trust.GetAsync(mod.Id, ct));
+                    Assert.Equal(priorRecovery, recoveryBytes);
+                }
+                else
+                {
+                    const string followUp = "Launch history was saved, but recovery or diagnostic recording did not complete.";
+                    if (fault == RecordingFault.Recovery)
+                        Assert.Contains(followUp, result.Message, StringComparison.Ordinal);
+                    else
+                        Assert.DoesNotContain(followUp, result.Message, StringComparison.Ordinal);
+                    Assert.DoesNotContain("Launch history could not be saved", result.Message, StringComparison.Ordinal);
+
+                    var build = await services.Database.GetGameBuildFingerprintAsync(ct);
+                    Assert.NotNull(build);
+                    var probeHash = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(game.ExecutablePath, ct)));
+                    Assert.Equal(probeHash, build.Sha256, ignoreCase: true);
+                    command.CommandText = """
+                        SELECT id, ended_at, mode, game_build_sha256, success, exit_code, startup_survived, state_json
+                        FROM launch_history
+                        """;
+                    await using var history = await command.ExecuteReaderAsync(ct);
+                    Assert.True(await history.ReadAsync(ct));
+                    Assert.True(Guid.TryParseExact(history.GetString(0), "N", out _));
+                    var endedAt = DateTimeOffset.Parse(history.GetString(1), CultureInfo.InvariantCulture);
+                    Assert.Equal("Modded", history.GetString(2));
+                    Assert.Equal(build.Sha256, history.GetString(3));
+                    Assert.True(history.GetBoolean(4));
+                    Assert.True(history.IsDBNull(5));
+                    Assert.True(history.GetBoolean(6));
+                    using var state = JsonDocument.Parse(history.GetString(7));
+                    var enabledMod = Assert.Single(state.RootElement.EnumerateObject());
+                    Assert.Equal(mod.Id, enabledMod.Name);
+                    Assert.True(enabledMod.Value.GetProperty("enabled").GetBoolean());
+                    Assert.Equal(1, enabledMod.Value.GetProperty("priority").GetInt32());
+                    Assert.False(await history.ReadAsync(ct));
+                    Assert.Equal(priorTrust with { SuccessfulLaunches = 2, LastSuccess = endedAt },
+                        await services.Trust.GetAsync(mod.Id, ct));
+
+                    if (fault == RecordingFault.Recovery)
+                        Assert.Equal(priorRecovery, recoveryBytes);
+                    else
+                    {
+                        Assert.False(priorRecovery.SequenceEqual(recoveryBytes));
+                        var recovery = Assert.IsType<LastKnownGoodState>(await services.LastGood.LoadAsync(ct));
+                        Assert.Equal(endedAt, recovery.RecordedAt);
+                        Assert.Equal(build.Sha256, recovery.GameBuildSha256);
+                        Assert.Equal(new ModState(true, 1), Assert.Single(recovery.Mods).Value);
+                        Assert.NotNull(recovery.SnapshotRoot);
+                        Assert.NotEqual("previous snapshot", recovery.SnapshotRoot);
+                        Assert.Equal("disposable save", await File.ReadAllTextAsync(
+                            Path.Combine(recovery.SnapshotRoot, "save", Path.GetFileName(savePath)), ct));
+                    }
+                }
             }
             finally
             {
@@ -116,6 +194,14 @@ public sealed class LaunchRecordingFailureTests
                 }
             }
             Assert.Equal(0, observedProbeExit);
+
+            async Task<byte[]> ReadRecoveryBytesAsync()
+            {
+                await using var connection = await services.Database.OpenAsync(ct);
+                await using var command = connection.CreateCommand();
+                command.CommandText = "SELECT CAST(value AS BLOB) FROM settings WHERE key = 'automation:last-known-good'";
+                return Assert.IsType<byte[]>(await command.ExecuteScalarAsync(ct));
+            }
         });
 
     private static async Task CompileGameLaunchProbeAsync(string destination, CancellationToken ct)
