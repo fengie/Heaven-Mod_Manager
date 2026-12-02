@@ -82,6 +82,8 @@ public sealed class LaunchRecordingFailureTests
             var probeDone = receiptPath + ".done";
             var savePath = Path.Combine(services.Paths.ToolRoot, "fixture-save.bin");
             await File.WriteAllTextAsync(savePath, "disposable save", ct);
+            var competingSnapshot = Path.Combine(services.Backups.SnapshotRoot,
+                "99991231-235959-999-ffffffffffffffffffffffffffffffff");
             var priorReceiptVariable = Environment.GetEnvironmentVariable(receiptVariable);
             var priorSaveVariable = Environment.GetEnvironmentVariable(saveVariable);
             Process? probe = null;
@@ -90,6 +92,18 @@ public sealed class LaunchRecordingFailureTests
             {
                 Environment.SetEnvironmentVariable(receiptVariable, receiptPath);
                 Environment.SetEnvironmentVariable(saveVariable, savePath);
+
+                if (fault == RecordingFault.None)
+                {
+                    var unrelated = await services.Backups.CreateAsync("unrelated fixture backup", ct);
+                    Assert.True(unrelated.Success, unrelated.Message);
+                    var original = Assert.IsType<string>(unrelated.SnapshotRoot);
+                    Assert.Equal(services.Backups.SnapshotRoot, Path.GetDirectoryName(original), ignoreCase: true);
+                    Directory.Move(original, competingSnapshot);
+                    await services.Database.ExecuteAsync(
+                        "UPDATE save_snapshots SET root_path = $new WHERE root_path = $old",
+                        new Dictionary<string, object?> { ["$new"] = competingSnapshot, ["$old"] = original }, ct);
+                }
 
                 // The same probe exits cleanly as soon as it sees this marker.
                 if (exitsDuringStartup)
@@ -172,10 +186,18 @@ public sealed class LaunchRecordingFailureTests
                         Assert.Equal(endedAt, recovery.RecordedAt);
                         Assert.Equal(build.Sha256, recovery.GameBuildSha256);
                         Assert.Equal(new ModState(true, 1), Assert.Single(recovery.Mods).Value);
-                        Assert.NotNull(recovery.SnapshotRoot);
-                        Assert.NotEqual("previous snapshot", recovery.SnapshotRoot);
+                        using var snapshotQuery = connection.CreateCommand();
+                        snapshotQuery.CommandText = "SELECT root_path FROM save_snapshots WHERE reason = 'pre-launch' AND success = 1";
+                        await using var snapshots = await snapshotQuery.ExecuteReaderAsync(ct);
+                        Assert.True(await snapshots.ReadAsync(ct));
+                        var attemptSnapshot = snapshots.GetString(0);
+                        Assert.False(await snapshots.ReadAsync(ct));
+                        // The old directory-order shortcut would choose this unrelated directory.
+                        Assert.True(Directory.Exists(competingSnapshot));
+                        Assert.True(StringComparer.OrdinalIgnoreCase.Compare(competingSnapshot, attemptSnapshot) > 0);
+                        Assert.Equal(attemptSnapshot, recovery.SnapshotRoot, ignoreCase: true);
                         Assert.Equal("disposable save", await File.ReadAllTextAsync(
-                            Path.Combine(recovery.SnapshotRoot, "save", Path.GetFileName(savePath)), ct));
+                            Path.Combine(attemptSnapshot, "save", Path.GetFileName(savePath)), ct));
                     }
                 }
             }
