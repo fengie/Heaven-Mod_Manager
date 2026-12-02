@@ -17,7 +17,7 @@ public sealed class LaunchProbeEnvironment
 [Collection(LaunchProbeEnvironment.Name)]
 public sealed class LaunchRecordingFailureTests
 {
-    private enum RecordingFault { None, History, Recovery }
+    private enum RecordingFault { None, History, Recovery, CanceledStartup }
 
     [Theory]
     [InlineData(false)]
@@ -30,6 +30,10 @@ public sealed class LaunchRecordingFailureTests
     [InlineData(false)]
     public Task RecoveryWriteFailurePreservesCommittedSuccessfulLaunch(bool failRecovery) =>
         VerifyLaunchRecordingAsync(exitsDuringStartup: false, failRecovery ? RecordingFault.Recovery : RecordingFault.None);
+
+    [Fact]
+    public Task CancellationBeforeStartupObservationPreservesPriorRecordingEvidence() =>
+        VerifyLaunchRecordingAsync(exitsDuringStartup: false, RecordingFault.CanceledStartup);
 
     private static Task VerifyLaunchRecordingAsync(bool exitsDuringStartup, RecordingFault fault) =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
@@ -51,6 +55,15 @@ public sealed class LaunchRecordingFailureTests
             await services.LastGood.RecordAsync("previous snapshot", ct);
             var priorRecovery = await ReadRecoveryBytesAsync();
             await services.Trust.RecordLaunchAsync([mod.Id], success: true, rollback: false, ct: ct);
+            const string priorHistoryId = "fixture-observed-before-cancellation";
+            if (fault == RecordingFault.CanceledStartup)
+            {
+                var endedAt = DateTimeOffset.UtcNow;
+                var prior = new LaunchObservationRecord(priorHistoryId, endedAt.AddSeconds(-15), endedAt,
+                    LaunchMode.Modded, "fixture-prior-build", true, null, true,
+                    new Dictionary<string, ModState> { [mod.Id] = new(true, 1) }, "Prior fixture observation");
+                await new LaunchObservationRepository(services.Database).PersistAsync(prior);
+            }
             var priorTrust = await services.Trust.GetAsync(mod.Id, ct);
             Assert.NotNull(priorTrust);
 
@@ -92,6 +105,12 @@ public sealed class LaunchRecordingFailureTests
             {
                 Environment.SetEnvironmentVariable(receiptVariable, receiptPath);
                 Environment.SetEnvironmentVariable(saveVariable, savePath);
+
+                if (fault == RecordingFault.CanceledStartup)
+                {
+                    await VerifyCanceledStartupAsync();
+                    return;
+                }
 
                 if (fault == RecordingFault.None)
                 {
@@ -212,10 +231,54 @@ public sealed class LaunchRecordingFailureTests
                     {
                         await probe.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
                         observedProbeExit = probe.ExitCode;
+                        if (fault == RecordingFault.CanceledStartup)
+                            Assert.Equal(0, observedProbeExit);
                     }
                 }
             }
             Assert.Equal(0, observedProbeExit);
+
+            async Task VerifyCanceledStartupAsync()
+            {
+                using var observing = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                var startupWindow = TimeSpan.FromMinutes(1);
+                var elapsed = Stopwatch.StartNew();
+                var observation = services.Automation.LaunchAndObserveAsync(LaunchMode.Modded, startupWindow, observing.Token);
+                try
+                {
+                    // The probe remains running until the fixture signals its own exit.
+                    var receipt = await WaitForLaunchReceiptAsync(receiptPath, ct);
+                    Assert.Equal(game.ExecutablePath, receipt[0], ignoreCase: true);
+                    Assert.Equal(game.GameRoot, receipt[1], ignoreCase: true);
+                    probe = Process.GetProcessById(int.Parse(receipt[2], CultureInfo.InvariantCulture));
+                    Assert.False(probe.HasExited);
+                    Assert.Equal(game.ExecutablePath, probe.MainModule?.FileName, ignoreCase: true);
+                    Assert.True(elapsed.Elapsed < startupWindow);
+                    Assert.False(observation.IsCompleted);
+
+                    observing.Cancel();
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => observation);
+                    Assert.False(probe.HasExited);
+
+                    await using var connection = await services.Database.OpenAsync(ct);
+                    using var command = connection.CreateCommand();
+                    command.CommandText = "SELECT id, success, startup_survived FROM launch_history";
+                    await using var history = await command.ExecuteReaderAsync(ct);
+                    Assert.True(await history.ReadAsync(ct));
+                    Assert.Equal(priorHistoryId, history.GetString(0));
+                    Assert.True(history.GetBoolean(1));
+                    Assert.True(history.GetBoolean(2));
+                    Assert.False(await history.ReadAsync(ct));
+                    Assert.Equal(priorTrust, await services.Trust.GetAsync(mod.Id, ct));
+                    Assert.Equal(priorRecovery, await ReadRecoveryBytesAsync());
+                }
+                finally
+                {
+                    observing.Cancel();
+                    try { await observation; }
+                    catch (OperationCanceledException) when (observing.IsCancellationRequested) { }
+                }
+            }
 
             async Task<byte[]> ReadRecoveryBytesAsync()
             {
@@ -225,6 +288,23 @@ public sealed class LaunchRecordingFailureTests
                 return Assert.IsType<byte[]>(await command.ExecuteScalarAsync(ct));
             }
         });
+
+    private static async Task<string[]> WaitForLaunchReceiptAsync(string path, CancellationToken ct)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (elapsed.Elapsed < TimeSpan.FromSeconds(20))
+        {
+            try
+            {
+                var text = await File.ReadAllTextAsync(path, ct);
+                var lines = text.Split(Environment.NewLine);
+                if (lines.Length == 4 && lines[3].Length == 0) return lines[..3];
+            }
+            catch (IOException) { }
+            await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+        }
+        throw new TimeoutException("The disposable launch probe produced no complete process receipt.");
+    }
 
     private static async Task CompileGameLaunchProbeAsync(string destination, CancellationToken ct)
     {
