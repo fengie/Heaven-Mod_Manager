@@ -165,6 +165,32 @@ jobs:
           }
           $force=[string]::Equals([string]$env:FORCE_PUBLISH,'true',[StringComparison]::OrdinalIgnoreCase)
           $decision=Get-UpdaterReleaseIntentDecision -CurrentVersion $version -ForcePublish $force -Releases @($releases)
+          # A duplicate semantic version is not evidence that current product inputs
+          # have shipped. Compare the complete immutable tag-to-candidate tree.
+          if(-not $decision.Publish -and $decision.Reason -eq 'same-version-already-published'){
+            $published=@($releases | Where-Object { [string]$_.tag_name -ceq $decision.ExistingTag })
+            if($published.Count -ne 1){throw 'Release debt baseline must identify exactly one immutable release.'}
+            $tagRef=Invoke-RestMethod -UseBasicParsing -Method Get -Headers $headers -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/git/ref/tags/$($decision.ExistingTag)" -TimeoutSec 60
+            $publishedSha=Get-UpdaterTagCommitFromRefJson -Json ($tagRef | ConvertTo-Json -Depth 8) -ExpectedTag $decision.ExistingTag
+            if(-not [string]::Equals($publishedSha,[string]$published[0].target_commitish,[StringComparison]::OrdinalIgnoreCase)){
+              throw 'Immutable release tag and release source disagree; cannot classify release debt.'
+            }
+            & git merge-base --is-ancestor $publishedSha $env:GITHUB_SHA
+            if($LASTEXITCODE -ne 0){throw 'Immutable release source is not a verified ancestor of the release candidate.'}
+            $changedPaths=@(& git -c core.quotePath=false diff --name-only --no-renames "$publishedSha..$env:GITHUB_SHA" --)
+            if($LASTEXITCODE -ne 0){throw 'Could not establish the complete immutable-release-to-candidate input delta.'}
+            $debt=Get-UpdaterReleaseDebtDecision -CurrentVersion $version -ChangedPaths $changedPaths
+            if($debt.ReleaseRequired){
+              "publish=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+              "reason=$($debt.Reason)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+              "next_version=$($debt.NextVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+              $message="RELEASE_REQUIRED: $($debt.ProductPaths.Count) unpublished product paths since $($decision.ExistingTag) ($publishedSha); candidate $env:GITHUB_SHA still has v$version. Serialized release owner: promote v$($debt.NextVersion) with synchronized metadata on current main; do not force-publish the old version."
+              Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $message
+              throw $message
+            }
+            Write-Host "PASS: no unpublished product changes since $($decision.ExistingTag) ($publishedSha)."
+          }
+
           "publish=$($decision.Publish.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           "reason=$($decision.Reason)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
           if($decision.Publish){
