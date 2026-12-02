@@ -121,12 +121,33 @@ public sealed class UpdateInstaller(
                 Path.Combine(request.InstallRoot, UpdateProtocol.ProductManifestFileName), ct),
             ct);
         await WriteJournalAsync(request, UpdateJournalPhase.Confirmed, null, ct);
-        try { if (File.Exists(request.PendingPath)) File.Delete(request.PendingPath); } catch { }
+        var canCleanStaging = false;
+        try
+        {
+            using var pendingLease = UpdatePackageStager.AcquirePendingStateLease(request.PendingPath);
+            var pending = await UpdatePackageStager.ReadPendingStateAsync(request.PendingPath, CancellationToken.None);
+            var pendingReferencesStaging = pending is not null && string.Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(pending.StagingRoot)),
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.StagingRoot)),
+                    StringComparison.OrdinalIgnoreCase);
+            if (!pendingReferencesStaging)
+                canCleanStaging = true;
+            else if (pending?.Manifest == request.Manifest)
+            {
+                File.Delete(request.PendingPath);
+                canCleanStaging = true;
+            }
+        }
+        catch (Exception ex)
+        {
+            writeLog($"update pending cleanup deferred type={ex.GetType().Name}");
+        }
         try { if (Directory.Exists(request.BackupRoot)) Directory.Delete(request.BackupRoot, true); } catch (Exception ex) { writeLog($"update backup cleanup deferred: {ex.Message}"); }
-        UpdateStorageMaintenance.DeleteConfirmedStagingBestEffort(
-            request.StagingRoot,
-            request.Manifest.BuildNumber,
-            writeLog);
+        if (canCleanStaging)
+            UpdateStorageMaintenance.DeleteConfirmedStagingBestEffort(
+                request.StagingRoot,
+                request.Manifest.BuildNumber,
+                writeLog);
     }
 
     public async Task RollbackAsync(UpdateApplyRequest request, CancellationToken ct)
