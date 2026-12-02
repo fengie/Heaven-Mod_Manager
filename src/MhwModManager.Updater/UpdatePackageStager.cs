@@ -58,7 +58,11 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             }
             var staged = new StagedUpdate(candidate.Manifest, payloadRoot, productManifestPath);
             var pending = Path.Combine(updaterRoot, UpdateProtocol.PendingFileName);
-            await WriteJsonAtomicallyAsync(pending, staged, ct);
+            using (AcquirePendingStateLease(pending))
+            {
+                UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, pending);
+                await WriteJsonAtomicallyAsync(pending, staged, ct);
+            }
             writeLog($"update staging completed build={candidate.Manifest.BuildNumber}");
             return staged;
         }
@@ -67,6 +71,34 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             try { if (Directory.Exists(stageRoot)) Directory.Delete(stageRoot, true); } catch { }
             throw;
         }
+    }
+
+    // Publish and compare-before-delete operations share this path across processes.
+    internal static UpdateMutexLease AcquirePendingStateLease(string path)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return UpdateMutexLease.Acquire(path, TimeSpan.FromSeconds(5));
+    }
+
+    internal static async Task<StagedUpdate?> ReadPendingStateAsync(string path, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var fullPath = Path.GetFullPath(path);
+        UpdatePathSafety.EnsureExistingComponentsNotReparse(Path.GetDirectoryName(fullPath)!, fullPath);
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(fullPath, ct);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+
+        var pending = JsonSerializer.Deserialize<StagedUpdate>(json, UpdateProtocol.Json)
+            ?? throw new InvalidDataException("Pending update state is empty.");
+        pending.Manifest.Validate();
+        return pending;
     }
 
     public static string GetUpdaterRoot()

@@ -56,6 +56,89 @@ public sealed class UpdateInstallerTests : IDisposable
         Assert.False(Directory.Exists(fixture.Request.BackupRoot));
     }
 
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public async Task Confirmation_consumes_only_its_pending_staging_attempt(
+        bool sameAttempt, bool newerBuild, bool writerOwnsPending)
+    {
+        var fixture = await CreateFixtureAsync();
+        var request = fixture.Request;
+        var installer = new UpdateInstaller();
+        await installer.ApplyAsync(request, TestToken);
+
+        var manifest = newerBuild ? request.Manifest with { BuildNumber = request.Manifest.BuildNumber + 1 } : request.Manifest;
+        var stagingRoot = sameAttempt ? request.StagingRoot : Path.Combine(updaterTestRoot, "staging",
+            $"{manifest.BuildNumber}-{Guid.NewGuid():N}", "payload");
+        var productPath = Path.Combine(stagingRoot, UpdateProtocol.ProductManifestFileName);
+        if (!sameAttempt)
+        {
+            Directory.CreateDirectory(stagingRoot);
+            foreach (var file in Directory.EnumerateFiles(request.StagingRoot))
+                File.Copy(file, Path.Combine(stagingRoot, Path.GetFileName(file)));
+            await UpdatePackageVerifier.VerifyAsync(stagingRoot, manifest.ProductManifestSha256, TestToken);
+        }
+        var pending = JsonSerializer.SerializeToUtf8Bytes(new StagedUpdate(manifest, stagingRoot, productPath), UpdateProtocol.Json);
+        await File.WriteAllBytesAsync(request.PendingPath, pending, TestToken);
+
+        using var pendingWriter = writerOwnsPending ? UpdateMutexLease.Acquire(request.PendingPath, TimeSpan.Zero) : null;
+        await installer.ConfirmAsync(request, TestToken);
+
+        Assert.Equal(UpdateJournalPhase.Confirmed, (await ReadJournalAsync(request.JournalPath)).Phase);
+        if (sameAttempt && !writerOwnsPending)
+            Assert.False(File.Exists(request.PendingPath));
+        else
+        {
+            Assert.True(File.Exists(request.PendingPath), "Confirmation removed a pending marker it did not own.");
+            Assert.Equal(pending, await File.ReadAllBytesAsync(request.PendingPath, TestToken));
+            await UpdatePackageVerifier.VerifyAsync(stagingRoot, manifest.ProductManifestSha256, TestToken);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Confirmation_preserves_staging_when_the_pending_path_is_obstructed(bool obstructed)
+    {
+        const long build = 2;
+        var updaterRoot = UpdatePackageStager.GetUpdaterRoot();
+        var attempt = Path.Combine(updaterRoot, "staging", $"{build}-{Guid.NewGuid():N}");
+        var staging = Path.Combine(attempt, "payload");
+        try
+        {
+            var fixture = await CreateFixtureAsync(stagingRoot: staging);
+            var request = fixture.Request;
+            var installer = new UpdateInstaller();
+            await installer.ApplyAsync(request, TestToken);
+
+            var sentinel = Path.Combine(request.PendingPath, "owned-fixture.txt");
+            if (obstructed)
+            {
+                Directory.CreateDirectory(request.PendingPath);
+                await File.WriteAllTextAsync(sentinel, "pending fixture bytes", TestToken);
+            }
+
+            await installer.ConfirmAsync(request, TestToken);
+
+            Assert.Equal(UpdateJournalPhase.Confirmed, (await ReadJournalAsync(request.JournalPath)).Phase);
+            if (obstructed)
+            {
+                Assert.Equal("pending fixture bytes", await File.ReadAllTextAsync(sentinel, TestToken));
+                Assert.True(Directory.Exists(staging), "Confirmation removed staging while the pending path was obstructed.");
+                await UpdatePackageVerifier.VerifyAsync(staging, request.Manifest.ProductManifestSha256, TestToken);
+            }
+            else
+                Assert.False(Directory.Exists(attempt));
+        }
+        finally
+        {
+            if (Directory.Exists(staging))
+                UpdateStorageMaintenance.DeleteConfirmedStagingBestEffort(staging, build);
+        }
+    }
+
     [Fact]
     public async Task Cancellation_after_first_replacement_restores_exact_previous_payload()
     {
@@ -993,7 +1076,8 @@ public sealed class UpdateInstallerTests : IDisposable
 
     private async Task<UpdateFixture> CreateFixtureAsync(
         string oldExecutable = "app.exe",
-        string newExecutable = "app.exe")
+        string newExecutable = "app.exe",
+        string? stagingRoot = null)
     {
         UpdatePackageStager.EnsureUpdaterRoot(UpdatePackageStager.GetUpdaterRoot());
         Directory.CreateDirectory(updaterTestRoot);
@@ -1025,7 +1109,7 @@ public sealed class UpdateInstallerTests : IDisposable
             oldIdentity, oldExecutable, oldProductHash);
         await WriteJsonAsync(Path.Combine(installRoot, UpdateProtocol.InstallMarkerFileName), oldMarker);
 
-        var stage = Path.Combine(updaterTestRoot, "stage");
+        var stage = stagingRoot ?? Path.Combine(updaterTestRoot, "stage");
         Directory.CreateDirectory(stage);
         await File.WriteAllTextAsync(Path.Combine(stage, newExecutable), "NEW-APP", TestToken);
         await File.WriteAllTextAsync(Path.Combine(stage, "new.dll"), "NEW-LIB", TestToken);
