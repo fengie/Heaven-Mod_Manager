@@ -262,29 +262,31 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
         Directory.CreateDirectory(source);
         var archive = Path.Combine(source, "MHW Recovery.zip");
         CreateZip(archive, "nativePC/pl/armor/recovery.tex");
+        var original = await File.ReadAllBytesAsync(archive, TestToken);
 
         var state = Path.Combine(root, "Manager", "State");
         Directory.CreateDirectory(state);
-        // A path collision blocks only the receipt index's final rename.
-        // The already-moved staged package is still recoverable on retry.
-        var blockedReceipt = Path.Combine(state, "mod-intake-receipts.json");
-        Directory.CreateDirectory(blockedReceipt);
-        var intake = CreateIntake();
+        var receipt = Path.Combine(state, "mod-intake-receipts.json");
+        await File.WriteAllTextAsync(receipt, "[]", TestToken);
+        // Allow both receipt reads while denying the final atomic replacement.
+        using (new FileStream(receipt, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            var failed = await CreateIntake().ImportPathsAsync([archive], ct: TestToken);
+            Assert.Equal(1, failed.NeedsReview);
+            Assert.Equal(0, failed.Routed);
+        }
 
-        var failed = await intake.ImportPathsAsync([archive], ct: TestToken);
-        Assert.Equal(1, failed.NeedsReview);
-        Assert.Equal(0, failed.Routed);
         var inbox = Path.Combine(root, "Manager", "Mods by Game", "monster-hunter-world", "Inbox");
         var staged = Assert.Single(Directory.GetFiles(inbox, "*.zip"));
-        Assert.True(File.Exists(staged));
-        Assert.True(File.Exists(archive));
+        Assert.Equal(original, await File.ReadAllBytesAsync(staged, TestToken));
+        Assert.Equal("[]", await File.ReadAllTextAsync(receipt, TestToken));
 
-        Directory.Delete(blockedReceipt);
         var replay = await CreateIntake().ImportPathsAsync([archive], ct: TestToken);
         Assert.Equal(1, replay.AlreadyPresent);
         Assert.Equal(0, replay.Routed);
-        Assert.Single(Directory.GetFiles(inbox, "*.zip"));
-        Assert.True(File.Exists(Path.Combine(state, "mod-intake-receipts.json")));
+        Assert.Equal(staged, Assert.Single(Directory.GetFiles(inbox, "*.zip")));
+        Assert.Single(JsonSerializer.Deserialize<string[]>(await File.ReadAllTextAsync(receipt, TestToken))!);
+        Assert.Equal(original, await File.ReadAllBytesAsync(archive, TestToken));
     }
 
     [Fact]
@@ -314,6 +316,57 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
 
         Assert.True(File.Exists(good));
         Assert.False(Directory.Exists(Path.Combine(root, "Manager", "Mods by Game")));
+    }
+
+    [Fact]
+    public async Task Directory_at_receipt_index_path_fails_closed_before_staging_new_mods()
+    {
+        var source = Path.Combine(root, "Downloads");
+        Directory.CreateDirectory(source);
+        var archive = Path.Combine(source, "MHW Armor.zip");
+        CreateZip(archive, "nativePC/pl/armor/armor.tex");
+        var original = await File.ReadAllBytesAsync(archive, TestToken);
+
+        var state = Path.Combine(root, "Manager", "State");
+        var blockedReceipt = Path.Combine(state, "mod-intake-receipts.json");
+        Directory.CreateDirectory(blockedReceipt);
+        var sentinel = Path.Combine(blockedReceipt, "keep.txt");
+        await File.WriteAllTextAsync(sentinel, "unchanged", TestToken);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(
+            () => CreateIntake().ImportPathsAsync([archive], ct: TestToken));
+
+        Assert.False(Directory.Exists(Path.Combine(root, "Manager", "Mods by Game")));
+        Assert.Equal("unchanged", await File.ReadAllTextAsync(sentinel, TestToken));
+        Assert.Equal(original, await File.ReadAllBytesAsync(archive, TestToken));
+
+        Directory.Delete(blockedReceipt, recursive: true);
+        var retry = await CreateIntake().ImportPathsAsync([archive], ct: TestToken);
+        Assert.Equal(1, retry.Routed);
+        Assert.Single(JsonSerializer.Deserialize<string[]>(await File.ReadAllTextAsync(blockedReceipt, TestToken))!);
+    }
+
+    [Fact]
+    public async Task File_at_receipt_parent_fails_closed_before_creating_inbox()
+    {
+        var source = Path.Combine(root, "Downloads");
+        Directory.CreateDirectory(source);
+        var archive = Path.Combine(source, "MHW Armor.zip");
+        CreateZip(archive, "nativePC/pl/armor/armor.tex");
+        var original = await File.ReadAllBytesAsync(archive, TestToken);
+
+        var manager = Path.Combine(root, "Manager");
+        Directory.CreateDirectory(manager);
+        var state = Path.Combine(manager, "State");
+        await File.WriteAllTextAsync(state, "unchanged", TestToken);
+
+        var failure = await Record.ExceptionAsync(
+            () => CreateIntake().ImportPathsAsync([archive], ct: TestToken));
+
+        Assert.False(Directory.Exists(Path.Combine(manager, "Mods by Game")));
+        Assert.IsType<InvalidDataException>(failure);
+        Assert.Equal("unchanged", await File.ReadAllTextAsync(state, TestToken));
+        Assert.Equal(original, await File.ReadAllBytesAsync(archive, TestToken));
     }
 
     [Fact]
