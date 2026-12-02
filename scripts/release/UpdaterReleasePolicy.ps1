@@ -207,6 +207,41 @@ function Get-UpdaterReleaseIntentDecision {
 }
 
 
+
+# This narrower classifier is for missing release promotion, not the existing
+# freshness/publication input classifier (which deliberately includes tests,
+# docs and release infrastructure). Keep product/runtime inputs conservative.
+function Test-UpdaterProductChangePath {
+  param([Parameter(Mandatory=$true)][string]$Path)
+  $normalized=$Path.Replace('\','/').TrimStart('/')
+  foreach($prefix in @('src/','data/','scripts/build/','scripts/diagnostics/','legacy-v7/')){
+    if($normalized.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){return $true}
+  }
+  return @(
+    'Directory.Build.props','Directory.Build.targets','Directory.Packages.props',
+    'NuGet.config','global.json','MhwModManager.sln',
+    'Open Startup Logs.bat','OPEN MASTER DEBUG LOG.bat'
+  ) -icontains $normalized
+}
+
+function Get-UpdaterReleaseDebtDecision {
+  param(
+    [Parameter(Mandatory=$true)][string]$CurrentVersion,
+    [Parameter(Mandatory=$true)][AllowEmptyCollection()][string[]]$ChangedPaths
+  )
+  if($CurrentVersion -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$'){
+    throw "Updater product version '$CurrentVersion' is malformed."
+  }
+  $version=[version]$CurrentVersion
+  $productPaths=@($ChangedPaths | Where-Object {Test-UpdaterProductChangePath -Path $_} | Sort-Object -Unique)
+  if($productPaths.Count -eq 0){
+    return [pscustomobject]@{ReleaseRequired=$false;Reason='no-unpublished-product-changes';NextVersion='';ProductPaths=[string[]]@()}
+  }
+  if($version.Build -eq [int]::MaxValue){throw 'Updater patch version overflow; serialized release owner must resolve version progression.'}
+  $nextVersion='{0}.{1}.{2}' -f $version.Major,$version.Minor,($version.Build+1)
+  return [pscustomobject]@{ReleaseRequired=$true;Reason='unpublished-product-changes';NextVersion=$nextVersion;ProductPaths=[string[]]$productPaths}
+}
+
 function Get-UpdaterInstalledClientE2EDecision {
   param(
     [Parameter(Mandatory=$true)][string]$SourceSha,
