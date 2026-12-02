@@ -42,50 +42,21 @@ public static class UpdateStorageMaintenance
         var fullRoot = NormalizeDirectory(updaterRoot);
         EnsureCleanupRootAllowed(fullRoot);
 
-        string? protectedStagingAttempt = null;
-        var pendingPath = Path.Combine(
-            fullRoot,
-            UpdateProtocol.PendingFileName);
-        if (File.Exists(pendingPath))
+        string? protectedStagingAttempt;
+        try
         {
-            try
-            {
-                UpdatePathSafety.EnsureExistingComponentsNotReparse(
-                    fullRoot,
-                    pendingPath);
-                var pending = JsonSerializer.Deserialize<StagedUpdate>(
-                                  await File.ReadAllTextAsync(
-                                      pendingPath,
-                                      ct),
-                                  UpdateProtocol.Json)
-                              ?? throw new InvalidDataException(
-                                  "Pending update state is empty.");
-                pending.Manifest.Validate();
-                protectedStagingAttempt = GetCanonicalStagingAttemptRoot(
-                    fullRoot,
-                    pending.StagingRoot,
-                    pending.Manifest.BuildNumber);
-                UpdatePathSafety.EnsureExistingComponentsNotReparse(
-                    fullRoot,
-                    pending.StagingRoot);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                // If pending state is unreadable, we cannot prove whether a
-                // terminal journal is still its only recoverable transaction.
-                // Preserve all updater-owned staging and transactions until
-                // the pending marker can be repaired or inspected safely.
-                log?.Invoke(
-                    $"update storage cleanup preserved all updater state because pending state could not be validated type={ex.GetType().Name}");
-                return new UpdateStorageCleanupResult(
-                    DeletedStagingAttempts: 0,
-                    DeletedTransactions: 0,
-                    DeferredEntries: 1);
-            }
+            protectedStagingAttempt = await ReadPendingStagingAttemptAsync(fullRoot, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Unreadable pending state may be the only pointer to recoverable data.
+            log?.Invoke(
+                $"update storage cleanup preserved all updater state because pending state could not be validated type={ex.GetType().Name}");
+            return new UpdateStorageCleanupResult(0, 0, 1);
         }
 
         var deletedStaging = 0;
@@ -130,6 +101,12 @@ public static class UpdateStorageMaintenance
                             continue;
                         }
 
+                        using var stagingLease = UpdateMutexLease.Acquire(attempt, TimeSpan.Zero);
+                        // The stager may have published pending and released its lease
+                        // since the first read. Recheck while we own the same attempt.
+                        if (SamePath(attempt, await ReadPendingStagingAttemptAsync(fullRoot, ct)))
+                            continue;
+
                         DeleteSafeTree(fullRoot, attempt, ct);
                         deletedStaging++;
                         log?.Invoke(
@@ -138,7 +115,8 @@ public static class UpdateStorageMaintenance
                     catch (Exception ex) when (
                         ex is IOException
                             or UnauthorizedAccessException
-                            or InvalidDataException)
+                            or InvalidDataException
+                            or JsonException)
                     {
                         deferred++;
                         log?.Invoke(
@@ -307,6 +285,29 @@ public static class UpdateStorageMaintenance
             deletedStaging,
             deletedTransactions,
             deferred);
+    }
+
+    private static async Task<string?> ReadPendingStagingAttemptAsync(string updaterRoot, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var pendingPath = Path.Combine(updaterRoot, UpdateProtocol.PendingFileName);
+        UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, pendingPath);
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(pendingPath, ct);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+
+        var pending = JsonSerializer.Deserialize<StagedUpdate>(json, UpdateProtocol.Json)
+            ?? throw new InvalidDataException("Pending update state is empty.");
+        pending.Manifest.Validate();
+        var attempt = GetCanonicalStagingAttemptRoot(updaterRoot, pending.StagingRoot, pending.Manifest.BuildNumber);
+        UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, pending.StagingRoot);
+        return attempt;
     }
 
     private static async Task<int> ReclaimExcessTerminalTransactionsAsync(
