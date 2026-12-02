@@ -97,6 +97,48 @@ public sealed class UpdateInstallerTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Confirmation_preserves_staging_when_the_pending_path_is_obstructed(bool obstructed)
+    {
+        const long build = 2;
+        var updaterRoot = UpdatePackageStager.GetUpdaterRoot();
+        var attempt = Path.Combine(updaterRoot, "staging", $"{build}-{Guid.NewGuid():N}");
+        var staging = Path.Combine(attempt, "payload");
+        try
+        {
+            var fixture = await CreateFixtureAsync(stagingRoot: staging);
+            var request = fixture.Request;
+            var installer = new UpdateInstaller();
+            await installer.ApplyAsync(request, TestToken);
+
+            var sentinel = Path.Combine(request.PendingPath, "owned-fixture.txt");
+            if (obstructed)
+            {
+                Directory.CreateDirectory(request.PendingPath);
+                await File.WriteAllTextAsync(sentinel, "pending fixture bytes", TestToken);
+            }
+
+            await installer.ConfirmAsync(request, TestToken);
+
+            Assert.Equal(UpdateJournalPhase.Confirmed, (await ReadJournalAsync(request.JournalPath)).Phase);
+            if (obstructed)
+            {
+                Assert.Equal("pending fixture bytes", await File.ReadAllTextAsync(sentinel, TestToken));
+                Assert.True(Directory.Exists(staging), "Confirmation removed staging while the pending path was obstructed.");
+                await UpdatePackageVerifier.VerifyAsync(staging, request.Manifest.ProductManifestSha256, TestToken);
+            }
+            else
+                Assert.False(Directory.Exists(attempt));
+        }
+        finally
+        {
+            if (Directory.Exists(staging))
+                UpdateStorageMaintenance.DeleteConfirmedStagingBestEffort(staging, build);
+        }
+    }
+
     [Fact]
     public async Task Cancellation_after_first_replacement_restores_exact_previous_payload()
     {
@@ -1034,7 +1076,8 @@ public sealed class UpdateInstallerTests : IDisposable
 
     private async Task<UpdateFixture> CreateFixtureAsync(
         string oldExecutable = "app.exe",
-        string newExecutable = "app.exe")
+        string newExecutable = "app.exe",
+        string? stagingRoot = null)
     {
         UpdatePackageStager.EnsureUpdaterRoot(UpdatePackageStager.GetUpdaterRoot());
         Directory.CreateDirectory(updaterTestRoot);
@@ -1066,7 +1109,7 @@ public sealed class UpdateInstallerTests : IDisposable
             oldIdentity, oldExecutable, oldProductHash);
         await WriteJsonAsync(Path.Combine(installRoot, UpdateProtocol.InstallMarkerFileName), oldMarker);
 
-        var stage = Path.Combine(updaterTestRoot, "stage");
+        var stage = stagingRoot ?? Path.Combine(updaterTestRoot, "stage");
         Directory.CreateDirectory(stage);
         await File.WriteAllTextAsync(Path.Combine(stage, newExecutable), "NEW-APP", TestToken);
         await File.WriteAllTextAsync(Path.Combine(stage, "new.dll"), "NEW-LIB", TestToken);

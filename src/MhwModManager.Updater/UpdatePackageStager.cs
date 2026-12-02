@@ -85,10 +85,17 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var fullPath = Path.GetFullPath(path);
         UpdatePathSafety.EnsureExistingComponentsNotReparse(Path.GetDirectoryName(fullPath)!, fullPath);
-        if (!File.Exists(fullPath)) return null;
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(fullPath, ct);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
 
-        var pending = JsonSerializer.Deserialize<StagedUpdate>(
-            await File.ReadAllTextAsync(fullPath, ct), UpdateProtocol.Json)
+        var pending = JsonSerializer.Deserialize<StagedUpdate>(json, UpdateProtocol.Json)
             ?? throw new InvalidDataException("Pending update state is empty.");
         pending.Manifest.Validate();
         return pending;
