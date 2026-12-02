@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using MhwModManager.Updater;
 using Xunit;
@@ -15,6 +18,137 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(root, true); } catch { }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cleanup_preserves_a_live_staging_attempt_until_it_can_publish(bool hasOldPending)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        var pendingPath = Path.Combine(root, UpdateProtocol.PendingFileName);
+        var orphan = CreateStagingAttempt(101, now, "abandoned");
+        var unrelated = Directory.CreateDirectory(Path.Combine(root, "staging", "unrelated"));
+        var sentinel = Path.Combine(unrelated.FullName, "keep.txt");
+        await File.WriteAllTextAsync(sentinel, "untouched", ct);
+        byte[]? priorPending = null;
+        string? priorPayload = null;
+        if (hasOldPending)
+        {
+            priorPayload = CreateStagingAttempt(102, now, "previous pending payload");
+            priorPending = JsonSerializer.SerializeToUtf8Bytes(new StagedUpdate(Manifest(102), priorPayload,
+                Path.Combine(priorPayload, UpdateProtocol.ProductManifestFileName)), UpdateProtocol.Json);
+            await File.WriteAllBytesAsync(pendingPath, priorPending, ct);
+        }
+
+        var app = "new synthetic updater payload"u8.ToArray();
+        var product = JsonSerializer.SerializeToUtf8Bytes(
+            new ProductFileManifest(1, [new("app.exe", app.Length, Convert.ToHexString(SHA256.HashData(app)))]),
+            UpdateProtocol.Json);
+        using var archive = new MemoryStream();
+        using (var zip = new ZipArchive(archive, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteEntry("app.exe", app);
+            WriteEntry(UpdateProtocol.ProductManifestFileName, product);
+            WriteEntry(UpdateProtocol.InstallMarkerFileName, "fixture"u8);
+
+            void WriteEntry(string name, ReadOnlySpan<byte> bytes)
+            {
+                using var stream = zip.CreateEntry(name).Open();
+                stream.Write(bytes);
+            }
+        }
+
+        var artifact = archive.ToArray();
+        var manifest = Manifest(103) with { ArtifactSize = artifact.Length,
+            Sha256 = Convert.ToHexString(SHA256.HashData(artifact)),
+            ProductManifestSha256 = Convert.ToHexString(SHA256.HashData(product)) };
+        var uri = new Uri("https://api.github.com/repos/fixture/disposable/releases/assets/103");
+        using var handler = new PausedArtifact(artifact);
+        using var http = new HttpClient(handler);
+        var stager = new UpdatePackageStager(new GitHubUpdateSource(http));
+        var stage = stager.StageInUpdaterRootAsync(new UpdateCandidate(manifest, uri, uri), null, root,
+            m => UpdateStorageCapacityPolicy.EnsureCanStage(m, long.MaxValue), ct);
+        string active;
+        UpdateStorageCleanupResult result;
+        bool activeSurvived;
+        byte[]? pendingAfterCleanup;
+        StagedUpdate? staged = null;
+        Exception? stageError;
+        try
+        {
+            var paused = handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            if (await Task.WhenAny(paused, stage) == stage)
+                await stage;
+            await paused;
+            active = Assert.Single(Directory.EnumerateDirectories(Path.Combine(root, "staging"), "103-*"));
+            result = await UpdateStorageMaintenance.CleanupRootAsync(root, now.AddHours(3), TimeSpan.FromHours(1), null, ct);
+            activeSurvived = Directory.Exists(active);
+            pendingAfterCleanup = File.Exists(pendingPath) ? await File.ReadAllBytesAsync(pendingPath, ct) : null;
+        }
+        finally
+        {
+            handler.Resume.TrySetResult();
+            stageError = await Record.ExceptionAsync(async () => { staged = await stage; });
+        }
+
+        Assert.True(activeSurvived,
+            $"Cleanup removed the in-flight attempt and the same attempt returned {stageError?.GetType().Name ?? "success"}.");
+        Assert.Null(stageError);
+        Assert.NotNull(staged);
+        Assert.Equal(Path.Combine(active, "payload"), staged.StagingRoot);
+        Assert.Equal(app, File.ReadAllBytes(Path.Combine(staged.StagingRoot, "app.exe")));
+        Assert.Equal(staged, JsonSerializer.Deserialize<StagedUpdate>(await File.ReadAllTextAsync(pendingPath, ct), UpdateProtocol.Json));
+        Assert.Equal(priorPending, pendingAfterCleanup);
+        if (priorPayload is not null)
+            Assert.Equal("previous pending payload", await File.ReadAllTextAsync(Path.Combine(priorPayload, "app.exe"), ct));
+        Assert.False(Directory.Exists(orphan));
+        Assert.Equal(1, result.DeletedStagingAttempts);
+        Assert.Equal("untouched", await File.ReadAllTextAsync(sentinel, ct));
+    }
+
+    private sealed class PausedArtifact(byte[] artifact) : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Started.SetResult();
+            await Resume.Task.WaitAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(artifact) };
+        }
+    }
+
+    [Fact]
+    public async Task Cleanup_preserves_pending_published_after_its_initial_read()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        var attempts = new[] { (Build: 104L, Payload: CreateStagingAttempt(104, now, "first")),
+            (Build: 105L, Payload: CreateStagingAttempt(105, now, "second")) };
+        var pendingPath = Path.Combine(root, UpdateProtocol.PendingFileName);
+        string? expectedPending = null;
+        string? publishedPayload = null;
+
+        var result = await UpdateStorageMaintenance.CleanupRootAsync(root, now.AddHours(3),
+            TimeSpan.FromHours(1), message =>
+            {
+                if (expectedPending is not null || !message.StartsWith(
+                        "update storage cleanup removed orphan staging attempt=", StringComparison.Ordinal))
+                    return;
+                var survivor = Assert.Single(attempts, attempt => Directory.Exists(attempt.Payload));
+                publishedPayload = survivor.Payload;
+                expectedPending = JsonSerializer.Serialize(new StagedUpdate(Manifest(survivor.Build), survivor.Payload,
+                    Path.Combine(survivor.Payload, UpdateProtocol.ProductManifestFileName)), UpdateProtocol.Json);
+                File.WriteAllText(pendingPath, expectedPending);
+            }, ct);
+
+        Assert.Equal(1, result.DeletedStagingAttempts);
+        Assert.NotNull(expectedPending);
+        Assert.Equal(expectedPending, await File.ReadAllTextAsync(pendingPath, ct));
+        Assert.True(Directory.Exists(publishedPayload));
     }
 
     [Fact]
