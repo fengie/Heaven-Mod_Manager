@@ -57,6 +57,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     [ObservableProperty]private string statusText="Ready.";
     [ObservableProperty]private string footerText="Ready";
     [ObservableProperty]private string applyFeedback=string.Empty;
+    [ObservableProperty]private string launchFeedback=string.Empty;
     [ObservableProperty]private string busyTitle="Working…";
     [ObservableProperty]private string busyDetail="";
     [ObservableProperty]private bool busyProgressIndeterminate=true;
@@ -1163,7 +1164,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         void ReportOutcome(string message)
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            if(confirm)ReportApplyFeedback(message);
+            if(confirm)ReportForegroundFeedback(ForegroundFeedback.Apply,message);
             else StatusText=message;
         }
 
@@ -1173,7 +1174,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             MessageBoxButton.YesNo,
             MessageBoxImage.Question)!=MessageBoxResult.Yes)
         {
-            ReportApplyFeedback("Apply cancelled. Your choices are still pending.");
+            ReportForegroundFeedback(ForegroundFeedback.Apply,"Apply cancelled. Your choices are still pending.");
             return;
         }
         ReviewRetryVisibility=Visibility.Collapsed;
@@ -1276,7 +1277,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             s.Log.Warning(ex,"Deployment committed; follow-up status refresh failed.");
             ReportOutcome(committedMessage+" Status refresh failed; use Refresh Mod Status to retry the read.");
         }
-    },reportApplyResult:confirm);
+    },feedback:confirm?ForegroundFeedback.Apply:ForegroundFeedback.None);
         if(StagedCount>0 || rulesNeedApply)ReviewRetryVisibility=Visibility.Visible;
     }
 
@@ -1695,14 +1696,14 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!File.Exists(s.Paths.Game.ExecutablePath))
         {
-            StatusText = "Launch blocked: registered game executable is unavailable. Review the game installation path.";
+            ReportForegroundFeedback(ForegroundFeedback.Launch,"Launch blocked. The registered game executable is unavailable. Review the game installation path.");
             return;
         }
         if(HasPendingDeployment)
         {
-            StatusText=rulesNeedApply
-                ? "Apply saved overwrite choices before launching. No game files were changed."
-                : "Apply or discard pending mod changes before launching. No game files were changed.";
+            ReportForegroundFeedback(ForegroundFeedback.Launch,rulesNeedApply
+                ? "Launch blocked. Apply saved overwrite choices before launching."
+                : "Launch blocked. Apply or discard pending mod changes before launching.");
             SelectedTab=1;
             return;
         }
@@ -1711,15 +1712,23 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var dependencyBlockers=await GetDependencyBlockersAsync(CaptureStage(),null,ct);
             if(dependencyBlockers.Length>0)
             {
-                StatusText="Launch blocked because enabled mods have unsatisfied requirements. "+DescribeDependencyBlockers(dependencyBlockers);
+                ReportForegroundFeedback(ForegroundFeedback.Launch,"Launch blocked because enabled mods have unsatisfied requirements. "+DescribeDependencyBlockers(dependencyBlockers));
                 return;
             }
             var observation=await s.Automation.LaunchAndObserveAsync(LaunchMode.Modded,TimeSpan.FromSeconds(15),ct);
-            StatusText=observation.Message;
-            await RefreshActivity(ct);
-            await RefreshIssueSuspects(ct);
+            ReportForegroundFeedback(ForegroundFeedback.Launch,observation.Message);
+            try
+            {
+                await RefreshActivity(ct);
+                await RefreshIssueSuspects(ct);
+            }
+            catch(Exception ex)
+            {
+                s.Log.Warning(ex,"Launch diagnostics refresh did not complete after the launch outcome was observed.");
+                ReportForegroundFeedback(ForegroundFeedback.Launch,observation.Message+" Diagnostics refresh did not complete. Use History to retry the read.");
+            }
             if(!observation.StartupSurvived&&observation.Started)SelectedTab=3;
-        });
+        },feedback:ForegroundFeedback.Launch);
     }
 
     private async Task<InboxRunResult> ProcessInboxWithProgressAsync(CancellationToken ct)
@@ -2134,21 +2143,33 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         public Dictionary<string,ConflictOptionRow> Options{get;}=new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private void ReportApplyFeedback(string message)
+    private enum ForegroundFeedback { None, Apply, Launch }
+
+    private void ReportForegroundFeedback(ForegroundFeedback feedback,string message)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        StatusText=ApplyFeedback=message;
+        if(feedback==ForegroundFeedback.Apply)ApplyFeedback=message;
+        else if(feedback==ForegroundFeedback.Launch)LaunchFeedback=message;
+        StatusText=message;
         FooterText=string.Empty;
     }
 
-    private async Task RunBusy(string operationName,string title,string detail,bool cancellable,Func<CancellationToken,Task> action,bool rethrowOnFailure=false,bool reportApplyResult=false)
+    private void ReportForegroundRefusal(ForegroundFeedback feedback,string reason)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if(feedback==ForegroundFeedback.None)return;
+        var pending=feedback==ForegroundFeedback.Apply?" Your changes are still pending.":string.Empty;
+        ReportForegroundFeedback(feedback,$"{feedback} blocked. {reason}{pending}");
+    }
+
+    private async Task RunBusy(string operationName,string title,string detail,bool cancellable,Func<CancellationToken,Task> action,bool rethrowOnFailure=false,ForegroundFeedback feedback=ForegroundFeedback.None)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"operation={operationName}; title={title}; cancellable={cancellable}");
         if(!programUpdateHandoffGate.TryBeginForeground())
         {
             PreserveDeniedAutomaticChange(operationName);
             MasterDebugLog.Write("UI-COMMAND", $"IGNORED operation={operationName}; updater handoff or another foreground operation owns the gate");
-            if(reportApplyResult)ReportApplyFeedback("Apply blocked. Wait for the current operation or program update to finish, then retry. Your changes are still pending.");
+            ReportForegroundRefusal(feedback,"Wait for the current operation or program update to finish, then retry.");
             if(rethrowOnFailure)throw new InvalidOperationException($"Startup operation {operationName} could not acquire the foreground gate.");
             return;
         }
@@ -2157,13 +2178,14 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             programUpdateHandoffGate.EndForeground();
             PreserveDeniedAutomaticChange(operationName);
             MasterDebugLog.Write("UI-COMMAND", $"IGNORED operation={operationName}; another operation is already busy");
-            if(reportApplyResult)ReportApplyFeedback("Apply blocked. Wait for the current operation to finish, then retry. Your changes are still pending.");
+            ReportForegroundRefusal(feedback,"Wait for the current operation to finish, then retry.");
             if(rethrowOnFailure)throw new InvalidOperationException($"Startup operation {operationName} was blocked by an existing foreground operation.");
             return;
         }
         busyCts=new CancellationTokenSource();
         BusyTitle=title;BusyDetail=detail;
-        if(reportApplyResult)ReportApplyFeedback($"Checking {StagedCount} pending mod change(s)…");
+        if(feedback==ForegroundFeedback.Apply)ReportForegroundFeedback(feedback,$"Checking {StagedCount} pending mod change(s)…");
+        else if(feedback==ForegroundFeedback.Launch)ReportForegroundFeedback(feedback,"Checking game and mod readiness…");
         BusyProgressIndeterminate=true;BusyProgressPercent=0;BusyProgressSummary=string.Empty;
         BusyItemProgressVisibility=Visibility.Collapsed;BusyItemProgressPercent=0;BusyItemProgressLabel=string.Empty;
         BusyElapsedText="Elapsed: 0s";BusyOperationId=string.Empty;
@@ -2188,12 +2210,12 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                     $"operation={operationName}; telemetryId={id}; masterTraceId={MasterDebugLog.CurrentOperationId}");
                 await action(ct);
             },new Dictionary<string,object?>{{"title",title},{"stagedMods",StagedCount}},busyCts.Token);
-            if(!reportApplyResult)FooterText=$"{title} finished in {sw.Elapsed.TotalSeconds:F1}s";
+            if(feedback==ForegroundFeedback.None)FooterText=$"{title} finished in {sw.Elapsed.TotalSeconds:F1}s";
         }
         catch(OperationCanceledException)
         {
             var message=$"{title} cancelled.";
-            if(reportApplyResult)ReportApplyFeedback(message);
+            if(feedback!=ForegroundFeedback.None)ReportForegroundFeedback(feedback,message);
             else StatusText=FooterText=message;
             if(rethrowOnFailure)throw;
         }
@@ -2201,7 +2223,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         {
             var assessment=ExceptionPolicy.Assess(ex);
             var message=$"{assessment.UserSummary} {ex.Message}";
-            if(reportApplyResult)ReportApplyFeedback(message);
+            if(feedback!=ForegroundFeedback.None)ReportForegroundFeedback(feedback,message);
             else
             {
                 StatusText=message;

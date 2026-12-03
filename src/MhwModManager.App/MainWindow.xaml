@@ -1808,6 +1808,19 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <TextBlock Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
+                               TextWrapping="Wrap" MaxHeight="72" ToolTip="{Binding LaunchFeedback}"
+                               AutomationProperties.AutomationId="LastLaunchResult" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding LaunchFeedback}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding FooterText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
