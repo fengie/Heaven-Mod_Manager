@@ -4,11 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-For v8.8.153, verify source integration and the normal Windows Release Gate before verifying immutable publication. Then verify hosted confirmation and rollback, install through the normal updater, and check workspace behavior on Heaven2.
+Current v8.8.153 Windows verification: source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`; run `47180956652` (0 failures).
 
-Immutable [v8.8.152 updater-main-687](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-687) is verified at source `1595c046df236a671bb2c18ad01c24ffdf268aad`. [Windows Gate 47105395901](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47105395901) passed. The [publication receipt](CURRENT_REVISION.json) records both asset digests.
+Verified immutable GitHub release: [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), exact source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`, ZIP SHA-256 `493740ba85991bf632d5924edeba5c19c86dd5e8419c4ecbfcc61d356c03d1b0` and manifest SHA-256 `852c04fcaa4c79b88da300e943504b774c2ebf24403a5c8e45eb3d189fc8c2c5`. Public release and tag ref independently match the built artifact.
 
-[Hosted updater attempt 2](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47107562217/attempts/2) upgraded build 60 to 687 and restored build 60 after an injected failure. [Heaven2 acceptance](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7378727827) separately verified build 687 and the original Apply outcome, with all three mods enabled and zero pending changes.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
