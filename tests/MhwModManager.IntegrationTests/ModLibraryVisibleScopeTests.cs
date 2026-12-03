@@ -51,7 +51,7 @@ public sealed class ModLibraryVisibleScopeTests
         Assert.Contains("public string RefreshVisibleLabel", source, StringComparison.Ordinal);
         Assert.Contains("public string VisibleBulkScopeHelp", source, StringComparison.Ordinal);
         Assert.Contains(
-            "Select All marks visible rows; bulk actions affect the marked rows, including any hidden by filters.",
+            "Select All selects visible managed rows; bulk staging affects only the currently selected visible managed rows.",
             source,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -72,11 +72,11 @@ public sealed class ModLibraryVisibleScopeTests
             Path.Combine(root, "src", "MhwModManager.App", "MainWindow.xaml"));
 
         Assert.Contains(
-            "Content=\"Select All\" Command=\"{Binding SelectAllVisibleCommand}\"",
+            "Content=\"Select All\" Click=\"OnSelectAllVisibleMods\"",
             xaml,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Content=\"Deselect All\" Command=\"{Binding ClearBulkSelectionCommand}\"",
+            "Content=\"Deselect All\" Click=\"OnDeselectAllMods\"",
             xaml,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -93,6 +93,8 @@ public sealed class ModLibraryVisibleScopeTests
             StringComparison.Ordinal);
         Assert.Contains("EnableSelectedCommand", xaml, StringComparison.Ordinal);
         Assert.Contains("DisableSelectedCommand", xaml, StringComparison.Ordinal);
+        Assert.Contains("CommandParameter=\"{Binding SelectedItems,ElementName=ModLibraryGrid}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("SelectionChanged=\"OnModLibrarySelectionChanged\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("ReindexSelectedCommand", xaml, StringComparison.Ordinal);
     }
 

@@ -1046,3 +1046,12 @@ Each rule records: Rule ID, status, date, scope, rule, trigger/evidence, rationa
 - **Related rules:** exact-input verification doctrine; UI-thread/performance invariants; LR-062 recovery provenance.
 - **Supersedes:** archived conflicting-ID draft LR-060 from the deleted installed-game branch; canonical LR-060 remains the shell-visible binary-resource rule.
 - **Superseded by:** none
+
+## LR-064 — deliver independently testable product fixes outside broader drafts
+
+- **Status:** Active
+- **Date:** 2026-12-02
+- **Scope:** Ready fixes for reported product defects, draft PRs, and release handoffs.
+- **Evidence:** The single Mods checkbox passed native checks on draft [#991](https://github.com/fengie/Heaven-Mod_Manager/pull/991) on November 29. The draft also carried workspace layout and launch work. Signed [build 681](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-681) still shipped both checkboxes after the separate release-debt repair in [#1048](https://github.com/fengie/Heaven-Mod_Manager/issues/1048). That repair observes changes on main and cannot see a fix left on a draft.
+- **Disposition:** When triaging a repeated defect report, check the affected behavior in the active draft, canonical main, and the newest immutable package. If the fix is ready and can be verified independently, carry its smallest complete source and acceptance test out of the broader draft through existing ownership and release lanes. Record the extracted commits and tests on the owning issue and reconcile the original draft against the new main before integrating it.
+- **Completion evidence:** Record the packaged behavior test and immutable release that contains the fix on the owning issue. Keep any personal-device acceptance tied to the version actually running there. If the slice needs a real prerequisite, record its owner and the concrete constraint on the original issue.

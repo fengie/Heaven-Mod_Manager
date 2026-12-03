@@ -1,3 +1,4 @@
+using System.Collections;
 using CommunityToolkit.Mvvm.Input;
 using MhwModManager.Core;
 
@@ -40,8 +41,7 @@ public sealed partial class MainWindowViewModel
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
             var selected = BulkSelectedCount;
-            var visible = ModsView.Cast<ModRowViewModel>().Count(row => row.BulkSelected && row.CanStage);
-            return $"{selected} marked for bulk action ({selected - visible} hidden by filters). Selection does not change game files.";
+            return $"{selected} managed row(s) selected. Ctrl/Shift selects multiple rows. Selection does not change game files.";
         }
     }
 
@@ -52,6 +52,16 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(BulkSelectedCount));
         OnPropertyChanged(nameof(HasBulkSelection));
         OnPropertyChanged(nameof(BulkSelectionSummary));
+    }
+
+    internal void ReplaceBulkSelection(IList selection)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var visible = ModsView.Cast<ModRowViewModel>().ToHashSet();
+        var targets = selection.OfType<ModRowViewModel>().Where(row => row.CanStage && visible.Contains(row)).ToHashSet();
+        suppressBulkSelectionNotifications = true;
+        try { foreach (var row in Mods) row.BulkSelected = targets.Contains(row); }
+        finally { suppressBulkSelectionNotifications = false; NotifyBulkSelection(); }
     }
 
     [RelayCommand]
@@ -76,17 +86,19 @@ public sealed partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private Task EnableSelected()
+    private Task EnableSelected(IList? selection)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (selection is not null) ReplaceBulkSelection(selection);
         StageSelected(true);
         return Task.CompletedTask;
     }
 
     [RelayCommand]
-    private Task DisableSelected()
+    private Task DisableSelected(IList? selection)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (selection is not null) ReplaceBulkSelection(selection);
         StageSelected(false);
         return Task.CompletedTask;
     }
@@ -97,7 +109,7 @@ public sealed partial class MainWindowViewModel
         var targets = Mods.Where(row => row.BulkSelected && row.CanStage).ToArray();
         if (targets.Length == 0)
         {
-            StatusText = "Mark one or more managed mods first.";
+            StatusText = "Select one or more managed mod rows first.";
             return;
         }
         if (busyCts is not null)
@@ -106,13 +118,13 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
-        // Marks select targets, never authorize live writes. Batch UI updates
-        // while preserving all other pending choices and the user's marks.
+        // Selection identifies targets, never authorizes live writes. Batch UI
+        // updates while preserving every other pending choice.
         suppressChanged = true;
         try { foreach (var row in targets) row.StagedEnabled = enabled; }
         finally { suppressChanged = false; Changed(); }
         StatusText = HasPendingDeployment
-            ? $"Staged {targets.Length} marked mod(s) {(enabled ? "on" : "off")}. {StagedCount} pending. Apply Mod Changes commits the setup."
+            ? $"Staged {targets.Length} selected mod(s) {(enabled ? "on" : "off")}. {StagedCount} pending. Apply Mod Changes commits the setup."
             : "Selected mods already match the requested activation. No game files changed.";
     }
 }
