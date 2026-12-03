@@ -711,9 +711,11 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             // Compute topology off the WPF Dispatcher; only update bound rows on the UI thread.
             var logical=LogicalModFamilies.Build(models,files,s.Paths.Game);
             var suggestions=ModRelationshipInference.Suggest(models,files);
-            return (models,files,updateSettings,logical,suggestions);
+            var packageSizes=files.GroupBy(file=>file.ModId,PathRules.Comparer)
+                .ToDictionary(group=>group.Key,group=>group.Sum(file=>file.Length),PathRules.Comparer);
+            return (models,updateSettings,logical,suggestions,packageSizes);
         },ct);
-        var (models,files,updateSettings,logical,suggestions)=loaded;
+        var (models,updateSettings,logical,suggestions,packageSizes)=loaded;
         var published=false;
         await viewDispatcher.InvokeAsync(()=>
         {
@@ -732,7 +734,11 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 foreach(var edit in discoveryUserEdits) pending[edit.Key]=edit.Value;
             // Row selection belongs to the current visible collection. Do not
             // recreate hidden selection from rows replaced by a refresh.
-            var rows=logical.Select(m=>new ModRowViewModel(m,Changed,pending,RecordUserChoice,NotifyBulkSelection)).ToArray();
+            var rows=logical.Select(m=>new ModRowViewModel(m,Changed,pending,RecordUserChoice,NotifyBulkSelection)
+            {
+                IndexedSizeBytes=m.Members.All(member=>packageSizes.ContainsKey(member.Id))
+                    ? m.Members.Sum(member=>packageSizes[member.Id]) : null
+            }).ToArray();
             var rowsByMember=rows.SelectMany(row=>row.Members.Select(member=>(member.Id,row)))
                 .ToDictionary(x=>x.Id,x=>x.row,StringComparer.OrdinalIgnoreCase);
             foreach(var group in suggestions.GroupBy(s=>s.ChildModId,StringComparer.OrdinalIgnoreCase))
@@ -1301,7 +1307,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                     await intakeScanGate.WaitAsync(ct);
                     try
                     {
-                        await Task.Run(() => gameIntake.ScanAsync(ct), ct);
+                        await Task.Run(() => gameIntake.ScanAsync(archiveRoutedSources: true, ct), ct);
                     }
                     finally
                     {

@@ -95,6 +95,23 @@ public partial class ModRowViewModel:ObservableObject
     public string Id{get;}
     public string Name{get;}
     public string DisplayName{get;}
+    public DateTimeOffset? ImportedAt { get; }
+    public long? IndexedSizeBytes { get; init; }
+    public string IndexedSizeText
+    {
+        get
+        {
+            using var __mhwTrace = MasterDebugLog.BeginMethod();
+            return IndexedSizeBytes switch
+            {
+                null => "—",
+                >= 1_073_741_824 => $"{IndexedSizeBytes.Value / 1_073_741_824d:0.##} GiB",
+                >= 1_048_576 => $"{IndexedSizeBytes.Value / 1_048_576d:0.##} MiB",
+                >= 1024 => $"{IndexedSizeBytes.Value / 1024d:0.##} KiB",
+                var bytes => $"{bytes:N0} B"
+            };
+        }
+    }
     public string SourcePath{get;}
     public string SourceSummary{get;}
     public string SourceName{get;}
@@ -223,6 +240,7 @@ public partial class ModRowViewModel:ObservableObject
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         Id=family.Id;Name=family.Name;DisplayName=family.DisplayName;Category=family.Category;Members=family.Members;ArchivedMembers=family.SupersededMembers;
+        ImportedAt=Members.Max(member=>member.ImportedAt);
         LibraryPreferenceKey=string.Concat(Members.Select(member=>member.Id).Order(PathRules.Comparer)
             .Select(id=>id.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)+":"+id));
         SourcePath=family.Members.Count==1?family.Members[0].SourcePath:string.Empty;

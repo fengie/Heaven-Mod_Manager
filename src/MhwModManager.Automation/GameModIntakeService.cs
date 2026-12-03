@@ -10,12 +10,16 @@ namespace MhwModManager.Automation;
 public enum GameModIntakeStatus { Routed, AlreadyPresent, NeedsReview, Skipped }
 
 public sealed record GameModIntakeItem(
-    string SourcePath, string? GameId, GameModIntakeStatus Status, string Reason);
+    string SourcePath, string? GameId, GameModIntakeStatus Status, string Reason)
+{
+    public string? ArchivedSourcePath { get; init; }
+}
 
 public sealed record GameModIntakeProgress(int Completed, int Total, string CurrentPath, string Stage);
 
 public sealed record GameModIntakeScan(IReadOnlyList<GameModIntakeItem> Items)
 {
+    public int ArchivedSources { get { using var __mhwTrace = MasterDebugLog.BeginMethod(); return Items.Count(item => item.ArchivedSourcePath is not null); } }
     public int Routed { get { using var __mhwTrace = MasterDebugLog.BeginMethod(); return Items.Count(item => item.Status == GameModIntakeStatus.Routed); } }
     public int AlreadyPresent { get { using var __mhwTrace = MasterDebugLog.BeginMethod(); return Items.Count(item => item.Status == GameModIntakeStatus.AlreadyPresent); } }
     public int NeedsReview { get { using var __mhwTrace = MasterDebugLog.BeginMethod(); return Items.Count(item => item.Status == GameModIntakeStatus.NeedsReview); } }
@@ -25,10 +29,12 @@ public sealed record GameModIntakeScan(IReadOnlyList<GameModIntakeItem> Items)
 /// <summary>
 /// Safe, repeatable intake from explicitly designated directories, independent of the
 /// currently active game. Copies high-confidence packages into the owning game's Inbox;
-/// SmartInbox remains the sole importer and no source or live game files are moved/deleted.
+/// SmartInbox remains the sole importer. Watched scans can move routed originals
+/// into a recoverable directory on the same volume.
 /// </summary>
 public sealed class GameModIntakeService
 {
+    public const string ProcessedSourceFolder = ".mhw-manager-processed";
     private static readonly JsonSerializerOptions PrettyJson = new() { WriteIndented = true };
     private const int MaxSources = 12;
     private const int MaxEntriesPerSource = 50_000;
@@ -113,7 +119,7 @@ public sealed class GameModIntakeService
     public void AddSource(string sourceFolder)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var full = ValidateSource(sourceFolder);
+        var full = ValidateWatchedSource(sourceFolder);
         var old = LoadSources();
         if (old.Contains(full, StringComparer.OrdinalIgnoreCase)) return;
         if (old.Count >= MaxSources)
@@ -130,20 +136,28 @@ public sealed class GameModIntakeService
         SaveSources(existing.Where(path => !path.Equals(full, StringComparison.OrdinalIgnoreCase)).ToArray());
     }
 
-    public async Task<GameModIntakeScan> ScanAsync(CancellationToken ct = default)
+    public Task<GameModIntakeScan> ScanAsync(CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return ScanAsync(archiveRoutedSources: false, ct);
+    }
+
+    public async Task<GameModIntakeScan> ScanAsync(bool archiveRoutedSources, CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var result = new List<GameModIntakeItem>();
         var receipts = LoadReceipts();
         var games = loadGames().Where(game => GameProfile.IsCanonicalId(game.Id))
             .DistinctBy(game => game.Id, StringComparer.OrdinalIgnoreCase).ToArray();
-        foreach (var source in LoadSources())
+        var watchedRoots = LoadSources();
+        foreach (var source in watchedRoots)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
-                ValidateSource(source);
-                await ScanSourceAsync(source, games, result, receipts, ct).ConfigureAwait(false);
+                ValidateWatchedSource(source);
+                await ScanSourceAsync(source, games, result, receipts, ct, watchedScan: true,
+                    watchedRootsForCleanup: archiveRoutedSources ? watchedRoots : null).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
@@ -441,14 +455,16 @@ public sealed class GameModIntakeService
     private async Task ScanSourceAsync(
         string root, IReadOnlyList<GameProfile> games, List<GameModIntakeItem> output,
         HashSet<string> receipts, CancellationToken ct, bool requireMultipleBoundaries = false,
-        Action<int, int, string>? progressCandidate = null)
+        Action<int, int, string>? progressCandidate = null, bool watchedScan = false,
+        IReadOnlyList<string>? watchedRootsForCleanup = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var paths = SnapshotFolderFiles(root, ct).Select(path => Path.GetRelativePath(root, path)).ToArray();
+        var paths = SnapshotFolderFiles(root, ct, watchedScan).Select(path => Path.GetRelativePath(root, path)).ToArray();
         var rootName = Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
         if (!requireMultipleBoundaries && VerifiedFamily(root,rootName,games,ct,paths))
         {
-            await ClassifyAndRouteAsync(root,root,true,games,output,receipts,ct,gameContextHint:rootName);
+            await ClassifyAndRouteAsync(root, root, true, games, output, receipts, ct,
+                gameContextHint: rootName, skipArchivedSources: watchedScan);
             return;
         }
         var discovered = ModBoundaryDiscovery.Discover(paths, Path.GetFileName(root));
@@ -474,34 +490,86 @@ public sealed class GameModIntakeService
             var entry = candidate.RelativePath == "." ? root
                 : Path.Combine(root, candidate.RelativePath.Replace('/', Path.DirectorySeparatorChar));
             progressCandidate?.Invoke(++candidateIndex, discovered.Candidates.Count, entry);
-            if (candidate.Kind == ModBoundaryKind.Review)
-            {
-                var hint = rootName + " " + Path.GetRelativePath(root,entry);
-                if (candidate.RequiresSelection && VerifiedFamily(entry,hint,games,ct))
-                {
-                    await ClassifyAndRouteAsync(root,entry,true,games,output,receipts,ct,0,collectionBudget,gameContextHint:hint);
-                    continue;
-                }
-                output.Add(new(entry, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
-                continue;
-            }
             try
             {
                 if (candidate.Kind == ModBoundaryKind.FileSet)
+                {
                     await RouteFileSetAsync(root, candidate, games, output, receipts,
                         0, collectionBudget, entry, ct, selectedScope).ConfigureAwait(false);
-                else
-                {
-                    RefuseReparseComponents(entry);
-                    await ClassifyAndRouteAsync(root, entry,
-                        candidate.Kind == ModBoundaryKind.Folder,
-                        games, output, receipts, ct, 0, collectionBudget, gameContextHint: selectedScope).ConfigureAwait(false);
+                    continue;
                 }
+
+                var isDirectory = candidate.Kind != ModBoundaryKind.Archive;
+                var hint = selectedScope;
+                if (candidate.Kind == ModBoundaryKind.Review)
+                {
+                    hint = rootName + " " + Path.GetRelativePath(root, entry);
+                    if (!candidate.RequiresSelection || !VerifiedFamily(entry, hint, games, ct))
+                    {
+                        output.Add(new(entry, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
+                        continue;
+                    }
+                }
+
+                RefuseReparseComponents(entry);
+                var firstItem = output.Count;
+                var eligible = watchedRootsForCleanup is not null &&
+                    watchedRootsForCleanup.All(watch => !ContainsPath(entry, watch));
+                var stamp = eligible ? ReadSourceStamp(entry, isDirectory, ct) : null;
+                await ClassifyAndRouteAsync(root, entry, isDirectory, games, output, receipts, ct,
+                    0, collectionBudget, gameContextHint: hint, skipArchivedSources: watchedScan).ConfigureAwait(false);
+                if (stamp is not null && output.Count > firstItem &&
+                    output.Skip(firstItem).All(item => item.Status is GameModIntakeStatus.Routed or GameModIntakeStatus.AlreadyPresent))
+                    ArchiveRoutedSource(root, entry, isDirectory, stamp, output, firstItem, ct);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
                 output.Add(new(entry, null, GameModIntakeStatus.NeedsReview, ex.Message));
             }
+        }
+    }
+
+    private sealed record IntakeFileStamp(string RelativePath, long Length, DateTime CreatedUtc, DateTime ModifiedUtc);
+
+    private IntakeFileStamp[] ReadSourceStamp(string source, bool isDirectory, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        RefuseReparseComponents(source);
+        var files = isDirectory ? SnapshotFolderFiles(source, ct, checkForProtectedFolders: true) : [source];
+        return files.Select(file =>
+        {
+            var info = new FileInfo(file);
+            return new IntakeFileStamp(isDirectory ? Path.GetRelativePath(source, file) : string.Empty,
+                info.Length, info.CreationTimeUtc, info.LastWriteTimeUtc);
+        }).ToArray();
+    }
+
+    private void ArchiveRoutedSource(string root, string source, bool isDirectory, IntakeFileStamp[] stamp,
+        List<GameModIntakeItem> output, int firstItem, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            RefuseReparseComponents(root);
+            var archiveRoot = Path.Combine(root, ProcessedSourceFolder);
+            RefuseReparseComponents(archiveRoot);
+            var slot = Path.Combine(archiveRoot, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(slot);
+            RefuseReparseComponents(slot);
+            // The watched source may have been replaced while the managed copy was made.
+            if (!stamp.SequenceEqual(ReadSourceStamp(source, isDirectory, ct)))
+                throw new IOException("The source changed while its managed copy was being made.");
+            ct.ThrowIfCancellationRequested();
+            var destination = Path.Combine(slot, Path.GetFileName(source));
+            if (isDirectory) Directory.Move(source, destination);
+            else File.Move(source, destination);
+            output[firstItem] = output[firstItem] with { ArchivedSourcePath = destination };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            output.Add(new(source, null, GameModIntakeStatus.NeedsReview,
+                "The original could not be moved to the processed folder. " + ex.Message));
         }
     }
 
@@ -833,7 +901,7 @@ public sealed class GameModIntakeService
         int nestedDepth = 0, IntakeBudget? budget = null, string? provenance = null,
         string? gameContextHint = null, string? manualGameId = null,
         Action<long, long>? copyProgress = null,
-        IProgress<ArchiveExtractionProgress>? extractionProgress = null)
+        IProgress<ArchiveExtractionProgress>? extractionProgress = null, bool skipArchivedSources = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         budget ??= new IntakeBudget(collectionCopyBudget);
@@ -848,7 +916,7 @@ public sealed class GameModIntakeService
         string[] paths;
         if (isDirectory)
         {
-            paths = SnapshotFolderFiles(source, ct).Select(path => Path.GetRelativePath(source, path)).ToArray();
+            paths = SnapshotFolderFiles(source, ct, skipArchivedSources).Select(path => Path.GetRelativePath(source, path)).ToArray();
             if (paths.Any(path => path.Replace('\\', '/')
                 .EndsWith("fomod/ModuleConfig.xml", StringComparison.OrdinalIgnoreCase)))
             {
@@ -1002,7 +1070,7 @@ public sealed class GameModIntakeService
         GameModStorage.EnsureDirectories(library);
         RefuseReparseComponents(library.InboxRoot);
         var wasCreated = isDirectory
-            ? await CopyDirectoryIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget, ct).ConfigureAwait(false)
+            ? await CopyDirectoryIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget, skipArchivedSources, ct).ConfigureAwait(false)
             : await CopyArchiveIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget, ct, copyProgress).ConfigureAwait(false);
         output.Add(new(reportSource, owner.Id,
             wasCreated ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
@@ -1092,10 +1160,10 @@ public sealed class GameModIntakeService
     }
 
     private async Task<bool> CopyDirectoryIntoInboxAsync(string source, string inboxRoot, string gameId,
-        HashSet<string> receipts, IntakeBudget budget, CancellationToken ct)
+        HashSet<string> receipts, IntakeBudget budget, bool skipArchivedSources, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var files = SnapshotFolderFiles(source, ct);
+        var files = SnapshotFolderFiles(source, ct, skipArchivedSources);
         // Reject a too-large candidate before allocating scratch or spending the
         // shared budget, so a smaller unrelated sibling can still be imported.
         long plannedBytes = 0;
@@ -1191,7 +1259,8 @@ public sealed class GameModIntakeService
         return Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant();
     }
 
-    private string[] SnapshotFolderFiles(string folder, CancellationToken ct)
+    private string[] SnapshotFolderFiles(string folder, CancellationToken ct, bool skipArchivedSources = false,
+        bool checkForProtectedFolders = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var files = new List<string>();
@@ -1206,6 +1275,12 @@ public sealed class GameModIntakeService
             foreach (var entry in Directory.EnumerateFileSystemEntries(current))
             {
                 ct.ThrowIfCancellationRequested();
+                if ((skipArchivedSources || checkForProtectedFolders) && IsProtectedWatchFolder(Path.GetFileName(entry)))
+                {
+                    if (checkForProtectedFolders)
+                        throw new InvalidDataException("A package cannot be moved across a Steam or processed folder.");
+                    continue;
+                }
                 // Count each enumerated file or directory once, including empty
                 // directories removed from the queue on earlier iterations.
                 // Queue size + file count alone does not bound total traversal.
@@ -1458,6 +1533,22 @@ public sealed class GameModIntakeService
         }
         catch (JsonException) { }
         return null;
+    }
+
+    private string ValidateWatchedSource(string sourceFolder)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var full = ValidateSource(sourceFolder);
+        if (full.Split(Path.DirectorySeparatorChar).Any(IsProtectedWatchFolder))
+            throw new InvalidDataException("Choose a download folder outside Steam and the Manager's processed folders.");
+        return full;
+    }
+
+    private static bool IsProtectedWatchFolder(string name)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return name.Equals(ProcessedSourceFolder, StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("steamapps", StringComparison.OrdinalIgnoreCase);
     }
 
     private string ValidateSource(string sourceFolder)
