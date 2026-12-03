@@ -25,6 +25,23 @@ public sealed class UxHardeningTests
     }
 
     [Fact]
+    public void Mods_library_uses_one_activation_checkbox_and_native_row_selection()
+    {
+        var root=FindRepositoryRoot();
+        var xaml=File.ReadAllText(Path.Combine(root,"src","MhwModManager.App","MainWindow.xaml"));
+        var grid=System.Xml.Linq.XDocument.Parse(xaml).Descendants()
+            .Single(element=>element.Name.LocalName=="DataGrid"&&element.Attributes().Any(a=>a.Name.LocalName=="Name"&&a.Value=="ModLibraryGrid"));
+        var columns=grid.Elements().Single(element=>element.Name.LocalName=="DataGrid.Columns");
+        var toggles=columns.Descendants().Where(element=>element.Name.LocalName=="CheckBox").ToArray();
+        Assert.Single(toggles);
+        Assert.Contains("StagedEnabled",toggles[0].Attribute("IsChecked")!.Value);
+        Assert.Equal("Extended",grid.Attribute("SelectionMode")!.Value);
+        Assert.Equal("OnModLibrarySelectionChanged",grid.Attribute("SelectionChanged")!.Value);
+        Assert.DoesNotContain("Mark highlighted",xaml);
+        Assert.DoesNotContain("Unmark highlighted",xaml);
+    }
+
+    [Fact]
     public void Main_window_keeps_the_hero_first_visual_redesign()
     {
         var root=FindRepositoryRoot();

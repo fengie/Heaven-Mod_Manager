@@ -190,6 +190,16 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         await Expect("Lantern", true);
         (await Part("Lantern")).Toggle();
         await Expect("Compass", true);
+        var packageToggle = await Part(AddonTitle);
+        Assert.Equal(ToggleState.Indeterminate, packageToggle.Current.ToggleState);
+        packageToggle.Toggle();
+        await Expect("Main", false);
+        await Expect("Compass", false);
+        await Expect("Lantern", false);
+        Assert.All(AddonLabels, part => Assert.False(File.Exists(Path.Combine(mount, part + ".pak"))));
+        (await Part("Main")).Toggle();
+        (await Part("Compass")).Toggle();
+        Assert.Equal(ToggleState.Indeterminate, (await Part(AddonTitle)).Current.ToggleState);
         Assert.False(File.Exists(Path.Combine(mount, "Compass.pak")));
         Invoke(await WaitForElementAsync(() => FindButton(window, "Apply Mod Changes", enabled: true), UiTimeout, "apply family components", ct));
         await VerifyFiles("WITH_Cape", false);
