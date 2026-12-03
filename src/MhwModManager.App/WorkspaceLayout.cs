@@ -6,6 +6,8 @@ namespace MhwModManager.App;
 
 public sealed record WorkspaceModColumn(string Id, double? Width = null, DataGridLengthUnitType Unit = DataGridLengthUnitType.Pixel);
 
+public enum WorkspaceDetailsDock { Inline, Left, Right }
+
 /// <summary>Presentation-only settings. The canonical tab indices and game/mod state do not move.</summary>
 public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, double SidebarWidth, double? ModToolsHeight)
 {
@@ -14,8 +16,15 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
     public const double MaximumSidebarWidth = 340;
     public const double MinimumToolsHeight = 80;
     public const double MaximumToolsHeight = 340;
+    internal const double DefaultModDetailsWidth = 340;
+    internal const double MinimumModDetailsWidth = 240;
+    internal const double MaximumModDetailsWidth = 520;
+    internal const double MinimumDockedLibraryWidth = 365;
+    internal const double ModDetailsDividerWidth = 7;
 
     public IReadOnlyList<WorkspaceModColumn> ModColumns { get; init; } = [];
+    public WorkspaceDetailsDock ModDetailsDock { get; init; }
+    public double ModDetailsWidth { get; init; } = DefaultModDetailsWidth;
 
     private static readonly System.Collections.ObjectModel.ReadOnlyCollection<string> DefaultNavigation = Array.AsReadOnly(new[]
     {
@@ -43,9 +52,24 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
         return new(NormalizeOrder(saved?.NavigationOrder),
             Math.Clamp(width, MinimumSidebarWidth, MaximumSidebarWidth), tools)
         {
-            ModColumns = saved?.ModColumns ?? []
+            ModColumns = saved?.ModColumns ?? [],
+            ModDetailsDock = saved?.ModDetailsDock is WorkspaceDetailsDock.Left or WorkspaceDetailsDock.Right
+                ? saved.ModDetailsDock : WorkspaceDetailsDock.Inline,
+            ModDetailsWidth = NormalizeModDetailsWidth(saved?.ModDetailsWidth ?? DefaultModDetailsWidth)
         };
     }
+
+    internal static double? FitModDetails(WorkspaceDetailsDock dock, double preferredWidth, double availableWidth, bool singleSelection)
+    {
+        if (!singleSelection || dock is not (WorkspaceDetailsDock.Left or WorkspaceDetailsDock.Right) ||
+            !double.IsFinite(availableWidth)) return null;
+        var maximum = availableWidth - MinimumDockedLibraryWidth - ModDetailsDividerWidth;
+        return maximum >= MinimumModDetailsWidth ? Math.Min(NormalizeModDetailsWidth(preferredWidth), maximum) : null;
+    }
+
+    private static double NormalizeModDetailsWidth(double width) => double.IsFinite(width)
+        ? Math.Clamp(width, MinimumModDetailsWidth, MaximumModDetailsWidth)
+        : DefaultModDetailsWidth;
 
     public static IReadOnlyList<string> NormalizeOrder(IEnumerable<string>? saved)
     {

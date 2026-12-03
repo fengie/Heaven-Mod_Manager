@@ -110,6 +110,8 @@ public partial class MainWindow:Window
     private GridSplitter? workspaceSidebarSplitter;
     private WorkspaceTabPanel? workspaceHeaderPanel;
     private WorkspaceModColumns? workspaceModColumns;
+    private WorkspaceDetailsDock modDetailsDock;
+    private double modDetailsWidth = WorkspaceLayout.DefaultModDetailsWidth;
 
     private void ConfigureWorkspaceLayout()
     {
@@ -157,6 +159,10 @@ public partial class MainWindow:Window
         if (workspaceSidebarColumn is not null) workspaceSidebarColumn.Width = new GridLength(layout.SidebarWidth);
         workspaceHeaderPanel?.SetOrder(layout.NavigationOrder);
         ModToolsRow.Height = layout.ModToolsHeight is double height ? new GridLength(height) : GridLength.Auto;
+        modDetailsDock = layout.ModDetailsDock;
+        modDetailsWidth = layout.ModDetailsWidth;
+        ModDetailsDockChoice.SelectedValue = modDetailsDock.ToString();
+        ArrangeModDetails();
     }
 
     private void PersistWorkspaceLayout()
@@ -168,10 +174,13 @@ public partial class MainWindow:Window
         var height = ModToolsRow.Height.IsAbsolute ? (double?)ModToolsRow.Height.Value : null;
         var layout = WorkspaceLayout.Normalize(new WorkspaceLayout(workspaceHeaderPanel.Order, width, height)
         {
-            ModColumns = workspaceModColumns?.Capture() ?? []
+            ModColumns = workspaceModColumns?.Capture() ?? [],
+            ModDetailsDock = modDetailsDock,
+            ModDetailsWidth = modDetailsWidth
         });
         var saved = vm.ReadWorkspaceLayout();
         if (saved.SidebarWidth != layout.SidebarWidth || saved.ModToolsHeight != layout.ModToolsHeight ||
+            saved.ModDetailsDock != layout.ModDetailsDock || saved.ModDetailsWidth != layout.ModDetailsWidth ||
             !saved.NavigationOrder.SequenceEqual(layout.NavigationOrder) ||
             !saved.ModColumns.SequenceEqual(layout.ModColumns))
             vm.SaveWorkspaceLayout(layout);
@@ -193,13 +202,62 @@ public partial class MainWindow:Window
     private void OnWorkspaceSplitterCompleted(object sender, DragCompletedEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!e.Canceled) PersistWorkspaceLayout();
+        if (e.Canceled) return;
+        RememberModDetailsWidth(sender);
+        PersistWorkspaceLayout();
     }
 
     private void OnWorkspaceSplitterKeyUp(object sender, KeyEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        RememberModDetailsWidth(sender);
         PersistWorkspaceLayout();
+    }
+
+    private void RememberModDetailsWidth(object splitter)
+    {
+        if (!ReferenceEquals(splitter, ModDetailsSplitter) || !ModDetailsSplitter.IsVisible) return;
+        var details = modDetailsDock == WorkspaceDetailsDock.Left ? ModLeftColumn : ModRightColumn;
+        modDetailsWidth = details.Width.IsAbsolute ? details.Width.Value : details.ActualWidth;
+    }
+
+    private void OnModDetailsDockChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ModDetailsDockChoice?.SelectedValue is not string value ||
+            !Enum.TryParse<WorkspaceDetailsDock>(value, out var dock) || dock == modDetailsDock) return;
+        modDetailsDock = dock;
+        ArrangeModDetails();
+        PersistWorkspaceLayout();
+    }
+
+    private void OnModDockSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged) ArrangeModDetails();
+    }
+
+    private void ArrangeModDetails()
+    {
+        if (ModLibraryGrid is null || ModDetailsPane is null) return;
+        var singleSelection = ModLibraryGrid.SelectedItems.Count == 1;
+        var width = WorkspaceLayout.FitModDetails(modDetailsDock, modDetailsWidth, ModDockGrid.ActualWidth, singleSelection);
+        var docked = width.HasValue;
+        var onLeft = !docked || modDetailsDock == WorkspaceDetailsDock.Left;
+        var detailsColumn = onLeft ? ModLeftColumn : ModRightColumn;
+        var libraryColumn = onLeft ? ModRightColumn : ModLeftColumn;
+        Grid.SetColumn(ModLibraryRegion, onLeft ? 2 : 0);
+        Grid.SetColumn(ModDetailsPane, onLeft ? 0 : 2);
+        detailsColumn.MinWidth = docked ? WorkspaceLayout.MinimumModDetailsWidth : 0;
+        detailsColumn.MaxWidth = WorkspaceLayout.MaximumModDetailsWidth;
+        detailsColumn.Width = new GridLength(width.GetValueOrDefault());
+        libraryColumn.MinWidth = docked ? WorkspaceLayout.MinimumDockedLibraryWidth : 0;
+        libraryColumn.MaxWidth = double.PositiveInfinity;
+        libraryColumn.Width = new GridLength(1, GridUnitType.Star);
+        ModDividerColumn.Width = new GridLength(docked ? WorkspaceLayout.ModDetailsDividerWidth : 0);
+        var visibility = docked ? Visibility.Visible : Visibility.Collapsed;
+        ModDetailsPane.Visibility = visibility;
+        ModDetailsSplitter.Visibility = visibility;
+        ModLibraryGrid.RowDetailsVisibilityMode = !docked && singleSelection
+            ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
     }
 
     private void OnResetWorkspaceLayout(object sender, RoutedEventArgs e)
@@ -216,7 +274,7 @@ public partial class MainWindow:Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (synchronizingModSelection || sender is not DataGrid grid || !ReferenceEquals(e.OriginalSource, grid)) return;
-        grid.RowDetailsVisibilityMode = grid.SelectedItems.Count == 1 ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+        ArrangeModDetails();
         if (grid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(grid.SelectedItems);
     }
 
@@ -234,7 +292,7 @@ public partial class MainWindow:Window
         finally
         {
             synchronizingModSelection = false;
-            ModLibraryGrid.RowDetailsVisibilityMode = ModLibraryGrid.SelectedItems.Count == 1 ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+            ArrangeModDetails();
             if (ModLibraryGrid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
         }
     }

@@ -39,18 +39,26 @@ public sealed class WorkspaceLayoutRegressionTests
             {
                 settings.LastSelectedTab = 3;
                 settings.AutoEnableDiscoveredMods = false;
-                settings.Workspace = new WorkspaceLayout(order, 290, 155);
+                settings.Workspace = new WorkspaceLayout(order, 290, 155)
+                {
+                    ModDetailsDock = WorkspaceDetailsDock.Left,
+                    ModDetailsWidth = 380
+                };
             });
             var saved = ManagerSettingsStore.Load(path);
             var layout = WorkspaceLayout.Normalize(saved.Current.Workspace);
             Assert.Equal(order, layout.NavigationOrder);
             Assert.Equal(290d, layout.SidebarWidth);
             Assert.Equal<double?>(155d, layout.ModToolsHeight);
+            Assert.Equal(WorkspaceDetailsDock.Left, layout.ModDetailsDock);
+            Assert.Equal(380d, layout.ModDetailsWidth);
             saved.Update(settings => settings.Workspace = WorkspaceLayout.Default);
             var reset = ManagerSettingsStore.Load(path).Current;
             Assert.Equal(WorkspaceLayout.Default.NavigationOrder, WorkspaceLayout.Normalize(reset.Workspace).NavigationOrder);
             Assert.Equal(WorkspaceLayout.DefaultSidebarWidth, reset.Workspace!.SidebarWidth);
             Assert.Null(reset.Workspace.ModToolsHeight);
+            Assert.Equal(WorkspaceDetailsDock.Inline, reset.Workspace.ModDetailsDock);
+            Assert.Equal(WorkspaceLayout.Default.ModDetailsWidth, reset.Workspace.ModDetailsWidth);
             Assert.Equal(3, reset.LastSelectedTab);
             Assert.False(reset.AutoEnableDiscoveredMods);
         }
@@ -145,6 +153,25 @@ public sealed class WorkspaceLayoutRegressionTests
             grid.Columns.Add(column);
         }
         return grid;
+    }
+
+    [Fact]
+    public void ModDetailsDockKeepsItsPreferenceWhenWindowOrSelectionRequiresInline()
+    {
+        var saved = WorkspaceLayout.Normalize(WorkspaceLayout.Default with
+        {
+            ModDetailsDock = WorkspaceDetailsDock.Right,
+            ModDetailsWidth = 480
+        });
+        Assert.Equal<double?>(480d, WorkspaceLayout.FitModDetails(saved.ModDetailsDock, saved.ModDetailsWidth, 1100, true));
+        Assert.Equal<double?>(328d, WorkspaceLayout.FitModDetails(saved.ModDetailsDock, saved.ModDetailsWidth, 700, true));
+        Assert.Null(WorkspaceLayout.FitModDetails(saved.ModDetailsDock, saved.ModDetailsWidth, 550, true));
+        Assert.Null(WorkspaceLayout.FitModDetails(saved.ModDetailsDock, saved.ModDetailsWidth, 1100, false));
+        Assert.Equal<double?>(480d, WorkspaceLayout.FitModDetails(saved.ModDetailsDock, saved.ModDetailsWidth, 1100, true));
+        var invalid = WorkspaceLayout.Normalize(saved with { ModDetailsDock = (WorkspaceDetailsDock)42, ModDetailsWidth = double.NaN });
+        Assert.Equal(WorkspaceDetailsDock.Inline, invalid.ModDetailsDock);
+        Assert.Equal(WorkspaceLayout.Default.ModDetailsWidth, invalid.ModDetailsWidth);
+        Assert.Null(WorkspaceLayout.FitModDetails(invalid.ModDetailsDock, invalid.ModDetailsWidth, 1100, true));
     }
 
     [Fact]

@@ -193,6 +193,17 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         WorkspaceLayout? SavedLayout() => ManagerSettingsStore.Load(run.SettingsPath).Current.Workspace;
 
         var original = WorkspaceLayout.Normalize(SavedLayout());
+        AutomationElement? FixtureRow()
+        {
+            var row = FindModToggle(window, "E2E Inbox Fixture");
+            while (row is not null && row.Current.ControlType != ControlType.DataItem)
+                row = TreeWalker.ControlViewWalker.GetParent(row);
+            return row;
+        }
+        static SelectionItemPattern RowSelection(AutomationElement row) =>
+            (SelectionItemPattern)row.GetCurrentPattern(SelectionItemPattern.Pattern);
+        bool IsFixtureSelected() => FixtureRow() is { } row && RowSelection(row).Current.IsSelected;
+        RowSelection(await WaitForElementAsync(FixtureRow, UiTimeout, "Mods workspace fixture", ct)).Select();
         var mods = await WaitForElementAsync(() => Find(window, element =>
             element.Current.AutomationId == "ModsTab" && element.Current.ControlType == ControlType.TabItem),
             UiTimeout, "Mods workspace tab", ct);
@@ -226,6 +237,45 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             keys.SendKeys("{DOWN}");
             await WaitForAsync(() => SavedLayout()?.ModToolsHeight is not null, UiTimeout,
                 "keyboard Mods tools resize persisted", ct);
+
+            var organization = await WaitForElementAsync(() => Find(window, element =>
+                element.Current.Name == "Library organization and range selection" &&
+                element.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out _)), UiTimeout, "library options", ct);
+            ((ExpandCollapsePattern)organization.GetCurrentPattern(ExpandCollapsePattern.Pattern)).Expand();
+            async Task DockDetailsAsync(WorkspaceDetailsDock dock, string label)
+            {
+                var selector = await WaitForElementAsync(() => Find(window, element =>
+                    element.Current.Name == "Mod details position" && element.Current.ControlType == ControlType.ComboBox),
+                    UiTimeout, "Mod details position", ct);
+                selector.SetFocus();
+                var list = (ExpandCollapsePattern)selector.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+                list.Expand();
+                bool IsChoice(AutomationElement element) => element.Current.ControlType == ControlType.ListItem &&
+                    element.Current.Name == label;
+                var choice = await WaitForElementAsync(() => Find(selector, IsChoice) ?? Find(window, IsChoice),
+                    UiTimeout, label, ct);
+                ((SelectionItemPattern)choice.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+                if (list.Current.ExpandCollapseState == ExpandCollapseState.Expanded) list.Collapse();
+                await WaitForAsync(() =>
+                {
+                    var details = FindVisible("Docked mod details");
+                    var library = FindVisible("Mod library");
+                    return details is not null && library is not null && SavedLayout()?.ModDetailsDock == dock &&
+                        (dock == WorkspaceDetailsDock.Right
+                            ? details.Current.BoundingRectangle.Left > library.Current.BoundingRectangle.Left
+                            : details.Current.BoundingRectangle.Left < library.Current.BoundingRectangle.Left);
+                }, UiTimeout, label + " persisted and visible", ct);
+                Assert.True(IsFixtureSelected());
+            }
+            await DockDetailsAsync(WorkspaceDetailsDock.Right, "Dock details right");
+            var detailsSplitter = await WaitForElementAsync(() => FindVisible("Resize mod details pane"), UiTimeout,
+                "mod details splitter", ct);
+            detailsSplitter.SetFocus();
+            Assert.True(System.Windows.Automation.Automation.Compare(detailsSplitter, AutomationElement.FocusedElement));
+            keys.SendKeys("{RIGHT}");
+            await WaitForAsync(() => SavedLayout()?.ModDetailsWidth < original.ModDetailsWidth, UiTimeout,
+                "independent mod details width persisted", ct);
+            await DockDetailsAsync(WorkspaceDetailsDock.Left, "Dock details left");
         }
         finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject((object)keys); }
 
@@ -235,6 +285,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         await WaitForAsync(() => SavedLayout() is WorkspaceLayout saved &&
             saved.NavigationOrder.SequenceEqual(original.NavigationOrder) &&
             saved.SidebarWidth == original.SidebarWidth && saved.ModToolsHeight == original.ModToolsHeight &&
+            saved.ModDetailsDock == original.ModDetailsDock && saved.ModDetailsWidth == original.ModDetailsWidth &&
+            FindVisible("Docked mod details") is null && IsFixtureSelected() &&
             dashboard.Current.BoundingRectangle.Top < mods.Current.BoundingRectangle.Top,
             UiTimeout, "Reset Layout restored and persisted the defaults", ct);
         Assert.True(((SelectionItemPattern)mods.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
@@ -242,6 +294,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         Assert.Single((await run.OpenCatalog().GetModsAsync(ct)).Where(mod => mod.Enabled),
             mod => mod.DisplayName == "E2E Inbox Fixture");
         passed.Add("Reorder and resize the workspace with the keyboard, reset the layout, and preserve the active Mods deployment");
+        passed.Add("Re-dock and independently resize mod details without changing the selected mod or deployment");
     }
 
     private static async Task ExerciseGameWindowAsync(GameProfile game, List<string> passed, CancellationToken ct)
