@@ -139,15 +139,16 @@ public sealed class AutoPopulateDispatcherRegressionTests
         Assert.DoesNotContain("HorizontalScrollBarVisibility=\"Auto\"", modPage, StringComparison.Ordinal);
         Assert.Contains("<WrapPanel x:Name=\"ModLibraryToolbar\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Content=\"Select All\"", modPage, StringComparison.Ordinal);
-        Assert.Contains("Command=\"{Binding SelectAllVisibleCommand}\"", modPage, StringComparison.Ordinal);
+        Assert.Contains("Click=\"OnSelectAllVisibleMods\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Content=\"Deselect All\"", modPage, StringComparison.Ordinal);
-        Assert.Contains("Command=\"{Binding ClearBulkSelectionCommand}\"", modPage, StringComparison.Ordinal);
+        Assert.Contains("Click=\"OnDeselectAllMods\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding EnableSelectedCommand}\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding DisableSelectedCommand}\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding ApplyCommand}\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Content=\"Auto Select Mods\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Command=\"{Binding AutoPopulateCommand}\"", modPage, StringComparison.Ordinal);
-        Assert.Contains("Header=\"MARK\"", modPage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Header=\"MARK\"", modPage, StringComparison.Ordinal);
+        Assert.Contains("SelectionChanged=\"OnModLibrarySelectionChanged\"", modPage, StringComparison.Ordinal);
         Assert.Contains("Header=\"STAGED ON\"", modPage, StringComparison.Ordinal);
     }
 

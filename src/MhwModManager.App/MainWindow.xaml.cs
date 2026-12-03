@@ -103,6 +103,42 @@ public partial class MainWindow:Window
         AnimateElement(RootLayout,0.94,0,6,170);
     }
 
+    private bool synchronizingModSelection;
+
+    private void OnModLibrarySelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (synchronizingModSelection || sender is not DataGrid grid || !ReferenceEquals(e.OriginalSource, grid)) return;
+        grid.RowDetailsVisibilityMode = grid.SelectedItems.Count == 1 ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+        if (grid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(grid.SelectedItems);
+    }
+
+    private void OnSelectAllVisibleMods(object sender, RoutedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        synchronizingModSelection = true;
+        try
+        {
+            ModLibraryGrid.RowDetailsVisibilityMode = DataGridRowDetailsVisibilityMode.Collapsed;
+            ModLibraryGrid.UnselectAll();
+            foreach (var row in ModLibraryGrid.Items.OfType<ModRowViewModel>().Where(row => row.CanStage))
+                ModLibraryGrid.SelectedItems.Add(row);
+        }
+        finally
+        {
+            synchronizingModSelection = false;
+            ModLibraryGrid.RowDetailsVisibilityMode = ModLibraryGrid.SelectedItems.Count == 1 ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+            if (ModLibraryGrid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
+        }
+    }
+
+    private void OnDeselectAllMods(object sender, RoutedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ModLibraryGrid.UnselectAll();
+        if (ModLibraryGrid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
+    }
+
     private void OnMainTabSelectionChanged(object sender,SelectionChangedEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();

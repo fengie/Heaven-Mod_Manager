@@ -192,23 +192,22 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Auto Select Mods ; Command={Bi
 MainWindow.xaml | TabItem:Mods | Button | Content=Bring In Manual Mods ; Command={Binding AdoptManualFilesCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Bring In Manual Mods ; Command={Binding AdoptManualFilesCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Clear filters ; Command={Binding ClearModFiltersCommand}
-MainWindow.xaml | TabItem:Mods | Button | Content=Deselect All ; Command={Binding ClearBulkSelectionCommand} ; IsEnabled={Binding HasBulkSelection} ; AutomationProperties.Name=Deselect all selected mods
-MainWindow.xaml | TabItem:Mods | Button | Content=Stage disable selected ; Command={Binding DisableSelectedCommand} ; IsEnabled={Binding HasBulkSelection}
+MainWindow.xaml | TabItem:Mods | Button | Content=Deselect All ; Click=OnDeselectAllMods ; IsEnabled={Binding HasBulkSelection} ; AutomationProperties.Name=Deselect all selected mods
+MainWindow.xaml | TabItem:Mods | Button | Content=Stage disable selected ; Command={Binding DisableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
 MainWindow.xaml | TabItem:Mods | Button | Content=Discard Pending Changes ; Command={Binding DiscardStagedCommand} ; IsEnabled={Binding HasStagedChanges}
-MainWindow.xaml | TabItem:Mods | Button | Content=Stage enable selected ; Command={Binding EnableSelectedCommand} ; IsEnabled={Binding HasBulkSelection}
+MainWindow.xaml | TabItem:Mods | Button | Content=Stage enable selected ; Command={Binding EnableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
 MainWindow.xaml | TabItem:Mods | Button | Content=Inspect Existing Mod Layouts ; Command={Binding InspectExistingModCollectionsCommand} ; AutomationProperties.Name=Inspect nested mod package layouts without making changes
 MainWindow.xaml | TabItem:Mods | Button | Content=Install Mod ; Command={Binding ImportArchiveCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Preview Mod Changes ; Command={Binding PreviewApplyCommand} ; IsEnabled={Binding HasPendingDeployment}
 MainWindow.xaml | TabItem:Mods | Button | Content=Review and retry ; Command={Binding ApplyCommand} ; Visibility={Binding ReviewRetryVisibility}
-MainWindow.xaml | TabItem:Mods | Button | Content=Select All ; Command={Binding SelectAllVisibleCommand} ; IsEnabled={Binding HasVisibleMods} ; AutomationProperties.Name=Select all visible mods
+MainWindow.xaml | TabItem:Mods | Button | Content=Select All ; Click=OnSelectAllVisibleMods ; IsEnabled={Binding HasVisibleMods} ; AutomationProperties.Name=Select all visible mods
 MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoCommand} ; AutomationProperties.Name=Undo Last Applied Change
-MainWindow.xaml | TabItem:Mods | DataGrid | Name=ModLibraryGrid ; ItemsSource={Binding LibraryView} ; SelectedItem={Binding SelectedLibraryItem,Mode=TwoWay} ; IsReadOnly=True ; AutomationProperties.Name=Mod library
+MainWindow.xaml | TabItem:Mods | DataGrid | Name=ModLibraryGrid ; ItemsSource={Binding LibraryView} ; SelectedItem={Binding SelectedLibraryItem,Mode=TwoWay} ; SelectionChanged=OnModLibrarySelectionChanged ; IsReadOnly=True ; AutomationProperties.Name=Mod library
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MARK
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STATUS
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=LOAD ORDER ; Binding={Binding Priority} ; IsReadOnly=True
@@ -217,7 +216,6 @@ MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector |
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector.ExternalStyle |
 MainWindow.xaml | TabItem:Mods | TextBox | Name=ModSearchBox ; Text={Binding SearchText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search mods
 MainWindow.xaml | TabItem:Mods/DataGridTemplateColumn:STAGED ON/DataTemplate: | CheckBox | IsEnabled={Binding CanStage} ; IsChecked={Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding DisplayName}
-MainWindow.xaml | TabItem:Mods/DataGridTemplateColumn:MARK/DataTemplate: | CheckBox | IsEnabled={Binding CanStage} ; IsChecked={Binding BulkSelected,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Select {0} for bulk action'}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | ItemsControl | ItemsSource={Binding GalleryPaths}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanStage}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | ItemsControl | ItemsSource={Binding SuggestedParents}
@@ -440,8 +438,6 @@ MainWindow.xaml | TabItem:Dashboard | Button | Content=Apply Mod Changes ; Comma
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Open Mod Library ; Command={Binding SetModViewCommand} ; CommandParameter=All
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Automatically enable safe newly discovered mods ; IsChecked={Binding AutoEnableDiscoveredMods,Mode=TwoWay} ; AutomationProperties.Name=Automatically enable discovered mods
 MainWindow.xaml | TabItem:Mods | Button | Content=Favorites ; Command={Binding SetModViewCommand} ; CommandParameter=Favorites
-MainWindow.xaml | TabItem:Mods | Button | Content=Mark highlighted ; Command={Binding MarkHighlightedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid}
-MainWindow.xaml | TabItem:Mods | Button | Content=Unmark highlighted ; Command={Binding UnmarkHighlightedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid}
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryCategories} ; SelectedItem={Binding CategoryFilter,Mode=TwoWay} ; AutomationProperties.Name=Category filter
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding SavedLibraryViews} ; SelectedItem={Binding SelectedSavedLibraryView,Mode=TwoWay} ; AutomationProperties.Name=Saved library views
 MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding NewSavedViewName,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=New library view name

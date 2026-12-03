@@ -676,14 +676,17 @@ public sealed partial class XamlBindingSafetyTests
         var rows = File.ReadAllText(Path.Combine(root, "src", "MhwModManager.App", "ViewModels", "Rows.cs"));
 
         var selection = File.ReadAllText(Path.Combine(root, "src", "MhwModManager.App", "ViewModels", "MainWindowViewModel.BulkSelection.cs"));
-        Assert.Contains("Content=\"Select All\" Command=\"{Binding SelectAllVisibleCommand}\"", xaml);
-        Assert.Contains("Content=\"Deselect All\" Command=\"{Binding ClearBulkSelectionCommand}\"", xaml);
+        Assert.Contains("Content=\"Select All\" Click=\"OnSelectAllVisibleMods\"", xaml);
+        Assert.Contains("Content=\"Deselect All\" Click=\"OnDeselectAllMods\"", xaml);
         Assert.Contains("EnableSelectedCommand", xaml);
         Assert.Contains("DisableSelectedCommand", xaml);
         Assert.Contains("HasVisibleMods", xaml);
-        Assert.Contains("ModsView.Cast<ModRowViewModel>().Where(row => row.CanStage).ToArray()", selection);
+        Assert.Contains("var visible = ModsView.Cast<ModRowViewModel>().ToHashSet();", selection);
+        Assert.Contains("row.CanStage && visible.Contains(row)", selection);
+        Assert.Contains("CommandParameter=\"{Binding SelectedItems,ElementName=ModLibraryGrid}\"", xaml);
         Assert.Contains("IsEnabled=\"{Binding CanStage}\"", xaml);
-        Assert.Contains("row.BulkSelected = true", selection);
+        Assert.Contains("row.BulkSelected = targets.Contains(row)", selection);
+        Assert.Contains("if (selection is not null) ReplaceBulkSelection(selection);", selection);
         Assert.Contains("StageSelected(true);", selection);
         Assert.Contains("StageSelected(false);", selection);
         Assert.Contains("Mods.Where(row => row.BulkSelected && row.CanStage).ToArray()", selection);
