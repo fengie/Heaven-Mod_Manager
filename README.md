@@ -1,14 +1,20 @@
-# v8.8.148 — MHW Manual Mod Manager
+# v8.8.149 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **November 27, 2026 · 10:38:53 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 2, 2026 · 8:43:14 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.148**.
+Current product version: **8.8.149**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.149 — updater storage and archive intake
+
+- Show progress while decoding solid archives and refuse obstructed intake receipts before staging. [#1024](https://github.com/fengie/Heaven-Mod_Manager/pull/1024), [#1045](https://github.com/fengie/Heaven-Mod_Manager/pull/1045)
+- Report insufficient updater storage and protect active staging, newer pending update attempts, and bounded repeated confirmation storage. [#1025](https://github.com/fengie/Heaven-Mod_Manager/pull/1025), [#1031](https://github.com/fengie/Heaven-Mod_Manager/pull/1031), [#1043](https://github.com/fengie/Heaven-Mod_Manager/pull/1043), [#1047](https://github.com/fengie/Heaven-Mod_Manager/pull/1047)
+- Update Serilog and SharpCompress together with notices; add regressions for launch recovery, archive cancellation, coverage and test scratch lifecycle. [#1029](https://github.com/fengie/Heaven-Mod_Manager/pull/1029), [#1042](https://github.com/fengie/Heaven-Mod_Manager/pull/1042), [#1044](https://github.com/fengie/Heaven-Mod_Manager/pull/1044), [#1046](https://github.com/fengie/Heaven-Mod_Manager/pull/1046)
 
 ## v8.8.148 — safer intake and recovery
 
@@ -22,13 +28,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Restore the exact mod and build state observed during a successful modded launch, using its recorded backup. [#993](https://github.com/fengie/Heaven-Mod_Manager/pull/993)
 - Inspect the bounded Auto Modder recipe catalog and adapter readiness. [#1012](https://github.com/fengie/Heaven-Mod_Manager/pull/1012)
 - Keep source files certified through content-store publication. [#1001](https://github.com/fengie/Heaven-Mod_Manager/pull/1001)
-
-## v8.8.146 — exact deployment review and library organization
-
-- Review exact deployment changes before Apply, including before/after provider identity, hashes, rules, resolved overlaps and global blockers. Staged changes invalidate review; Apply rechecks it. [#986](https://github.com/fengie/Heaven-Mod_Manager/pull/986)
-- Inspect staged versus applied state, profile transitions and unavailable saved package identities. Per-game import-disabled preference preserves the existing default; reviewed disabled imports cannot replay.
-- Organize the library with named saved views, favorites, categories and explicit multi-row marking without activation.
-- Exact-head Feature 45704981417, Startup Performance 45704981205, packaged WPF 45704981295, Product Security 45704981433 and AutoUpdate 45704981269 passed. Integrated source `5a97cb34` passed Windows Gate 45712238130; publication skipped for the unchanged version. Fresh versioned release, genuine updater/rollback, measured texture benchmarks and physical-game acceptance remain separate.
 
 ## Current plans & progress
 

@@ -4,16 +4,16 @@
     "canonicalRepository":  "fengie/Heaven-Mod_Manager",
     "canonicalBranch":  "main",
     "workingBranch":  "main",
-    "currentVersion":  "8.8.148",
+    "currentVersion":  "8.8.149",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.148-release-acceptance-pending",
-    "nextMilestone":  "Verify v8.8.148 integrated source and release.",
-    "nextRequiredAction":  "The v8.8.148 source combines #997 and #1002\u2013#1010 on build 658\u2019s verified main. Verify combined native tests, immutable publication and packaged update/rollback before reporting release acceptance. Physical verification remains under #793/#946.",
+    "status":  "v8.8.149-release-acceptance-pending",
+    "nextMilestone":  "Verify v8.8.149 integrated source and immutable release.",
+    "nextRequiredAction":  "Verify v8.8.149 on exact current main, publish its immutable updater package and verify real installed-client update and rollback. The predecessor v8.8.148/build 659 from a62526ae passed Windows Gate 46111708080 and actual hosted update/rollback 46112736318. Physical acceptance remains under #793/#946; track release debt under #1048.",
     "verificationAppliesToCommit":  "fb13129a1b876b6da4cf020cad8c7b9e4cc85d74",
     "lastClosedVerificationCommit":  "fb13129a1b876b6da4cf020cad8c7b9e4cc85d74",
     "lastClosedVerificationRun":  "v8.8.147 source fb13129a1b876b6da4cf020cad8c7b9e4cc85d74: hosted Windows verification run 46086319245 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.147-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "Build 658 is the last verified immutable release.",
+    "verificationScopeNote":  "Build 659 is the latest independently observed immutable release; the retained local continuity closure below applies to build 658 until the native evidence promotion is integrated. v8.8.149 is not yet released.",
     "lastClosedVerification":  {
                                    "sourceSha":  "6fcbc3ecb683bb597728f8cf0b9a8190d7695d55",
                                    "updaterBuild":  641,
@@ -57,12 +57,12 @@
                                           "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.147-heaven-windows-closure.log"
                                       },
     "publishedRelease":  {
-                             "tag":  "updater-main-658",
-                             "version":  "8.8.147",
-                             "sourceSha":  "fb13129a1b876b6da4cf020cad8c7b9e4cc85d74",
-                             "buildNumber":  658,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.147-win-x64.zip",
-                             "artifactSha256":  "e98e551429dca4c0f340fa39d34fbf09f309f431698ee47dbade15be6bb04727",
-                             "manifestSha256":  "82e80e9d5ac34316c28c33934eb133960642d481000e396223a44835e89a6ba5"
+                             "tag":  "updater-main-659",
+                             "version":  "8.8.148",
+                             "sourceSha":  "a62526ae7470d7f07132c57ec266a53a2c7d4025",
+                             "buildNumber":  659,
+                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.148-win-x64.zip",
+                             "artifactSha256":  "f63ef7e3db2c98a530a3317410943ac8b51be5e2a13373eaa82c6d9be406b5c5",
+                             "manifestSha256":  "ae299975b594483c2c063a011e34a958652fc7055d797af2d92caa03c98fb82a"
                          }
 }
