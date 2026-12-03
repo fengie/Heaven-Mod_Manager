@@ -1,11 +1,29 @@
 using MhwModManager.App.ViewModels;
 using MhwModManager.Automation;
+using MhwModManager.Updater;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 public sealed class ImportWorkspaceStorageVisibilityTests
 {
+    [Fact]
+    public void Storage_reclaim_summary_counts_only_completed_cleanup_phases()
+    {
+        var updater = new UpdateStorageCleanupResult(1, 2, 3) { ReclaimedBytes = 512 };
+        var catalog = new CatalogDownloadCleanupResult(4, 5, 6, 768);
+
+        var duringImport = MainWindowViewModel.FormatStorageReclaimReceipt(updater, catalog, null);
+
+        Assert.Contains("512 B in updater folders", duringImport, StringComparison.Ordinal);
+        Assert.Contains("768 B in catalog scratch", duringImport, StringComparison.Ordinal);
+        Assert.DoesNotContain("import workspaces", duringImport, StringComparison.Ordinal);
+        Assert.Contains("9 entries preserved or deferred", duringImport, StringComparison.Ordinal);
+        Assert.Contains("file sizes", duringImport, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("No cleanup phase reported a result.",
+            MainWindowViewModel.FormatStorageReclaimReceipt(null, null, null));
+    }
+
     [Fact]
     public void Import_workspace_location_is_sibling_and_can_be_measured_without_mutating_mods()
     {
