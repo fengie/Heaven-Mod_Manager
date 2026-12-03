@@ -1,6 +1,6 @@
 # v8.8.150 — one staging checkbox per mod
 
-Verify v8.8.150 on exact main, publish its immutable updater package, and verify installed-client update and rollback. See #1037 for the packaged checkbox acceptance and #946 for personal-device acceptance. Immutable [build 681](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-681) was published from `6d47fbe652946c01f7ee109ec607954423d36f0b`. Windows Gate [47003044440](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47003044440) published it and the actual hosted [update and rollback job](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47004606465/job/143906392852) passed.
+Publish v8.8.150 from exact main and verify updater update and rollback. Checkbox evidence is in #1037 and device acceptance remains in #946. See the current-state ledger for predecessor receipts.
 
 Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resuming-release-work) to verify the intended build before scheduling acceptance. Bootstrap fengie/heaven-toolbox@main and preserve recursive continuity.
 
