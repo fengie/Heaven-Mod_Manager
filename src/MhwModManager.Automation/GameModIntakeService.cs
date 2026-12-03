@@ -1019,6 +1019,14 @@ public sealed class GameModIntakeService
         }
     }
 
+    private static string AppendArchiveMemberLabel(string source, string relativePath)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // Keep the display separator distinct from text in a literal member name.
+        return source + "!/" + relativePath.Replace("%", "%25", StringComparison.Ordinal)
+            .Replace("!", "%21", StringComparison.Ordinal);
+    }
+
     private async Task ClassifyAndRouteAsync(
         string sourceRoot, string source, bool isDirectory, IReadOnlyList<GameProfile> games,
         List<GameModIntakeItem> output, HashSet<string> receipts, CancellationToken ct,
@@ -1072,7 +1080,7 @@ public sealed class GameModIntakeService
                 foreach (var candidate in discovery.Candidates)
                 {
                     var childProvenance = candidate.RelativePath == "." ? reportSource
-                        : reportSource + "!/" + candidate.RelativePath;
+                        : AppendArchiveMemberLabel(reportSource, candidate.RelativePath);
                     output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview,
                         candidate.Evidence));
                 }
@@ -1128,7 +1136,7 @@ public sealed class GameModIntakeService
                         ct.ThrowIfCancellationRequested();
                         var child = candidate.RelativePath == "." ? extracted
                             : Path.Combine(extracted, candidate.RelativePath.Replace('/', Path.DirectorySeparatorChar));
-                        var childProvenance = reportSource + "!/" + candidate.RelativePath;
+                        var childProvenance = AppendArchiveMemberLabel(reportSource, candidate.RelativePath);
                         var childGameContextHint = discovery.Candidates.Count == 1
                             && candidate.Kind == ModBoundaryKind.Folder
                             ? gameContextHint ?? Path.GetFileName(source) : gameContextHint;

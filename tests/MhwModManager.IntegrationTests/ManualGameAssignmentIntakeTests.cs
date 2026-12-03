@@ -170,12 +170,47 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         Assert.Equal(package, Assert.Single(Directory.GetFiles(inbox)));
     }
 
-    private static void WriteNestedPackage(ZipArchive outer, string name, byte value)
+    [Fact]
+    public async Task Nested_review_labels_distinguish_literal_markers_from_archive_boundaries()
+    {
+        Directory.CreateDirectory(home);
+        var outer = Path.Combine(home, "Collection.zip");
+        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Create))
+        {
+            WriteArchiveMember(zip, "A.zip", inner => WriteNestedPackage(inner, "B.zip", 42));
+            WriteNestedPackage(zip, "A.zip!/B.zip", 43);
+            WriteNestedPackage(zip, "A.zip%21/B.zip", 44);
+        }
+        var service = CreateService();
+        var report = await service.ImportPathAsync(outer, TestToken);
+
+        Assert.Equal(3, report.NeedsReview);
+        var literal = Assert.Single(report.Items, item =>
+            item.ArchiveReview?.Members.SingleOrDefault(member => member.RelativePath == "A.zip!/B.zip") is not null);
+        Assert.Equal(outer + "!/A.zip%21/B.zip", literal.SourcePath);
+        Assert.Contains(report.Items, item => item.SourcePath == outer + "!/A.zip!/B.zip" &&
+            item.ArchiveReview?.Members.Count == 2);
+        Assert.Contains(report.Items, item => item.SourcePath == outer + "!/A.zip%2521/B.zip");
+
+        Assert.Equal(1, (await service.AssignReviewedPackageAsync(literal, "nier-automata", TestToken)).Routed);
+        var inbox = Path.Combine(home, "Manager", "Mods by Game", "nier-automata", "Inbox");
+        using var assigned = ZipFile.OpenRead(Assert.Single(Directory.GetFiles(inbox)));
+        using var payload = Assert.Single(assigned.Entries).Open();
+        Assert.Equal(43, payload.ReadByte());
+    }
+
+    private static void WriteNestedPackage(ZipArchive outer, string name, byte value) =>
+        WriteArchiveMember(outer, name, inner =>
+        {
+            using var payload = inner.CreateEntry("plugin.dll").Open();
+            payload.WriteByte(value);
+        });
+
+    private static void WriteArchiveMember(ZipArchive outer, string name, Action<ZipArchive> write)
     {
         using var bytes = new MemoryStream();
         using (var inner = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
-        using (var payload = inner.CreateEntry("plugin.dll").Open())
-            payload.WriteByte(value);
+            write(inner);
         bytes.Position = 0;
         using var member = outer.CreateEntry(name).Open();
         bytes.CopyTo(member);
