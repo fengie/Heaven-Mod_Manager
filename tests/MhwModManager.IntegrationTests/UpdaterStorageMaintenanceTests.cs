@@ -433,6 +433,59 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.Equal(3, result.DeferredEntries);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cleanup_generation_cap_preserves_a_transaction_changed_after_scan(bool corruptLease)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var terminals = Enumerable.Range(0, 5)
+            .Select(index => CreateTransaction(
+                230 + index,
+                UpdateJournalPhase.RolledBack,
+                now - TimeSpan.FromMinutes(20 - index),
+                legacyName: false))
+            .ToArray();
+        var changedTransaction = terminals[1];
+        var firstRemoval = $"update storage generation cap removed excess terminal transaction={Path.GetFileName(terminals[2])}";
+        var mutationObserved = false;
+
+        var result = await UpdateStorageMaintenance.CleanupRootAsync(
+            root,
+            now,
+            TimeSpan.FromHours(1),
+            message =>
+            {
+                if (!string.Equals(message, firstRemoval, StringComparison.Ordinal))
+                    return;
+
+                mutationObserved = true;
+                if (corruptLease)
+                {
+                    File.WriteAllText(
+                        Path.Combine(changedTransaction, UpdatePreparedTransactionLeaseStore.FileName),
+                        "{");
+                    return;
+                }
+
+                File.WriteAllText(
+                    Path.Combine(changedTransaction, "journal.json"),
+                    JsonSerializer.Serialize(
+                        new UpdateJournal(UpdateJournalPhase.RollbackRequired, 231, "source-sha", now),
+                        UpdateProtocol.Json));
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(mutationObserved);
+        Assert.True(File.Exists(Path.Combine(changedTransaction, "backup", "large.bin")));
+        Assert.False(Directory.Exists(terminals[0]));
+        Assert.False(Directory.Exists(terminals[2]));
+        Assert.True(Directory.Exists(terminals[3]));
+        Assert.True(Directory.Exists(terminals[4]));
+        Assert.Equal(2, result.DeletedTransactions);
+        Assert.Equal(3, result.DeferredEntries);
+    }
+
     [Fact]
     public async Task Cleanup_preserves_old_prepared_transaction_while_recorded_owner_is_alive()
     {

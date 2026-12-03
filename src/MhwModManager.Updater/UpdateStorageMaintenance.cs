@@ -201,20 +201,8 @@ public static class UpdateStorageMaintenance
                         continue;
                     }
 
-                    UpdatePathSafety.EnsureExistingComponentsNotReparse(
-                        fullRoot,
-                        journalPath);
-                    var journal = JsonSerializer.Deserialize<UpdateJournal>(
-                                      await File.ReadAllTextAsync(
-                                          journalPath,
-                                          ct),
-                                      UpdateProtocol.Json)
-                                  ?? throw new InvalidDataException(
-                                      "Updater recovery journal is empty.");
-                    if (journal.TargetBuildNumber != transactionBuild
-                        || journal.Phase is not (
-                            UpdateJournalPhase.Confirmed
-                                or UpdateJournalPhase.RolledBack))
+                    var journal = await ReadTerminalJournalAsync(fullRoot, transaction, transactionBuild, ct);
+                    if (journal is null)
                         continue;
 
                     var newestWriteUtc = InspectSafeTreeNewestWriteUtc(
@@ -328,19 +316,7 @@ public static class UpdateStorageMaintenance
                 if (!TryParseTransactionBuild(Path.GetFileName(transaction), out var transactionBuild))
                     continue;
 
-                var journalPath = Path.Combine(transaction, "journal.json");
-                if (!File.Exists(journalPath))
-                    continue;
-
-                UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, journalPath);
-                var journal = JsonSerializer.Deserialize<UpdateJournal>(
-                                  await File.ReadAllTextAsync(journalPath, ct),
-                                  UpdateProtocol.Json)
-                              ?? throw new InvalidDataException("Updater recovery journal is empty.");
-                if (journal.TargetBuildNumber != transactionBuild
-                    || journal.Phase is not (
-                        UpdateJournalPhase.Confirmed
-                            or UpdateJournalPhase.RolledBack))
+                if (await ReadTerminalJournalAsync(updaterRoot, transaction, transactionBuild, ct) is null)
                     continue;
 
                 if (!await IsTerminalTransactionOwnerReleasedAsync(
@@ -379,8 +355,14 @@ public static class UpdateStorageMaintenance
             ct.ThrowIfCancellationRequested();
             try
             {
-                // Recheck the lease immediately before deleting. A terminal
-                // transaction may gain an active owner after candidate scan.
+                // Both recovery state and ownership can change after candidate scan.
+                if (await ReadTerminalJournalAsync(updaterRoot, candidate.Path, candidate.BuildNumber, ct) is null)
+                {
+                    log?.Invoke(
+                        $"update storage generation cap preserved transaction={Path.GetFileName(candidate.Path)} because its terminal journal could not be confirmed");
+                    continue;
+                }
+
                 if (!await IsTerminalTransactionOwnerReleasedAsync(
                         updaterRoot,
                         candidate.Path,
@@ -401,7 +383,8 @@ public static class UpdateStorageMaintenance
             catch (Exception ex) when (
                 ex is IOException
                     or UnauthorizedAccessException
-                    or InvalidDataException)
+                    or InvalidDataException
+                    or JsonException)
             {
                 log?.Invoke(
                     $"update storage generation cap preserved transaction={Path.GetFileName(candidate.Path)} type={ex.GetType().Name}");
@@ -409,6 +392,29 @@ public static class UpdateStorageMaintenance
         }
 
         return (deleted, reclaimedBytes);
+    }
+
+    private static async Task<UpdateJournal?> ReadTerminalJournalAsync(
+        string updaterRoot,
+        string transaction,
+        long transactionBuild,
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod(
+            $"transaction={transaction}; build={transactionBuild}");
+        var journalPath = Path.Combine(transaction, "journal.json");
+        if (!File.Exists(journalPath))
+            return null;
+
+        UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, journalPath);
+        var journal = JsonSerializer.Deserialize<UpdateJournal>(
+                          await File.ReadAllTextAsync(journalPath, ct),
+                          UpdateProtocol.Json)
+                      ?? throw new InvalidDataException("Updater recovery journal is empty.");
+        return journal.TargetBuildNumber == transactionBuild
+            && journal.Phase is UpdateJournalPhase.Confirmed or UpdateJournalPhase.RolledBack
+            ? journal
+            : null;
     }
 
     private static async Task<bool> IsTerminalTransactionOwnerReleasedAsync(
