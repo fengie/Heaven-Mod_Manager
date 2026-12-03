@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows.Automation;
+using MhwModManager.App;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using Xunit;
@@ -183,6 +184,66 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         passed.Add("Relink executable and verify saved installation and mod directory");
     }
 
+    private static async Task ExerciseWorkspaceLayoutAsync(AutomationElement window, DisposableWpfRun run,
+        List<string> passed, CancellationToken ct)
+    {
+        AutomationElement? FindVisible(string controlName) => Find(window, element =>
+            element.Current.Name == controlName && !element.Current.IsOffscreen);
+
+        WorkspaceLayout? SavedLayout() => ManagerSettingsStore.Load(run.SettingsPath).Current.Workspace;
+
+        var original = WorkspaceLayout.Normalize(SavedLayout());
+        var mods = await WaitForElementAsync(() => Find(window, element =>
+            element.Current.AutomationId == "ModsTab" && element.Current.ControlType == ControlType.TabItem),
+            UiTimeout, "Mods workspace tab", ct);
+        var dashboard = await WaitForElementAsync(() => Find(window, element =>
+            element.Current.AutomationId == "DashboardTab" && element.Current.ControlType == ControlType.TabItem),
+            UiTimeout, "Dashboard workspace tab", ct);
+        Assert.True(dashboard.Current.BoundingRectangle.Top < mods.Current.BoundingRectangle.Top);
+        Assert.True(((SelectionItemPattern)mods.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
+
+        dynamic keys = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!)!;
+        try
+        {
+            mods.SetFocus();
+            Assert.True(System.Windows.Automation.Automation.Compare(mods, AutomationElement.FocusedElement));
+            keys.SendKeys("^+{UP}");
+            await WaitForAsync(() => mods.Current.BoundingRectangle.Top < dashboard.Current.BoundingRectangle.Top &&
+                SavedLayout()?.NavigationOrder[0] == "ModsTab", UiTimeout, "keyboard tab reorder persisted", ct);
+
+            var navigation = await WaitForElementAsync(() => FindVisible("Resize navigation pane"), UiTimeout,
+                "navigation splitter", ct);
+            navigation.SetFocus();
+            Assert.True(System.Windows.Automation.Automation.Compare(navigation, AutomationElement.FocusedElement));
+            keys.SendKeys("{RIGHT}");
+            await WaitForAsync(() => SavedLayout()?.SidebarWidth > original.SidebarWidth, UiTimeout,
+                "keyboard navigation resize persisted", ct);
+
+            var tools = await WaitForElementAsync(() => FindVisible("Resize mod tools and library"), UiTimeout,
+                "Mods tools splitter", ct);
+            tools.SetFocus();
+            Assert.True(System.Windows.Automation.Automation.Compare(tools, AutomationElement.FocusedElement));
+            keys.SendKeys("{DOWN}");
+            await WaitForAsync(() => SavedLayout()?.ModToolsHeight is not null, UiTimeout,
+                "keyboard Mods tools resize persisted", ct);
+        }
+        finally { System.Runtime.InteropServices.Marshal.FinalReleaseComObject((object)keys); }
+
+        Assert.True(((SelectionItemPattern)mods.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
+        Invoke(await WaitForElementAsync(() => FindButton(window, "Reset workspace layout", enabled: true),
+            UiTimeout, "Reset Layout", ct));
+        await WaitForAsync(() => SavedLayout() is WorkspaceLayout saved &&
+            saved.NavigationOrder.SequenceEqual(original.NavigationOrder) &&
+            saved.SidebarWidth == original.SidebarWidth && saved.ModToolsHeight == original.ModToolsHeight &&
+            dashboard.Current.BoundingRectangle.Top < mods.Current.BoundingRectangle.Top,
+            UiTimeout, "Reset Layout restored and persisted the defaults", ct);
+        Assert.True(((SelectionItemPattern)mods.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
+        Assert.Equal(run.ModBytes, await File.ReadAllBytesAsync(run.LiveModPath, ct));
+        Assert.Single((await run.OpenCatalog().GetModsAsync(ct)).Where(mod => mod.Enabled),
+            mod => mod.DisplayName == "E2E Inbox Fixture");
+        passed.Add("Reorder and resize the workspace with the keyboard, reset the layout, and preserve the active Mods deployment");
+    }
+
     private static async Task ExerciseGameWindowAsync(GameProfile game, List<string> passed, CancellationToken ct)
     {
         using var run = new DisposableWpfRun(seedInbox: false, profile: game);
@@ -217,6 +278,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var toggle = await WaitForElementAsync(() => FindModToggle(window, name), UiTimeout, "Inbox mod in Mods", ct);
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.ReadAllBytes(run.LiveModPath).SequenceEqual(run.ModBytes), UiTimeout,"Inbox data automatically installed under this game",ct);
         passed.Add("Discover Inbox archive in Mods");
+        if (game.IsMonsterHunterWorld)
+            await ExerciseWorkspaceLayoutAsync(window, run, passed, ct);
 
         // Use the current native field for each edit; a UIA pattern obtained
         // before a library refresh is not proof that a later input reached WPF.
@@ -388,6 +451,36 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }
         await process.WaitForExitAsync(ct);
         passed.Add("Launch registered fixture and verify process path and startup");
+        if (game.IsMonsterHunterWorld)
+        {
+            // Keep the same Manager process and profile alive across three
+            // distinct fixture launches; do not reuse a stale launch receipt.
+            for (var expected = 2; expected <= 3; expected++)
+            {
+                File.Delete(run.LaunchReceipt);
+                File.Delete(run.LaunchReceipt + ".done");
+                await Click("Launch Game");
+                try
+                {
+                    await WaitForAsync(() => File.Exists(run.LaunchReceipt) && File.ReadAllLines(run.LaunchReceipt).Length == 3,
+                        UiTimeout, "fresh repeated fixture launch", ct);
+                    var nextLaunch = File.ReadAllLines(run.LaunchReceipt);
+                    Assert.True(PathRules.Comparer.Equals(run.FirstGame.ExecutablePath, nextLaunch[0]));
+                    Assert.True(PathRules.Comparer.Equals(run.FirstGame.GameRoot, nextLaunch[1]));
+                    using var nextProcess = System.Diagnostics.Process.GetProcessById(int.Parse(nextLaunch[2], System.Globalization.CultureInfo.InvariantCulture));
+                    var catalog = run.OpenCatalog();
+                    await using var connection = await catalog.OpenAsync(ct);
+                    await using var successful = connection.CreateCommand();
+                    successful.CommandText = "SELECT COUNT(*) FROM launch_history WHERE mode='Modded' AND success=1 AND startup_survived=1";
+                    await WaitForAsync(() => (long)successful.ExecuteScalar()! == expected,
+                        UiTimeout, "committed repeated successful launch", ct);
+                    File.WriteAllText(run.LaunchReceipt + ".done", "");
+                    await nextProcess.WaitForExitAsync(ct);
+                }
+                finally { File.WriteAllText(run.LaunchReceipt + ".done", ""); }
+            }
+            passed.Add("Three consecutive launches and exits in one Manager session");
+        }
 
         // A saved enable that has never been applied must survive vanilla play as a
         // choice, without being silently deployed when the game exits.
