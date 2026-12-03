@@ -104,16 +104,15 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         Assert.Single(Directory.GetFiles(inbox));
     }
 
-    [Fact]
-    public async Task Nested_review_assigns_only_the_selected_archive_and_refuses_a_stale_review()
+    [Theory]
+    [InlineData("zip")]
+    [InlineData("rar")]
+    [InlineData("7z")]
+    public async Task Nested_review_assigns_only_the_selected_archive_and_refuses_a_stale_review(string format)
     {
         Directory.CreateDirectory(home);
-        var outer = Path.Combine(home, "Collection.zip");
-        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Create))
-        {
-            WriteNestedPackage(zip, "First.zip", 42);
-            WriteNestedPackage(zip, "Second.zip", 43);
-        }
+        var outer = Path.Combine(home, $"Collection.{format}");
+        await WriteReviewCollectionAsync(outer, format);
         var original = await File.ReadAllBytesAsync(outer, TestToken);
         var service = CreateService();
 
@@ -158,16 +157,38 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         Assert.Equal(original, await File.ReadAllBytesAsync(outer, TestToken));
         Assert.Equal(1, (await service.AssignReviewedPackageAsync(selected, "nier-automata", TestToken)).AlreadyPresent);
 
-        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Update))
-        {
-            zip.GetEntry("Second.zip")!.Delete();
-            WriteNestedPackage(zip, "Second.zip", 44);
-        }
+        await File.AppendAllTextAsync(outer, "changed after review", TestToken);
         var sibling = Assert.Single(report.Items, item => item.SourcePath.EndsWith("!/Second.zip", StringComparison.Ordinal));
         var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
             service.AssignReviewedPackageAsync(sibling, "nier-automata", TestToken));
         Assert.Contains("changed since review", error.Message, StringComparison.Ordinal);
         Assert.Equal(package, Assert.Single(Directory.GetFiles(inbox)));
+    }
+
+    private static async Task WriteReviewCollectionAsync(string path, string format)
+    {
+        if (format == "zip")
+        {
+            using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+            WriteNestedPackage(zip, "First.zip", 42);
+            WriteNestedPackage(zip, "Second.zip", 43);
+            return;
+        }
+
+        // Solid RAR5 and 7z archives made from the same two synthetic one-byte ZIP packages.
+        // Embedded so ordinary tests need no local encoder, network or external fixture store.
+        var encoded = format switch
+        {
+            "rar" => "UmFyIRoHAQAgtvoRCgEFBgQFAQGAgACM3u1FGQIC4wAE9wAgegaxI4AbAAlGaXJzdC56aXDE/mAgRDUvdQNPefkF" +
+                     "uRvaUFQbng/qZe2oIhBGltR5a0vA3lMQ9IoiKDxLYQkNM03lm7mGV5dhlGcPBjr0aulKFk2sKz9TYiMRyuvwqtEaAYtx" +
+                     "o/hdrRGPMWwfgRlZ5WfZ+TDPbAjFGgICjgAE9wAgWFhPSMAbAApTZWNvbmQuemlwRRQL9X95Nsyikl8JXGwdd1ZRAwUEAA==",
+            "7z" => "N3q8ryccAAQxWFsrtAAAAAAAAAAgAAAAAAAAAHw2fUjgAO0AT10AKBK8YCiX1XJLQD0Yqv105IEUUNxDbRt29XGy" +
+                    "XZN2nmbJRzEsB1Ftjk1hlacDEw4Py2l5q8xC9X3ewvz+PFSE0vrQg1OSbyZJsNNuAAeMAAAAAIEzB64P0xvCvUDAkNL/" +
+                    "fWlNjxz8hmawt71Sy2qmCuwsirsgwHLtQoFwzSBpvgDUiaY1QyWbi89W8strrntGYT80a5Op2mg2pEVlFBVwUny6GEmq" +
+                    "ZoalTlofVQAXBlcBCV0ABwsBAAEjAwEBBV0AEAAADGoKAWWpF6UAAA==",
+            _ => throw new ArgumentOutOfRangeException(nameof(format))
+        };
+        await File.WriteAllBytesAsync(path, Convert.FromBase64String(encoded), TestToken);
     }
 
     [Fact]
