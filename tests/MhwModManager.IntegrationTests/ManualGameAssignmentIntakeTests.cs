@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using MhwModManager.App;
 using MhwModManager.Automation;
 using MhwModManager.Core;
+using MhwModManager.Filesystem;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -25,11 +26,11 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
             "NieRAutomata.exe", "mods")
     ];
 
-    private GameModIntakeService CreateService()
+    private GameModIntakeService CreateService(ArchiveInspector? inspector = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var manager = Path.Combine(home, "Manager");
-        return new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games);
+        return new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games, inspector);
     }
 
     [Fact]
@@ -114,7 +115,12 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         var outer = Path.Combine(home, $"Collection.{format}");
         await WriteReviewCollectionAsync(outer, format);
         var original = await File.ReadAllBytesAsync(outer, TestToken);
-        var service = CreateService();
+        var writtenEntries = new List<string>();
+        var service = CreateService(new ArchiveInspector((point, path) =>
+        {
+            if (point == ArchiveExtractionFaultPoint.BeforePayloadWrite)
+                writtenEntries.Add(Path.GetFileName(path));
+        }));
 
         var report = await service.ImportPathAsync(outer, TestToken);
         Assert.Equal(2, report.NeedsReview);
@@ -146,8 +152,12 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>
             service.AssignReviewedPackageAsync(selected.SourcePath, "nier-automata", TestToken));
+        writtenEntries.Clear();
         var assignment = await service.AssignReviewedPackageAsync(selected, "nier-automata", TestToken);
         Assert.Equal(1, assignment.Routed);
+        Assert.Contains("First.zip", writtenEntries);
+        if (format == "zip")
+            Assert.DoesNotContain("Second.zip", writtenEntries);
         Assert.Equal(selected.SourcePath, Assert.Single(assignment.Items).SourcePath);
         var inbox = Path.Combine(home, "Manager", "Mods by Game", "nier-automata", "Inbox");
         var package = Assert.Single(Directory.GetFiles(inbox));
@@ -189,6 +199,36 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
             _ => throw new ArgumentOutOfRangeException(nameof(format))
         };
         await File.WriteAllBytesAsync(path, Convert.FromBase64String(encoded), TestToken);
+    }
+
+    [Fact]
+    public async Task Reviewed_folder_uses_only_its_output_budget_and_still_rejects_unsafe_siblings()
+    {
+        Directory.CreateDirectory(home);
+        var input = Path.Combine(home, "Folders.zip");
+        using (var zip = ZipFile.Open(input, ZipArchiveMode.Create))
+        {
+            using (var payload = zip.CreateEntry("Package/plugin.dll").Open())
+                payload.WriteByte(42);
+            using (var sibling = zip.CreateEntry("Package extras/large.bin").Open())
+                await sibling.WriteAsync(new byte[1024], TestToken);
+        }
+        var inspector = new ArchiveInspector();
+        var destination = Path.Combine(home, "selected");
+        await inspector.ExtractReviewedMemberAsync(input, destination, home,
+            new ArchiveExtractionLimits(2048, 1), "Package", isDirectory: true, TestToken);
+        var file = Assert.Single(Directory.GetFiles(destination, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(destination, "Package", "plugin.dll"), file);
+        Assert.Equal(new byte[] { 42 }, await File.ReadAllBytesAsync(file, TestToken));
+
+        using (var zip = ZipFile.Open(input, ZipArchiveMode.Update))
+            zip.CreateEntry("../outside.bin");
+        var refusedDestination = Path.Combine(home, "refused");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            inspector.ExtractReviewedMemberAsync(input, refusedDestination, home,
+                new ArchiveExtractionLimits(2048, 1), "Package", isDirectory: true, TestToken));
+        Assert.False(Directory.Exists(refusedDestination));
+        Assert.False(File.Exists(Path.Combine(home, "outside.bin")));
     }
 
     [Fact]

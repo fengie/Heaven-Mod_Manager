@@ -92,13 +92,32 @@ public sealed class ArchiveInspector
         return ExtractSafelyAsync(archivePath,destination,trustedRoot,limits,null,ct);
     }
 
-    public async Task ExtractSafelyAsync(
+    public Task ExtractSafelyAsync(
         string archivePath,
         string destination,
         string trustedRoot,
         ArchiveExtractionLimits limits,
         IProgress<ArchiveExtractionProgress>? progress,
         CancellationToken ct=default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return ExtractCoreAsync(archivePath, destination, trustedRoot, limits, progress, null, ct);
+    }
+
+    public Task ExtractReviewedMemberAsync(
+        string archivePath, string destination, string trustedRoot, ArchiveExtractionLimits limits,
+        string memberPath, bool isDirectory, CancellationToken ct=default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!PathRules.IsSafeArchiveRelativePath(memberPath))
+            throw new InvalidDataException("Invalid reviewed archive member path.");
+        return ExtractCoreAsync(archivePath, destination, trustedRoot, limits, null, (memberPath, isDirectory), ct);
+    }
+
+    private async Task ExtractCoreAsync(
+        string archivePath, string destination, string trustedRoot, ArchiveExtractionLimits limits,
+        IProgress<ArchiveExtractionProgress>? progress, (string MemberPath, bool IsDirectory)? selection,
+        CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"archive={archivePath}; destination={destination}; trustedRoot={trustedRoot}");
         ArgumentNullException.ThrowIfNull(limits);
@@ -163,6 +182,21 @@ public sealed class ArchiveInspector
                     throw new InvalidDataException("Archive contains a file and directory destination collision.");
                 ancestor = Path.GetDirectoryName(ancestor);
             }
+        }
+
+        // Validate the whole archive above. For independently readable members, write
+        // only the selected package. Solid archives keep their existing decoder path.
+        if (selection is { } reviewed && !archive.IsSolid)
+        {
+            var relative = reviewed.MemberPath.Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar);
+            var selected = Path.GetFullPath(Path.Combine(destinationFull, relative));
+            var selectedPrefix = selected + Path.DirectorySeparatorChar;
+            files.RemoveAll(file => reviewed.IsDirectory
+                ? !file.Destination.StartsWith(selectedPrefix, StringComparison.OrdinalIgnoreCase)
+                : !file.Destination.Equals(selected, StringComparison.OrdinalIgnoreCase));
+            if (files.Count == 0)
+                throw new InvalidDataException("The reviewed archive member is missing.");
         }
 
         EnsureSafeDirectoryPath(trusted,destinationFull);
