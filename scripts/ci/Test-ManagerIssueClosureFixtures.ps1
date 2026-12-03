@@ -76,3 +76,6 @@ try {
     Remove-Item -LiteralPath $owned.FullName -Recurse -Force
   }
 }
+
+# CI wrappers propagate the last native command's code, including a verified negative fixture.
+exit 0
