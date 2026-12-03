@@ -2,7 +2,7 @@
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `1595c046df236a671bb2c18ad01c24ffdf268aad`. Public immutable [updater-main-687](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-687) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-Verify and publish v8.8.152 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
+See [current release acceptance](NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
 Immutable [build 685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) was published from `077422e9bf8740503d2e72f50903f38f6948cae7`. [Hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47075689112) passed.
 
@@ -89,6 +89,8 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 Current hosted-Windows closure: v8.8.152 source `1595c046df236a671bb2c18ad01c24ffdf268aad` passed run `47105395901` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log`.
 
 Verified immutable GitHub release: [updater-main-687](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-687), exact source `1595c046df236a671bb2c18ad01c24ffdf268aad`, ZIP SHA-256 `0acb3f34caec2a0bdc7d78e2811035aab6e2922f34d5a8d35911020ce7313c02` and manifest SHA-256 `4afc299d04085ec786dec53a5b1327d9a5413a4a67f4e760e03e49d18eb8c179`. Public release and tag ref independently match the built artifact.
+
+Build 687 passed [hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47107562217/attempts/2) and [Heaven2 Apply acceptance](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7378727827).
 
 The tested source remains `1595c046df236a671bb2c18ad01c24ffdf268aad` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 

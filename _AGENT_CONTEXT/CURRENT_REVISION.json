@@ -14,13 +14,6 @@
     "lastClosedVerificationCommit":  "1595c046df236a671bb2c18ad01c24ffdf268aad",
     "lastClosedVerificationRun":  "v8.8.152 source 1595c046df236a671bb2c18ad01c24ffdf268aad: hosted Windows verification run 47105395901 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
     "verificationScopeNote":  "v8.8.152 exact source 1595c046df236a671bb2c18ad01c24ffdf268aad passed hosted Windows verification run 47105395901. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
-    "lastClosedVerification":  {
-                                   "sourceSha":  "6fcbc3ecb683bb597728f8cf0b9a8190d7695d55",
-                                   "updaterBuild":  641,
-                                   "windowsVerificationRun":  45394597944,
-                                   "installedClientE2ERun":  45396245072,
-                                   "evidence":  "https://github.com/fengie/Heaven-Mod_Manager/actions/runs/45396245072"
-                               },
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
