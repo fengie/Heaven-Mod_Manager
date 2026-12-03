@@ -4,7 +4,7 @@ Canonical source: `fengie/Heaven-Mod_Manager@main` at `aa07c53ba9b556c2fa4cfaedb
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
-Immutable [build 685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) was published from `077422e9bf8740503d2e72f50903f38f6948cae7`. [Hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47075689112) passed.
+The [verification boundary](#verification-boundary) records the current hosted updater result and remaining physical acceptance.
 
 Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resuming-release-work) to verify the intended build before scheduling acceptance. Bootstrap fengie/heaven-toolbox@main and preserve recursive continuity.
 
@@ -35,7 +35,7 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 Windows Gate `47180956652` passed for `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.153-heaven-windows-closure.log`.
 
-Verified release `updater-main-691`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-691`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). [Hosted updater E2E](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47183404699/job/144528973479) confirmed build 691 from build 60 and restored build 60 after an injected failure. Physical Heaven2 build 691 and workspace behavior still require verification.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
