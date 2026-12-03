@@ -147,18 +147,35 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
         CreateZip(archive, "nativePC/pl/armor/armor.tex");
         var state = Path.Combine(root, "Manager", "State");
         Directory.CreateDirectory(state);
-        await using var heldLock = new FileStream(Path.Combine(state, "mod-intake-receipts.lock"),
-            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
-        cancel.CancelAfter(TimeSpan.FromMilliseconds(250));
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => CreateIntake().ImportPathsAsync([archive], ct: cancel.Token));
-
-        Assert.True(File.Exists(archive));
         var inbox = Path.Combine(root, "Manager", "Mods by Game", "monster-hunter-world", "Inbox");
-        Assert.Empty(Directory.GetFiles(inbox, "*.zip"));
-        Assert.False(File.Exists(Path.Combine(state, "mod-intake-receipts.json")));
+        var receipt = Path.Combine(state, "mod-intake-receipts.json");
+        var intake = CreateIntake();
+        await using (var heldLock = new FileStream(Path.Combine(state, "mod-intake-receipts.lock"),
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+            var waits = 0;
+            var progress = new InlineProgress<GameModIntakeProgress>(update =>
+            {
+                if (update.Stage != "Waiting for another import to finish") return;
+                waits++;
+                cancel.Cancel();
+            });
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => intake.ImportPathsAsync([archive], progress, cancel.Token));
+
+            Assert.Equal(1, waits);
+            Assert.True(File.Exists(archive));
+            Assert.Empty(Directory.GetFiles(inbox, "*.zip"));
+            Assert.False(File.Exists(receipt));
+        }
+
+        var retry = await intake.ImportPathsAsync([archive], ct: TestToken);
+        Assert.Equal(1, retry.Routed);
+        Assert.Single(Directory.GetFiles(inbox, "*.zip"));
+        Assert.True(File.Exists(receipt));
+        Assert.True(File.Exists(archive));
     }
 
     [Fact]

@@ -274,7 +274,9 @@ public sealed class GameModIntakeService
                                     copyProgress: (copied, length) => progress?.Report(new(
                                         index, inputs.Length, archivePath,
                                         $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
-                                    extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, archivePath))
+                                    extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, archivePath),
+                                    receiptWaitProgress: () => progress?.Report(new(index, inputs.Length, archivePath,
+                                        "Waiting for another import to finish")))
                                     .ConfigureAwait(false);
                             }
                             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -306,7 +308,9 @@ public sealed class GameModIntakeService
                             copyProgress: (copied, length) => progress?.Report(new(
                                 index, inputs.Length, full,
                                 $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
-                            extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, full))
+                            extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, full),
+                            receiptWaitProgress: () => progress?.Report(new(index, inputs.Length, full,
+                                "Waiting for another import to finish")))
                             .ConfigureAwait(false);
                     else
                         items.Add(new(full, null, GameModIntakeStatus.NeedsReview,
@@ -806,7 +810,8 @@ public sealed class GameModIntakeService
     private async Task RouteFileSetAsync(
         string sourceDirectory, ModBoundaryCandidate candidate, IReadOnlyList<GameProfile> games,
         List<GameModIntakeItem> output, HashSet<string> receipts,
-        int nestedDepth, IntakeBudget budget, string provenance, CancellationToken ct, string? gameContextHint = null)
+        int nestedDepth, IntakeBudget budget, string provenance, CancellationToken ct, string? gameContextHint = null,
+        Action? receiptWaitProgress = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (candidate.Kind != ModBoundaryKind.FileSet || candidate.Files is not { Count: > 0 })
@@ -862,7 +867,8 @@ public sealed class GameModIntakeService
                 }
             }
             await ClassifyAndRouteAsync(sourceDirectory, package, true, games, output,
-                receipts, ct, nestedDepth, budget, provenance, gameContextHint).ConfigureAwait(false);
+                receipts, ct, nestedDepth, budget, provenance, gameContextHint,
+                receiptWaitProgress: receiptWaitProgress).ConfigureAwait(false);
         }
         finally
         {
@@ -901,7 +907,8 @@ public sealed class GameModIntakeService
         int nestedDepth = 0, IntakeBudget? budget = null, string? provenance = null,
         string? gameContextHint = null, string? manualGameId = null,
         Action<long, long>? copyProgress = null,
-        IProgress<ArchiveExtractionProgress>? extractionProgress = null, bool skipArchivedSources = false)
+        IProgress<ArchiveExtractionProgress>? extractionProgress = null, bool skipArchivedSources = false,
+        Action? receiptWaitProgress = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         budget ??= new IntakeBudget(collectionCopyBudget);
@@ -990,7 +997,8 @@ public sealed class GameModIntakeService
                     var archiveContext=(gameContextHint ?? "")+" "+Path.GetFileName(source);
                     if (VerifiedFamily(extracted,archiveContext,games,ct))
                     {
-                        await ClassifyAndRouteAsync(extracted,extracted,true,games,output,receipts,ct,nestedDepth+1,budget,reportSource,archiveContext);
+                        await ClassifyAndRouteAsync(extracted, extracted, true, games, output, receipts, ct,
+                            nestedDepth + 1, budget, reportSource, archiveContext, receiptWaitProgress: receiptWaitProgress);
                         return;
                     }
                     foreach (var candidate in discovery.Candidates)
@@ -1007,7 +1015,8 @@ public sealed class GameModIntakeService
                             var hint = (gameContextHint ?? Path.GetFileName(source)) + " " + candidate.RelativePath;
                             if (candidate.RequiresSelection && VerifiedFamily(child,hint,games,ct))
                             {
-                                await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
+                                await ClassifyAndRouteAsync(extracted, child, true, games, output, receipts, ct,
+                                    nestedDepth + 1, budget, childProvenance, hint, receiptWaitProgress: receiptWaitProgress);
                                 continue;
                             }
                             output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
@@ -1017,14 +1026,16 @@ public sealed class GameModIntakeService
                         {
                             if (candidate.Kind == ModBoundaryKind.FileSet)
                                 await RouteFileSetAsync(extracted, candidate, games, output, receipts,
-                                    nestedDepth + 1, budget, childProvenance, ct, childGameContextHint).ConfigureAwait(false);
+                                    nestedDepth + 1, budget, childProvenance, ct, childGameContextHint,
+                                    receiptWaitProgress).ConfigureAwait(false);
                             else
                             {
                                 RefuseReparseComponents(child);
                                 await ClassifyAndRouteAsync(extracted, child,
                                     candidate.Kind == ModBoundaryKind.Folder,
                                     games, output, receipts, ct, nestedDepth + 1, budget, childProvenance,
-                                    childGameContextHint, extractionProgress: extractionProgress).ConfigureAwait(false);
+                                    childGameContextHint, extractionProgress: extractionProgress,
+                                    receiptWaitProgress: receiptWaitProgress).ConfigureAwait(false);
                             }
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
@@ -1070,8 +1081,10 @@ public sealed class GameModIntakeService
         GameModStorage.EnsureDirectories(library);
         RefuseReparseComponents(library.InboxRoot);
         var wasCreated = isDirectory
-            ? await CopyDirectoryIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget, skipArchivedSources, ct).ConfigureAwait(false)
-            : await CopyArchiveIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget, ct, copyProgress).ConfigureAwait(false);
+            ? await CopyDirectoryIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget,
+                skipArchivedSources, receiptWaitProgress, ct).ConfigureAwait(false)
+            : await CopyArchiveIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget,
+                copyProgress, receiptWaitProgress, ct).ConfigureAwait(false);
         output.Add(new(reportSource, owner.Id,
             wasCreated ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
             wasCreated
@@ -1081,8 +1094,8 @@ public sealed class GameModIntakeService
     }
 
     private async Task<bool> CopyArchiveIntoInboxAsync(string source, string inboxRoot, string gameId,
-        HashSet<string> receipts, IntakeBudget budget, CancellationToken ct,
-        Action<long, long>? copyProgress = null)
+        HashSet<string> receipts, IntakeBudget budget,
+        Action<long, long>? copyProgress, Action? receiptWaitProgress, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var inputBytes = new FileInfo(source).Length;
@@ -1126,7 +1139,7 @@ public sealed class GameModIntakeService
             if (receipts.Contains(receiptKey)) return false;
             // A second manager process may have published a receipt since this import
             // loaded its initial snapshot. Serialize only final publication, not I/O.
-            await using var receiptLease = await AcquireReceiptWriterLockAsync(ct).ConfigureAwait(false);
+            await using var receiptLease = await AcquireReceiptWriterLockAsync(receiptWaitProgress, ct).ConfigureAwait(false);
             var durableReceipts = LoadReceipts();
             if (durableReceipts.Contains(receiptKey))
             {
@@ -1160,7 +1173,8 @@ public sealed class GameModIntakeService
     }
 
     private async Task<bool> CopyDirectoryIntoInboxAsync(string source, string inboxRoot, string gameId,
-        HashSet<string> receipts, IntakeBudget budget, bool skipArchivedSources, CancellationToken ct)
+        HashSet<string> receipts, IntakeBudget budget, bool skipArchivedSources,
+        Action? receiptWaitProgress, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var files = SnapshotFolderFiles(source, ct, skipArchivedSources);
@@ -1210,7 +1224,7 @@ public sealed class GameModIntakeService
             if (receipts.Contains(receiptKey)) return false;
             // A second manager process may have published a receipt since this import
             // loaded its initial snapshot. Serialize only final publication, not I/O.
-            await using var receiptLease = await AcquireReceiptWriterLockAsync(ct).ConfigureAwait(false);
+            await using var receiptLease = await AcquireReceiptWriterLockAsync(receiptWaitProgress, ct).ConfigureAwait(false);
             var durableReceipts = LoadReceipts();
             if (durableReceipts.Contains(receiptKey))
             {
@@ -1650,7 +1664,7 @@ public sealed class GameModIntakeService
     /// reread, Inbox publication and durable index replacement. The lease file
     /// must not be deleted: unlink/recreate would allow two independent owners.
     /// </summary>
-    private async Task<FileStream> AcquireReceiptWriterLockAsync(CancellationToken ct)
+    private async Task<FileStream> AcquireReceiptWriterLockAsync(Action? receiptWaitProgress, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         RefuseReparseComponents(stateRoot);
@@ -1668,6 +1682,8 @@ public sealed class GameModIntakeService
             catch (IOException ex) when (
                 ((ex.HResult & 0xFFFF) == 32 || (ex.HResult & 0xFFFF) == 33) && retry < 120)
             {
+                if (retry == 0)
+                    receiptWaitProgress?.Invoke();
                 await Task.Delay(50, ct).ConfigureAwait(false);
             }
         }
