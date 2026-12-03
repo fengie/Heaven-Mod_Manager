@@ -7,13 +7,13 @@
     "currentVersion":  "8.8.152",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.152-immutable-release-published",
-    "nextMilestone":  "Current v8.8.152 immutable updater-main-687 is source-verified at 1595c046df236a671bb2c18ad01c24ffdf268aad (Windows Gate 47105395901), with exact ZIP/manifest SHA-256. Do not republish.",
-    "nextRequiredAction":  "Continue unresolved real-device, corpus and independent trust acceptance in _AGENT_CONTEXT/PROJECT_PLAN.md. Preserve immutable release and its exact-source receipt.",
-    "verificationAppliesToCommit":  "1595c046df236a671bb2c18ad01c24ffdf268aad",
-    "lastClosedVerificationCommit":  "1595c046df236a671bb2c18ad01c24ffdf268aad",
-    "lastClosedVerificationRun":  "v8.8.152 source 1595c046df236a671bb2c18ad01c24ffdf268aad: hosted Windows verification run 47105395901 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "v8.8.152 exact source 1595c046df236a671bb2c18ad01c24ffdf268aad passed hosted Windows verification run 47105395901. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+    "status":  "v8.8.152-source-verified-publication-unverified",
+    "nextMilestone":  "Source v8.8.152 at a69609ecdea4c0c5627e46339f1af534a8a6e3b5 passed Windows Gate 47115188053, but exact public immutable publication for this source is NOT VERIFIED.",
+    "nextRequiredAction":  "Verify a source-bound immutable public GitHub release and tag before claiming shipment. Another source\u0027s same-version release is not sufficient.",
+    "verificationAppliesToCommit":  "a69609ecdea4c0c5627e46339f1af534a8a6e3b5",
+    "lastClosedVerificationCommit":  "a69609ecdea4c0c5627e46339f1af534a8a6e3b5",
+    "lastClosedVerificationRun":  "v8.8.152 source a69609ecdea4c0c5627e46339f1af534a8a6e3b5: hosted Windows verification run 47115188053 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+    "verificationScopeNote":  "v8.8.152 exact source a69609ecdea4c0c5627e46339f1af534a8a6e3b5 passed hosted Windows verification run 47115188053. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
     "lastClosedVerification":  {
                                    "sourceSha":  "6fcbc3ecb683bb597728f8cf0b9a8190d7695d55",
                                    "updaterBuild":  641,
@@ -52,17 +52,8 @@
     "activePullRequest":  null,
     "activeIssue":  null,
     "lastClosedWindowsVerification":  {
-                                          "sourceSha":  "1595c046df236a671bb2c18ad01c24ffdf268aad",
-                                          "runId":  47105395901,
+                                          "sourceSha":  "a69609ecdea4c0c5627e46339f1af534a8a6e3b5",
+                                          "runId":  47115188053,
                                           "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log"
-                                      },
-    "publishedRelease":  {
-                             "tag":  "updater-main-687",
-                             "version":  "8.8.152",
-                             "sourceSha":  "1595c046df236a671bb2c18ad01c24ffdf268aad",
-                             "buildNumber":  687,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.152-win-x64.zip",
-                             "artifactSha256":  "0acb3f34caec2a0bdc7d78e2811035aab6e2922f34d5a8d35911020ce7313c02",
-                             "manifestSha256":  "4afc299d04085ec786dec53a5b1327d9a5413a4a67f4e760e03e49d18eb8c179"
-                         }
+                                      }
 }

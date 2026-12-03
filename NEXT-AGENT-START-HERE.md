@@ -1,6 +1,6 @@
-# v8.8.152 - immutable release verified
+# v8.8.152 - source verified, publication unverified
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `1595c046df236a671bb2c18ad01c24ffdf268aad`. Public immutable [updater-main-687](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-687) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` verified at `a69609ecdea4c0c5627e46339f1af534a8a6e3b5` (Windows Gate 47115188053); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 Verify and publish v8.8.152 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
@@ -33,9 +33,9 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Windows Gate `47105395901` passed for `1595c046df236a671bb2c18ad01c24ffdf268aad`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log`.
+Windows Gate `47115188053` passed for `a69609ecdea4c0c5627e46339f1af534a8a6e3b5`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log`.
 
-Verified release `updater-main-687`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Exact immutable release **NOT VERIFIED**.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
