@@ -1,0 +1,20 @@
+<Project>
+  <!-- A referenced library is resolved in each executable's own graph. -->
+  <PropertyGroup Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(RestoreLockedMode)' == ''">true</RestoreLockedMode>
+    <!-- dotnet restore -r sets the plural property, while build and publish set the singular one. -->
+    <_RestoreLockRids>$(RuntimeIdentifiers)</_RestoreLockRids>
+    <_RestoreLockRids Condition="'$(_RestoreLockRids)' == ''">$(RuntimeIdentifier)</_RestoreLockRids>
+    <NuGetLockFilePath Condition="'$(NuGetLockFilePath)' == '' And '$(_RestoreLockRids)' != ''">$(MSBuildProjectDirectory)/packages.$(_RestoreLockRids.Replace(';', '_')).lock.json</NuGetLockFilePath>
+    <NuGetLockFilePath Condition="'$(NuGetLockFilePath)' == ''">$(MSBuildProjectDirectory)/packages.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+  <!-- NuGet can create a first lock during an otherwise locked restore. -->
+  <Target Name="RequireExecutableRestoreLock" BeforeTargets="CollectPackageReferences"
+      Condition="('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe') And '$(RestoreLockedMode)' == 'true'">
+    <Error Condition="'$(RestoreForceEvaluate)' == 'true'"
+        Text="Cannot force reevaluation in locked restore. Set RestoreLockedMode=false when updating dependencies." />
+    <Error Condition="!Exists('$(NuGetLockFilePath)')"
+        Text="Missing restore lock $(NuGetLockFilePath). Use an explicit unlocked restore when updating dependencies." />
+  </Target>
+</Project>

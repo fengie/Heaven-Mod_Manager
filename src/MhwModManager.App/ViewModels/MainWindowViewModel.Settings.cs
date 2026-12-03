@@ -247,18 +247,9 @@ public sealed partial class MainWindowViewModel
             true,
             async ct =>
             {
-                var updaterRoot = UpdatePackageStager.GetUpdaterRoot();
                 var catalogDownloadRoot = Path.Combine(
                     s.Paths.NextStateRoot,
                     "CatalogDownloads");
-                var importWorkspaceRoot = ImportPublicationWorkspace.LocationFor(s.Paths.ModsRoot);
-                var importBefore = await MeasureOwnedRootAsync(importWorkspaceRoot, ct);
-                var updaterBefore = await MeasureOwnedRootAsync(
-                    updaterRoot,
-                    ct);
-                var catalogBefore = await MeasureOwnedRootAsync(
-                    catalogDownloadRoot,
-                    ct);
                 UpdateStorageCleanupResult updaterResult;
                 CatalogDownloadCleanupResult catalogResult;
                 ImportWorkspaceCleanupResult importResult;
@@ -286,30 +277,14 @@ public sealed partial class MainWindowViewModel
                     throw;
                 }
 
-                var importAfter = await MeasureOwnedRootAsync(importWorkspaceRoot, ct);
-                var updaterAfter = await MeasureOwnedRootAsync(
-                    updaterRoot,
-                    ct);
-                var catalogAfter = await MeasureOwnedRootAsync(
-                    catalogDownloadRoot,
-                    ct);
-                var updaterReclaimed = Math.Max(
-                    0,
-                    updaterBefore - updaterAfter);
-                var catalogReclaimed = Math.Max(
-                    0,
-                    catalogBefore - catalogAfter);
-                var importReclaimed = Math.Max(0, importBefore - importAfter);
-                var reclaimed = checked(
-                    updaterReclaimed + catalogReclaimed + importReclaimed);
                 await RefreshStorageUsageCoreAsync(ct);
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
                     StorageStatusText =
-                        $"Reclaimed {FormatStorageBytes(reclaimed)} from manager-owned disposable data " +
-                        $"(updater {FormatStorageBytes(updaterReclaimed)}, catalog scratch {FormatStorageBytes(catalogReclaimed)}, import workspaces {FormatStorageBytes(importReclaimed)}). " +
+                        $"Reclaimed {FormatStorageBytes(catalogResult.ReclaimedBytes)} from catalog scratch and " +
+                        $"{FormatStorageBytes(importResult.ReclaimedBytes)} from import workspaces. " +
                         $"Removed {updaterResult.DeletedStagingAttempts} orphan staging attempt(s), " +
-                        $"{updaterResult.DeletedTransactions} terminal recovery transaction(s), " +
+                        $"{updaterResult.DeletedTransactions} updater transaction(s), " +
                         $"{catalogResult.DeletedDownloads} catalog download(s), and " +
                         $"{catalogResult.DeletedLeases} catalog lease file(s), " +
                         $"{importResult.DeletedWorkspaces} abandoned import workspace(s), and " +

@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -15,7 +16,7 @@ namespace MhwModManager.App;
 /// </summary>
 public sealed class ModIntakeReviewWindow : Window
 {
-    private readonly List<GameModIntakeItem> items;
+    private readonly ObservableCollection<GameModIntakeItem> items;
     private readonly TextBlock heading;
     private readonly DataGrid grid;
     private readonly StackPanel manualControls;
@@ -28,7 +29,7 @@ public sealed class ModIntakeReviewWindow : Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ArgumentNullException.ThrowIfNull(report);
-        items = report.Items.ToList();
+        items = new ObservableCollection<GameModIntakeItem>(report.Items);
         Title = "Mod pack — candidate review";
         Width = 980;
         Height = 600;
@@ -197,7 +198,6 @@ public sealed class ModIntakeReviewWindow : Window
             "Confirm manual game assignment", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
-        var index = grid.SelectedIndex;
         assigning = true;
         UpdateAssignmentAvailability();
         try
@@ -206,10 +206,7 @@ public sealed class ModIntakeReviewWindow : Window
             var updated = outcome.Items.Single();
             if (updated.Status is not (GameModIntakeStatus.Routed or GameModIntakeStatus.AlreadyPresent))
                 throw new InvalidDataException("Manual game assignment did not finish safely.");
-            items[index] = updated;
-            grid.Items.Refresh();
-            grid.SelectedItem = updated;
-            heading.Text = Summary();
+            RecordAssignment(candidate, updated);
         }
         catch (OperationCanceledException)
         {
@@ -226,5 +223,14 @@ public sealed class ModIntakeReviewWindow : Window
             assigning = false;
             UpdateAssignmentAvailability();
         }
+    }
+
+    internal void RecordAssignment(GameModIntakeItem candidate, GameModIntakeItem updated)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var sourceIndex = Enumerable.Range(0, items.Count).First(index => ReferenceEquals(items[index], candidate));
+        items[sourceIndex] = updated;
+        grid.SelectedItem = updated;
+        heading.Text = Summary();
     }
 }

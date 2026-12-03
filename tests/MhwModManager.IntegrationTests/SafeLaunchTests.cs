@@ -7,6 +7,57 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class SafeLaunchTests
 {
+    [Fact]
+    public Task ModdedLaunchReportsTheForegroundRefusal() =>
+        IsolatedWpfSession.RunAsync(async (services, _) =>
+        {
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
+            vm.BusyVisibility = System.Windows.Visibility.Visible;
+            try
+            {
+                await vm.LaunchModdedCommand.ExecuteAsync(null);
+
+                Assert.Contains("Launch blocked", vm.LaunchFeedback, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("current operation", vm.LaunchFeedback, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        });
+
+    [Fact]
+    public Task ModdedLaunchReportsTheMissingNativeLoaderWithoutSayingFinished() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
+            try
+            {
+                var source = Directory.CreateDirectory(Path.Combine(services.Paths.ToolRoot, "native package"));
+                var plugins = Directory.CreateDirectory(Path.Combine(source.FullName, "nativePC", "plugins"));
+                await File.WriteAllTextAsync(Path.Combine(plugins.FullName, "Fixture.dll"), "fixture plugin", ct);
+                var mod = new ModDescriptor("native", "Native", "Native fixture", source.FullName, true, 1);
+                await services.Database.UpsertModAsync(mod, ct);
+                Assert.Single(await services.Scanner.CaptureAsync(mod, ct));
+                vm.Mods.Add(new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { }));
+                Assert.False(vm.HasPendingDeployment);
+                var metadataUpdated = false;
+                vm.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(vm.StatusText) &&
+                        vm.StatusText.Contains("Stracker/native plugin loader", StringComparison.Ordinal))
+                    {
+                        metadataUpdated = true;
+                        vm.StatusText = "Catalog metadata refreshed.";
+                    }
+                };
+
+                await vm.LaunchModdedCommand.ExecuteAsync(null);
+
+                Assert.True(metadataUpdated);
+                Assert.Contains("Stracker/native plugin loader", vm.LaunchFeedback);
+                Assert.DoesNotContain("finished", vm.FooterText, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        }, DiscoveredGameProfiles.Load().Single(game => game.IsMonsterHunterWorld));
+
     [Theory]
     [MemberData(nameof(DiscoveredGameLifecycleTests.ProfileIds), MemberType = typeof(DiscoveredGameLifecycleTests))]
     public Task MissingAndLockedExecutablesLeaveTheAppliedSetupIntact(string id) =>
