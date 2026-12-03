@@ -223,6 +223,67 @@ public sealed class ExplicitModSelectionTests
         }, GameProfile.MonsterHunterWorld("fixture"));
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ApplyUsesBootstrapAlongsideNativePcForStagedStrackerAndDependentPlugin(bool explicitGameRoot) =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services)
+                { ConfirmBeforeApply = false, BackgroundMetadataRefreshEnabled = false };
+            try
+            {
+                var loader = new ModDescriptor("stracker", "Stracker", "Stracker fixture",
+                    Path.Combine(services.Paths.ModsRoot, "stracker"), false, 1);
+                var dependent = new ModDescriptor("skip", "Skip", "Skip fixture",
+                    Path.Combine(services.Paths.ModsRoot, "skip"), false, 2);
+                var bootstrapDirectory = explicitGameRoot ? @"GameRoot\" : "";
+                var payloads = new[]
+                {
+                    (loader, bootstrapDirectory + "dinput8.dll", @"root\dinput8.dll", "proxy fixture"),
+                    (loader, bootstrapDirectory + "loader.dll", @"root\loader.dll", "loader fixture"),
+                    (loader, bootstrapDirectory + "loader-config.json", @"root\loader-config.json", "{}"),
+                    (loader, @"nativePC\plugins\QuestLoader.dll", @"nativePC\plugins\QuestLoader.dll", "quest fixture"),
+                    (dependent, @"nativePC\plugins\Skip.dll", @"nativePC\plugins\Skip.dll", "dependent fixture")
+                };
+                foreach (var (mod, source, _, content) in payloads)
+                {
+                    var path = Path.Combine(mod.SourcePath, source);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    await File.WriteAllTextAsync(path, content, ct);
+                    if (explicitGameRoot && source.StartsWith(bootstrapDirectory, StringComparison.Ordinal))
+                        await File.WriteAllTextAsync(Path.Combine(mod.SourcePath, Path.GetFileName(source)), content, ct);
+                }
+                await File.WriteAllTextAsync(Path.Combine(loader.SourcePath, "unrelated.dll"), "unrelated fixture", ct);
+                foreach (var mod in new[] { loader, dependent })
+                {
+                    await services.Database.UpsertModAsync(mod, ct);
+                    vm.Mods.Add(new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { })
+                        { StagedEnabled = true });
+                }
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+
+                Assert.All(vm.Mods, row => Assert.True(row.AppliedEnabled, vm.ApplyFeedback));
+                Assert.DoesNotContain(vm.Mods, row => row.HasStagedChanges);
+                Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.True(mod.Enabled));
+                var manifest = (await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest;
+                Assert.Equal(payloads.Select(file => file.Item3).Order(PathRules.Comparer),
+                    manifest.Keys.Order(PathRules.Comparer));
+                foreach (var (mod, source, logicalPath, content) in payloads)
+                {
+                    Assert.Equal(content, await File.ReadAllTextAsync(services.Executor.Destination(logicalPath), ct));
+                    Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(mod.SourcePath, source), ct));
+                }
+                Assert.Equal(explicitGameRoot, Directory.Exists(Path.Combine(loader.SourcePath, "GameRoot")));
+                Assert.False(File.Exists(Path.Combine(services.Paths.GameRoot, "unrelated.dll")));
+                Assert.False(File.Exists(services.Executor.Destination(@"nativePC\dinput8.dll")));
+                Assert.Single(await services.PresentationReads.GetRecentActivityAsync(ct: ct),
+                    entry => entry.State == "Committed");
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        }, GameProfile.MonsterHunterWorld("fixture"));
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public Task ExplicitApplyReportsAdmissionRefusalAndCanRetry(bool handoffArmed) =>

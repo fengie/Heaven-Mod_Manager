@@ -157,6 +157,17 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         SafeRecursiveTraversal.EnsureRootIsNotReparse(mod.SourcePath);
         var result = new List<ScanCandidate>();
+        var looseBootstrap = game is null || game.IsMonsterHunterWorld
+            ? ReadLooseMhwBootstrap(mod.SourcePath) : [];
+        foreach (var file in looseBootstrap)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (subset is not null && !subset.Contains(file.Name)) continue;
+            var key = PathRules.Normalize(@"root\" + file.Name);
+            cache.TryGetValue(key, out var cached);
+            if (cached is not null && (cached.Length != file.Length || cached.LastWriteUtc.UtcDateTime != file.LastWriteTimeUtc)) cached = null;
+            result.Add(new(file.FullName, key, cached));
+        }
         var pakMount = game is null ? null : UnrealPakLayout.ProjectMount(game.ModRootRelativePath);
         if (game?.AdapterId == "unreal-paks" && pakMount is null &&
             (game.ModRootRelativePath.Equals(@"Content\Paks", StringComparison.OrdinalIgnoreCase) ||
@@ -182,7 +193,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
                      Path.GetExtension(rel).Equals(".md", StringComparison.OrdinalIgnoreCase))) continue;
                 if ((game is null || game.IsMonsterHunterWorld) &&
                     PathRules.Comparer.Equals(diskRoot, mod.SourcePath) &&
-                    (rel.StartsWith("GameRoot\\", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("nativePC\\", StringComparison.OrdinalIgnoreCase)))
+                    (rel.StartsWith("GameRoot\\", StringComparison.OrdinalIgnoreCase) ||
+                     rel.StartsWith("nativePC\\", StringComparison.OrdinalIgnoreCase) ||
+                     looseBootstrap.Any(bootstrap => PathRules.Comparer.Equals(rel, bootstrap.Name))))
                     continue;
 
                 var key = PathRules.Normalize(prefix + rel);
@@ -205,6 +218,23 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         if (game is not null && pakMount is not null && !Directory.Exists(Path.Combine(mod.SourcePath, "GameRoot")))
             ValidatePakTargets(result, mod.SourcePath, game, pakMount);
         return result;
+    }
+
+    private static FileInfo[] ReadLooseMhwBootstrap(string folder)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // A GameRoot directory is the explicit mapping. Stracker's ordinary archive instead
+        // places its bootstrap pair beside nativePC. Only the paired layout implies root files.
+        if (Directory.Exists(Path.Combine(folder, "GameRoot"))) return [];
+        var proxy = new FileInfo(Path.Combine(folder, "dinput8.dll"));
+        var loader = new FileInfo(Path.Combine(folder, "loader.dll"));
+        if (!proxy.Exists || !loader.Exists) return [];
+        var config = new FileInfo(Path.Combine(folder, "loader-config.json"));
+        FileInfo[] files = config.Exists ? [proxy, loader, config] : [proxy, loader];
+        foreach (var file in files)
+            if ((file.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException($"Recursive source traversal rejected reparse point: {file.FullName}");
+        return files;
     }
 
     private static void ValidatePakTargets(List<ScanCandidate> result, string sourceFolder,
