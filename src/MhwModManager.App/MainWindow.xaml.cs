@@ -216,6 +216,7 @@ public partial class MainWindow:Window
 
     private void RememberModDetailsWidth(object splitter)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!ReferenceEquals(splitter, ModDetailsSplitter) || !ModDetailsSplitter.IsVisible) return;
         var details = modDetailsDock == WorkspaceDetailsDock.Left ? ModLeftColumn : ModRightColumn;
         modDetailsWidth = details.Width.IsAbsolute ? details.Width.Value : details.ActualWidth;
@@ -223,6 +224,7 @@ public partial class MainWindow:Window
 
     private void OnModDetailsDockChanged(object sender, SelectionChangedEventArgs e)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (ModDetailsDockChoice?.SelectedValue is not string value ||
             !Enum.TryParse<WorkspaceDetailsDock>(value, out var dock) || dock == modDetailsDock) return;
         modDetailsDock = dock;
@@ -232,11 +234,13 @@ public partial class MainWindow:Window
 
     private void OnModDockSizeChanged(object sender, SizeChangedEventArgs e)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (e.WidthChanged) ArrangeModDetails();
     }
 
     private void ArrangeModDetails()
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (ModLibraryGrid is null || ModDetailsPane is null) return;
         var singleSelection = ModLibraryGrid.SelectedItems.Count == 1;
         var width = WorkspaceLayout.FitModDetails(modDetailsDock, modDetailsWidth, ModDockGrid.ActualWidth, singleSelection);

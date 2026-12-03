@@ -61,15 +61,18 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
 
     internal static double? FitModDetails(WorkspaceDetailsDock dock, double preferredWidth, double availableWidth, bool singleSelection)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!singleSelection || dock is not (WorkspaceDetailsDock.Left or WorkspaceDetailsDock.Right) ||
             !double.IsFinite(availableWidth)) return null;
         var maximum = availableWidth - MinimumDockedLibraryWidth - ModDetailsDividerWidth;
         return maximum >= MinimumModDetailsWidth ? Math.Min(NormalizeModDetailsWidth(preferredWidth), maximum) : null;
     }
 
-    private static double NormalizeModDetailsWidth(double width) => double.IsFinite(width)
-        ? Math.Clamp(width, MinimumModDetailsWidth, MaximumModDetailsWidth)
-        : DefaultModDetailsWidth;
+    private static double NormalizeModDetailsWidth(double width)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return double.IsFinite(width) ? Math.Clamp(width, MinimumModDetailsWidth, MaximumModDetailsWidth) : DefaultModDetailsWidth;
+    }
 
     public static IReadOnlyList<string> NormalizeOrder(IEnumerable<string>? saved)
     {
@@ -97,13 +100,19 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
     }
 }
 
-internal sealed class WorkspaceModColumns(DataGrid grid)
+internal sealed class WorkspaceModColumns
 {
-    private readonly (DataGridColumn Column, string Id, DataGridLength Width)[] defaults = grid.Columns
-        .Select(column => (column, AutomationProperties.GetAutomationId(column), column.Width)).ToArray();
+    private readonly (DataGridColumn Column, string Id, DataGridLength Width)[] defaults;
+
+    internal WorkspaceModColumns(DataGrid grid)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        defaults = grid.Columns.Select(column => (column, AutomationProperties.GetAutomationId(column), column.Width)).ToArray();
+    }
 
     internal IReadOnlyList<WorkspaceModColumn> Capture()
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var ordered = defaults.OrderBy(entry => entry.Column.DisplayIndex).ToArray();
         var saved = ordered.Select(entry =>
         {
@@ -117,6 +126,7 @@ internal sealed class WorkspaceModColumns(DataGrid grid)
 
     internal void Apply(IReadOnlyList<WorkspaceModColumn>? preferences)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var remaining = defaults.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
         var nextIndex = 0;
         foreach (var preference in preferences ?? [])
@@ -137,6 +147,7 @@ internal sealed class WorkspaceModColumns(DataGrid grid)
 
     private static DataGridLength ReadWidth(WorkspaceModColumn preference, DataGridLength fallback)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (preference.Width is not double width || !double.IsFinite(width)) return fallback;
         return preference.Unit switch
         {
