@@ -1,4 +1,6 @@
-# v8.8.152 — loader recognition and mod library cleanup
+# v8.8.152 - immutable release verified
+
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `1595c046df236a671bb2c18ad01c24ffdf268aad`. Public immutable [updater-main-687](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-687) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 Verify and publish v8.8.152 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
@@ -31,11 +33,11 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.151 source `077422e9bf8740503d2e72f50903f38f6948cae7` passed run `47073674686` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.151-heaven-windows-closure.log`.
+Windows Gate `47105395901` passed for `1595c046df236a671bb2c18ad01c24ffdf268aad`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685), exact source `077422e9bf8740503d2e72f50903f38f6948cae7`, ZIP SHA-256 `fa955d03073cc087f1f884bef29b44d38e1fc912b2c09812a5f5ac665c4900db` and manifest SHA-256 `7da11384d78371bca7d423bcb8c55b7c5d8df83a8f5991e127bf0dfeb7e68709`. Public release and tag ref independently match the built artifact.
+Verified release `updater-main-687`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
-The tested source remains `077422e9bf8740503d2e72f50903f38f6948cae7` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 
