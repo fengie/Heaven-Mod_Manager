@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <LangVersion>14.0</LangVersion>
-    <Version>8.8.151</Version>
-    <InformationalVersion>8.8.151-apply-result</InformationalVersion>
+    <Version>8.8.152</Version>
+    <InformationalVersion>8.8.152-mod-library</InformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

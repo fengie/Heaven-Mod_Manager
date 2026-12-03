@@ -1,14 +1,20 @@
-# v8.8.151 — MHW Manual Mod Manager
+# v8.8.152 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 3, 2026 · 2:36:33 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 3, 2026 · 5:31:30 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.151**.
+Current product version: **8.8.152**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.152 — loader recognition and mod library cleanup
+
+- Recognize Stracker's Loader when the bootstrap sits beside nativePC and include it when Apply deploys native plugins. [#1069](https://github.com/fengie/Heaven-Mod_Manager/pull/1069)
+- Move routed downloads into recoverable storage and sort Mods by date added and indexed size. [#1071](https://github.com/fengie/Heaven-Mod_Manager/pull/1071)
+- Show the outcome of Launch Game and keep archive assignment results on the selected review row. [#1064](https://github.com/fengie/Heaven-Mod_Manager/pull/1064), [#1061](https://github.com/fengie/Heaven-Mod_Manager/pull/1061)
 
 ## v8.8.151 — clear Apply outcomes
 
@@ -17,12 +23,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.150 — one staging checkbox per mod
 
 - Use one checkbox to stage each mod and select rows with Ctrl or Shift for bulk changes. Apply Mod Changes commits the pending setup. [#1051](https://github.com/fengie/Heaven-Mod_Manager/pull/1051)
-
-## v8.8.149 — updater storage and archive intake
-
-- Show progress while decoding solid archives and refuse obstructed intake receipts before staging. [#1024](https://github.com/fengie/Heaven-Mod_Manager/pull/1024), [#1045](https://github.com/fengie/Heaven-Mod_Manager/pull/1045)
-- Report insufficient updater storage and protect active staging, newer pending update attempts, and bounded repeated confirmation storage. [#1025](https://github.com/fengie/Heaven-Mod_Manager/pull/1025), [#1031](https://github.com/fengie/Heaven-Mod_Manager/pull/1031), [#1043](https://github.com/fengie/Heaven-Mod_Manager/pull/1043), [#1047](https://github.com/fengie/Heaven-Mod_Manager/pull/1047)
-- Update Serilog and SharpCompress together with notices; add regressions for launch recovery, archive cancellation, coverage and test scratch lifecycle. [#1029](https://github.com/fengie/Heaven-Mod_Manager/pull/1029), [#1042](https://github.com/fengie/Heaven-Mod_Manager/pull/1042), [#1044](https://github.com/fengie/Heaven-Mod_Manager/pull/1044), [#1046](https://github.com/fengie/Heaven-Mod_Manager/pull/1046)
 
 ## Current plans & progress
 
