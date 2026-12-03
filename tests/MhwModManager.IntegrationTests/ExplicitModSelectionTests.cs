@@ -257,7 +257,7 @@ public sealed class ExplicitModSelectionTests
                 }
 
                 await vm.ApplyCommand.ExecuteAsync(null);
-                Assert.False(vm.HasPendingDeployment);
+                Assert.False(vm.HasPendingDeployment, vm.ApplyFeedback);
                 Assert.False(row.HasStagedChanges);
                 Assert.True(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
                 Assert.Equal("pending bytes", await File.ReadAllTextAsync(destination, ct));
@@ -265,7 +265,8 @@ public sealed class ExplicitModSelectionTests
                 Assert.Contains("Committed 1 pending package", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
             }
             finally { await vm.StopPageReadsAsync(); }
-        });
+        }, GameProfile.Generic("apply-admission-fixture", "Apply admission fixture",
+            Path.GetTempPath(), $"ManagerApplyAdmission-{Guid.NewGuid():N}.exe", "Mods"));
 
     [Fact]
     public void BulkMarkDoesNotChangeFamilyComponentsOrActivation()
