@@ -1,6 +1,6 @@
-# v8.8.149 — updater storage and archive intake
+# v8.8.150 — one staging checkbox per mod
 
-Verify v8.8.149 on exact current main, publish its immutable updater package and verify real installed-client update and rollback. The predecessor v8.8.148/build 659 from a62526ae passed Windows Gate 46111708080 and actual hosted update/rollback 46112736318. Physical acceptance remains under #793/#946; track release debt under #1048.
+Publish v8.8.150 from exact main and verify updater update and rollback. Checkbox evidence is in #1037 and device acceptance remains in #946. See the current-state ledger for predecessor receipts.
 
 Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resuming-release-work) to verify the intended build before scheduling acceptance. Bootstrap fengie/heaven-toolbox@main and preserve recursive continuity.
 
