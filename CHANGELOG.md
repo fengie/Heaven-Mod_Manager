@@ -1,3 +1,9 @@
+# v8.8.152 — December 3, 2026
+
+- Recognize Stracker's Loader when the bootstrap sits beside nativePC and include it when Apply deploys native plugins. [#1069](https://github.com/fengie/Heaven-Mod_Manager/pull/1069)
+- Move routed downloads into recoverable storage and sort Mods by date added and indexed size. [#1071](https://github.com/fengie/Heaven-Mod_Manager/pull/1071)
+- Show the outcome of Launch Game and keep archive assignment results on the selected review row. [#1064](https://github.com/fengie/Heaven-Mod_Manager/pull/1064), [#1061](https://github.com/fengie/Heaven-Mod_Manager/pull/1061)
+
 # v8.8.151 — December 3, 2026
 
 - Apply Mod Changes shows why a batch was blocked or confirms the committed deployment. A missing native plugin loader keeps choices pending and explains how to retry. [#1055](https://github.com/fengie/Heaven-Mod_Manager/pull/1055)
