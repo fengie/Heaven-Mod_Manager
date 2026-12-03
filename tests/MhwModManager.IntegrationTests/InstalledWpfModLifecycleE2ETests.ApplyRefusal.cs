@@ -14,6 +14,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         ManagerSettingsStore.Load(run.SettingsPath).Update(settings => settings.AutoEnableDiscoveredMods = false);
         const string name = "Native Plugin Fixture";
         const string existing = "Existing Texture Fixture";
+        const string loader = "Stracker Layout Fixture";
         const string dll = "ApplyFixture.dll";
         var texture = Path.Combine("pl", "f_equip", "pl001_0000", "body", "tex", "apply-baseline.tex");
         var source = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, name, "nativePC", "plugins")).FullName;
@@ -21,6 +22,17 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         Directory.CreateDirectory(Path.GetDirectoryName(existingSource)!);
         await File.WriteAllBytesAsync(existingSource, run.ModBytes, ct);
         await File.WriteAllTextAsync(Path.Combine(source, dll), name, ct);
+        var loaderRoot = Path.Combine(run.InstalledRoot, loader);
+        var loaderPlugins = Directory.CreateDirectory(Path.Combine(loaderRoot, "nativePC", "plugins")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(loaderPlugins, "QuestLoader.dll"), "fixture quest plugin", ct);
+        var bootstrap = new Dictionary<string, string>
+        {
+            ["dinput8.dll"] = "fixture proxy",
+            ["loader.dll"] = "fixture loader",
+            ["loader-config.json"] = "{}"
+        };
+        foreach (var (file, content) in bootstrap)
+            await File.WriteAllTextAsync(Path.Combine(loaderRoot, file), content, ct);
         var destination = Path.Combine(run.FirstGame.LiveModRoot, "plugins", dll);
         var existingDestination = Path.Combine(run.FirstGame.LiveModRoot, texture);
 
@@ -65,6 +77,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.NotNull(FindButton(window, "Pending (2)"));
             Assert.False(File.Exists(destination));
             Assert.False(await EnabledAsync(name));
+            Assert.False(await EnabledAsync(loader));
+            Assert.All(bootstrap.Keys, file => Assert.False(File.Exists(Path.Combine(run.FirstGame.GameRoot, file))));
             Assert.True(await EnabledAsync(existing));
             Assert.Equal(baselineCommit.Id, Assert.Single(await history.GetRecentActivityAsync(ct: ct),
                 entry => entry.State == "Committed").Id);
@@ -72,20 +86,30 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Equal(run.BaselineBytes, await File.ReadAllBytesAsync(run.SentinelPath, ct));
             passed.Add("Mods-page Apply explains the missing loader and preserves staged choice and deployment");
 
-            // The fixture only tests loader presence; it never runs either binary.
-            await File.WriteAllTextAsync(Path.Combine(run.FirstGame.GameRoot, "dinput8.dll"), "fixture proxy", ct);
-            await File.WriteAllTextAsync(Path.Combine(run.FirstGame.GameRoot, "loader.dll"), "fixture loader", ct);
+            // Stage the original Stracker layout in the same transaction as its dependents.
+            // The fixture only tests placement; it never runs either binary.
+            await StageAsync(loader, ToggleState.Off);
             await ApplyAsync();
             await WaitForAsync(() => File.Exists(destination) && !File.Exists(existingDestination) && PendingCleared(),
                 UiTimeout, "retried Apply commits and clears pending state", ct);
             Assert.True(await EnabledAsync(name));
+            Assert.True(await EnabledAsync(loader));
             Assert.False(await EnabledAsync(existing));
             Assert.Equal(2, (await history.GetRecentActivityAsync(ct: ct)).Count(entry => entry.State == "Committed"));
             Assert.Equal(name, await File.ReadAllTextAsync(destination, ct));
             Assert.Equal(name, await File.ReadAllTextAsync(Path.Combine(source, dll), ct));
+            Assert.Equal("fixture quest plugin",
+                await File.ReadAllTextAsync(Path.Combine(run.FirstGame.LiveModRoot, "plugins", "QuestLoader.dll"), ct));
+            foreach (var (file, content) in bootstrap)
+            {
+                Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(run.FirstGame.GameRoot, file), ct));
+                Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(loaderRoot, file), ct));
+                Assert.False(File.Exists(Path.Combine(run.FirstGame.LiveModRoot, file)));
+            }
             Assert.Equal(run.ModBytes, await File.ReadAllBytesAsync(existingSource, ct));
             Assert.Equal(run.BaselineBytes, await File.ReadAllBytesAsync(run.SentinelPath, ct));
             passed.Add("Mods-page Apply retry commits after the loader requirement is satisfied");
+            passed.Add("Mods-page Apply deploys staged Stracker bootstrap beside the game executable");
         }
         finally
         {

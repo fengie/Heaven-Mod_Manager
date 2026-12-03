@@ -23,7 +23,12 @@ internal static class IsolatedWpfSession
                 Exception? failure = null;
                 try
                 {
-                    var game = profile is null ? GameProfile.Generic("catalog-fixture", "Catalog fixture", Path.Combine(root.FullName, "game"), "Fixture.exe", "Mods") : DiscoveredGameProfiles.Isolate(profile, root.FullName);
+                    // The production guard identifies running games by process name.
+                    // Use the unique session name so a parallel launch probe cannot block this session.
+                    var game = profile is null
+                        ? GameProfile.Generic("catalog-fixture", "Catalog fixture", Path.Combine(root.FullName, "game"),
+                            root.Name + ".exe", "Mods")
+                        : DiscoveredGameProfiles.Isolate(profile, root.FullName);
                     Directory.CreateDirectory(Path.GetDirectoryName(game.ExecutablePath)!);
                     File.WriteAllBytes(game.ExecutablePath, [1, 2, 3]);
                     string Folder(string name) => Directory.CreateDirectory(Path.Combine(root.FullName,name)).FullName;

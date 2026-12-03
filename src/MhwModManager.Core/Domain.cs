@@ -126,6 +126,7 @@ public sealed record ModDescriptor(
     int ProvenanceScore = 0, ProvenanceSource ProvenanceSource = ProvenanceSource.Unknown,
     string? PreviewPath = null, bool NeedsRevalidation = false, string? FamilyRole = null)
 {
+    public DateTimeOffset? ImportedAt { get; init; }
     public bool RequiresLayoutReview { get; init; }
     public string? AuthoredPartLabel { get; init; }
     public string? FamilyDisplayName { get; init; }

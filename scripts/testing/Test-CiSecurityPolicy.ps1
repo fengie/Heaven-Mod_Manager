@@ -557,7 +557,7 @@ if(Test-Path -LiteralPath $releasePath){
         if(-not $releaseIntentStep.Value.Contains('per_page=$pageSize&page=$page')){
             $errors.Add('windows-release-gate.yml: release-intent pagination must pass explicit page size and page number to the GitHub releases API.')
         }
-        foreach($requiredDebtPart in @('Get-UpdaterTagCommitFromRefJson','git merge-base --is-ancestor','diff --name-only --no-renames','Get-UpdaterReleaseDebtDecision','RELEASE_REQUIRED:', 'throw $message')){
+        foreach($requiredDebtPart in @('Get-UpdaterTagCommitFromRefJson','git merge-base --is-ancestor','diff --name-only --no-renames','Get-UpdaterReleaseDebtDecision','RELEASE_REQUIRED:', 'Write-Output (Get-UpdaterReleaseDebtAnnotation', 'throw $message')){
             if(-not $releaseIntentStep.Value.Contains($requiredDebtPart)){
                 $errors.Add("windows-release-gate.yml: release debt cannot silently skip publication; missing $requiredDebtPart")
             }

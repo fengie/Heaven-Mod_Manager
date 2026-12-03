@@ -53,6 +53,13 @@ try{
     Set-Content -LiteralPath (Join-Path $Root 'Directory.Build.targets') -Value '<Project />'
     if($coreBefore -eq (Get-ProjectFingerprint $core)){throw 'Common build targets did not invalidate Core.'}
     $coreBefore=Get-ProjectFingerprint $core
+    $before=Get-ProjectFingerprint $integration
+    $lockPath=Join-Path $Root 'tests/MhwModManager.IntegrationTests/packages.lock.json'
+    Set-Content -LiteralPath $lockPath -Value 'first dependency graph'
+    $after=Get-ProjectFingerprint $integration
+    if($before -eq $after){throw 'Adding a dependency lock did not invalidate integration evidence.'}
+    Set-Content -LiteralPath $lockPath -Value 'changed dependency graph'
+    if($after -eq (Get-ProjectFingerprint $integration)){throw 'Changing a dependency lock did not invalidate integration evidence.'}
     foreach($relative in @('docs/verification/wpf-control-inventory.txt','docs/verification/wpf-control-behavior.tsv','docs/verification/feature-test-matrix.json','.github/workflows/windows-release-gate.yml','data/fixture.json','tests/fixtures/game.txt','README.md','VERSION.txt','.verification/trusted-v8.7.0-files.json')){
         $before=Get-ProjectFingerprint $integration
         Set-Content -LiteralPath (Join-Path $Root $relative) -Value 'changed external verification input'

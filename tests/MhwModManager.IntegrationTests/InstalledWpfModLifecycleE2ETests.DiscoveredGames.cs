@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows.Automation;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 using Xunit;
 
@@ -498,12 +499,15 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                 ((TogglePattern)mod.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState == ToggleState.On &&
                 File.Exists(installed) && File.ReadAllBytes(installed).SequenceEqual(run.ModBytes),
                 UiTimeout, "reconnected folder automatically installs the verified game payload", ct);
-            Assert.Equal(hash, SHA256.HashData(File.ReadAllBytes(Path.Combine(target.FullName, archiveName))));
+            var recovered = Path.Combine(target.FullName, GameModIntakeService.ProcessedSourceFolder);
+            Assert.False(File.Exists(Path.Combine(target.FullName, archiveName)));
+            Assert.Equal(hash, SHA256.HashData(File.ReadAllBytes(Assert.Single(
+                Directory.EnumerateFiles(recovered, archiveName, SearchOption.AllDirectories)))));
             Assert.Equal("owned fixture", File.ReadAllText(Path.Combine(detached, "keep.txt")));
             var dashboard = await WaitForElementAsync(() => Find(window, item =>
                 item.Current.ControlType == ControlType.TabItem && item.Current.Name == "Dashboard"), UiTimeout, "Dashboard", ct);
             ((SelectionItemPattern)dashboard.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-            passed.Add("Automatically import a package deposited while a watched folder was disconnected and retain both originals");
+            passed.Add("Automatically import a package deposited while a watched folder was disconnected and move the verified original into recoverable storage");
         }
         Invoke(await WaitForElementAsync(() => FindButton(window, "Stop monitoring selected mod folder without deleting data",
             enabled: true), UiTimeout, "remove watched fixture", ct));
