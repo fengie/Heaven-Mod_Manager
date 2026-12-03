@@ -34,8 +34,21 @@ public sealed class PortableListReopenEvidenceTests
         using var output = new DisposableEvidenceDirectory();
         var outcome = PortableListReopenEvidence.AtDeadline(pickerStillOpen, previewWaitStarted, newPreviewRowVisible);
         Assert.Equal(expected, outcome.ToString());
-        if (outcome != PortableListReopenEvidence.Outcome.Unverified)
-            PortableListReopenEvidence.Record(output.Root, outcome);
+        PortableListReopenEvidence.Record(output.Root, outcome);
+        Assert.True(File.Exists(output.ReceiptPath));
+        Assert.Equal(expected, PortableListReopenEvidence.Read(output.Root).ToString());
+    }
+
+    [Theory]
+    [InlineData(false, nameof(PortableListReopenEvidence.Outcome.PreviewCompleted))]
+    [InlineData(null, nameof(PortableListReopenEvidence.Outcome.PreviewCompleted))]
+    [InlineData(true, nameof(PortableListReopenEvidence.Outcome.Unverified))]
+    public void RequiresNoContradictoryPickerEvidenceAfterFreshStatusAndExpectedRow(
+        bool? pickerStillOpen, string expected)
+    {
+        using var output = new DisposableEvidenceDirectory();
+        var outcome = PortableListReopenEvidence.AfterVerifiedPreview(pickerStillOpen);
+        PortableListReopenEvidence.Record(output.Root, outcome);
         Assert.Equal(expected, PortableListReopenEvidence.Read(output.Root).ToString());
     }
 
@@ -98,6 +111,10 @@ internal static class PortableListReopenEvidence
             null => Outcome.Unverified
         };
 
+    internal static Outcome AfterVerifiedPreview(bool? pickerStillOpen) => pickerStillOpen == true
+        ? Outcome.Unverified
+        : Outcome.PreviewCompleted;
+
     internal static void Record(string outputDirectory, Outcome outcome)
     {
         ReadOnlySpan<byte> record = outcome switch
@@ -106,6 +123,7 @@ internal static class PortableListReopenEvidence
             Outcome.PickerClosedPreviewUnverified => "PICKER_CLOSED_PREVIEW_UNVERIFIED\n"u8,
             Outcome.PreviewCompletedStatusMissing => "PREVIEW_COMPLETED_STATUS_MISSING\n"u8,
             Outcome.PreviewCompleted => "PREVIEW_COMPLETED\n"u8,
+            Outcome.Unverified => "UNVERIFIED\n"u8,
             _ => throw new ArgumentOutOfRangeException(nameof(outcome))
         };
 

@@ -156,15 +156,15 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         passed.Add("Save inherited setup, verify its stored parent and mod choices, and compare profiles");
 
         await Tab("Portable Mod List");
-        async Task Pick(string action, string submit, string path, Action<AutomationElement>? observePicker = null)
+        async Task Pick(string action, string submit, string path, Action<AutomationElement>? observePickerField = null)
         {
             var button = await WaitForElementAsync(() => FindButton(dialog, action, enabled: true),
                 UiTimeout, action, ct);
             var opening = Task.Run(() => Invoke(button), ct);
             var picker = await WaitForElementAsync(() => FindFileDialog(dialog.Current.ProcessId),
                 UiTimeout, action + " file picker", ct);
-            observePicker?.Invoke(picker);
             var field = await WaitForElementAsync(() => FindPickerField(picker, false), UiTimeout, "file name", ct);
+            observePickerField?.Invoke(field);
             await WaitForElementAsync(() => FindButton(picker, submit, enabled: true), UiTimeout, submit, ct);
             await TypeNativePathAsync(field, path, dialog.Current.ProcessId, ct);
             await opening.WaitAsync(UiTimeout, ct);
@@ -202,13 +202,34 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var workflowPid = dialog.Current.ProcessId;
         nint pickerHandle = 0;
         uint pickerThread = 0;
-        void ObserveRecipePicker(AutomationElement picker)
+        void ObserveRecipePicker(AutomationElement field)
         {
-            var handle = (nint)picker.Current.NativeWindowHandle;
-            var thread = GetWindowThreadProcessId(handle, out var ownerPid);
-            if (thread == 0 || ownerPid != workflowPid) return;
-            pickerHandle = handle;
-            pickerThread = thread;
+            // The top-level UIA match can wrap the native common dialog. Find
+            // the dialog containing the actual filename field, not the wrapper.
+            try
+            {
+                AutomationElement? element = field;
+                for (var depth = 0; depth < 16 && element is not null; depth++)
+                {
+                    if (element.Current.ProcessId != workflowPid) return;
+                    if (element.Current.ClassName == "#32770")
+                    {
+                        var handle = (nint)element.Current.NativeWindowHandle;
+                        var thread = GetWindowThreadProcessId(handle, out var ownerPid);
+                        if (thread != 0 && ownerPid == workflowPid)
+                        {
+                            pickerHandle = handle;
+                            pickerThread = thread;
+                        }
+                        return;
+                    }
+                    element = TreeWalker.RawViewWalker.GetParent(element);
+                }
+            }
+            catch (Exception ex) when (IsTransientAutomationQueryFailure(ex))
+            {
+                // An unavailable UIA identity leaves the timeout phase unverified.
+            }
         }
         bool? RecipePickerStillOpen() => pickerHandle == 0 ? null
             : GetWindowThreadProcessId(pickerHandle, out var ownerPid) == pickerThread && ownerPid == workflowPid;
@@ -218,28 +239,38 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             return rows is null ? null : Find(rows, e => e.Current.Name == primary && !e.Current.IsOffscreen);
         }
         var previewWasAbsent = receiptRoot is not null && RenderedPreviewRow() is null;
-        var previewStatusWaitStarted = false;
+        var awaitingPreviewStatus = false;
         try
         {
             await Pick("Open Mod List…", "Open", recipe, receiptRoot is null ? null : ObserveRecipePicker);
-            previewStatusWaitStarted = true;
+            awaitingPreviewStatus = true;
             await StatusContains("entries can be restored.");
+            awaitingPreviewStatus = false;
+            var recipeRows = await Id("RecipeRows");
+            await WaitForElementAsync(() => Find(recipeRows, e => e.Current.Name == primary &&
+                (receiptRoot is null || !e.Current.IsOffscreen)), UiTimeout, "exported package in review", ct);
         }
         catch (TimeoutException)
         {
             if (receiptRoot is not null)
             {
-                var outcome = PortableListReopenEvidence.AtDeadline(RecipePickerStillOpen(),
-                    previewStatusWaitStarted, previewWasAbsent && RenderedPreviewRow() is not null);
-                if (outcome != PortableListReopenEvidence.Outcome.Unverified)
-                    PortableListReopenEvidence.Record(receiptRoot, outcome);
+                var pickerStillOpen = RecipePickerStillOpen();
+                var outcome = PortableListReopenEvidence.AtDeadline(pickerStillOpen,
+                    awaitingPreviewStatus, pickerStillOpen == false && awaitingPreviewStatus && previewWasAbsent &&
+                    RenderedPreviewRow() is not null);
+                PortableListReopenEvidence.Record(receiptRoot, outcome);
             }
             throw;
         }
-        var recipeRows = await Id("RecipeRows");
-        await WaitForElementAsync(() => Find(recipeRows, e => e.Current.Name == primary), UiTimeout, "exported package in review", ct);
-        if (receiptRoot is not null && RecipePickerStillOpen() == false && previewWasAbsent)
-            PortableListReopenEvidence.Record(receiptRoot, PortableListReopenEvidence.Outcome.PreviewCompleted);
+        if (receiptRoot is not null)
+        {
+            // The new status followed the observed export status. OpenRecipe
+            // only publishes the preview after its modal picker has returned.
+            var outcome = PortableListReopenEvidence.AfterVerifiedPreview(RecipePickerStillOpen());
+            PortableListReopenEvidence.Record(receiptRoot, outcome);
+            Assert.Equal(PortableListReopenEvidence.Outcome.PreviewCompleted,
+                PortableListReopenEvidence.Read(receiptRoot));
+        }
         passed.Add("Save and reopen this game's exported mod list using the native file pickers");
 
         var handoff = Path.Combine(run.ManagerHome, "portable.vortexhandoff.json");
