@@ -122,6 +122,8 @@ Continuity $start 'Current handoff'
 # release will fail the synthetic evidence-closure synchronization fixture.
 $stateVerification=VerificationSection $currentState 'CURRENT_STATE'
 $handoffVerification=VerificationSection $start 'Current handoff'
+$nextStepsVerification=[regex]::Match((Active '_AGENT_CONTEXT/NEXT_STEPS.md'),'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
+if(-not $nextStepsVerification.Success){throw 'NEXT_STEPS must contain a bounded Current release acceptance section.'}
 
 $currentClosureRelative="_AGENT_CONTEXT/EVIDENCE/v$version-heaven-windows-closure.log"
 $currentClosurePath=Join-Path $Root ($currentClosureRelative.Replace([char]47,[char]92))
@@ -139,7 +141,7 @@ if(-not $FeatureCandidate -and (Test-Path -LiteralPath $currentClosurePath -Path
     if(([string]$revision.lastClosedVerificationRun -notmatch [regex]::Escape($closedSource)) -or ([string]$revision.lastClosedVerificationRun -notmatch [regex]::Escape($closedRun))){throw 'CURRENT_REVISION lastClosedVerificationRun must carry the current closure source and run.'}
     if(([string]$revision.verificationScopeNote -notmatch [regex]::Escape($closedSource)) -or ([string]$revision.verificationScopeNote -notmatch [regex]::Escape($closedRun))){throw 'CURRENT_REVISION verificationScopeNote must carry the current closure source and run.'}
 
-    foreach($surface in @(@('CURRENT_STATE',$stateVerification),@('Current handoff',$handoffVerification))){
+    foreach($surface in @(@('CURRENT_STATE',$stateVerification),@('Current handoff',$handoffVerification),@('NEXT_STEPS',$nextStepsVerification.Value))){
         $name=[string]$surface[0]
         $section=[string]$surface[1]
         Need $section ([regex]::Escape($closedSource)) "$name verification boundary must carry exact current closure source."

@@ -137,6 +137,7 @@ Overall: **PASS** - 26 passed / 0 failed
         Write-Host 'PASS: synthetic current-version closure fixture accepted after continuity synchronization.' -ForegroundColor Green
 
         Reject 'current closure cannot retain stale verification SHA' '_AGENT_CONTEXT/CURRENT_REVISION.json' {param($x) $x -replace '"verificationAppliesToCommit":\s*"[^"]+"','"verificationAppliesToCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'}
+        Reject 'current release acceptance cannot retain an older source' '_AGENT_CONTEXT/NEXT_STEPS.md' {param($x) $x -replace $fixtureSource,('b'*40)}
         Reject 'current state cannot call closed current version a candidate' '_AGENT_CONTEXT/CURRENT_STATE.md' {param($x) $v=(Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $fixture 'VERSION.txt')).Trim(); [regex]::Replace($x,'(?ms)^## Verification boundary\s*.*?(?=^## |\z)',"## Verification boundary`r`n`r`nv$v requires fresh exact-source gates for the final v$v candidate.`r`n`r`n")}
         Reject 'current handoff cannot call closed current version a candidate' 'NEXT-AGENT-START-HERE.md' {param($x) $v=(Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $fixture 'VERSION.txt')).Trim(); [regex]::Replace($x,'(?ms)^## Verification boundary\s*.*?(?=^## |\z)',"## Verification boundary`r`n`r`nv$v requires fresh exact-source gates for the final v$v candidate.`r`n`r`n")}
         Reject 'current closure run must match projected state' $fixtureEvidenceRelative {param($x) $x -replace "run_id=$fixtureRun",'run_id=424243'}
