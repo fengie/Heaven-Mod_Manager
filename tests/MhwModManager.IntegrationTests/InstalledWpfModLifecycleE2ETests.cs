@@ -231,13 +231,31 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         Assert.False(File.Exists(firstLive));
         await AssertCatalogAsync(firstEnabled: false, secondEnabled: true);
 
-        // A single explicit submission must settle opposite pending operations together.
-        var firstOff = (TogglePattern)(await WaitForToggle("BulkOne")).GetCurrentPattern(TogglePattern.Pattern);
-        Assert.Equal(ToggleState.Off, firstOff.Current.ToggleState);
-        firstOff.Toggle();
-        var secondOn = (TogglePattern)(await WaitForToggle("BulkTwo")).GetCurrentPattern(TogglePattern.Pattern);
-        Assert.Equal(ToggleState.On, secondOn.Current.ToggleState);
-        secondOn.Toggle();
+        // Native row selection, unlike the single activation checkbox, must
+        // neither stage changes nor deploy anything. Bulk commands act on it.
+        Assert.Null(Find(window, element => element.Current.ControlType == ControlType.CheckBox &&
+            element.Current.Name.EndsWith(" for bulk action", StringComparison.Ordinal)));
+        async Task SelectRowAsync(string name)
+        {
+            var element = await WaitForToggle(name);
+            var walker = TreeWalker.ControlViewWalker;
+            AutomationElement? row = element;
+            while (row is not null && row.Current.ControlType != ControlType.DataItem)
+                row = walker.GetParent(row);
+            Assert.NotNull(row);
+            ((SelectionItemPattern)row.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        }
+        await SelectRowAsync("BulkOne");
+        await WaitForPendingAsync(0);
+        Invoke(await WaitForElementAsync(() => FindButton(window, "Stage enable selected", enabled: true),
+            UiTimeout, "stage only the selected first row", TestToken));
+        await WaitForPendingAsync(1);
+        Assert.False(File.Exists(firstLive));
+        Assert.Equal(run.ModBytes, File.ReadAllBytes(secondLive));
+        await SelectRowAsync("BulkTwo");
+        await WaitForPendingAsync(1);
+        Invoke(await WaitForElementAsync(() => FindButton(window, "Stage disable selected", enabled: true),
+            UiTimeout, "stage only the selected second row", TestToken));
         await WaitForPendingAsync(2);
         Assert.False(File.Exists(firstLive));
         Assert.Equal(run.ModBytes, File.ReadAllBytes(secondLive));
