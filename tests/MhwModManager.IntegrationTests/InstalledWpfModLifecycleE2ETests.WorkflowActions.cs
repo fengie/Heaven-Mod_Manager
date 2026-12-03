@@ -156,13 +156,14 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         passed.Add("Save inherited setup, verify its stored parent and mod choices, and compare profiles");
 
         await Tab("Portable Mod List");
-        async Task Pick(string action, string submit, string path)
+        async Task Pick(string action, string submit, string path, Action<AutomationElement>? observePicker = null)
         {
             var button = await WaitForElementAsync(() => FindButton(dialog, action, enabled: true),
                 UiTimeout, action, ct);
             var opening = Task.Run(() => Invoke(button), ct);
             var picker = await WaitForElementAsync(() => FindFileDialog(dialog.Current.ProcessId),
                 UiTimeout, action + " file picker", ct);
+            observePicker?.Invoke(picker);
             var field = await WaitForElementAsync(() => FindPickerField(picker, false), UiTimeout, "file name", ct);
             await WaitForElementAsync(() => FindButton(picker, submit, enabled: true), UiTimeout, submit, ct);
             await TypeNativePathAsync(field, path, dialog.Current.ProcessId, ct);
@@ -196,10 +197,49 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Contains(json.RootElement.GetProperty("mods").EnumerateArray(), m =>
                 m.GetProperty("displayName").GetString() == primary && m.GetProperty("enabled").GetBoolean());
         }
-        await Pick("Open Mod List…", "Open", recipe);
-        await StatusContains("entries can be restored.");
+        var receiptRoot = run.FirstGame.Id == "risk-of-rain-2"
+            ? Environment.GetEnvironmentVariable("MHW_GAME_UI_EVIDENCE") : null;
+        var workflowPid = dialog.Current.ProcessId;
+        nint pickerHandle = 0;
+        uint pickerThread = 0;
+        void ObserveRecipePicker(AutomationElement picker)
+        {
+            var handle = (nint)picker.Current.NativeWindowHandle;
+            var thread = GetWindowThreadProcessId(handle, out var ownerPid);
+            if (thread == 0 || ownerPid != workflowPid) return;
+            pickerHandle = handle;
+            pickerThread = thread;
+        }
+        bool? RecipePickerStillOpen() => pickerHandle == 0 ? null
+            : GetWindowThreadProcessId(pickerHandle, out var ownerPid) == pickerThread && ownerPid == workflowPid;
+        AutomationElement? RenderedPreviewRow()
+        {
+            var rows = Find(dialog, e => e.Current.AutomationId == "RecipeRows");
+            return rows is null ? null : Find(rows, e => e.Current.Name == primary && !e.Current.IsOffscreen);
+        }
+        var previewWasAbsent = receiptRoot is not null && RenderedPreviewRow() is null;
+        var previewStatusWaitStarted = false;
+        try
+        {
+            await Pick("Open Mod List…", "Open", recipe, receiptRoot is null ? null : ObserveRecipePicker);
+            previewStatusWaitStarted = true;
+            await StatusContains("entries can be restored.");
+        }
+        catch (TimeoutException)
+        {
+            if (receiptRoot is not null)
+            {
+                var outcome = PortableListReopenEvidence.AtDeadline(RecipePickerStillOpen(),
+                    previewStatusWaitStarted, previewWasAbsent && RenderedPreviewRow() is not null);
+                if (outcome != PortableListReopenEvidence.Outcome.Unverified)
+                    PortableListReopenEvidence.Record(receiptRoot, outcome);
+            }
+            throw;
+        }
         var recipeRows = await Id("RecipeRows");
         await WaitForElementAsync(() => Find(recipeRows, e => e.Current.Name == primary), UiTimeout, "exported package in review", ct);
+        if (receiptRoot is not null && RecipePickerStillOpen() == false && previewWasAbsent)
+            PortableListReopenEvidence.Record(receiptRoot, PortableListReopenEvidence.Outcome.PreviewCompleted);
         passed.Add("Save and reopen this game's exported mod list using the native file pickers");
 
         var handoff = Path.Combine(run.ManagerHome, "portable.vortexhandoff.json");
