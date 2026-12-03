@@ -155,6 +155,60 @@ public sealed class ExplicitModSelectionTests
         });
 
     [Fact]
+    public Task ApplyMissingNativeLoaderReportsWhyAndCommitsOnRetry() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { ConfirmBeforeApply = false };
+            vm.BackgroundMetadataRefreshEnabled = false;
+            try
+            {
+                var root = Path.Combine(services.Paths.ToolRoot, "plugin");
+                var plugins = Directory.CreateDirectory(Path.Combine(root, "nativePC", "plugins"));
+                var payload = "disposable plugin bytes";
+                await File.WriteAllTextAsync(Path.Combine(plugins.FullName, "Fixture.dll"), payload, ct);
+                var mod = new ModDescriptor("plugin", "Plugin", "Fixture Plugin", root, false, 1);
+                await services.Database.UpsertModAsync(mod, ct);
+                var file = Assert.Single(await services.Scanner.CaptureAsync(mod, ct));
+                var destination = services.Executor.Destination(file.Path);
+                var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { });
+                vm.Mods.Add(row);
+                row.StagedEnabled = true;
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+
+                Assert.Contains("blocked", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("Fixture Plugin", vm.ApplyFeedback);
+                Assert.Contains("Stracker/native plugin loader", vm.ApplyFeedback);
+                Assert.DoesNotContain("finished in", vm.FooterText);
+                Assert.Equal(1, vm.StagedCount);
+                var pendingRow = Assert.Single(vm.Mods);
+                Assert.Equal("Pending enable", pendingRow.PendingStateLabel);
+                Assert.False(pendingRow.AppliedEnabled);
+                Assert.False(File.Exists(destination));
+                Assert.False(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+                Assert.DoesNotContain(await services.PresentationReads.GetRecentActivityAsync(ct: ct),
+                    entry => entry.State == "Committed");
+
+                // This fixture exercises loader presence validation only. It never starts a game.
+                await File.WriteAllTextAsync(Path.Combine(services.Paths.GameRoot, "dinput8.dll"), "fixture proxy", ct);
+                await File.WriteAllTextAsync(Path.Combine(services.Paths.GameRoot, "loader.dll"), "fixture loader", ct);
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+
+                Assert.Equal(0, vm.StagedCount);
+                Assert.True(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
+                Assert.True(Assert.Single(vm.Mods).AppliedEnabled);
+                Assert.Equal(payload, await File.ReadAllTextAsync(destination, ct));
+                Assert.Single(await services.PresentationReads.GetRecentActivityAsync(ct: ct),
+                    entry => entry.State == "Committed");
+                Assert.Contains("Applied", vm.ApplyFeedback);
+                Assert.DoesNotContain("blocked", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        }, GameProfile.MonsterHunterWorld("fixture"));
+
+    [Fact]
     public void BulkMarkDoesNotChangeFamilyComponentsOrActivation()
     {
         var baseMod = new ModDescriptor("base", "Base", "Base", "base", false, 1,
