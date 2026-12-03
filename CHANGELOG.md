@@ -1,3 +1,7 @@
+# v8.8.150 — December 2, 2026
+
+- Use one checkbox to stage each mod and select rows with Ctrl or Shift for bulk changes. Apply Mod Changes commits the pending setup. [#1051](https://github.com/fengie/Heaven-Mod_Manager/pull/1051)
+
 # v8.8.149 — December 2, 2026
 
 - Show progress while decoding solid archives and refuse obstructed intake receipts before staging. [#1024](https://github.com/fengie/Heaven-Mod_Manager/pull/1024), [#1045](https://github.com/fengie/Heaven-Mod_Manager/pull/1045)
