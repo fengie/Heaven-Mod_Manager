@@ -1,6 +1,8 @@
-# v8.8.150 — one staging checkbox per mod
+# v8.8.151 — clear Apply outcomes
 
-Publish v8.8.150 from exact main and verify updater update and rollback. Checkbox evidence is in #1037 and device acceptance remains in #946. See the current-state ledger for predecessor receipts.
+Publish v8.8.151 from exact main and verify hosted update and rollback. Use #1036 for the native-loader refusal and retry and #946 for personal-device acceptance.
+
+[Build 683](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-683) is the verified predecessor. [Hosted update and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47047681923) passed.
 
 Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resuming-release-work) to verify the intended build before scheduling acceptance. Bootstrap fengie/heaven-toolbox@main and preserve recursive continuity.
 

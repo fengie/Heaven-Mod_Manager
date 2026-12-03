@@ -1,6 +1,10 @@
-# v8.8.150 — one staging checkbox per mod
+# v8.8.151 — clear Apply outcomes
 
-Verify v8.8.150 on exact main, publish its immutable updater package, and verify installed-client update and rollback. See #1037 for the packaged checkbox acceptance and #946 for personal-device acceptance.
+Publish v8.8.151 from exact main and verify hosted update and rollback. Use #1036 for the native-loader refusal and retry and #946 for personal-device acceptance.
+
+## v8.8.150 — verified predecessor
+
+Immutable [build 683](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-683) was published from `48e3ded1bf49400c00cd6f4aeeb497a5f6531105`. [Windows Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47046060122) verified the published release and the [hosted update and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47047681923) passed. Physical Heaven2 acceptance remains open under #793 and #946.
 
 ## v8.8.149 — verified predecessor
 
@@ -11,6 +15,8 @@ Immutable [build 681](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad8c7b9e4cc85d74`. Public immutable [updater-main-658](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-658) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 ## Integrated implementation
+
+- **v8.8.151** — Apply Mod Changes shows why a batch was blocked or confirms the committed deployment. A missing native plugin loader keeps choices pending and explains how to retry. [#1055](https://github.com/fengie/Heaven-Mod_Manager/pull/1055)
 
 - **v8.8.150** — Use one checkbox to stage each mod and select rows with Ctrl or Shift for bulk changes. Apply Mod Changes commits the pending setup. [#1051](https://github.com/fengie/Heaven-Mod_Manager/pull/1051) The scoped fix was extracted from draft #991 and keeps explicit Apply.
 

@@ -1,14 +1,18 @@
-# v8.8.150 — MHW Manual Mod Manager
+# v8.8.151 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 2, 2026 · 11:23:19 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 3, 2026 · 2:36:33 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.150**.
+Current product version: **8.8.151**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.151 — clear Apply outcomes
+
+- Apply Mod Changes shows why a batch was blocked or confirms the committed deployment. A missing native plugin loader keeps choices pending and explains how to retry. [#1055](https://github.com/fengie/Heaven-Mod_Manager/pull/1055)
 
 ## v8.8.150 — one staging checkbox per mod
 
@@ -19,12 +23,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Show progress while decoding solid archives and refuse obstructed intake receipts before staging. [#1024](https://github.com/fengie/Heaven-Mod_Manager/pull/1024), [#1045](https://github.com/fengie/Heaven-Mod_Manager/pull/1045)
 - Report insufficient updater storage and protect active staging, newer pending update attempts, and bounded repeated confirmation storage. [#1025](https://github.com/fengie/Heaven-Mod_Manager/pull/1025), [#1031](https://github.com/fengie/Heaven-Mod_Manager/pull/1031), [#1043](https://github.com/fengie/Heaven-Mod_Manager/pull/1043), [#1047](https://github.com/fengie/Heaven-Mod_Manager/pull/1047)
 - Update Serilog and SharpCompress together with notices; add regressions for launch recovery, archive cancellation, coverage and test scratch lifecycle. [#1029](https://github.com/fengie/Heaven-Mod_Manager/pull/1029), [#1042](https://github.com/fengie/Heaven-Mod_Manager/pull/1042), [#1044](https://github.com/fengie/Heaven-Mod_Manager/pull/1044), [#1046](https://github.com/fengie/Heaven-Mod_Manager/pull/1046)
-
-## v8.8.148 — safer intake and recovery
-
-- Serialize save snapshots and validate archive limits, import leases, download paths and Windows filenames before writing files.
-- Preserve staged mod choices when dependencies are invalid. Reject ambiguous Crimson manifests and protect legacy staged profiles.
-- Preserve catalog retry positions and count unique instrumented source lines across test suites.
 
 ## Current plans & progress
 
