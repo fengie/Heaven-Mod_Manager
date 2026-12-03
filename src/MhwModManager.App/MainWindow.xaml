@@ -240,7 +240,7 @@
                                                 <TextBlock Text="AUTO-SORT MOD DOWNLOADS" Style="{StaticResource Eyebrow}"/>
                                                 <TextBlock Margin="0,6,0,0" Text="{Binding AutoSortStatusText}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}"/>
                                                 <ComboBox Margin="0,10,0,0" ItemsSource="{Binding AutoSortFolders}" SelectedItem="{Binding SelectedAutoSortFolder,Mode=TwoWay}"
-                                                          ToolTip="Designated download folders monitored for game-specific mod packages."
+                                                          ToolTip="After a package is copied into its game's Inbox, the original goes to .mhw-manager-processed in the watched folder."
                                                           AutomationProperties.Name="Monitored mod download folders"/>
                                                 <WrapPanel Margin="0,9,0,0">
                                                     <Button Content="Add Folder" Command="{Binding AddAutoSortFolderCommand}" Style="{StaticResource QuietButton}" Margin="0,0,7,5"
@@ -549,7 +549,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="MOD" Width="2.8*">
+                                <DataGridTemplateColumn Header="MOD" Width="2.8*" SortMemberPath="DisplayName">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center">
@@ -619,6 +619,10 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="CATEGORY" Binding="{Binding DisplayCategory,Mode=OneWay}" Width="125" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="DATE ADDED" SortMemberPath="ImportedAt" Width="104" IsReadOnly="True"
+                                                    Binding="{Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}"/>
+                                <DataGridTextColumn Header="INDEXED SIZE" SortMemberPath="IndexedSizeBytes" Width="104" IsReadOnly="True"
+                                                    Binding="{Binding IndexedSizeText,Mode=OneWay}"/>
                                 <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="76" IsReadOnly="True"/>
                                 <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -1802,6 +1806,19 @@
                             <Style TargetType="TextBlock">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ApplyFeedback}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
+                               TextWrapping="Wrap" MaxHeight="72" ToolTip="{Binding LaunchFeedback}"
+                               AutomationProperties.AutomationId="LastLaunchResult" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding LaunchFeedback}" Value="">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                 </Style.Triggers>

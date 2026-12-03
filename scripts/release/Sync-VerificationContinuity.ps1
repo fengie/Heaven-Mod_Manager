@@ -213,7 +213,21 @@ $publicationNote
 The tested source remains ``$SourceSha`` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 "@
 Replace-VerificationSection '_AGENT_CONTEXT/CURRENT_STATE.md' $section
-Replace-VerificationSection 'NEXT-AGENT-START-HERE.md' $section
+$startupPublication=if($null -ne $publication){
+    "Verified release ``$($publication.tag)``. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json)."
+}else{
+    "Exact immutable release **NOT VERIFIED**."
+}
+$startupSection=@"
+## Verification boundary
+
+Windows Gate ``$RunId`` passed for ``$SourceSha``. Evidence ``$normalizedEvidence``.
+
+$startupPublication
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
+"@
+Replace-VerificationSection 'NEXT-AGENT-START-HERE.md' $startupSection
 $nextStepsSection=@"
 ## Current release acceptance
 
