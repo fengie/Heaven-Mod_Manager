@@ -41,6 +41,7 @@ if([string]$manifest.canonicalRepository -cne 'fengie/Heaven-Mod_Manager' -or [s
 if([string]$manifest.globalBootstrapRepository -ne 'fengie/heaven-toolbox' -or [string]$manifest.globalBootstrapBranch -ne 'main'){throw 'Global bootstrap must route to fengie/heaven-toolbox@main.'}
 if([string]$manifest.companyTrainer -ne 'fengie/heaven-toolbox@main:_AGENT_TRAINING/README.md'){throw 'companyTrainer must route to the canonical Toolbox trainer.'}
 if([string]$manifest.globalGitDirective -ne 'fengie/heaven-toolbox@main:GLOBAL_GIT_DIRECTIVE.md'){throw 'globalGitDirective must route to the canonical Toolbox Git policy.'}
+Need ([string]$manifest.nextAgentObligation) '_AGENT_CONTEXT/NEXT_STEPS\.md' 'Handoff manifest must route release acceptance to the canonical next steps.'
 foreach($pointer in @{agentInstructions='AGENTS.md';currentRevisionFile='_AGENT_CONTEXT/CURRENT_REVISION.json';continuityProtocol='_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md';learnedRules='_AGENT_CONTEXT/LEARNED_RULES.md';projectPlan='_AGENT_CONTEXT/PROJECT_PLAN.md'}.GetEnumerator()){
     if([string]$manifest.($pointer.Key) -ne $pointer.Value){throw "Invalid handoff manifest pointer: $($pointer.Key)."}
 }
