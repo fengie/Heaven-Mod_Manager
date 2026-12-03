@@ -1225,6 +1225,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             rulesNeedApply=false;
             Changed();
             StatusText="Game files already match your choices.";
+            MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply had no deployment changes to commit.");
             return;
         }
         var audits=analysis.plan.Conflicts.Where(d=>d.Inferred&&d.ResolverScore>0)
@@ -1238,6 +1239,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         var result=await s.Executor.ApplyAsync(verifiedPlan,$"Apply {StagedCount} staged mod-state change(s)",stage,ct:ct);
         if(!result.Success)
             throw new InvalidOperationException($"{result.Message} Rollback completed: {result.RollbackCompleted}.",result.Exception);
+
+        MasterDebugLog.Write("DEPLOYMENT-RESULT", $"Apply committed; deployment journal ID={result.OperationId}.");
 
         // Executor success means files, manifest and mod state already crossed
         // the durable commit boundary. Settle pending rows before any optional
