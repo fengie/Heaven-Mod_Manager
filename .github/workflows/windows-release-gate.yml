@@ -186,6 +186,8 @@ jobs:
               "next_version=$($debt.NextVersion)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
               $message="RELEASE_REQUIRED: $($debt.ProductPaths.Count) unpublished product paths since $($decision.ExistingTag) ($publishedSha); candidate $env:GITHUB_SHA still has v$version. Serialized release owner: promote v$($debt.NextVersion) with synchronized metadata on current main; do not force-publish the old version."
               Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $message
+              Write-Output (Get-UpdaterReleaseDebtAnnotation -CandidateSha $env:GITHUB_SHA -PublishedSha $publishedSha `
+                -PublishedTag $decision.ExistingTag -CurrentVersion $version -NextVersion $debt.NextVersion)
               throw $message
             }
             Write-Host "PASS: no unpublished product changes since $($decision.ExistingTag) ($publishedSha)."

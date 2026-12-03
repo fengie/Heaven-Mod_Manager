@@ -142,6 +142,16 @@ $invalidDebtRejected=$false
 try{[void](Get-UpdaterReleaseDebtDecision -CurrentVersion 'invalid' -ChangedPaths @('src/x.cs'))}catch{$invalidDebtRejected=$true}
 Assert-Equal $true $invalidDebtRejected 'malformed release version fails closed'
 
+$annotation=Get-UpdaterReleaseDebtAnnotation -CandidateSha $current -PublishedSha $previous `
+  -PublishedTag 'updater-main-443' -CurrentVersion '8.8.86' -NextVersion $debt.NextVersion
+Assert-Equal "::error title=RELEASE_REQUIRED::updater-release-debt/v1 candidate=$current baseline=$previous tag=updater-main-443 current=8.8.86 next=8.8.87" $annotation 'release debt has a stable exact-source annotation'
+$invalidAnnotationRejected=$false
+try{
+  [void](Get-UpdaterReleaseDebtAnnotation -CandidateSha $current -PublishedSha $previous `
+    -PublishedTag 'updater-main-443%0A' -CurrentVersion '8.8.86' -NextVersion '8.8.87')
+}catch{$invalidAnnotationRejected=$true}
+Assert-Equal $true $invalidAnnotationRejected 'release debt annotation rejects malformed tag data'
+
 
 $supersededE2E=Get-UpdaterInstalledClientE2EDecision -SourceSha $current -RemoteMainSha $previous -ExactReleaseFound $false -SameVersionReleaseFound $false -MainRelation 'ahead'
 Assert-Equal $false $supersededE2E.RunE2E 'superseded non-publishing source skips installed-client E2E'

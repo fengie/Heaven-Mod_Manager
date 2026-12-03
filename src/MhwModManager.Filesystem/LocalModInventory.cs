@@ -25,6 +25,13 @@ public sealed record LocalModLocation(string Game, string Name, string Evidence,
 public record ExternalLibraryReference(string ItemId, string DisplayName, string OwnerLabel, IReadOnlyList<string> Locations, bool IsSteamWorkshop = false)
 {
     [System.Text.Json.Serialization.JsonIgnore]
+    public DateTimeOffset? ImportedAt { get; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public long? IndexedSizeBytes { get; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string IndexedSizeText { get; } = "—";
+
+    [System.Text.Json.Serialization.JsonIgnore]
     public string SourceSummary
     {
         get

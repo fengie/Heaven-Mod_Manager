@@ -1,4 +1,7 @@
+using System.ComponentModel;
 using System.IO.Compression;
+using System.Windows.Controls;
+using MhwModManager.App;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using Xunit;
@@ -28,6 +31,33 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         var manager = Path.Combine(home, "Manager");
         return new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games);
     }
+
+    [Fact]
+    public Task Sorted_review_updates_the_assigned_package_and_preserves_other_candidates() =>
+        IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            var unrelated = new GameModIntakeItem("Zebra.zip", null, GameModIntakeStatus.NeedsReview, "Unknown game");
+            var selected = new GameModIntakeItem("Aardvark.zip", null, GameModIntakeStatus.NeedsReview, "Unknown game");
+            var assigned = selected with { GameId = "nier-automata", Status = GameModIntakeStatus.Routed };
+            var window = new ModIntakeReviewWindow(new GameModIntakeScan([unrelated, selected]));
+            try
+            {
+                var grid = Assert.Single(Assert.IsType<DockPanel>(window.Content).Children.OfType<DataGrid>());
+                grid.Items.SortDescriptions.Add(new SortDescription(nameof(GameModIntakeItem.SourcePath), ListSortDirection.Ascending));
+                Assert.Same(selected, grid.Items[0]);
+                grid.SelectedItem = selected;
+
+                window.RecordAssignment(selected, assigned);
+
+                Assert.Collection(Assert.IsAssignableFrom<IEnumerable<GameModIntakeItem>>(grid.ItemsSource),
+                    first => Assert.Same(unrelated, first), second => Assert.Same(assigned, second));
+                Assert.Collection(grid.Items.Cast<GameModIntakeItem>(),
+                    first => Assert.Same(assigned, first), second => Assert.Same(unrelated, second));
+                Assert.Same(assigned, grid.SelectedItem);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
 
     [Fact]
     public async Task Unknown_standalone_folder_can_be_assigned_only_to_a_registered_game_and_replayed()

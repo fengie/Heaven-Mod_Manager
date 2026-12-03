@@ -105,6 +105,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
             Assert.Equal("previous pending payload", await File.ReadAllTextAsync(Path.Combine(priorPayload, "app.exe"), ct));
         Assert.False(Directory.Exists(orphan));
         Assert.Equal(1, result.DeletedStagingAttempts);
+        Assert.Equal(hasOldPending ? 3 : 2, result.DeferredEntries);
         Assert.Equal("untouched", await File.ReadAllTextAsync(sentinel, ct));
     }
 
@@ -146,6 +147,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
             }, ct);
 
         Assert.Equal(1, result.DeletedStagingAttempts);
+        Assert.Equal(1, result.DeferredEntries);
         Assert.NotNull(expectedPending);
         Assert.Equal(expectedPending, await File.ReadAllTextAsync(pendingPath, ct));
         Assert.True(Directory.Exists(publishedPayload));
@@ -196,6 +198,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(Directory.Exists(recovery));
         Assert.Equal(1, result.DeletedStagingAttempts);
         Assert.Equal(1, result.DeletedTransactions);
+        Assert.Equal(2, result.DeferredEntries);
     }
 
     [Fact]
@@ -357,6 +360,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(Directory.Exists(terminals[3]));
         Assert.True(Directory.Exists(recovery));
         Assert.Equal(2, result.DeletedTransactions);
+        Assert.Equal(3, result.DeferredEntries);
     }
 
     [Fact]
@@ -422,6 +426,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(Directory.Exists(terminals[2]));
         Assert.True(Directory.Exists(terminals[3]));
         Assert.Equal(1, result.DeletedTransactions);
+        Assert.Equal(3, result.DeferredEntries);
     }
 
     [Fact]

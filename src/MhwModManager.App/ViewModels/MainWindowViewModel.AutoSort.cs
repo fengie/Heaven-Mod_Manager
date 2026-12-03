@@ -252,9 +252,13 @@ public sealed partial class MainWindowViewModel
                 {
                     await WatchIntakeFolderAsync(folder, TimeSpan.FromSeconds(20), name =>
                     {
-                        if (token.IsCancellationRequested || (inbox && name is not null &&
-                            (name.Equals("Processed", StringComparison.OrdinalIgnoreCase) ||
-                             name.StartsWith("Processed" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))) return;
+                        if (token.IsCancellationRequested) return;
+                        if (name is not null)
+                        {
+                            var processedFolder = inbox ? "Processed" : GameModIntakeService.ProcessedSourceFolder;
+                            if (name.Equals(processedFolder, StringComparison.OrdinalIgnoreCase) ||
+                                name.StartsWith(processedFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return;
+                        }
                         ScheduleAutoSortScan(scanSources: !inbox);
                     }, token);
                 }
@@ -448,13 +452,14 @@ public sealed partial class MainWindowViewModel
         try
         {
             var sorter = gameIntake!;
-            var report = await Task.Run(() => sorter.ScanAsync(ct), ct);
+            var report = await Task.Run(() => sorter.ScanAsync(archiveRoutedSources: true, ct), ct);
             if (disposed || ct.IsCancellationRequested) return;
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
                 AutoSortStatusText =
                     $"Game auto-sort: {report.Routed} newly routed, {report.AlreadyPresent} already sorted, " +
                     $"{report.NeedsReview} need review, {report.Skipped} skipped. " +
+                    $"{report.ArchivedSources} originals moved to {GameModIntakeService.ProcessedSourceFolder}. " +
                     $"Review details: {sorter.ReportPath}";
                 if (report.Routed > 0)
                     StatusText = $"Sorted {report.Routed} mod package(s) into their registered games' Inboxes. " +
