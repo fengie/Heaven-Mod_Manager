@@ -184,6 +184,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
             UpdateJournalPhase.RollbackRequired,
             old,
             legacyName: false);
+        var expectedBytes = MeasureFiles(orphanPayload) + MeasureFiles(terminal);
 
         var result = await UpdateStorageMaintenance.CleanupRootAsync(
             root,
@@ -199,6 +200,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.Equal(1, result.DeletedStagingAttempts);
         Assert.Equal(1, result.DeletedTransactions);
         Assert.Equal(2, result.DeferredEntries);
+        Assert.Equal(expectedBytes, result.ReclaimedBytes);
     }
 
     [Fact]
@@ -346,6 +348,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
             UpdateJournalPhase.RollbackRequired,
             now - TimeSpan.FromMinutes(30),
             legacyName: false);
+        var expectedBytes = MeasureFiles(terminals[0]) + MeasureFiles(terminals[1]);
 
         var result = await UpdateStorageMaintenance.CleanupRootAsync(
             root,
@@ -361,6 +364,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(Directory.Exists(recovery));
         Assert.Equal(2, result.DeletedTransactions);
         Assert.Equal(3, result.DeferredEntries);
+        Assert.Equal(expectedBytes, result.ReclaimedBytes);
     }
 
     [Fact]
@@ -619,6 +623,10 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         SetTreeLastWriteUtc(transaction, writeUtc);
         return transaction;
     }
+
+    private static long MeasureFiles(string directory) =>
+        Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Sum(path => new FileInfo(path).Length);
 
     private string CreateStagingAttempt(
         long build,
