@@ -1,14 +1,18 @@
-# v8.8.149 — MHW Manual Mod Manager
+# v8.8.150 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 2, 2026 · 8:43:14 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 2, 2026 · 11:23:19 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.149**.
+Current product version: **8.8.150**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.150 — one staging checkbox per mod
+
+- Use one checkbox to stage each mod and select rows with Ctrl or Shift for bulk changes. Apply Mod Changes commits the pending setup. [#1051](https://github.com/fengie/Heaven-Mod_Manager/pull/1051)
 
 ## v8.8.149 — updater storage and archive intake
 
@@ -21,13 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Serialize save snapshots and validate archive limits, import leases, download paths and Windows filenames before writing files.
 - Preserve staged mod choices when dependencies are invalid. Reject ambiguous Crimson manifests and protect legacy staged profiles.
 - Preserve catalog retry positions and count unique instrumented source lines across test suites.
-
-## v8.8.147 — explicit mod changes
-
-- Stage mod choices, review pending changes and commit them with Apply Mod Changes. Bulk marking and Auto Select leave deployment under the user's control. [#989](https://github.com/fengie/Heaven-Mod_Manager/pull/989)
-- Restore the exact mod and build state observed during a successful modded launch, using its recorded backup. [#993](https://github.com/fengie/Heaven-Mod_Manager/pull/993)
-- Inspect the bounded Auto Modder recipe catalog and adapter readiness. [#1012](https://github.com/fengie/Heaven-Mod_Manager/pull/1012)
-- Keep source files certified through content-store publication. [#1001](https://github.com/fengie/Heaven-Mod_Manager/pull/1001)
 
 ## Current plans & progress
 
