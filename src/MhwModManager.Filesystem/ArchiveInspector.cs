@@ -133,10 +133,16 @@ public sealed class ArchiveInspector
         var root=destinationFull+Path.DirectorySeparatorChar;
         using var archive=OpenArchiveOrThrowInvalidData(archivePath);
 
+        var selected = selection is { } reviewed
+            ? Path.GetFullPath(Path.Combine(destinationFull, reviewed.MemberPath.Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar)))
+            : null;
+        var selectedPrefix = selected + Path.DirectorySeparatorChar;
+
         // Validate the whole file manifest before creating any destination path or
         // writing a payload. A late traversal, duplicate, or size violation must not
         // leave earlier extracted files behind as an apparently usable mod.
-        var files=new List<(IArchiveEntry Entry,string Destination)>();
+        var files=new List<(IArchiveEntry Entry,string Destination,bool WriteMember)>();
         var outputs=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long declaredTotal=0;
@@ -164,7 +170,10 @@ public sealed class ArchiveInspector
             declaredTotal+=entry.Size;
             if(!outputs.Add(dest))
                 throw new InvalidDataException($"Archive contains a duplicate output path: {entry.Key}");
-            files.Add((entry,dest));
+            var writeMember = selected is null || (selection?.IsDirectory == true
+                ? dest.StartsWith(selectedPrefix, StringComparison.OrdinalIgnoreCase)
+                : dest.Equals(selected, StringComparison.OrdinalIgnoreCase));
+            files.Add((entry,dest,writeMember));
         }
 
         // A file cannot also be an ancestor directory of another output.
@@ -184,22 +193,13 @@ public sealed class ArchiveInspector
             }
         }
 
-        var selected = selection is { } reviewed
-            ? Path.GetFullPath(Path.Combine(destinationFull, reviewed.MemberPath.Replace('/', Path.DirectorySeparatorChar)
-                .Replace('\\', Path.DirectorySeparatorChar)))
-            : null;
-        var selectedPrefix = selected + Path.DirectorySeparatorChar;
-        bool IsSelected(string path) => selected is null || (selection?.IsDirectory == true
-            ? path.StartsWith(selectedPrefix, StringComparison.OrdinalIgnoreCase)
-            : path.Equals(selected, StringComparison.OrdinalIgnoreCase));
-
         if (selected is not null)
         {
-            if (!files.Exists(file => IsSelected(file.Destination)))
+            if (!files.Exists(file => file.WriteMember))
                 throw new InvalidDataException("The reviewed archive member is missing.");
             // Solid members still need the decoder and byte checks, even when discarded.
             if (!archive.IsSolid)
-                files.RemoveAll(file => !IsSelected(file.Destination));
+                files.RemoveAll(file => !file.WriteMember);
         }
 
         EnsureSafeDirectoryPath(trusted,destinationFull);
@@ -210,10 +210,9 @@ public sealed class ArchiveInspector
         // A solid 7z block has one decoder dictionary. Random entry streams restart that
         // dictionary and decompress all preceding members again for every file.
         using var solid = archive.Type == ArchiveType.SevenZip && archive.IsSolid ? archive.ExtractAllEntries() : null;
-        foreach(var (e,dest) in files)
+        foreach(var (e,dest,writeMember) in files)
         {
             ct.ThrowIfCancellationRequested();
-            var writeMember = IsSelected(dest);
             if (writeMember)
                 EnsureSafeDirectoryPath(trusted, Path.GetDirectoryName(dest)!);
 
