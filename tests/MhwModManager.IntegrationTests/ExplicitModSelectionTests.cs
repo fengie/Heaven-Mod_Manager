@@ -174,8 +174,21 @@ public sealed class ExplicitModSelectionTests
                 vm.Mods.Add(row);
                 row.StagedEnabled = true;
 
+                var catalogStatusUpdates = 0;
+                vm.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(vm.StatusText) &&
+                        (vm.StatusText.Contains("Stracker/native plugin loader", StringComparison.Ordinal) ||
+                         vm.StatusText.Contains("Committed 1 pending package", StringComparison.Ordinal)))
+                    {
+                        catalogStatusUpdates++;
+                        vm.StatusText = "Catalog metadata refreshed.";
+                    }
+                };
+
                 await vm.ApplyCommand.ExecuteAsync(null);
 
+                Assert.Equal(1, catalogStatusUpdates);
                 Assert.Contains("blocked", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
                 Assert.Contains("Fixture Plugin", vm.ApplyFeedback);
                 Assert.Contains("Stracker/native plugin loader", vm.ApplyFeedback);
@@ -196,6 +209,7 @@ public sealed class ExplicitModSelectionTests
 
                 await vm.ApplyCommand.ExecuteAsync(null);
 
+                Assert.Equal(2, catalogStatusUpdates);
                 Assert.Equal(0, vm.StagedCount);
                 Assert.True(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
                 Assert.True(Assert.Single(vm.Mods).AppliedEnabled);
