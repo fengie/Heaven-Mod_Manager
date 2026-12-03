@@ -468,8 +468,10 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
 
 
 
-    [Fact]
-    public async Task HardDependencyCycleIsDetectedAndValidatedAsAGroup()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HardDependencyCycleIsDetectedAndValidatedAsAGroup(bool bothExplicitlySelected)
     {
         var db = await CreateDbAsync("dependency-cycle.db");
         var gameRoot = Path.Combine(root, "game-cycle");
@@ -493,7 +495,7 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
         var planner = new DeploymentPlanner(new ConflictEngine(game), game);
         var dependencies = new DependencyDoctorService(db, gameRoot, game);
         var result = await new AutoPopulateService(snapshots, planner, dependencies, gameRoot, game)
-            .BuildAsync(TestContext.Current.CancellationToken);
+            .BuildAsync(bothExplicitlySelected ? ["a", "b"] : [], TestContext.Current.CancellationToken);
 
         Assert.True(result.State["a"].Enabled);
         Assert.True(result.State["b"].Enabled);

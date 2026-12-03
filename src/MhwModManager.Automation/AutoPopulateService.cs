@@ -665,12 +665,13 @@ public sealed class AutoPopulateService(
         foreach (var anchor in preferredInOrder)
         {
             ct.ThrowIfCancellationRequested();
-            var alreadySelected = new HashSet<string>(selected, PathRules.Comparer);
-            alreadySelected.Remove(anchor.Id);
+            // A prior anchor may have selected this mod transitively. Temporarily
+            // remove it so its own closure is checked without copying the set.
+            var wasSelected = selected.Remove(anchor.Id);
 
             var closureResult = ResolveClosure(
                 anchor.Id,
-                alreadySelected,
+                selected,
                 mods,
                 modsById,
                 filesByMod,
@@ -683,6 +684,8 @@ public sealed class AutoPopulateService(
                 throw new InvalidOperationException(
                     $"Auto Populate cannot safely fill around selected mod '{anchor.DisplayName}': {closureResult.Reason} The current selection was left unchanged.");
 
+            if (wasSelected)
+                selected.Add(anchor.Id);
             selected.UnionWith(closureResult.ModIds);
         }
 
