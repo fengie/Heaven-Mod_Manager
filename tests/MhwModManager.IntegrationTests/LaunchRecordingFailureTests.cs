@@ -61,6 +61,29 @@ public sealed class LaunchRecordingFailureTests
         }
     }
 
+    [Fact]
+    public async Task IsolatedWpfCleanupWaitsForAnOwnedExecutableHandle()
+    {
+        var root = Directory.CreateTempSubdirectory(IsolatedWpfSession.ScratchPrefix);
+        var executable = Path.Combine(root.FullName, "disposable-probe.exe");
+        try
+        {
+            Task cleanup;
+            using (File.Open(executable, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                cleanup = IsolatedWpfSession.DeleteOwnedRootAsync(root);
+                Assert.False(cleanup.IsCompleted);
+                Assert.True(File.Exists(executable));
+            }
+            await cleanup;
+            Assert.False(Directory.Exists(root.FullName));
+        }
+        finally
+        {
+            await IsolatedWpfSession.DeleteOwnedRootAsync(root);
+        }
+    }
+
     private static Task VerifyLaunchRecordingAsync(bool exitsDuringStartup, RecordingFault fault, bool throughUi = false) =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {

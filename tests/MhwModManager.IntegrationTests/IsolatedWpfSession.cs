@@ -10,6 +10,8 @@ namespace MhwModManager.IntegrationTests;
 
 internal static class IsolatedWpfSession
 {
+    internal const string ScratchPrefix = "manager-wpf-session-";
+
     internal static async Task RunAsync(Func<AppServices,CancellationToken,Task> run, GameProfile? profile = null)
     {
         var token = TestContext.Current.CancellationToken;
@@ -18,7 +20,7 @@ internal static class IsolatedWpfSession
             var dispatcher = Dispatcher.CurrentDispatcher;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(new Action(async () => {
-                var root = Directory.CreateTempSubdirectory("manager-wpf-session-");
+                var root = Directory.CreateTempSubdirectory(ScratchPrefix);
                 AppServices? services = null;
                 Exception? failure = null;
                 try
@@ -62,7 +64,7 @@ internal static class IsolatedWpfSession
                             await using var pool = await services.Database.OpenAsync(CancellationToken.None);
                             Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pool);
                         }
-                        root.Delete(recursive: true);
+                        await DeleteOwnedRootAsync(root);
                     }
                     catch (Exception ex) { failure = failure is null ? ex : new AggregateException(failure, ex); }
                     if (failure is null) finished.SetResult();
@@ -75,5 +77,40 @@ internal static class IsolatedWpfSession
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         await finished.Task.WaitAsync(TimeSpan.FromMinutes(3), token);
+    }
+
+    internal static async Task DeleteOwnedRootAsync(DirectoryInfo root)
+    {
+        var path = Path.GetFullPath(root.FullName);
+        var temporaryDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
+        if (!string.Equals(Path.GetDirectoryName(path), temporaryDirectory, StringComparison.OrdinalIgnoreCase)
+            || !Path.GetFileName(path).StartsWith(ScratchPrefix, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Expected an owned WPF session scratch directory.");
+        }
+
+        // The disposable launch probe has exited and its process handle is closed.
+        // Windows can still deny deletion briefly while the executable is released.
+        const int attempts = 8;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var attributes = File.GetAttributes(path);
+                if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != FileAttributes.Directory)
+                    throw new InvalidOperationException("Expected an ordinary WPF session scratch directory.");
+
+                Directory.Delete(path, recursive: true);
+                return;
+            }
+            catch (IOException ex) when ((ex is DirectoryNotFoundException or FileNotFoundException) && !Directory.Exists(path))
+            {
+                return;
+            }
+            catch (Exception ex) when (attempt < attempts && ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
+            }
+        }
     }
 }
