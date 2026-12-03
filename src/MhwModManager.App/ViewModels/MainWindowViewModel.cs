@@ -2214,7 +2214,9 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         }
         catch(OperationCanceledException)
         {
-            var message=$"{title} cancelled.";
+            var message=feedback==ForegroundFeedback.Launch
+                ?"Launch check cancelled. Check whether the game is running before retrying."
+                :$"{title} cancelled.";
             if(feedback!=ForegroundFeedback.None)ReportForegroundFeedback(feedback,message);
             else StatusText=FooterText=message;
             if(rethrowOnFailure)throw;
