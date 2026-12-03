@@ -221,6 +221,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             keys.SendKeys("^+{UP}");
             await WaitForAsync(() => mods.Current.BoundingRectangle.Top < dashboard.Current.BoundingRectangle.Top &&
                 SavedLayout()?.NavigationOrder[0] == "ModsTab", UiTimeout, "keyboard tab reorder persisted", ct);
+            passed.Add("Reorder workspace navigation with the keyboard and verify saved layout");
 
             var navigation = await WaitForElementAsync(() => FindVisible("Resize navigation pane"), UiTimeout,
                 "navigation splitter", ct);
@@ -229,6 +230,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             keys.SendKeys("{RIGHT}");
             await WaitForAsync(() => SavedLayout()?.SidebarWidth > original.SidebarWidth, UiTimeout,
                 "keyboard navigation resize persisted", ct);
+            passed.Add("Resize workspace navigation with the keyboard and verify saved width");
 
             var tools = await WaitForElementAsync(() => FindVisible("Resize mod tools and library"), UiTimeout,
                 "Mods tools splitter", ct);
@@ -237,6 +239,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             keys.SendKeys("{DOWN}");
             await WaitForAsync(() => SavedLayout()?.ModToolsHeight is not null, UiTimeout,
                 "keyboard Mods tools resize persisted", ct);
+            passed.Add("Resize Mods tools with the keyboard and verify saved height");
 
             var organization = await WaitForElementAsync(() => Find(window, element =>
                 element.Current.Name == "Library organization and range selection" &&

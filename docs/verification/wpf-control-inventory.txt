@@ -61,7 +61,7 @@ MainWindow.xaml |  | Menu |
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Completed package progress ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Current package file and byte progress ; parent={Binding BusyVisibility}, {Binding BusyItemProgressVisibility}
 MainWindow.xaml |  | ProgressBar | Visibility={Binding BusyVisibility}
-MainWindow.xaml |  | TabControl | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
+MainWindow.xaml |  | WorkspaceNavigationTabs | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
 MainWindow.xaml |  | TabItem | Header={Binding CoverageTabLabel}
 MainWindow.xaml |  | TabItem | Header=Browse Mods
 MainWindow.xaml |  | TabItem | Header=Dashboard

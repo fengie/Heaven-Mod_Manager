@@ -92,7 +92,7 @@
         </Border>
 
         <!-- Sidebar + pages -->
-        <TabControl x:Name="MainTabs" Style="{StaticResource MainNavigationTabs}"
+        <local:WorkspaceNavigationTabs x:Name="MainTabs" Style="{StaticResource MainNavigationTabs}"
                     Grid.Row="1"
                     TabStripPlacement="Left"
                     SelectedIndex="{Binding SelectedTab}"
@@ -1843,7 +1843,7 @@
                     </DataGrid>
                 </DockPanel>
             </TabItem>
-        </TabControl>
+        </local:WorkspaceNavigationTabs>
 
         <!-- Global operation status -->
         <Border Grid.Row="2" Background="#090C10" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
