@@ -34,17 +34,20 @@ public sealed class OperationLatencyReportService(ManagerDatabase database)
         {
             command.CommandText = """
                 SELECT kind, elapsed_ms, data_json FROM diagnostics
-                WHERE time >= $since AND kind IN ('operation.completed','operation.failed','operation.cancelled')
-                ORDER BY time DESC LIMIT 10000
+                WHERE time >= $since AND time <= $now
+                    AND kind IN ('operation.completed','operation.failed','operation.cancelled')
+                ORDER BY time DESC, id DESC LIMIT $maxSamples
                 """;
             command.Parameters.AddWithValue("$since", since.ToString("O", CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("$maxSamples", MaxSamples);
             await using var reader = await command.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
-                if (reader.IsDBNull(2)) { malformed++; continue; }
+                if (reader.GetValue(2) is not string json) { malformed++; continue; }
                 try
                 {
-                    using var doc = JsonDocument.Parse(reader.GetString(2));
+                    using var doc = JsonDocument.Parse(json);
                     var data = doc.RootElement;
                     if (data.ValueKind != JsonValueKind.Object ||
                         !data.TryGetProperty("operation", out var operationProperty) ||
@@ -55,14 +58,23 @@ public sealed class OperationLatencyReportService(ManagerDatabase database)
                     }
                     var operation = operationProperty.GetString();
                     if (string.IsNullOrWhiteSpace(operation)) { malformed++; continue; }
-                    var elapsed = reader.IsDBNull(1) ? double.NaN :
-                        Convert.ToDouble(reader.GetValue(1), CultureInfo.InvariantCulture);
+                    var outcome = reader.GetString(0)["operation.".Length..];
+                    var elapsed = reader.GetValue(1) switch
+                    {
+                        double value => value,
+                        long value => value,
+                        _ => double.NaN
+                    };
+                    if (outcome == "completed" && (!double.IsFinite(elapsed) || elapsed < 0))
+                    {
+                        malformed++;
+                        continue;
+                    }
                     var cpu = GetDouble(data, "cpuMs");
-                    var allocated = GetDouble(data, "allocatedBytesDelta");
-                    samples.Add(new OperationLatencySample(operation,
-                        reader.GetString(0)["operation.".Length..],
-                        elapsed, cpu, double.IsFinite(allocated) && allocated >= 0
-                            ? (long)Math.Min(allocated, long.MaxValue) : -1));
+                    var allocated = data.TryGetProperty("allocatedBytesDelta", out var allocation)
+                        && allocation.ValueKind == JsonValueKind.Number
+                        && allocation.TryGetInt64(out var bytes) && bytes >= 0 ? bytes : -1;
+                    samples.Add(new OperationLatencySample(operation, outcome, elapsed, cpu, allocated));
                 }
                 catch (JsonException) { malformed++; }
             }
@@ -112,14 +124,14 @@ public sealed class OperationLatencyReportService(ManagerDatabase database)
                 var validCpu = completed.Where(s => double.IsFinite(s.CpuMs) && s.CpuMs >= 0)
                     .Select(s => s.CpuMs).ToArray();
                 var validAllocations = completed.Where(s => s.AllocatedBytes >= 0)
-                    .Select(s => s.AllocatedBytes).ToArray();
+                    .Select(s => s.AllocatedBytes / 1048576d).ToArray();
                 return new OperationLatencyRow(group.Key, completed.Length,
                     group.Count(s => s.Outcome == "failed"),
                     group.Count(s => s.Outcome == "cancelled"),
                     Percentile(elapsed, .50), Percentile(elapsed, .95),
                     elapsed.Length > 0 ? elapsed[^1] : null,
                     validCpu.Length > 0 ? validCpu.Average() : null,
-                    validAllocations.Length > 0 ? validAllocations.Average() / 1048576d : null);
+                    validAllocations.Length > 0 ? validAllocations.Average() : null);
             })
             .OrderByDescending(row => row.P95Ms ?? -1)
             .ThenBy(row => row.Operation, StringComparer.OrdinalIgnoreCase)
