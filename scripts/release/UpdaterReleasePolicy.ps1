@@ -67,6 +67,20 @@ function Get-UpdaterTagCommitFromRefJson {
   return $sha
 }
 
+function Get-UpdaterReleaseDebtAnnotation {
+  param(
+    [Parameter(Mandatory=$true)][ValidatePattern('\A[0-9a-fA-F]{40}\z')][string]$CandidateSha,
+    [Parameter(Mandatory=$true)][ValidatePattern('\A[0-9a-fA-F]{40}\z')][string]$PublishedSha,
+    [Parameter(Mandatory=$true)][ValidatePattern('\Aupdater-main-[1-9][0-9]{0,18}\z')][string]$PublishedTag,
+    [Parameter(Mandatory=$true)][ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+\z')][string]$CurrentVersion,
+    [Parameter(Mandatory=$true)][ValidatePattern('\A[0-9]+\.[0-9]+\.[0-9]+\z')][string]$NextVersion
+  )
+  if($CandidateSha -eq $PublishedSha){
+    throw 'Release debt requires distinct candidate and published revisions.'
+  }
+  return "::error title=RELEASE_REQUIRED::updater-release-debt/v1 candidate=$($CandidateSha.ToLowerInvariant()) baseline=$($PublishedSha.ToLowerInvariant()) tag=$PublishedTag current=$CurrentVersion next=$NextVersion"
+}
+
 function Get-UpdaterBuildFromTag {
   param([Parameter(Mandatory=$true)][string]$Tag)
   $prefix='updater-main-'
