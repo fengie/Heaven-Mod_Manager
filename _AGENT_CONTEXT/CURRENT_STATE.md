@@ -1,16 +1,18 @@
-# v8.8.149 — updater storage and archive intake
+# v8.8.150 — one staging checkbox per mod
 
-Verify v8.8.149 on exact current main, publish its immutable updater package and verify real installed-client update and rollback. The predecessor v8.8.148/build 659 from a62526ae passed Windows Gate 46111708080 and actual hosted update/rollback 46112736318. Physical acceptance remains under #793/#946; track release debt under #1048.
+Verify v8.8.150 on exact main, publish its immutable updater package, and verify installed-client update and rollback. See #1037 for the packaged checkbox acceptance and #946 for personal-device acceptance.
 
-## v8.8.148 — verified predecessor
+## v8.8.149 — verified predecessor
 
-[Build 659](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-659), exact source `a62526ae7470d7f07132c57ec266a53a2c7d4025`, remains the latest independently observed immutable publication pending v8.8.149 acceptance.
+Immutable [build 681](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-681) was published from `6d47fbe652946c01f7ee109ec607954423d36f0b`. Windows Gate [47003044440](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47003044440) published it and the actual hosted [update and rollback job](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47004606465/job/143906392852) passed.
 
 ## v8.8.147 - immutable release verified
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad8c7b9e4cc85d74`. Public immutable [updater-main-658](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-658) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 ## Integrated implementation
+
+- **v8.8.150** — Use one checkbox to stage each mod and select rows with Ctrl or Shift for bulk changes. Apply Mod Changes commits the pending setup. [#1051](https://github.com/fengie/Heaven-Mod_Manager/pull/1051) The scoped fix was extracted from draft #991 and keeps explicit Apply.
 
 - **v8.8.147** — Stage mod choices, review pending changes and commit them with Apply Mod Changes. Bulk marking and Auto Select leave deployment under the user's control. Verify the immutable v8.8.147 release and its packaged update and rollback. Under #793 verify the actual Heaven2 launcher, installed process and build. Under #946 verify that applying one alternate removal clears pending changes and preserves the primary and unmanaged files. Preserve the broader #946 workflow, performance and physical-game obligations.
 
