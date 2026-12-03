@@ -155,6 +155,134 @@ public sealed class ExplicitModSelectionTests
         });
 
     [Fact]
+    public Task ApplyMissingNativeLoaderReportsWhyAndCommitsOnRetry() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { ConfirmBeforeApply = false };
+            vm.BackgroundMetadataRefreshEnabled = false;
+            try
+            {
+                var root = Path.Combine(services.Paths.ToolRoot, "plugin");
+                var plugins = Directory.CreateDirectory(Path.Combine(root, "nativePC", "plugins"));
+                var payload = "disposable plugin bytes";
+                await File.WriteAllTextAsync(Path.Combine(plugins.FullName, "Fixture.dll"), payload, ct);
+                var mod = new ModDescriptor("plugin", "Plugin", "Fixture Plugin", root, false, 1);
+                await services.Database.UpsertModAsync(mod, ct);
+                var file = Assert.Single(await services.Scanner.CaptureAsync(mod, ct));
+                var destination = services.Executor.Destination(file.Path);
+                var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { });
+                vm.Mods.Add(row);
+                row.StagedEnabled = true;
+
+                var catalogStatusUpdates = 0;
+                vm.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(vm.StatusText) &&
+                        (vm.StatusText.Contains("Stracker/native plugin loader", StringComparison.Ordinal) ||
+                         vm.StatusText.Contains("Committed 1 pending package", StringComparison.Ordinal)))
+                    {
+                        catalogStatusUpdates++;
+                        vm.StatusText = "Catalog metadata refreshed.";
+                    }
+                };
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+
+                Assert.Equal(1, catalogStatusUpdates);
+                Assert.Contains("blocked", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("Fixture Plugin", vm.ApplyFeedback);
+                Assert.Contains("Stracker/native plugin loader", vm.ApplyFeedback);
+                Assert.DoesNotContain("finished in", vm.FooterText);
+                Assert.Equal(1, vm.StagedCount);
+                var pendingRow = Assert.Single(vm.Mods);
+                Assert.Equal("Pending enable", pendingRow.PendingStateLabel);
+                Assert.False(pendingRow.AppliedEnabled);
+                Assert.False(File.Exists(destination));
+                Assert.False(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+                Assert.DoesNotContain(await services.PresentationReads.GetRecentActivityAsync(ct: ct),
+                    entry => entry.State == "Committed");
+
+                // This fixture exercises loader presence validation only. It never starts a game.
+                await File.WriteAllTextAsync(Path.Combine(services.Paths.GameRoot, "dinput8.dll"), "fixture proxy", ct);
+                await File.WriteAllTextAsync(Path.Combine(services.Paths.GameRoot, "loader.dll"), "fixture loader", ct);
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+
+                Assert.Equal(2, catalogStatusUpdates);
+                Assert.Equal(0, vm.StagedCount);
+                Assert.True(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
+                Assert.True(Assert.Single(vm.Mods).AppliedEnabled);
+                Assert.Equal(payload, await File.ReadAllTextAsync(destination, ct));
+                Assert.Single(await services.PresentationReads.GetRecentActivityAsync(ct: ct),
+                    entry => entry.State == "Committed");
+                Assert.Contains("Applied", vm.ApplyFeedback);
+                Assert.DoesNotContain("blocked", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        }, GameProfile.MonsterHunterWorld("fixture"));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task ExplicitApplyReportsAdmissionRefusalAndCanRetry(bool handoffArmed) =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { ConfirmBeforeApply = false };
+            vm.BackgroundMetadataRefreshEnabled = false;
+            var gate = Assert.IsType<MhwModManager.Updater.UpdateHandoffGate>(
+                typeof(MainWindowViewModel).GetField("programUpdateHandoffGate",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(vm));
+            try
+            {
+                var source = Directory.CreateDirectory(Path.Combine(services.Paths.ToolRoot, "apply refusal fixture"));
+                var payload = Path.Combine(source.FullName, "pending.bin");
+                await File.WriteAllTextAsync(payload, "pending bytes", ct);
+                var mod = new ModDescriptor("apply-refusal", "ApplyRefusal", "Apply refusal", source.FullName, false, 1);
+                await services.Database.UpsertModAsync(mod, ct);
+                var file = Assert.Single(await services.Scanner.CaptureAsync(mod, ct));
+                var destination = services.Executor.Destination(file.Path);
+                var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { });
+                vm.Mods.Add(row);
+                row.StagedEnabled = true;
+                Assert.True(vm.HasPendingDeployment);
+                if (handoffArmed)
+                    Assert.True(gate.TryArmHandoff());
+                else
+                    vm.BusyVisibility = System.Windows.Visibility.Visible;
+
+                try
+                {
+                    await vm.ApplyCommand.ExecuteAsync(null);
+                    Assert.Contains("Apply blocked", vm.StatusText, StringComparison.OrdinalIgnoreCase);
+                    Assert.Contains("Apply blocked", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
+                    Assert.Contains("retry", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
+                    Assert.True(vm.HasPendingDeployment);
+                    Assert.True(row.HasStagedChanges);
+                    Assert.False(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
+                    Assert.False(File.Exists(destination));
+                }
+                finally
+                {
+                    if (handoffArmed)
+                        gate.DisarmHandoff();
+                    else
+                        vm.BusyVisibility = System.Windows.Visibility.Collapsed;
+                }
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+                Assert.False(vm.HasPendingDeployment, vm.ApplyFeedback);
+                Assert.False(row.HasStagedChanges);
+                Assert.True(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
+                Assert.Equal("pending bytes", await File.ReadAllTextAsync(destination, ct));
+                Assert.Equal("pending bytes", await File.ReadAllTextAsync(payload, ct));
+                Assert.Contains("Committed 1 pending package", vm.ApplyFeedback, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        }, GameProfile.Generic("apply-admission-fixture", "Apply admission fixture",
+            Path.GetTempPath(), $"ManagerApplyAdmission-{Guid.NewGuid():N}.exe", "Mods"));
+
+    [Fact]
     public void BulkMarkDoesNotChangeFamilyComponentsOrActivation()
     {
         var baseMod = new ModDescriptor("base", "Base", "Base", "base", false, 1,

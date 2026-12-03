@@ -56,6 +56,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     private int pendingReviewGeneration;
     [ObservableProperty]private string statusText="Ready.";
     [ObservableProperty]private string footerText="Ready";
+    [ObservableProperty]private string applyFeedback=string.Empty;
     [ObservableProperty]private string busyTitle="Working…";
     [ObservableProperty]private string busyDetail="";
     [ObservableProperty]private bool busyProgressIndeterminate=true;
@@ -1158,13 +1159,21 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     private async Task ApplyStagedChangesAsync(bool confirm, bool forceConfirm = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+
+        void ReportOutcome(string message)
+        {
+            using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if(confirm)ReportApplyFeedback(message);
+            else StatusText=message;
+        }
+
         if(confirm&&(ConfirmBeforeApply||forceConfirm)&&HasPendingDeployment&&MessageBox.Show(
             $"Apply all {StagedCount} pending mod change(s) and saved overwrite choices to {s.Paths.Game.DisplayName}?",
             "Apply mod changes",
             MessageBoxButton.YesNo,
             MessageBoxImage.Question)!=MessageBoxResult.Yes)
         {
-            StatusText="Apply cancelled. No game files were changed.";
+            ReportApplyFeedback("Apply cancelled. Your choices are still pending.");
             return;
         }
         ReviewRetryVisibility=Visibility.Collapsed;
@@ -1197,16 +1206,18 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         {
             SelectedTab=3;
             var blockingCount=analysis.plan.Conflicts.Count(x=>x.Blocking);
-            StatusText=analysis.rows.Length>0
-                ?$"{analysis.rows.Length} compacted conflict choice(s) need attention. Nothing was written."
-                :$"{blockingCount} resolver/rule safety blocker(s) need attention. Nothing was written.";
+            ReportOutcome(analysis.rows.Length>0
+                ?$"Apply blocked. Review {analysis.rows.Length} conflict choice(s). Your changes are still pending."
+                :$"Apply blocked. Review {blockingCount} resolver or rule safety issue(s). Your changes are still pending.");
+            MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: conflict resolution.");
             return;
         }
 
         var dependencyBlockers=await GetDependencyBlockersAsync(stage,analysis.plan,ct);
         if(dependencyBlockers.Length>0)
         {
-            StatusText="Dependency preflight blocked Apply. Nothing was written. "+DescribeDependencyBlockers(dependencyBlockers);
+            ReportOutcome("Apply blocked. Your changes are still pending. "+DescribeDependencyBlockers(dependencyBlockers));
+            MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: dependency preflight.");
             SelectedTab=1;
             return;
         }
@@ -1221,7 +1232,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         {
             rulesNeedApply=false;
             Changed();
-            StatusText="Game files already match your choices.";
+            ReportOutcome("Game files already match your choices.");
+            MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply had no deployment changes to commit.");
             return;
         }
         var audits=analysis.plan.Conflicts.Where(d=>d.Inferred&&d.ResolverScore>0)
@@ -1236,21 +1248,23 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         if(!result.Success)
             throw new InvalidOperationException($"{result.Message} Rollback completed: {result.RollbackCompleted}.",result.Exception);
 
+        MasterDebugLog.Write("DEPLOYMENT-RESULT", $"Apply committed; deployment journal ID={result.OperationId}.");
+
         // Executor success means files, manifest and mod state already crossed
         // the durable commit boundary. Settle pending rows before any optional
         // revalidation/history refresh; retain edits made after this submission.
         var committedMessage=$"{result.Message} Committed {explicitIds.Length} pending package choice(s).";
-        await viewDispatcher.InvokeAsync(()=>
-        {
-            Interlocked.Increment(ref committedStageGeneration);
-            rulesNeedApply=false;
-            foreach(var row in Mods)row.CommitApplied(stage);
-            Changed();
-            PlanPreviewText="Last deployment applied.";
-            StatusText=committedMessage;
-        });
         try
         {
+            await viewDispatcher.InvokeAsync(()=>
+            {
+                Interlocked.Increment(ref committedStageGeneration);
+                rulesNeedApply=false;
+                foreach(var row in Mods)row.CommitApplied(stage);
+                Changed();
+                PlanPreviewText="Last deployment applied.";
+                ReportOutcome(committedMessage);
+            });
             var enabledAfter=stage.Where(x=>x.Value.enabled).Select(x=>x.Key).ToArray();
             if(enabledAfter.Length>0)await s.Database.MarkRevalidationAsync(enabledAfter,"Validated by a successful deployment after the current game build was observed.",false,ct);
             await RefreshAnalysis(ct);
@@ -1260,9 +1274,9 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         {
             // This is not a failed deployment or a reason to replay its writes.
             s.Log.Warning(ex,"Deployment committed; follow-up status refresh failed.");
-            StatusText=committedMessage+" Status refresh failed; use Refresh Mod Status to retry the read.";
+            ReportOutcome(committedMessage+" Status refresh failed; use Refresh Mod Status to retry the read.");
         }
-    });
+    },reportApplyResult:confirm);
         if(StagedCount>0 || rulesNeedApply)ReviewRetryVisibility=Visibility.Visible;
     }
 
@@ -2120,13 +2134,21 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         public Dictionary<string,ConflictOptionRow> Options{get;}=new(StringComparer.OrdinalIgnoreCase);
     }
 
-    private async Task RunBusy(string operationName,string title,string detail,bool cancellable,Func<CancellationToken,Task> action,bool rethrowOnFailure=false)
+    private void ReportApplyFeedback(string message)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        StatusText=ApplyFeedback=message;
+        FooterText=string.Empty;
+    }
+
+    private async Task RunBusy(string operationName,string title,string detail,bool cancellable,Func<CancellationToken,Task> action,bool rethrowOnFailure=false,bool reportApplyResult=false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"operation={operationName}; title={title}; cancellable={cancellable}");
         if(!programUpdateHandoffGate.TryBeginForeground())
         {
             PreserveDeniedAutomaticChange(operationName);
             MasterDebugLog.Write("UI-COMMAND", $"IGNORED operation={operationName}; updater handoff or another foreground operation owns the gate");
+            if(reportApplyResult)ReportApplyFeedback("Apply blocked. Wait for the current operation or program update to finish, then retry. Your changes are still pending.");
             if(rethrowOnFailure)throw new InvalidOperationException($"Startup operation {operationName} could not acquire the foreground gate.");
             return;
         }
@@ -2135,11 +2157,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             programUpdateHandoffGate.EndForeground();
             PreserveDeniedAutomaticChange(operationName);
             MasterDebugLog.Write("UI-COMMAND", $"IGNORED operation={operationName}; another operation is already busy");
+            if(reportApplyResult)ReportApplyFeedback("Apply blocked. Wait for the current operation to finish, then retry. Your changes are still pending.");
             if(rethrowOnFailure)throw new InvalidOperationException($"Startup operation {operationName} was blocked by an existing foreground operation.");
             return;
         }
         busyCts=new CancellationTokenSource();
         BusyTitle=title;BusyDetail=detail;
+        if(reportApplyResult)ReportApplyFeedback($"Checking {StagedCount} pending mod change(s)…");
         BusyProgressIndeterminate=true;BusyProgressPercent=0;BusyProgressSummary=string.Empty;
         BusyItemProgressVisibility=Visibility.Collapsed;BusyItemProgressPercent=0;BusyItemProgressLabel=string.Empty;
         BusyElapsedText="Elapsed: 0s";BusyOperationId=string.Empty;
@@ -2164,14 +2188,25 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                     $"operation={operationName}; telemetryId={id}; masterTraceId={MasterDebugLog.CurrentOperationId}");
                 await action(ct);
             },new Dictionary<string,object?>{{"title",title},{"stagedMods",StagedCount}},busyCts.Token);
-            FooterText=$"{title} finished in {sw.Elapsed.TotalSeconds:F1}s";
+            if(!reportApplyResult)FooterText=$"{title} finished in {sw.Elapsed.TotalSeconds:F1}s";
         }
-        catch(OperationCanceledException){StatusText=$"{title} cancelled.";FooterText=StatusText;if(rethrowOnFailure)throw;}
+        catch(OperationCanceledException)
+        {
+            var message=$"{title} cancelled.";
+            if(reportApplyResult)ReportApplyFeedback(message);
+            else StatusText=FooterText=message;
+            if(rethrowOnFailure)throw;
+        }
         catch(Exception ex)
         {
             var assessment=ExceptionPolicy.Assess(ex);
-            StatusText=$"{assessment.UserSummary} {ex.Message}";
-            FooterText=$"{title} failed — {assessment.Category}";
+            var message=$"{assessment.UserSummary} {ex.Message}";
+            if(reportApplyResult)ReportApplyFeedback(message);
+            else
+            {
+                StatusText=message;
+                FooterText=$"{title} failed — {assessment.Category}";
+            }
             s.Log.Error(ex,"UI operation {Operation} failed with category {Category}",operationName,assessment.Category);
             if(rethrowOnFailure)throw;
         }
