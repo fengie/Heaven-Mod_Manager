@@ -374,6 +374,7 @@ public sealed class GameModIntakeService
         if (candidate.ArchiveReview is not { } review)
             return await AssignReviewedPackageAsync(candidate.SourcePath, gameId, ct).ConfigureAwait(false);
 
+        var reviewedGame = ReadManualAssignmentGame(gameId, out _);
         var source = Path.GetFullPath(review.ArchivePath);
         ValidateManualSource(source);
         var members = review.Members.ToArray();
@@ -422,7 +423,8 @@ public sealed class GameModIntakeService
                     throw new InvalidDataException("The reviewed archive member could not be materialized safely.");
                 RefuseReparseComponents(source);
             }
-            var result = await AssignPhysicalPackageAsync(source, gameId, ct, budget).ConfigureAwait(false);
+            var result = await AssignPhysicalPackageAsync(source, gameId, ct, budget, reviewedGame)
+                .ConfigureAwait(false);
             return new GameModIntakeScan([result.Items.Single() with { SourcePath = candidate.SourcePath }]);
         }
         finally
@@ -461,21 +463,28 @@ public sealed class GameModIntakeService
                 throw new InvalidDataException("Cannot import directly from a live game installation.");
     }
 
-    private async Task<GameModIntakeScan> AssignPhysicalPackageAsync(
-        string source, string gameId, CancellationToken ct, IntakeBudget? budget = null)
+    private GameProfile ReadManualAssignmentGame(string gameId, out GameProfile[] games)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
+        games = loadGames().Where(game => GameProfile.IsCanonicalId(game.Id))
+            .DistinctBy(game => game.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+        return games.SingleOrDefault(candidate => candidate.Id.Equals(gameId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException("Select a currently registered game before assigning this package.");
+    }
+
+    private async Task<GameModIntakeScan> AssignPhysicalPackageAsync(
+        string source, string gameId, CancellationToken ct, IntakeBudget? budget = null,
+        GameProfile? reviewedGame = null)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var isDirectory = Directory.Exists(source);
         if (!isDirectory && (!File.Exists(source) || !IsSupportedArchive(source)))
             throw new InvalidDataException("Manual assignment requires one existing folder or ZIP/RAR/7z package.");
 
-        var games = loadGames().Where(game => GameProfile.IsCanonicalId(game.Id))
-            .DistinctBy(game => game.Id, StringComparer.OrdinalIgnoreCase).ToArray();
-        var game = games.SingleOrDefault(candidate =>
-            candidate.Id.Equals(gameId, StringComparison.OrdinalIgnoreCase));
-        if (game is null)
-            throw new InvalidDataException("Select a currently registered game before assigning this package.");
+        var game = ReadManualAssignmentGame(gameId, out var games);
+        if (reviewedGame is not null && game != reviewedGame)
+            throw new InvalidDataException("The selected game registration changed during archive review. Select the game again.");
 
         // Reinspect the selected physical source at confirmation time. A report
         // row is not a trusted filesystem capability and may have become stale.

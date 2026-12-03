@@ -200,6 +200,43 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         Assert.Empty(Directory.GetFiles(denied, "*", SearchOption.AllDirectories));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Nested_review_holds_when_selected_game_is_removed_or_replaced(bool replaceDuringExtraction)
+    {
+        Directory.CreateDirectory(home);
+        var outer = Path.Combine(home, "Collection.rar");
+        await WriteReviewCollectionAsync(outer, "rar");
+        var original = await File.ReadAllBytesAsync(outer, TestToken);
+        var games = Games;
+        var target = games.Single(game => game.Id == "nier-automata");
+        var manager = Path.Combine(home, "Manager");
+        var assigning = false;
+        var writes = 0;
+        var inspector = new ArchiveInspector((point, _) =>
+        {
+            if (!assigning || point != ArchiveExtractionFaultPoint.BeforePayloadWrite) return;
+            writes++;
+            if (replaceDuringExtraction)
+                games = [games[0], target with { GameRoot = Path.Combine(home, "Other NieR installation") }];
+        });
+        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => games, inspector);
+        var review = await service.ImportPathAsync(outer, TestToken);
+        var candidate = Assert.Single(review.Items, item => item.SourcePath.EndsWith("!/First.zip", StringComparison.Ordinal));
+        if (!replaceDuringExtraction) games = [games[0]];
+        assigning = true;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AssignReviewedPackageAsync(candidate, target.Id, TestToken));
+        if (replaceDuringExtraction) Assert.NotEqual(0, writes);
+        else Assert.Equal(0, writes);
+        Assert.False(Directory.Exists(Path.Combine(manager, "Mods by Game")));
+        Assert.False(Directory.Exists(target.GameRoot));
+        Assert.False(Directory.Exists(Path.Combine(home, "Other NieR installation")));
+        Assert.Equal(original, await File.ReadAllBytesAsync(outer, TestToken));
+    }
+
     private static async Task WriteReviewCollectionAsync(string path, string format)
     {
         if (format == "zip")
