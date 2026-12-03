@@ -1,8 +1,8 @@
-# v8.8.151 - immutable release verified
+# v8.8.152 — loader recognition and mod library cleanup
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` at `077422e9bf8740503d2e72f50903f38f6948cae7`. Public immutable [updater-main-685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Verify and publish v8.8.152 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
-Publish v8.8.151 from exact main and verify hosted update and rollback. Use #1036 for the native-loader refusal and retry and #946 for personal-device acceptance.
+Immutable [build 685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) was published from `077422e9bf8740503d2e72f50903f38f6948cae7`. [Hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47075689112) passed.
 
 ## v8.8.150 — verified predecessor
 
@@ -17,6 +17,8 @@ Immutable [build 681](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad8c7b9e4cc85d74`. Public immutable [updater-main-658](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-658) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 ## Integrated implementation
+
+- **v8.8.152** — Stracker bootstrap recognition, recoverable watched-folder cleanup, and Mods sorting. [Integration](https://github.com/fengie/Heaven-Mod_Manager/pull/1072)
 
 - **v8.8.151** — Apply Mod Changes shows why a batch was blocked or confirms the committed deployment. A missing native plugin loader keeps choices pending and explains how to retry. [#1055](https://github.com/fengie/Heaven-Mod_Manager/pull/1055)
 
