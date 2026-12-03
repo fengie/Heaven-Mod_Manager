@@ -1,10 +1,8 @@
-# v8.8.151 - immutable release verified
+# v8.8.152 — loader recognition and mod library cleanup
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `077422e9bf8740503d2e72f50903f38f6948cae7`. Public immutable [updater-main-685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Verify and publish v8.8.152 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
-Publish v8.8.151 from exact main and verify hosted update and rollback. Use #1036 for the native-loader refusal and retry and #946 for personal-device acceptance.
-
-[Build 683](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-683) is the verified predecessor. [Hosted update and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47047681923) passed.
+Immutable [build 685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) was published from `077422e9bf8740503d2e72f50903f38f6948cae7`. [Hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47075689112) passed.
 
 Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resuming-release-work) to verify the intended build before scheduling acceptance. Bootstrap fengie/heaven-toolbox@main and preserve recursive continuity.
 
