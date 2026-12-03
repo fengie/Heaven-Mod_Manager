@@ -38,10 +38,9 @@ function Set-CurrentReleasePreamble([string]$Relative,[string]$Title,[string]$Ca
     $headline=[regex]::Match($preamble,"(?m)\A# v$([regex]::Escape($version))[^\r\n]*")
     if(-not $headline.Success){throw "$Relative is missing its current-version release heading."}
 
-    # Collapse obsolete release identity lines in the preamble to one current
-    # authoritative statement. Preserve other context and all ## sections.
+    # Keep the current release identity in the preamble and release actions in NEXT_STEPS.
     $tail=[regex]::Replace($preamble.Substring($headline.Length),
-        '(?m)^Canonical (?:pre-release )?(?:source|state):[^\r\n]*(?:\r?\n)?','')
+        '(?m)^(?:Canonical (?:pre-release )?(?:source|state):|Verify and publish v[0-9]+\.[0-9]+\.[0-9]+ through the normal updater\.)[^\r\n]*(?:\r?\n)?','')
     $tail=$tail.TrimStart([char[]]@([char]13,[char]10))
     $updated=$Title+"`n`n"+$CanonicalLine+"`n`n"+$tail+$text.Substring($firstSection.Index)
     Write-Utf8NoBom $path $updated
@@ -170,6 +169,14 @@ $revision.verificationAppliesToCommit=$SourceSha
 $revision.lastClosedVerificationCommit=$SourceSha
 $revision.lastClosedVerificationRun="v$version source ${SourceSha}: hosted Windows verification run $RunId PASS; exact evidence $normalizedEvidence. The later evidence-only commit is not the tested source."
 $revision.verificationScopeNote="v$version exact source $SourceSha passed hosted Windows verification run $RunId. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification."
+$rollback=$revision.PSObject.Properties['lastClosedVerification']
+if($null -ne $rollback){
+    # The installed-client workflow owns rollback evidence. Retain only a summary of this exact source.
+    $rollbackSource=if($null -ne $rollback.Value){$rollback.Value.PSObject.Properties['sourceSha']}
+    if($null -eq $rollbackSource -or -not [string]::Equals([string]$rollbackSource.Value,$SourceSha,[StringComparison]::OrdinalIgnoreCase)){
+        $revision.PSObject.Properties.Remove('lastClosedVerification')
+    }
+}
 if($null -ne $publication){
     $revision.status="v$version-immutable-release-published"
     $revision.nextMilestone="Current v$version immutable $($publication.tag) is source-verified at $SourceSha (Windows Gate $RunId), with exact ZIP/manifest SHA-256. Do not republish."

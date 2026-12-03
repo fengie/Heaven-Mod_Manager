@@ -98,6 +98,7 @@ try{
     Reject 'project plan loses recovery queue' '_AGENT_CONTEXT/PROJECT_PLAN.md' {param($x) [regex]::Replace($x,'(?m)^\|\s*RECOVERY-.*$','')}
     Reject 'project plan loses archive non-terminal rule' '_AGENT_CONTEXT/PROJECT_PLAN.md' {param($x) $x -replace '(?i)ARCHIVED.{0,120}not.{0,120}terminal work disposition','ARCHIVED is a terminal work disposition'}
     Reject 'manifest cannot route trainer back to MHW' '_AGENT_CONTEXT/handoff-manifest.json' {param($x) $x -replace 'fengie/heaven-toolbox@main:_AGENT_TRAINING/README\.md','fengie/mhw-mods@main:_AGENT_TRAINING/README.md'}
+    Reject 'manifest release actions must use the canonical next steps' '_AGENT_CONTEXT/handoff-manifest.json' {param($x) $x -replace '"nextAgentObligation":\s*"[^"]+"','"nextAgentObligation": "Publish the previous version again."'}
     Reject 'manifest must not keep old repository redirect as canonical' '_AGENT_CONTEXT/handoff-manifest.json' {param($x) $x -replace '"canonicalRepository":\s*"fengie/Heaven-Mod_Manager"','"canonicalRepository": "fengie/mhw-mods"'}
     Reject 'current revision must not keep old repository redirect as canonical' '_AGENT_CONTEXT/CURRENT_REVISION.json' {param($x) $x -replace '"canonicalRepository":\s*"fengie/Heaven-Mod_Manager"','"canonicalRepository": "fengie/mhw-mods"'}
     Reject 'constitution must not identify old repository redirect as canonical' '_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md' {param($x) $x -replace 'Canonical development state is GitHub `fengie/Heaven-Mod_Manager` on branch `main`','Canonical development state is GitHub `fengie/mhw-mods` on branch `main`'}
@@ -137,6 +138,7 @@ Overall: **PASS** - 26 passed / 0 failed
         Write-Host 'PASS: synthetic current-version closure fixture accepted after continuity synchronization.' -ForegroundColor Green
 
         Reject 'current closure cannot retain stale verification SHA' '_AGENT_CONTEXT/CURRENT_REVISION.json' {param($x) $x -replace '"verificationAppliesToCommit":\s*"[^"]+"','"verificationAppliesToCommit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"'}
+        Reject 'current release acceptance cannot retain an older source' '_AGENT_CONTEXT/NEXT_STEPS.md' {param($x) $x -replace $fixtureSource,('b'*40)}
         Reject 'current state cannot call closed current version a candidate' '_AGENT_CONTEXT/CURRENT_STATE.md' {param($x) $v=(Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $fixture 'VERSION.txt')).Trim(); [regex]::Replace($x,'(?ms)^## Verification boundary\s*.*?(?=^## |\z)',"## Verification boundary`r`n`r`nv$v requires fresh exact-source gates for the final v$v candidate.`r`n`r`n")}
         Reject 'current handoff cannot call closed current version a candidate' 'NEXT-AGENT-START-HERE.md' {param($x) $v=(Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $fixture 'VERSION.txt')).Trim(); [regex]::Replace($x,'(?ms)^## Verification boundary\s*.*?(?=^## |\z)',"## Verification boundary`r`n`r`nv$v requires fresh exact-source gates for the final v$v candidate.`r`n`r`n")}
         Reject 'current closure run must match projected state' $fixtureEvidenceRelative {param($x) $x -replace "run_id=$fixtureRun",'run_id=424243'}

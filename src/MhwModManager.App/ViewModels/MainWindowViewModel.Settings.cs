@@ -281,7 +281,8 @@ public sealed partial class MainWindowViewModel
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
                     StorageStatusText =
-                        $"Reclaimed {FormatStorageBytes(catalogResult.ReclaimedBytes)} from catalog scratch and " +
+                        $"Reclaimed {FormatStorageBytes(updaterResult.ReclaimedBytes)} from updater folders, " +
+                        $"{FormatStorageBytes(catalogResult.ReclaimedBytes)} from catalog scratch, and " +
                         $"{FormatStorageBytes(importResult.ReclaimedBytes)} from import workspaces. " +
                         $"Removed {updaterResult.DeletedStagingAttempts} orphan staging attempt(s), " +
                         $"{updaterResult.DeletedTransactions} updater transaction(s), " +

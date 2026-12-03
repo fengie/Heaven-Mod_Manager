@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation.Peers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Windows.Controls;
@@ -13,12 +14,51 @@ namespace MhwModManager.IntegrationTests;
 public sealed class ContextualPageDetailsTests
 {
     [Fact]
-    public async Task ExpandedDetailsFollowTheCurrentPageAndItsSelectedItem()
+    public Task ExpandedDetailsFollowTheCurrentPageAndItsSelectedItem() => RunStaAsync(VerifyPageDetails);
+
+    [Fact]
+    public Task NavigationExposesItsResizeHandleAndTabSelectionToAutomation() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XNamespace local = $"clr-namespace:MhwModManager.App;assembly={typeof(MhwModManager.App.MainWindow).Assembly.GetName().Name}";
+        var tabsElement = main.Descendants().Single(e => (string?)e.Attribute(x + "Name") == "MainTabs");
+        var controlName = tabsElement.Name.NamespaceName.StartsWith("clr-namespace:", StringComparison.Ordinal)
+            ? local + tabsElement.Name.LocalName : tabsElement.Name;
+        var splitter = theme.Descendants(w + "GridSplitter").Single(e => (string?)e.Attribute(x + "Name") == "PART_NavigationSplitter");
+        var splitterFixture = new XElement(splitter);
+        splitterFixture.Attribute("Background")?.Remove();
+
+        var fixture = new XElement(controlName, new XAttribute("xmlns", w),
+            new XAttribute(XNamespace.Xmlns + "local", local), new XAttribute(XNamespace.Xmlns + "x", x),
+            new XElement(controlName + ".Template",
+                new XElement(w + "ControlTemplate", new XAttribute(XNamespace.Xmlns + "w", w),
+                    new XAttribute("TargetType", "w:TabControl"),
+                    new XElement(w + "Grid",
+                        new XElement(w + "Grid.ColumnDefinitions",
+                            new XElement(w + "ColumnDefinition", new XAttribute("Width", 200)),
+                            new XElement(w + "ColumnDefinition")),
+                        new XElement(w + "TabPanel", new XAttribute("IsItemsHost", true)),
+                        splitterFixture))),
+            new XElement(w + "TabItem", new XAttribute("Header", "Mods")));
+        var control = (TabControl)XamlReader.Parse(fixture.ToString());
+        control.Measure(new Size(900, 600));
+        control.Arrange(new Rect(0, 0, 900, 600));
+        var peer = Assert.IsAssignableFrom<TabControlAutomationPeer>(UIElementAutomationPeer.CreatePeerForElement(control));
+        var children = peer.GetChildren();
+        Assert.Contains(children, child => child is TabItemAutomationPeer && child.GetName() == "Mods");
+        var handle = Assert.Single(children.OfType<GridSplitterAutomationPeer>());
+        Assert.Equal("Resize navigation pane", handle.GetName());
+        Assert.True(((GridSplitter)handle.Owner).Focusable);
+    });
+
+    private static async Task RunStaAsync(Action verify)
     {
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { VerifyPageDetails(); finished.SetResult(); }
+            try { verify(); finished.SetResult(); }
             catch (Exception error) { finished.SetException(error); }
         }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
@@ -38,19 +78,23 @@ public sealed class ContextualPageDetailsTests
         public object? SelectedInstalledFile { get => selected; set => SetProperty(ref selected, value); }
     }
 
-    private static void VerifyPageDetails()
+    private static (XDocument Theme, XDocument Main) ReadWorkspaceMarkup()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "MhwModManager.sln"))) directory = directory.Parent;
         var app = Path.Combine(directory!.FullName, "src", "MhwModManager.App");
-        var theme = XDocument.Load(Path.Combine(app, "App.xaml"));
-        var main = XDocument.Load(Path.Combine(app, "MainWindow.xaml"));
+        return (XDocument.Load(Path.Combine(app, "App.xaml")), XDocument.Load(Path.Combine(app, "MainWindow.xaml")));
+    }
+
+    private static void VerifyPageDetails()
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
         var nav = theme.Descendants(w + "Style").Single(s => (string?)s.Attribute(x + "Key") == "MainNavigationTabs");
         var body = nav.Descendants(w + "DockPanel").Single(d => d.Element(w + "Expander") is not null);
         var lineStyle = theme.Descendants(w + "Style").Single(s => (string?)s.Attribute(x + "Key") == "ContextDetailLine");
-        var tabs = main.Descendants(w + "TabControl").Single(tab => (string?)tab.Attribute(x + "Name") == "MainTabs").Elements(w + "TabItem").ToArray();
+        var tabs = main.Descendants().Single(tab => (string?)tab.Attribute(x + "Name") == "MainTabs").Elements(w + "TabItem").ToArray();
         var withoutDetails = Assert.Single(tabs, t => t.Element(w + "TabItem.Tag") is null);
         Assert.Contains("CoverageTabLabel", (string?)withoutDetails.Attribute("Header"));
         // Use the production presentation and page contents without starting Manager or loading user data.

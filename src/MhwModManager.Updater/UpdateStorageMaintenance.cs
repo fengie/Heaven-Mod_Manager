@@ -6,7 +6,11 @@ namespace MhwModManager.Updater;
 public sealed record UpdateStorageCleanupResult(
     int DeletedStagingAttempts,
     int DeletedTransactions,
-    int DeferredEntries);
+    int DeferredEntries)
+{
+    /// <summary>Total file lengths from updater folders whose deletion completed.</summary>
+    public long ReclaimedBytes { get; init; }
+}
 
 public static class UpdateStorageMaintenance
 {
@@ -61,6 +65,7 @@ public static class UpdateStorageMaintenance
 
         var deletedStaging = 0;
         var deletedTransactions = 0;
+        long reclaimedBytes = 0;
         var deferred = new HashSet<string>(PathRules.Comparer);
 
         {
@@ -102,7 +107,7 @@ public static class UpdateStorageMaintenance
                         if (SamePath(attempt, await ReadPendingStagingAttemptAsync(fullRoot, ct)))
                             continue;
 
-                        DeleteSafeTree(fullRoot, attempt, ct);
+                        reclaimedBytes += DeleteSafeTree(fullRoot, attempt, ct);
                         deferred.Remove(attempt);
                         deletedStaging++;
                         log?.Invoke(
@@ -185,7 +190,7 @@ public static class UpdateStorageMaintenance
                             continue;
                         }
 
-                        DeleteSafeTree(
+                        reclaimedBytes += DeleteSafeTree(
                             fullRoot,
                             transaction,
                             ct);
@@ -233,7 +238,7 @@ public static class UpdateStorageMaintenance
                         continue;
                     }
 
-                    DeleteSafeTree(fullRoot, transaction, ct);
+                    reclaimedBytes += DeleteSafeTree(fullRoot, transaction, ct);
                     deferred.Remove(transaction);
                     deletedTransactions++;
                     log?.Invoke(
@@ -251,21 +256,26 @@ public static class UpdateStorageMaintenance
             }
         }
 
-        deletedTransactions += await ReclaimExcessTerminalTransactionsAsync(
+        var generationCleanup = await ReclaimExcessTerminalTransactionsAsync(
             fullRoot,
             DefaultMaxTerminalTransactions,
             deferred,
             log,
             ct);
+        deletedTransactions += generationCleanup.DeletedTransactions;
+        reclaimedBytes += generationCleanup.ReclaimedBytes;
 
         if (deletedStaging > 0 || deletedTransactions > 0 || deferred.Count > 0)
             log?.Invoke(
-                $"update storage cleanup completed staging={deletedStaging} transactions={deletedTransactions} deferred={deferred.Count}");
+                $"update storage cleanup completed staging={deletedStaging} transactions={deletedTransactions} reclaimedBytes={reclaimedBytes} deferred={deferred.Count}");
 
         return new UpdateStorageCleanupResult(
             deletedStaging,
             deletedTransactions,
-            deferred.Count);
+            deferred.Count)
+        {
+            ReclaimedBytes = reclaimedBytes
+        };
     }
 
     private static async Task<string?> ReadPendingStagingAttemptAsync(string updaterRoot, CancellationToken ct)
@@ -291,7 +301,7 @@ public static class UpdateStorageMaintenance
         return attempt;
     }
 
-    private static async Task<int> ReclaimExcessTerminalTransactionsAsync(
+    private static async Task<(int DeletedTransactions, long ReclaimedBytes)> ReclaimExcessTerminalTransactionsAsync(
         string updaterRoot,
         int maxRetained,
         HashSet<string> deferred,
@@ -303,7 +313,7 @@ public static class UpdateStorageMaintenance
 
         var transactionsRoot = Path.Combine(updaterRoot, "transactions");
         if (!Directory.Exists(transactionsRoot))
-            return 0;
+            return (0, 0);
 
         var terminal = new List<(string Path, long BuildNumber, DateTimeOffset NewestWriteUtc)>();
         foreach (var transaction in Directory.EnumerateDirectories(
@@ -361,6 +371,7 @@ public static class UpdateStorageMaintenance
         }
 
         var deleted = 0;
+        long reclaimedBytes = 0;
         foreach (var candidate in terminal
                      .OrderByDescending(x => x.NewestWriteUtc)
                      .Skip(maxRetained))
@@ -381,7 +392,7 @@ public static class UpdateStorageMaintenance
                     continue;
                 }
 
-                DeleteSafeTree(updaterRoot, candidate.Path, ct);
+                reclaimedBytes += DeleteSafeTree(updaterRoot, candidate.Path, ct);
                 deferred.Remove(candidate.Path);
                 deleted++;
                 log?.Invoke(
@@ -397,7 +408,7 @@ public static class UpdateStorageMaintenance
             }
         }
 
-        return deleted;
+        return (deleted, reclaimedBytes);
     }
 
     private static async Task<bool> IsTerminalTransactionOwnerReleasedAsync(
@@ -645,7 +656,7 @@ public static class UpdateStorageMaintenance
         return newest;
     }
 
-    private static void DeleteSafeTree(
+    private static long DeleteSafeTree(
         string updaterRoot,
         string directory,
         CancellationToken ct)
@@ -660,6 +671,7 @@ public static class UpdateStorageMaintenance
 
         var directories = new List<string>();
         var pending = new Stack<string>();
+        long reclaimedBytes = 0;
         pending.Push(directory);
         while (pending.Count > 0)
         {
@@ -682,7 +694,9 @@ public static class UpdateStorageMaintenance
                     continue;
                 }
 
+                var length = new FileInfo(entry).Length;
                 File.Delete(entry);
+                reclaimedBytes += length;
             }
         }
 
@@ -695,6 +709,8 @@ public static class UpdateStorageMaintenance
                     $"Updater cleanup refuses reparse directory: {directories[i]}");
             Directory.Delete(directories[i], recursive: false);
         }
+
+        return reclaimedBytes;
     }
 
     private static bool IsOldEnough(
