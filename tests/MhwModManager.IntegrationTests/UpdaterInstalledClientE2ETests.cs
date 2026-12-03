@@ -133,6 +133,8 @@ public sealed class UpdaterInstalledClientE2ETests
                 targetBuild,
                 targetSource,
                 TimeSpan.FromMinutes(5),
+                evidence,
+                TimeProvider.System,
                 TestToken);
 
             using (var oldExitTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestToken))
@@ -297,11 +299,18 @@ public sealed class UpdaterInstalledClientE2ETests
         long targetBuild,
         string targetSource,
         TimeSpan timeout,
+        Dictionary<string, object?> evidence,
+        TimeProvider clock,
         CancellationToken ct)
     {
-        var deadline = DateTimeOffset.UtcNow + timeout;
+        var deadline = clock.GetUtcNow() + timeout;
         var transactionsRoot = Path.Combine(updaterRoot, "transactions");
-        while (DateTimeOffset.UtcNow < deadline)
+        var lastObservation = "AwaitingApplyRequest";
+        long? observedBuild = null;
+        string? observedSourceSha = null;
+        UpdateJournalPhase? lastJournalPhase = null;
+        var matchingRequestSeen = false;
+        while (clock.GetUtcNow() < deadline)
         {
             ct.ThrowIfCancellationRequested();
             if (Directory.Exists(transactionsRoot))
@@ -318,16 +327,34 @@ public sealed class UpdaterInstalledClientE2ETests
                     }
                     catch (Exception ex) when (ex is IOException or JsonException)
                     {
+                        if (observedBuild is null)
+                            lastObservation = "ApplyRequestUnreadable";
                         continue;
                     }
 
-                    if (request.Manifest.BuildNumber != targetBuild
-                        || !string.Equals(
+                    var matchesTarget = request.Manifest.BuildNumber == targetBuild
+                        && string.Equals(
                             request.Manifest.SourceSha,
                             targetSource,
-                            StringComparison.OrdinalIgnoreCase))
+                            StringComparison.OrdinalIgnoreCase);
+                    // Preserve the matched target's observation when the directory also contains
+                    // a request for another build. Only record a well-formed source identity.
+                    if (matchesTarget || !matchingRequestSeen)
+                    {
+                        observedBuild = request.Manifest.BuildNumber;
+                        var sourceSha = request.Manifest.SourceSha;
+                        observedSourceSha = sourceSha.Length == 40 && sourceSha.All(Uri.IsHexDigit)
+                            ? sourceSha.ToLowerInvariant() : null;
+                    }
+                    if (!matchesTarget)
+                    {
+                        if (!matchingRequestSeen)
+                            lastObservation = "AwaitingTargetApplyRequest";
                         continue;
+                    }
+                    matchingRequestSeen = true;
 
+                    lastObservation = "AwaitingJournal";
                     if (!File.Exists(request.JournalPath))
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(250), ct);
@@ -341,8 +368,11 @@ public sealed class UpdaterInstalledClientE2ETests
                     }
                     catch (Exception ex) when (ex is IOException or JsonException)
                     {
+                        lastObservation = "JournalUnreadable";
                         continue;
                     }
+                    lastJournalPhase = journal.Phase;
+                    lastObservation = "AwaitingConfirmation";
 
                     if (journal.Phase == UpdateJournalPhase.RolledBack)
                         throw new InvalidOperationException(
@@ -351,8 +381,11 @@ public sealed class UpdaterInstalledClientE2ETests
                         throw new InvalidOperationException(
                             "Real installed-client update entered Failed state.");
 
-                    if (journal.Phase != UpdateJournalPhase.Confirmed
-                        || !File.Exists(request.HealthFile))
+                    if (journal.Phase != UpdateJournalPhase.Confirmed)
+                        continue;
+
+                    lastObservation = "AwaitingStartupHealth";
+                    if (!File.Exists(request.HealthFile))
                         continue;
 
                     UpdateStartupHealth? health;
@@ -364,10 +397,15 @@ public sealed class UpdaterInstalledClientE2ETests
                     }
                     catch (Exception ex) when (ex is IOException or JsonException)
                     {
+                        lastObservation = "StartupHealthUnreadable";
                         continue;
                     }
 
-                    if (health is null) continue;
+                    if (health is null)
+                    {
+                        lastObservation = "StartupHealthUnreadable";
+                        continue;
+                    }
                     Assert.Equal(request.HealthToken, health.Token);
                     Assert.Equal(targetBuild, health.BuildNumber);
                     Assert.Equal(targetSource, health.SourceSha, ignoreCase: true);
@@ -384,6 +422,14 @@ public sealed class UpdaterInstalledClientE2ETests
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
         }
 
+        evidence["confirmationTimeout"] = new
+        {
+            lastObservation,
+            observedBuild,
+            observedSourceSha,
+            lastJournalPhase = lastJournalPhase?.ToString(),
+            runtimeLogPresentAtTimeout = File.Exists(Path.Combine(updaterRoot, "updater.log"))
+        };
         throw new TimeoutException(
             $"Timed out waiting for real installed-client update to confirm build {targetBuild}.");
     }
@@ -684,6 +730,66 @@ public sealed class UpdaterInstalledClientE2ETests
         finally
         {
             Directory.Delete(sandbox, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, "AwaitingApplyRequest", null)]
+    [InlineData(true, "AwaitingConfirmation", "AppliedAwaitingHealth")]
+    public async Task Installed_e2e_timeout_evidence_records_last_observed_phase(
+        bool createMatchingTransaction, string expectedObservation, string? expectedJournalPhase)
+    {
+        const long targetBuild = 687;
+        const string canary = "synthetic-private-runtime-canary";
+        var source = new string('a', 40);
+        var root = Path.Combine(Path.GetTempPath(), "mhw-updater-installed-e2e-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        await WriteScratchMarkerAsync(root);
+        try
+        {
+            if (createMatchingTransaction)
+            {
+                var transaction = Path.Combine(root, "transactions", "fixture");
+                Directory.CreateDirectory(transaction);
+                var journalPath = Path.Combine(transaction, "journal.json");
+                var digest = new string('b', 64);
+                var manifest = new UpdateManifest(
+                    UpdateProtocol.ManifestSchemaVersion, UpdateProtocol.Channel, "8.8.152", source,
+                    targetBuild, "fixture.zip", 1, digest, digest, "fixture.exe",
+                    UpdateProtocol.UpdaterProtocolVersion, DateTimeOffset.UnixEpoch);
+                var request = new UpdateApplyRequest(
+                    manifest, transaction, transaction, transaction, journalPath,
+                    Path.Combine(transaction, "pending.json"), Path.Combine(transaction, "health.json"), canary, 1, []);
+                await UpdateRequestStore.WriteAsync(Path.Combine(transaction, "apply-request.json"), request, TestToken);
+                var journal = new UpdateJournal(
+                    UpdateJournalPhase.AppliedAwaitingHealth, targetBuild, source, DateTimeOffset.UnixEpoch, canary);
+                await File.WriteAllTextAsync(journalPath, JsonSerializer.Serialize(journal, UpdateProtocol.Json), TestToken);
+                await File.WriteAllTextAsync(Path.Combine(root, "updater.log"), canary, TestToken);
+            }
+
+            var evidence = new Dictionary<string, object?>();
+            var error = await Assert.ThrowsAsync<TimeoutException>(() => WaitForConfirmedTransactionAsync(
+                root, targetBuild, source, TimeSpan.FromSeconds(1), evidence, new OnePollClock(), TestToken));
+            Assert.Contains("confirm build 687", error.Message);
+            var evidencePath = Path.Combine(root, "evidence.json");
+            await WriteEvidenceAsync(evidencePath, evidence, TestToken);
+            var json = await File.ReadAllTextAsync(evidencePath, TestToken);
+            Assert.DoesNotContain(canary, json);
+            Assert.DoesNotContain("apply-request.json", json);
+            using var payload = JsonDocument.Parse(json);
+            var observation = payload.RootElement.GetProperty("confirmationTimeout");
+            Assert.Equal(expectedObservation, observation.GetProperty("lastObservation").GetString());
+            Assert.Equal(expectedJournalPhase, observation.GetProperty("lastJournalPhase").GetString());
+            Assert.Equal(createMatchingTransaction, observation.GetProperty("runtimeLogPresentAtTimeout").GetBoolean());
+            Assert.Equal(createMatchingTransaction ? source : null, observation.GetProperty("observedSourceSha").GetString());
+            if (createMatchingTransaction)
+                Assert.Equal(targetBuild, observation.GetProperty("observedBuild").GetInt64());
+            else
+                Assert.Equal(JsonValueKind.Null, observation.GetProperty("observedBuild").ValueKind);
+        }
+        finally
+        {
+            DeleteOwnedScratchDirectory(root);
         }
     }
 
@@ -1063,4 +1169,12 @@ public sealed class UpdaterInstalledClientE2ETests
         UpdateApplyRequest Request,
         UpdateJournal Journal,
         UpdateStartupHealth Health);
+
+    private sealed class OnePollClock : TimeProvider
+    {
+        private int reads;
+
+        public override DateTimeOffset GetUtcNow() =>
+            DateTimeOffset.UnixEpoch.AddSeconds(reads++ < 2 ? 0 : 2);
+    }
 }
