@@ -109,6 +109,7 @@ public partial class MainWindow:Window
     private ColumnDefinition? workspaceSidebarColumn;
     private GridSplitter? workspaceSidebarSplitter;
     private WorkspaceTabPanel? workspaceHeaderPanel;
+    private WorkspaceModColumns? workspaceModColumns;
 
     private void ConfigureWorkspaceLayout()
     {
@@ -137,7 +138,16 @@ public partial class MainWindow:Window
             workspaceHeaderPanel.OrderChanged += OnWorkspaceOrderChanged;
         }
         workspaceSidebarColumn = column;
-        ApplyWorkspaceLayout(vm.ReadWorkspaceLayout());
+        var layout = vm.ReadWorkspaceLayout();
+        ApplyWorkspaceLayout(layout);
+        if (workspaceModColumns is null)
+        {
+            workspaceModColumns = new WorkspaceModColumns(ModLibraryGrid);
+            workspaceModColumns.Apply(layout.ModColumns);
+            ModLibraryGrid.ColumnReordered += (_, _) => PersistWorkspaceLayout();
+            ModLibraryGrid.AddHandler(Thumb.DragCompletedEvent,
+                new DragCompletedEventHandler(OnWorkspaceModColumnResizeCompleted), handledEventsToo: true);
+        }
     }
 
     private void ApplyWorkspaceLayout(WorkspaceLayout layout)
@@ -156,7 +166,22 @@ public partial class MainWindow:Window
             workspaceSidebarColumn is null || workspaceHeaderPanel is null) return;
         var width = workspaceSidebarColumn.Width.IsAbsolute ? workspaceSidebarColumn.Width.Value : workspaceSidebarColumn.ActualWidth;
         var height = ModToolsRow.Height.IsAbsolute ? (double?)ModToolsRow.Height.Value : null;
-        vm.SaveWorkspaceLayout(new WorkspaceLayout(workspaceHeaderPanel.Order, width, height));
+        var layout = WorkspaceLayout.Normalize(new WorkspaceLayout(workspaceHeaderPanel.Order, width, height)
+        {
+            ModColumns = workspaceModColumns?.Capture() ?? []
+        });
+        var saved = vm.ReadWorkspaceLayout();
+        if (saved.SidebarWidth != layout.SidebarWidth || saved.ModToolsHeight != layout.ModToolsHeight ||
+            !saved.NavigationOrder.SequenceEqual(layout.NavigationOrder) ||
+            !saved.ModColumns.SequenceEqual(layout.ModColumns))
+            vm.SaveWorkspaceLayout(layout);
+    }
+
+    private void OnWorkspaceModColumnResizeCompleted(object sender, DragCompletedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!e.Canceled && e.OriginalSource is Thumb { TemplatedParent: DataGridColumnHeader })
+            PersistWorkspaceLayout();
     }
 
     private void OnWorkspaceOrderChanged(object? sender, EventArgs e)
@@ -181,6 +206,7 @@ public partial class MainWindow:Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ApplyWorkspaceLayout(WorkspaceLayout.Default);
+        workspaceModColumns?.Apply(WorkspaceLayout.Default.ModColumns);
         PersistWorkspaceLayout();
     }
 
@@ -357,6 +383,7 @@ public partial class MainWindow:Window
     private void OnClosed(object? sender,EventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        PersistWorkspaceLayout();
         if(DataContext is IDisposable disposable)disposable.Dispose();
     }
 

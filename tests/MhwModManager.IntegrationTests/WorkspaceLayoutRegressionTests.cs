@@ -80,6 +80,74 @@ public sealed class WorkspaceLayoutRegressionTests
     }
 
     [Fact]
+    public Task LibraryColumnsRestoreAcrossSettingsReloadAndResetWithoutChangingSelection() =>
+        IsolatedWpfSession.RunAsync((services, _) =>
+        {
+            var path = Path.Combine(services.Paths.NextStateRoot, "column-layout.json");
+            var store = ManagerSettingsStore.Load(path);
+            var original = CreateModGrid("Size");
+            var originalLayout = new WorkspaceModColumns(original);
+            Assert.Empty(originalLayout.Capture());
+            original.Columns[2].DisplayIndex = 0;
+            original.Columns[2].Width = new DataGridLength(184);
+            original.Columns[1].Width = new DataGridLength(3.5, DataGridLengthUnitType.Star);
+            store.Update(settings => settings.Workspace = WorkspaceLayout.Default with
+            {
+                ModColumns = originalLayout.Capture()
+            });
+
+            var reopened = CreateModGrid("Renamed size heading");
+            var reopenedLayout = new WorkspaceModColumns(reopened);
+            var selection = new object();
+            reopened.Items.Add(selection);
+            reopened.SelectedItem = selection;
+            reopened.Columns[2].SortDirection = System.ComponentModel.ListSortDirection.Descending;
+            var saved = WorkspaceLayout.Normalize(ManagerSettingsStore.Load(path).Current.Workspace);
+            reopenedLayout.Apply(saved.ModColumns);
+            Assert.Equal(0, reopened.Columns[2].DisplayIndex);
+            Assert.Equal(184d, reopened.Columns[2].Width.Value);
+            Assert.Equal(DataGridLengthUnitType.Pixel, reopened.Columns[2].Width.UnitType);
+            Assert.Equal(3.5d, reopened.Columns[1].Width.Value);
+            Assert.Equal(DataGridLengthUnitType.Star, reopened.Columns[1].Width.UnitType);
+
+            reopenedLayout.Apply(
+            [
+                new("RetiredColumn", 200),
+                new("LibraryIndexedSize", 100_000),
+                new("LibraryIndexedSize", 180)
+            ]);
+            Assert.Equal(0, reopened.Columns[2].DisplayIndex);
+            Assert.Equal(104d, reopened.Columns[2].Width.Value);
+            Assert.Equal(1, reopened.Columns[0].DisplayIndex);
+            Assert.Equal(2, reopened.Columns[1].DisplayIndex);
+
+            reopenedLayout.Apply(WorkspaceLayout.Default.ModColumns);
+            Assert.Empty(reopenedLayout.Capture());
+            Assert.Equal(Enumerable.Range(0, reopened.Columns.Count), reopened.Columns.Select(column => column.DisplayIndex));
+            Assert.Equal(2.8d, reopened.Columns[1].Width.Value);
+            Assert.Same(selection, reopened.SelectedItem);
+            Assert.Equal(System.ComponentModel.ListSortDirection.Descending, reopened.Columns[2].SortDirection);
+            return Task.CompletedTask;
+        });
+
+    private static DataGrid CreateModGrid(string sizeHeading)
+    {
+        var grid = new DataGrid { AutoGenerateColumns = false, CanUserAddRows = false };
+        foreach (var (id, header, width) in new (string, string, DataGridLength)[]
+        {
+            ("LibraryStaged", "Staged", new DataGridLength(72)),
+            ("LibraryMod", "Mod", new DataGridLength(2.8, DataGridLengthUnitType.Star)),
+            ("LibraryIndexedSize", sizeHeading, new DataGridLength(104))
+        })
+        {
+            var column = new DataGridTextColumn { Header = header, Width = width };
+            AutomationProperties.SetAutomationId(column, id);
+            grid.Columns.Add(column);
+        }
+        return grid;
+    }
+
+    [Fact]
     public Task ReorderedHeaderVisualsKeepCanonicalChildrenAndKeyboardOrder() =>
         IsolatedWpfSession.RunAsync((_, _) =>
         {

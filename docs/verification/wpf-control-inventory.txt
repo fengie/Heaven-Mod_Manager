@@ -203,16 +203,16 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Review and retry ; Command={Bi
 MainWindow.xaml | TabItem:Mods | Button | Content=Select All ; Click=OnSelectAllVisibleMods ; IsEnabled={Binding HasVisibleMods} ; AutomationProperties.Name=Select all visible mods
 MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoCommand} ; AutomationProperties.Name=Undo Last Applied Change
 MainWindow.xaml | TabItem:Mods | DataGrid | Name=ModLibraryGrid ; ItemsSource={Binding LibraryView} ; SelectedItem={Binding SelectedLibraryItem,Mode=TwoWay} ; SelectionChanged=OnModLibrarySelectionChanged ; IsReadOnly=True ; AutomationProperties.Name=Mod library
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STATUS
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=DATE ADDED ; IsReadOnly=True ; Binding={Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=INDEXED SIZE ; IsReadOnly=True ; Binding={Binding IndexedSizeText,Mode=OneWay}
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=LOAD ORDER ; Binding={Binding Priority} ; IsReadOnly=True
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header= ; AutomationProperties.AutomationId=LibraryThumbnail
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON ; AutomationProperties.AutomationId=LibraryStaged
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT ; AutomationProperties.AutomationId=LibraryPlannedEffect
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM ; AutomationProperties.AutomationId=LibrarySource
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD ; AutomationProperties.AutomationId=LibraryMod
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STATUS ; AutomationProperties.AutomationId=LibraryStatus
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryCategory
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=DATE ADDED ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryDateAdded ; Binding={Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=INDEXED SIZE ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryIndexedSize ; Binding={Binding IndexedSizeText,Mode=OneWay}
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=LOAD ORDER ; Binding={Binding Priority} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryLoadOrder
 MainWindow.xaml | TabItem:Mods | KeyBinding | Key=Enter ; Command={Binding SubmitModSearchCommand}
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector |
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector.ExternalStyle |

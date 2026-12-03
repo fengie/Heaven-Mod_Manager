@@ -1,6 +1,10 @@
+using System.Windows.Automation;
+using System.Windows.Controls;
 using MhwModManager.Core;
 
 namespace MhwModManager.App;
+
+public sealed record WorkspaceModColumn(string Id, double? Width = null, DataGridLengthUnitType Unit = DataGridLengthUnitType.Pixel);
 
 /// <summary>Presentation-only settings. The canonical tab indices and game/mod state do not move.</summary>
 public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, double SidebarWidth, double? ModToolsHeight)
@@ -10,6 +14,8 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
     public const double MaximumSidebarWidth = 340;
     public const double MinimumToolsHeight = 80;
     public const double MaximumToolsHeight = 340;
+
+    public IReadOnlyList<WorkspaceModColumn> ModColumns { get; init; } = [];
 
     private static readonly System.Collections.ObjectModel.ReadOnlyCollection<string> DefaultNavigation = Array.AsReadOnly(new[]
     {
@@ -35,7 +41,10 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
         if (tools is double value)
             tools = double.IsFinite(value) ? Math.Clamp(value, MinimumToolsHeight, MaximumToolsHeight) : null;
         return new(NormalizeOrder(saved?.NavigationOrder),
-            Math.Clamp(width, MinimumSidebarWidth, MaximumSidebarWidth), tools);
+            Math.Clamp(width, MinimumSidebarWidth, MaximumSidebarWidth), tools)
+        {
+            ModColumns = saved?.ModColumns ?? []
+        };
     }
 
     public static IReadOnlyList<string> NormalizeOrder(IEnumerable<string>? saved)
@@ -61,5 +70,56 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
         var targetIndex = result.IndexOf(target);
         result.Insert(targetIndex + (after ? 1 : 0), source);
         return result.AsReadOnly();
+    }
+}
+
+internal sealed class WorkspaceModColumns(DataGrid grid)
+{
+    private readonly (DataGridColumn Column, string Id, DataGridLength Width)[] defaults = grid.Columns
+        .Select(column => (column, AutomationProperties.GetAutomationId(column), column.Width)).ToArray();
+
+    internal IReadOnlyList<WorkspaceModColumn> Capture()
+    {
+        var ordered = defaults.OrderBy(entry => entry.Column.DisplayIndex).ToArray();
+        var saved = ordered.Select(entry =>
+        {
+            var width = entry.Column.Width;
+            return width.Value == entry.Width.Value && width.UnitType == entry.Width.UnitType
+                ? new WorkspaceModColumn(entry.Id)
+                : new WorkspaceModColumn(entry.Id, width.Value, width.UnitType);
+        }).ToArray();
+        return ordered.SequenceEqual(defaults) && saved.All(column => column.Width is null) ? [] : saved;
+    }
+
+    internal void Apply(IReadOnlyList<WorkspaceModColumn>? preferences)
+    {
+        var remaining = defaults.ToDictionary(entry => entry.Id, StringComparer.Ordinal);
+        var nextIndex = 0;
+        foreach (var preference in preferences ?? [])
+        {
+            if (preference?.Id is null || !remaining.Remove(preference.Id, out var entry)) continue;
+            entry.Column.DisplayIndex = nextIndex++;
+            entry.Column.Width = ReadWidth(preference, entry.Width);
+        }
+
+        // Append columns introduced since the settings were saved in their default order.
+        foreach (var entry in defaults)
+        {
+            if (!remaining.ContainsKey(entry.Id)) continue;
+            entry.Column.DisplayIndex = nextIndex++;
+            entry.Column.Width = entry.Width;
+        }
+    }
+
+    private static DataGridLength ReadWidth(WorkspaceModColumn preference, DataGridLength fallback)
+    {
+        if (preference.Width is not double width || !double.IsFinite(width)) return fallback;
+        return preference.Unit switch
+        {
+            DataGridLengthUnitType.Auto => DataGridLength.Auto,
+            DataGridLengthUnitType.Pixel when width is >= 1 and <= 2048 => new DataGridLength(width),
+            DataGridLengthUnitType.Star when width is > 0 and <= 64 => new DataGridLength(width, DataGridLengthUnitType.Star),
+            _ => fallback
+        };
     }
 }

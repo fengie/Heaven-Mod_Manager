@@ -524,7 +524,7 @@
                                 </DataTemplate>
                             </DataGrid.RowDetailsTemplate>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="STAGED ON" Width="72">
+                                <DataGridTemplateColumn Header="STAGED ON" Width="72" AutomationProperties.AutomationId="LibraryStaged">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel HorizontalAlignment="Center">
@@ -545,7 +545,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="" Width="90">
+                                <DataGridTemplateColumn Header="" Width="90" AutomationProperties.AutomationId="LibraryThumbnail">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border Width="76" Height="48" CornerRadius="5" Background="#0B1016" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
@@ -557,7 +557,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="MOD" Width="2.8*" SortMemberPath="DisplayName">
+                                <DataGridTemplateColumn Header="MOD" Width="2.8*" SortMemberPath="DisplayName" AutomationProperties.AutomationId="LibraryMod">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center">
@@ -583,7 +583,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="STATUS" Width="132">
+                                <DataGridTemplateColumn Header="STATUS" Width="132" AutomationProperties.AutomationId="LibraryStatus">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border HorizontalAlignment="Left">
@@ -616,7 +616,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="PLANNED EFFECT" Width="155">
+                                <DataGridTemplateColumn Header="PLANNED EFFECT" Width="155" AutomationProperties.AutomationId="LibraryPlannedEffect">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel ToolTip="{Binding EffectiveReason}">
@@ -626,13 +626,15 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="CATEGORY" Binding="{Binding DisplayCategory,Mode=OneWay}" Width="125" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="DATE ADDED" SortMemberPath="ImportedAt" Width="104" IsReadOnly="True"
+                                <DataGridTextColumn Header="CATEGORY" Binding="{Binding DisplayCategory,Mode=OneWay}" Width="125" IsReadOnly="True"
+                                                    AutomationProperties.AutomationId="LibraryCategory"/>
+                                <DataGridTextColumn Header="DATE ADDED" SortMemberPath="ImportedAt" Width="104" IsReadOnly="True" AutomationProperties.AutomationId="LibraryDateAdded"
                                                     Binding="{Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}"/>
-                                <DataGridTextColumn Header="INDEXED SIZE" SortMemberPath="IndexedSizeBytes" Width="104" IsReadOnly="True"
+                                <DataGridTextColumn Header="INDEXED SIZE" SortMemberPath="IndexedSizeBytes" Width="104" IsReadOnly="True" AutomationProperties.AutomationId="LibraryIndexedSize"
                                                     Binding="{Binding IndexedSizeText,Mode=OneWay}"/>
-                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="76" IsReadOnly="True"/>
-                                <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary">
+                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="76" IsReadOnly="True"
+                                                    AutomationProperties.AutomationId="LibraryLoadOrder"/>
+                                <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary" AutomationProperties.AutomationId="LibrarySource">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceSummary}" VerticalAlignment="Center"/>

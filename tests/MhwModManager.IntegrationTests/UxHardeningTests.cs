@@ -42,6 +42,19 @@ public sealed class UxHardeningTests
     }
 
     [Fact]
+    public void Mods_library_columns_have_stable_identity_independent_of_their_labels()
+    {
+        var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(FindRepositoryRoot(),
+            "src", "MhwModManager.App", "MainWindow.xaml"));
+        var grid = xaml.Descendants().Single(element => element.Name.LocalName == "DataGrid" &&
+            element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == "ModLibraryGrid"));
+        var columns = grid.Elements().Single(element => element.Name.LocalName == "DataGrid.Columns").Elements();
+        var ids = columns.Select(column => (string?)column.Attribute("AutomationProperties.AutomationId")).ToArray();
+        Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
+        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
     public void Main_window_keeps_the_hero_first_visual_redesign()
     {
         var root=FindRepositoryRoot();
