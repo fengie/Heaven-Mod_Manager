@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MhwModManager.App.ViewModels;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using Xunit;
@@ -31,11 +32,13 @@ public sealed class LaunchRecordingFailureTests
     public Task RecoveryWriteFailurePreservesCommittedSuccessfulLaunch(bool failRecovery) =>
         VerifyLaunchRecordingAsync(exitsDuringStartup: false, failRecovery ? RecordingFault.Recovery : RecordingFault.None);
 
-    [Fact]
-    public Task CancellationBeforeStartupObservationPreservesPriorRecordingEvidence() =>
-        VerifyLaunchRecordingAsync(exitsDuringStartup: false, RecordingFault.CanceledStartup);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task CancellationBeforeStartupObservationPreservesPriorRecordingEvidence(bool throughUi) =>
+        VerifyLaunchRecordingAsync(exitsDuringStartup: false, RecordingFault.CanceledStartup, throughUi);
 
-    private static Task VerifyLaunchRecordingAsync(bool exitsDuringStartup, RecordingFault fault) =>
+    private static Task VerifyLaunchRecordingAsync(bool exitsDuringStartup, RecordingFault fault, bool throughUi = false) =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
             var game = services.Paths.Game;
@@ -241,9 +244,12 @@ public sealed class LaunchRecordingFailureTests
             async Task VerifyCanceledStartupAsync()
             {
                 using var observing = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                var startupWindow = TimeSpan.FromMinutes(1);
+                using var vm = throughUi ? new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false } : null;
+                var startupWindow = throughUi ? TimeSpan.FromSeconds(15) : TimeSpan.FromMinutes(1);
                 var elapsed = Stopwatch.StartNew();
-                var observation = services.Automation.LaunchAndObserveAsync(LaunchMode.Modded, startupWindow, observing.Token);
+                var observation = vm is null
+                    ? services.Automation.LaunchAndObserveAsync(LaunchMode.Modded, startupWindow, observing.Token)
+                    : vm.LaunchModdedCommand.ExecuteAsync(null);
                 try
                 {
                     // The probe remains running until the fixture signals its own exit.
@@ -256,8 +262,18 @@ public sealed class LaunchRecordingFailureTests
                     Assert.True(elapsed.Elapsed < startupWindow);
                     Assert.False(observation.IsCompleted);
 
-                    observing.Cancel();
-                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => observation);
+                    if (vm is null)
+                    {
+                        observing.Cancel();
+                        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => observation);
+                    }
+                    else
+                    {
+                        vm.CancelBusyCommand.Execute(null);
+                        await observation;
+                        Assert.Contains("Check whether the game is running", vm.LaunchFeedback, StringComparison.Ordinal);
+                        Assert.Empty(vm.FooterText);
+                    }
                     Assert.False(probe.HasExited);
 
                     await using var connection = await services.Database.OpenAsync(ct);
@@ -275,8 +291,10 @@ public sealed class LaunchRecordingFailureTests
                 finally
                 {
                     observing.Cancel();
+                    vm?.CancelBusyCommand.Execute(null);
                     try { await observation; }
                     catch (OperationCanceledException) when (observing.IsCancellationRequested) { }
+                    if (vm is not null) await vm.StopPageReadsAsync();
                 }
             }
 

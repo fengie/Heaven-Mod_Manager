@@ -61,7 +61,7 @@ public static class UpdateStorageMaintenance
 
         var deletedStaging = 0;
         var deletedTransactions = 0;
-        var deferred = 0;
+        var deferred = new HashSet<string>(PathRules.Comparer);
 
         {
             var stagingRoot = Path.Combine(fullRoot, "staging");
@@ -76,15 +76,13 @@ public static class UpdateStorageMaintenance
                              SearchOption.TopDirectoryOnly))
                 {
                     ct.ThrowIfCancellationRequested();
+                    deferred.Add(attempt);
                     if (SamePath(attempt, protectedStagingAttempt))
                         continue;
                     if (!TryParseStagingAttemptName(
                             Path.GetFileName(attempt),
                             out _))
-                    {
-                        deferred++;
                         continue;
-                    }
 
                     try
                     {
@@ -96,10 +94,7 @@ public static class UpdateStorageMaintenance
                                 newestWriteUtc,
                                 nowUtc,
                                 minimumAge))
-                        {
-                            deferred++;
                             continue;
-                        }
 
                         using var stagingLease = UpdateMutexLease.Acquire(attempt, TimeSpan.Zero);
                         // The stager may have published pending and released its lease
@@ -108,6 +103,7 @@ public static class UpdateStorageMaintenance
                             continue;
 
                         DeleteSafeTree(fullRoot, attempt, ct);
+                        deferred.Remove(attempt);
                         deletedStaging++;
                         log?.Invoke(
                             $"update storage cleanup removed orphan staging attempt={Path.GetFileName(attempt)}");
@@ -118,7 +114,6 @@ public static class UpdateStorageMaintenance
                             or InvalidDataException
                             or JsonException)
                     {
-                        deferred++;
                         log?.Invoke(
                             $"update storage cleanup deferred staging attempt={Path.GetFileName(attempt)} type={ex.GetType().Name}");
                     }
@@ -138,15 +133,13 @@ public static class UpdateStorageMaintenance
                          SearchOption.TopDirectoryOnly))
             {
                 ct.ThrowIfCancellationRequested();
+                deferred.Add(transaction);
                 try
                 {
                     if (!TryParseTransactionBuild(
                             Path.GetFileName(transaction),
                             out var transactionBuild))
-                    {
-                        deferred++;
                         continue;
-                    }
 
                     var journalPath = Path.Combine(
                         transaction,
@@ -157,10 +150,7 @@ public static class UpdateStorageMaintenance
                             transaction,
                             UpdatePreparedTransactionLeaseStore.FileName);
                         if (!File.Exists(preparedLeasePath))
-                        {
-                            deferred++;
                             continue;
-                        }
 
                         UpdatePathSafety.EnsureExistingComponentsNotReparse(
                             fullRoot,
@@ -182,10 +172,7 @@ public static class UpdateStorageMaintenance
                                 preparedNewestWriteUtc,
                                 nowUtc,
                                 minimumAge))
-                        {
-                            deferred++;
                             continue;
-                        }
 
                         var ownerState =
                             UpdatePreparedTransactionLeaseStore.GetOwnerState(
@@ -193,7 +180,6 @@ public static class UpdateStorageMaintenance
                         if (ownerState
                             is not UpdatePreparedTransactionOwnerState.Exited)
                         {
-                            deferred++;
                             log?.Invoke(
                                 $"update storage cleanup preserved prepared transaction={Path.GetFileName(transaction)} owner={ownerState}");
                             continue;
@@ -203,6 +189,7 @@ public static class UpdateStorageMaintenance
                             fullRoot,
                             transaction,
                             ct);
+                        deferred.Remove(transaction);
                         deletedTransactions++;
                         log?.Invoke(
                             $"update storage cleanup removed abandoned prepared transaction={Path.GetFileName(transaction)}");
@@ -223,10 +210,7 @@ public static class UpdateStorageMaintenance
                         || journal.Phase is not (
                             UpdateJournalPhase.Confirmed
                                 or UpdateJournalPhase.RolledBack))
-                    {
-                        deferred++;
                         continue;
-                    }
 
                     var newestWriteUtc = InspectSafeTreeNewestWriteUtc(
                         fullRoot,
@@ -236,10 +220,7 @@ public static class UpdateStorageMaintenance
                             newestWriteUtc,
                             nowUtc,
                             minimumAge))
-                    {
-                        deferred++;
                         continue;
-                    }
 
                     if (!await IsTerminalTransactionOwnerReleasedAsync(
                             fullRoot,
@@ -247,13 +228,13 @@ public static class UpdateStorageMaintenance
                             transactionBuild,
                             ct))
                     {
-                        deferred++;
                         log?.Invoke(
                             $"update storage cleanup preserved terminal transaction={Path.GetFileName(transaction)} because its owner is active or unknown");
                         continue;
                     }
 
                     DeleteSafeTree(fullRoot, transaction, ct);
+                    deferred.Remove(transaction);
                     deletedTransactions++;
                     log?.Invoke(
                         $"update storage cleanup removed terminal transaction={Path.GetFileName(transaction)} phase={journal.Phase}");
@@ -264,7 +245,6 @@ public static class UpdateStorageMaintenance
                         or InvalidDataException
                         or JsonException)
                 {
-                    deferred++;
                     log?.Invoke(
                         $"update storage cleanup deferred transaction={Path.GetFileName(transaction)} type={ex.GetType().Name}");
                 }
@@ -274,17 +254,18 @@ public static class UpdateStorageMaintenance
         deletedTransactions += await ReclaimExcessTerminalTransactionsAsync(
             fullRoot,
             DefaultMaxTerminalTransactions,
+            deferred,
             log,
             ct);
 
-        if (deletedStaging > 0 || deletedTransactions > 0)
+        if (deletedStaging > 0 || deletedTransactions > 0 || deferred.Count > 0)
             log?.Invoke(
-                $"update storage cleanup completed staging={deletedStaging} transactions={deletedTransactions} deferred={deferred}");
+                $"update storage cleanup completed staging={deletedStaging} transactions={deletedTransactions} deferred={deferred.Count}");
 
         return new UpdateStorageCleanupResult(
             deletedStaging,
             deletedTransactions,
-            deferred);
+            deferred.Count);
     }
 
     private static async Task<string?> ReadPendingStagingAttemptAsync(string updaterRoot, CancellationToken ct)
@@ -313,6 +294,7 @@ public static class UpdateStorageMaintenance
     private static async Task<int> ReclaimExcessTerminalTransactionsAsync(
         string updaterRoot,
         int maxRetained,
+        HashSet<string> deferred,
         Action<string>? log,
         CancellationToken ct)
     {
@@ -330,6 +312,7 @@ public static class UpdateStorageMaintenance
                      SearchOption.TopDirectoryOnly))
         {
             ct.ThrowIfCancellationRequested();
+            deferred.Add(transaction);
             try
             {
                 if (!TryParseTransactionBuild(Path.GetFileName(transaction), out var transactionBuild))
@@ -399,6 +382,7 @@ public static class UpdateStorageMaintenance
                 }
 
                 DeleteSafeTree(updaterRoot, candidate.Path, ct);
+                deferred.Remove(candidate.Path);
                 deleted++;
                 log?.Invoke(
                     $"update storage generation cap removed excess terminal transaction={Path.GetFileName(candidate.Path)}");

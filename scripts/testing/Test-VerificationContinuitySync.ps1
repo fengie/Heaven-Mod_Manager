@@ -5,7 +5,7 @@ if([string]::IsNullOrWhiteSpace($Root)){$Root=(Resolve-Path (Join-Path $PSScript
 
 $fixture=Join-Path ([IO.Path]::GetTempPath()) ('mhw-verification-continuity-'+[Guid]::NewGuid().ToString('N'))
 $source='0123456789abcdef0123456789abcdef01234567'
-$run='424242'
+$run='47034908194'
 try{
     New-Item -ItemType Directory -Force -Path (Join-Path $fixture '_AGENT_CONTEXT\EVIDENCE') | Out-Null
     New-Item -ItemType Directory -Force -Path (Join-Path $fixture 'scripts\release') | Out-Null
@@ -175,6 +175,14 @@ Overall: **PASS** - 26 passed / 0 failed
 
     $publishedSteps=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md') -Raw -Encoding UTF8
     $publishedHandoff=Get-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Raw -Encoding UTF8
+    $publishedState=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\CURRENT_STATE.md') -Raw -Encoding UTF8
+    if(-not $publishedState.Contains($zipHash) -or -not $publishedState.Contains($manifestHash)){
+        throw 'Sync regression: canonical state lost exact publication artifact hashes.'
+    }
+    if(-not $publishedHandoff.Contains('(_AGENT_CONTEXT/CURRENT_REVISION.json)') -or
+       $publishedHandoff.Contains($zipHash) -or $publishedHandoff.Contains($manifestHash)){
+        throw 'Sync regression: startup handoff must link to the receipt for artifact hashes.'
+    }
     if($publishedHandoff -match 'Canonical pre-release source:' -or $publishedHandoff -match 'not yet published' -or
        ([regex]::Matches($publishedHandoff,'(?m)^Canonical (?:source|state):')).Count -ne 1 -or
        $publishedHandoff -notmatch 'The successor must preserve and propagate'){
@@ -200,6 +208,7 @@ Overall: **PASS** - 26 passed / 0 failed
     if($projected -notmatch [regex]::Escape($source) -or $projected -notmatch [regex]::Escape($run) -or $projected -notmatch 'updater-main-900' -or $projected -notmatch '## Unresolved risk' -or $projected -notmatch 'Mandatory recursive continuity'){
         throw 'Sync regression: compact real handoff lost exact evidence, risk or successor continuity.'
     }
+    Write-Host "PASS: generated startup handoff is $realBytes UTF-8 bytes within the 7000-byte budget."
 
     $paths=@('_AGENT_CONTEXT\CURRENT_REVISION.json','_AGENT_CONTEXT\CURRENT_STATE.md','NEXT-AGENT-START-HERE.md','_AGENT_CONTEXT\NEXT_STEPS.md')
     $beforeIdempotent=@{}

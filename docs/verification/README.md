@@ -4,6 +4,20 @@ The machine-readable [feature-test-matrix.json](feature-test-matrix.json) maps 1
 
 The mapping is an inventory and test-coverage *intent*, not proof that each mapped test ran, passed or covers every branch. The `FeatureVerificationMatrixTests` suite fails if any mapped source/test path vanishes or a critical feature loses all mapped tests. Installed acceptance remains **unverified** for every row until tested on the exact packaged executable with safe fixtures and verified evidence. Do not mark all features "green" merely because source CI is green.
 
+## Updating dependency locks
+
+Restore uses the pinned SDK and the tracked package lock for each executable or test root. The app and updater helper also have separate Windows x64 locks for release packaging. Libraries resolve within the consuming executable's graph.
+
+After an intentional dependency change, regenerate the locks from the repository root and review the resulting version and content hash changes.
+
+```powershell
+dotnet restore MhwModManager.sln -p:RestoreLockedMode=false --force-evaluate
+dotnet restore src/MhwModManager.App/MhwModManager.App.csproj -r win-x64 -p:SelfContained=true -p:RestoreLockedMode=false --force-evaluate
+dotnet restore src/MhwModManager.Updater.Helper/MhwModManager.Updater.Helper.csproj -r win-x64 -p:SelfContained=true -p:RestoreLockedMode=false --force-evaluate
+```
+
+Repeat verification in default locked mode. NuGet audit and .NET SDK package pruning still apply.
+
 ## Real code coverage
 
 Microsoft.Testing.Extensions.CodeCoverage v18.12.0 is used through the existing .NET 10, xUnit v3 (MTP v2) test runners. No new runner, daemon, schedule or external telemetry service is required.
