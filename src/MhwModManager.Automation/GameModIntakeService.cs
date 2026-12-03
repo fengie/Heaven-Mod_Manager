@@ -411,12 +411,11 @@ public sealed class GameModIntakeService
                 if (budget.RemainingActualBytes <= 0)
                     throw new InvalidDataException("Nested mod-pack output exhausted its cumulative byte budget.");
                 var extracted = Path.Combine(scratch, index.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                await archive.ExtractReviewedMemberAsync(source, extracted, trustedRoot,
+                var decodedBytes = await archive.ExtractReviewedMemberAsync(source, extracted, trustedRoot,
                     new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes),
                     member.RelativePath, member.Kind == ModBoundaryKind.Folder, ct)
                     .ConfigureAwait(false);
-                foreach (var file in SnapshotFolderFiles(extracted, ct))
-                    budget.AccountActual(new FileInfo(file).Length);
+                budget.AccountActual(decodedBytes);
                 source = Path.GetFullPath(Path.Combine(extracted, member.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
                 if (!ContainsPath(extracted, source) || (member.Kind == ModBoundaryKind.Archive
                     ? !File.Exists(source) || !IsSupportedArchive(source) : !Directory.Exists(source)))

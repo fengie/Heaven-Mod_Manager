@@ -104,7 +104,7 @@ public sealed class ArchiveInspector
         return ExtractCoreAsync(archivePath, destination, trustedRoot, limits, progress, null, ct);
     }
 
-    public Task ExtractReviewedMemberAsync(
+    public Task<long> ExtractReviewedMemberAsync(
         string archivePath, string destination, string trustedRoot, ArchiveExtractionLimits limits,
         string memberPath, bool isDirectory, CancellationToken ct=default)
     {
@@ -114,7 +114,7 @@ public sealed class ArchiveInspector
         return ExtractCoreAsync(archivePath, destination, trustedRoot, limits, null, (memberPath, isDirectory), ct);
     }
 
-    private async Task ExtractCoreAsync(
+    private async Task<long> ExtractCoreAsync(
         string archivePath, string destination, string trustedRoot, ArchiveExtractionLimits limits,
         IProgress<ArchiveExtractionProgress>? progress, (string MemberPath, bool IsDirectory)? selection,
         CancellationToken ct)
@@ -184,19 +184,22 @@ public sealed class ArchiveInspector
             }
         }
 
-        // Validate the whole archive above. For independently readable members, write
-        // only the selected package. Solid archives keep their existing decoder path.
-        if (selection is { } reviewed && !archive.IsSolid)
+        var selected = selection is { } reviewed
+            ? Path.GetFullPath(Path.Combine(destinationFull, reviewed.MemberPath.Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar)))
+            : null;
+        var selectedPrefix = selected + Path.DirectorySeparatorChar;
+        bool IsSelected(string path) => selected is null || (selection?.IsDirectory == true
+            ? path.StartsWith(selectedPrefix, StringComparison.OrdinalIgnoreCase)
+            : path.Equals(selected, StringComparison.OrdinalIgnoreCase));
+
+        if (selected is not null)
         {
-            var relative = reviewed.MemberPath.Replace('/', Path.DirectorySeparatorChar)
-                .Replace('\\', Path.DirectorySeparatorChar);
-            var selected = Path.GetFullPath(Path.Combine(destinationFull, relative));
-            var selectedPrefix = selected + Path.DirectorySeparatorChar;
-            files.RemoveAll(file => reviewed.IsDirectory
-                ? !file.Destination.StartsWith(selectedPrefix, StringComparison.OrdinalIgnoreCase)
-                : !file.Destination.Equals(selected, StringComparison.OrdinalIgnoreCase));
-            if (files.Count == 0)
+            if (!files.Exists(file => IsSelected(file.Destination)))
                 throw new InvalidDataException("The reviewed archive member is missing.");
+            // Solid members still need the decoder and byte checks, even when discarded.
+            if (!archive.IsSolid)
+                files.RemoveAll(file => !IsSelected(file.Destination));
         }
 
         EnsureSafeDirectoryPath(trusted,destinationFull);
@@ -210,8 +213,9 @@ public sealed class ArchiveInspector
         foreach(var (e,dest) in files)
         {
             ct.ThrowIfCancellationRequested();
-            var parent=Path.GetDirectoryName(dest)!;
-            EnsureSafeDirectoryPath(trusted,parent);
+            var writeMember = IsSelected(dest);
+            if (writeMember)
+                EnsureSafeDirectoryPath(trusted, Path.GetDirectoryName(dest)!);
 
             var createdOutput=false;
             try
@@ -222,14 +226,14 @@ public sealed class ArchiveInspector
                 using var source = solid is null ? await e.OpenEntryStreamAsync(ct).ConfigureAwait(false) : solid.OpenEntryStream();
                 try
                 {
-                    await using var output=new FileStream(
+                    await using var output = writeMember ? new FileStream(
                         dest,
                         FileMode.CreateNew,
                         FileAccess.Write,
                         FileShare.None,
                         128*1024,
-                        FileOptions.Asynchronous|FileOptions.SequentialScan);
-                    createdOutput=true;
+                        FileOptions.Asynchronous|FileOptions.SequentialScan) : null;
+                    createdOutput = output is not null;
                     var buffer=ArrayPool<byte>.Shared.Rent(128*1024);
                     try
                     {
@@ -240,8 +244,11 @@ public sealed class ArchiveInspector
                             if(read==0)break;
                             if(read>limits.MaxActualOutputBytes-actualTotal)
                                 throw new InvalidDataException("Archive actual-output safety limit exceeded.");
-                            injectFault(ArchiveExtractionFaultPoint.BeforePayloadWrite,dest);
-                            await output.WriteAsync(buffer.AsMemory(0,read),ct).ConfigureAwait(false);
+                            if (output is not null)
+                            {
+                                injectFault(ArchiveExtractionFaultPoint.BeforePayloadWrite,dest);
+                                await output.WriteAsync(buffer.AsMemory(0,read),ct).ConfigureAwait(false);
+                            }
                             actualTotal+=read;
                             if(progress is not null && lastProgress.ElapsedMilliseconds>=250)
                             {
@@ -276,6 +283,7 @@ public sealed class ArchiveInspector
         }
         if (solid is not null && NextSolidFile(solid,ct))
             throw new InvalidDataException("The solid archive contains a file outside its verified manifest.");
+        return actualTotal;
     }
 
     private static bool NextSolidFile(IReader reader,CancellationToken ct)

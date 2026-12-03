@@ -156,8 +156,7 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         var assignment = await service.AssignReviewedPackageAsync(selected, "nier-automata", TestToken);
         Assert.Equal(1, assignment.Routed);
         Assert.Contains("First.zip", writtenEntries);
-        if (format == "zip")
-            Assert.DoesNotContain("Second.zip", writtenEntries);
+        Assert.DoesNotContain("Second.zip", writtenEntries);
         Assert.Equal(selected.SourcePath, Assert.Single(assignment.Items).SourcePath);
         var inbox = Path.Combine(home, "Manager", "Mods by Game", "nier-automata", "Inbox");
         var package = Assert.Single(Directory.GetFiles(inbox));
@@ -173,6 +172,32 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
             service.AssignReviewedPackageAsync(sibling, "nier-automata", TestToken));
         Assert.Contains("changed since review", error.Message, StringComparison.Ordinal);
         Assert.Equal(package, Assert.Single(Directory.GetFiles(inbox)));
+    }
+
+    [Theory]
+    [InlineData("rar")]
+    [InlineData("7z")]
+    public async Task Solid_review_discards_earlier_members_but_counts_their_decoded_bytes(string format)
+    {
+        Directory.CreateDirectory(home);
+        var archive = Path.Combine(home, $"Collection.{format}");
+        await WriteReviewCollectionAsync(archive, format);
+        var inspector = new ArchiveInspector();
+        var destination = Path.Combine(home, "selected");
+
+        var decodedBytes = await inspector.ExtractReviewedMemberAsync(archive, destination, home,
+            new ArchiveExtractionLimits(4096, 4096), "Second.zip", isDirectory: false, TestToken);
+
+        var selected = Assert.Single(Directory.GetFiles(destination, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(destination, "Second.zip"), selected);
+        Assert.True(decodedBytes > new FileInfo(selected).Length);
+        using (var zip = ZipFile.OpenRead(selected))
+        using (var payload = Assert.Single(zip.Entries).Open())
+            Assert.Equal(43, payload.ReadByte());
+        var denied = Path.Combine(home, "over-budget");
+        await Assert.ThrowsAsync<InvalidDataException>(() => inspector.ExtractReviewedMemberAsync(archive, denied, home,
+            new ArchiveExtractionLimits(4096, new FileInfo(selected).Length), "Second.zip", isDirectory: false, TestToken));
+        Assert.Empty(Directory.GetFiles(denied, "*", SearchOption.AllDirectories));
     }
 
     private static async Task WriteReviewCollectionAsync(string path, string format)
