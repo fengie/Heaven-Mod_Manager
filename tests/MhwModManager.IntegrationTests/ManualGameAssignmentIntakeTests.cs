@@ -105,6 +105,83 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
     }
 
     [Fact]
+    public async Task Nested_review_assigns_only_the_selected_archive_and_refuses_a_stale_review()
+    {
+        Directory.CreateDirectory(home);
+        var outer = Path.Combine(home, "Collection.zip");
+        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Create))
+        {
+            WriteNestedPackage(zip, "First.zip", 42);
+            WriteNestedPackage(zip, "Second.zip", 43);
+        }
+        var original = await File.ReadAllBytesAsync(outer, TestToken);
+        var service = CreateService();
+
+        var report = await service.ImportPathAsync(outer, TestToken);
+        Assert.Equal(2, report.NeedsReview);
+        var selected = Assert.Single(report.Items, item => item.SourcePath.EndsWith("!/First.zip", StringComparison.Ordinal));
+        var identity = Assert.IsType<ArchiveReviewIdentity>(selected.ArchiveReview);
+        Assert.Equal(outer, identity.ArchivePath);
+        Assert.Equal("First.zip", Assert.Single(identity.Members).RelativePath);
+        await IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            var window = new ModIntakeReviewWindow(report);
+            try
+            {
+                window.EnableManualAssignment(Games,
+                    (candidate, game) => service.AssignReviewedPackageAsync(candidate, game, TestToken));
+                var panel = Assert.IsType<DockPanel>(window.Content);
+                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var controls = Assert.Single(panel.Children.OfType<StackPanel>());
+                var actions = Assert.Single(controls.Children.OfType<WrapPanel>());
+                var games = Assert.Single(actions.Children.OfType<ComboBox>());
+                var assign = Assert.Single(actions.Children.OfType<Button>());
+                grid.SelectedItem = selected;
+                Assert.False(assign.IsEnabled);
+                games.SelectedIndex = 0;
+                Assert.True(assign.IsEnabled);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AssignReviewedPackageAsync(selected.SourcePath, "nier-automata", TestToken));
+        var assignment = await service.AssignReviewedPackageAsync(selected, "nier-automata", TestToken);
+        Assert.Equal(1, assignment.Routed);
+        Assert.Equal(selected.SourcePath, Assert.Single(assignment.Items).SourcePath);
+        var inbox = Path.Combine(home, "Manager", "Mods by Game", "nier-automata", "Inbox");
+        var package = Assert.Single(Directory.GetFiles(inbox));
+        using (var zip = ZipFile.OpenRead(package))
+        using (var payload = Assert.Single(zip.Entries).Open())
+            Assert.Equal(42, payload.ReadByte());
+        Assert.Equal(original, await File.ReadAllBytesAsync(outer, TestToken));
+        Assert.Equal(1, (await service.AssignReviewedPackageAsync(selected, "nier-automata", TestToken)).AlreadyPresent);
+
+        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Update))
+        {
+            zip.GetEntry("Second.zip")!.Delete();
+            WriteNestedPackage(zip, "Second.zip", 44);
+        }
+        var sibling = Assert.Single(report.Items, item => item.SourcePath.EndsWith("!/Second.zip", StringComparison.Ordinal));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AssignReviewedPackageAsync(sibling, "nier-automata", TestToken));
+        Assert.Contains("changed since review", error.Message, StringComparison.Ordinal);
+        Assert.Equal(package, Assert.Single(Directory.GetFiles(inbox)));
+    }
+
+    private static void WriteNestedPackage(ZipArchive outer, string name, byte value)
+    {
+        using var bytes = new MemoryStream();
+        using (var inner = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
+        using (var payload = inner.CreateEntry("plugin.dll").Open())
+            payload.WriteByte(value);
+        bytes.Position = 0;
+        using var member = outer.CreateEntry(name).Open();
+        bytes.CopyTo(member);
+    }
+
+    [Fact]
     public async Task Multiple_sibling_mods_cannot_be_collapsed_by_manual_game_choice()
     {
         var source = Path.Combine(home, "Mixed");

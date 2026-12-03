@@ -9,10 +9,14 @@ namespace MhwModManager.Automation;
 
 public enum GameModIntakeStatus { Routed, AlreadyPresent, NeedsReview, Skipped }
 
+public sealed record ArchiveReviewMember(string RelativePath, ModBoundaryKind Kind);
+public sealed record ArchiveReviewIdentity(string ArchivePath, string Sha256, IReadOnlyList<ArchiveReviewMember> Members);
+
 public sealed record GameModIntakeItem(
     string SourcePath, string? GameId, GameModIntakeStatus Status, string Reason)
 {
     public string? ArchivedSourcePath { get; init; }
+    public ArchiveReviewIdentity? ArchiveReview { get; init; }
 }
 
 public sealed record GameModIntakeProgress(int Completed, int Total, string CurrentPath, string Stage);
@@ -276,7 +280,8 @@ public sealed class GameModIntakeService
                                         $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
                                     extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, archivePath),
                                     publicationWait: () => progress?.Report(new(index, inputs.Length, archivePath,
-                                        "Waiting to save imported mods")))
+                                        "Waiting to save imported mods")),
+                                    reviewArchive: new ArchiveReviewContext(archivePath))
                                     .ConfigureAwait(false);
                             }
                             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -310,7 +315,8 @@ public sealed class GameModIntakeService
                                 $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
                             extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, full),
                             publicationWait: () => progress?.Report(new(index, inputs.Length, full,
-                                "Waiting to save imported mods")))
+                                "Waiting to save imported mods")),
+                            reviewArchive: new ArchiveReviewContext(full))
                             .ConfigureAwait(false);
                     else
                         items.Add(new(full, null, GameModIntakeStatus.NeedsReview,
@@ -354,6 +360,112 @@ public sealed class GameModIntakeService
             throw new InvalidDataException("Nested archive children need separate package review; do not assign the outer archive.");
 
         var source = Path.GetFullPath(inputPath);
+        ValidateManualSource(source);
+        return await AssignPhysicalPackageAsync(source, gameId, ct).ConfigureAwait(false);
+    }
+
+    public async Task<GameModIntakeScan> AssignReviewedPackageAsync(
+        GameModIntakeItem candidate, string gameId, CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentNullException.ThrowIfNull(candidate);
+        if (candidate.Status != GameModIntakeStatus.NeedsReview)
+            throw new InvalidDataException("Select a package that still requires review.");
+        if (candidate.ArchiveReview is not { } review)
+            return await AssignReviewedPackageAsync(candidate.SourcePath, gameId, ct).ConfigureAwait(false);
+
+        var source = Path.GetFullPath(review.ArchivePath);
+        ValidateManualSource(source);
+        var members = review.Members.ToArray();
+        if (!File.Exists(source) || !IsSupportedArchive(source) || members.Length is < 1 or > MaxNestedArchiveDepth)
+            throw new InvalidDataException("The selected archive review no longer identifies an independent package.");
+
+        await using var input = OpenReviewArchive(source);
+        var actualDigest = Convert.ToHexString(await SHA256.HashDataAsync(input, ct).ConfigureAwait(false));
+        if (!string.Equals(actualDigest, review.Sha256, StringComparison.Ordinal))
+            throw new InvalidDataException("The outer archive changed since review. Rescan it before assigning a package.");
+
+        var scratch = CreateScratchPath();
+        var trustedRoot = Path.GetDirectoryName(scratch)!;
+        var budget = new IntakeBudget(collectionCopyBudget);
+        try
+        {
+            for (var index = 0; index < members.Length; index++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var member = members[index];
+                if (!PathRules.IsSafeArchiveRelativePath(member.RelativePath) ||
+                    (index + 1 < members.Length && member.Kind != ModBoundaryKind.Archive) ||
+                    member.Kind is not (ModBoundaryKind.Archive or ModBoundaryKind.Folder))
+                    throw new InvalidDataException("Invalid archive package identity. Rescan the outer archive.");
+
+                var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
+                if (inspection.HasSuspiciousPaths)
+                    throw new InvalidDataException("Unsafe archive paths cannot be manually assigned.");
+                budget.Account(inspection);
+                var discovery = ModBoundaryDiscovery.Discover(inspection.Entries
+                    .Where(entry => !entry.IsDirectory).Select(entry => entry.Key), Path.GetFileNameWithoutExtension(source));
+                if (discovery.Candidates.Count(row => row.Kind == member.Kind &&
+                    string.Equals(row.RelativePath, member.RelativePath, StringComparison.Ordinal)) != 1)
+                    throw new InvalidDataException("The selected archive member is no longer an independent package.");
+                if (budget.RemainingActualBytes <= 0)
+                    throw new InvalidDataException("Nested mod-pack output exhausted its cumulative byte budget.");
+                var extracted = Path.Combine(scratch, index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                await archive.ExtractSafelyAsync(source, extracted, trustedRoot,
+                    new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes), null, ct)
+                    .ConfigureAwait(false);
+                foreach (var file in SnapshotFolderFiles(extracted, ct))
+                    budget.AccountActual(new FileInfo(file).Length);
+                source = Path.GetFullPath(Path.Combine(extracted, member.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                if (!ContainsPath(extracted, source) || (member.Kind == ModBoundaryKind.Archive
+                    ? !File.Exists(source) || !IsSupportedArchive(source) : !Directory.Exists(source)))
+                    throw new InvalidDataException("The reviewed archive member could not be materialized safely.");
+                RefuseReparseComponents(source);
+            }
+            var result = await AssignPhysicalPackageAsync(source, gameId, ct, budget).ConfigureAwait(false);
+            return new GameModIntakeScan([result.Items.Single() with { SourcePath = candidate.SourcePath }]);
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                SafeRecursiveTraversal.EnsureNoReparsePoints(scratch, CancellationToken.None);
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    private static FileStream OpenReviewArchive(string source)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var stream = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read,
+            IoBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        if (stream.Length <= MaxArchiveBytes) return stream;
+        stream.Dispose();
+        throw new InvalidDataException("Archive review exceeds the source byte budget.");
+    }
+
+    private void ValidateManualSource(string source)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (Directory.Exists(source))
+        {
+            ValidateSource(source);
+            return;
+        }
+        RefuseReparseComponents(source);
+        if (ContainsPath(managerHome, source))
+            throw new InvalidDataException("Cannot assign a package from the manager's own library.");
+        foreach (var registered in loadGames())
+            if (ContainsPath(registered.GameRoot, source))
+                throw new InvalidDataException("Cannot import directly from a live game installation.");
+    }
+
+    private async Task<GameModIntakeScan> AssignPhysicalPackageAsync(
+        string source, string gameId, CancellationToken ct, IntakeBudget? budget = null)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentException.ThrowIfNullOrWhiteSpace(gameId);
         var isDirectory = Directory.Exists(source);
         if (!isDirectory && (!File.Exists(source) || !IsSupportedArchive(source)))
             throw new InvalidDataException("Manual assignment requires one existing folder or ZIP/RAR/7z package.");
@@ -364,18 +476,6 @@ public sealed class GameModIntakeService
             candidate.Id.Equals(gameId, StringComparison.OrdinalIgnoreCase));
         if (game is null)
             throw new InvalidDataException("Select a currently registered game before assigning this package.");
-
-        if (isDirectory)
-            ValidateSource(source);
-        else
-        {
-            RefuseReparseComponents(source);
-            if (ContainsPath(managerHome, source))
-                throw new InvalidDataException("Cannot assign a package from the manager's own library.");
-            foreach (var registered in loadGames())
-                if (ContainsPath(registered.GameRoot, source))
-                    throw new InvalidDataException("Cannot import directly from a live game installation.");
-        }
 
         // Reinspect the selected physical source at confirmation time. A report
         // row is not a trusted filesystem capability and may have become stale.
@@ -405,11 +505,31 @@ public sealed class GameModIntakeService
         var output = new List<GameModIntakeItem>();
         var sourceRoot = isDirectory ? source : Path.GetDirectoryName(source)!;
         await ClassifyAndRouteAsync(sourceRoot, source, isDirectory, games, output,
-            LoadReceipts(), ct, manualGameId: game.Id).ConfigureAwait(false);
+            LoadReceipts(), ct, budget: budget, manualGameId: game.Id).ConfigureAwait(false);
         if (output.Count != 1 ||
             output[0].Status is not (GameModIntakeStatus.Routed or GameModIntakeStatus.AlreadyPresent))
             throw new InvalidDataException("The source changed or could not be safely assigned; no manual route was confirmed.");
         return new GameModIntakeScan(output);
+    }
+
+    private sealed class ArchiveReviewContext(string path)
+    {
+        public string Path { get; } = path;
+        public FileStream? RootStream { get; set; }
+        private string? digest;
+
+        public async Task<ArchiveReviewIdentity> BindAsync(
+            IReadOnlyList<ArchiveReviewMember> members, CancellationToken ct)
+        {
+            using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if (digest is null)
+            {
+                var source = RootStream ?? throw new InvalidDataException("The archive review source was not held.");
+                source.Position = 0;
+                digest = Convert.ToHexString(await SHA256.HashDataAsync(source, ct).ConfigureAwait(false));
+            }
+            return new ArchiveReviewIdentity(Path, digest, Array.AsReadOnly(members.ToArray()));
+        }
     }
 
     private sealed class IntakeBudget
@@ -906,11 +1026,16 @@ public sealed class GameModIntakeService
         string? gameContextHint = null, string? manualGameId = null,
         Action<long, long>? copyProgress = null,
         IProgress<ArchiveExtractionProgress>? extractionProgress = null, bool skipArchivedSources = false,
-        Action? publicationWait = null)
+        Action? publicationWait = null, ArchiveReviewContext? reviewArchive = null,
+        IReadOnlyList<ArchiveReviewMember>? reviewMembers = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         budget ??= new IntakeBudget(collectionCopyBudget);
         var reportSource = provenance ?? source;
+        await using var reviewSource = reviewArchive is not null && reviewMembers is null
+            ? OpenReviewArchive(source) : null;
+        if (reviewSource is not null)
+            reviewArchive!.RootStream = reviewSource;
         if (nestedDepth > MaxNestedArchiveDepth)
         {
             output.Add(new(reportSource, null, GameModIntakeStatus.NeedsReview,
@@ -1030,7 +1155,10 @@ public sealed class GameModIntakeService
                                     candidate.Kind == ModBoundaryKind.Folder,
                                     games, output, receipts, ct, nestedDepth + 1, budget, childProvenance,
                                     childGameContextHint, extractionProgress: extractionProgress,
-                                    publicationWait: publicationWait).ConfigureAwait(false);
+                                    publicationWait: publicationWait, reviewArchive: reviewArchive,
+                                    reviewMembers: reviewArchive is null ? null :
+                                        [.. reviewMembers ?? [], new(candidate.RelativePath, candidate.Kind)])
+                                    .ConfigureAwait(false);
                             }
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
@@ -1067,7 +1195,10 @@ public sealed class GameModIntakeService
                 "This package already has a supported game identity; rescan instead of overriding strong evidence.");
         if (manualGameId is null && detection.Kind != GameModIntakeKind.Identified)
         {
-            output.Add(new(reportSource, null, GameModIntakeStatus.NeedsReview, detection.Reason));
+            var review = reviewArchive is not null && reviewMembers is { Count: > 0 }
+                ? await reviewArchive.BindAsync(reviewMembers, ct).ConfigureAwait(false) : null;
+            output.Add(new(reportSource, null, GameModIntakeStatus.NeedsReview, detection.Reason)
+                { ArchiveReview = review });
             return;
         }
         var resolvedGameId = manualGameId ?? detection.GameId!;
