@@ -274,7 +274,9 @@ public sealed class GameModIntakeService
                                     copyProgress: (copied, length) => progress?.Report(new(
                                         index, inputs.Length, archivePath,
                                         $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
-                                    extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, archivePath))
+                                    extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, archivePath),
+                                    publicationWait: () => progress?.Report(new(index, inputs.Length, archivePath,
+                                        "Waiting to save imported mods")))
                                     .ConfigureAwait(false);
                             }
                             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
@@ -306,7 +308,9 @@ public sealed class GameModIntakeService
                             copyProgress: (copied, length) => progress?.Report(new(
                                 index, inputs.Length, full,
                                 $"Copying {copied / 1048576d:F1} / {length / 1048576d:F1} MiB")),
-                            extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, full))
+                            extractionProgress: CreateExtractionProgress(progress, index, inputs.Length, full),
+                            publicationWait: () => progress?.Report(new(index, inputs.Length, full,
+                                "Waiting to save imported mods")))
                             .ConfigureAwait(false);
                     else
                         items.Add(new(full, null, GameModIntakeStatus.NeedsReview,
@@ -901,7 +905,8 @@ public sealed class GameModIntakeService
         int nestedDepth = 0, IntakeBudget? budget = null, string? provenance = null,
         string? gameContextHint = null, string? manualGameId = null,
         Action<long, long>? copyProgress = null,
-        IProgress<ArchiveExtractionProgress>? extractionProgress = null, bool skipArchivedSources = false)
+        IProgress<ArchiveExtractionProgress>? extractionProgress = null, bool skipArchivedSources = false,
+        Action? publicationWait = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         budget ??= new IntakeBudget(collectionCopyBudget);
@@ -1024,7 +1029,8 @@ public sealed class GameModIntakeService
                                 await ClassifyAndRouteAsync(extracted, child,
                                     candidate.Kind == ModBoundaryKind.Folder,
                                     games, output, receipts, ct, nestedDepth + 1, budget, childProvenance,
-                                    childGameContextHint, extractionProgress: extractionProgress).ConfigureAwait(false);
+                                    childGameContextHint, extractionProgress: extractionProgress,
+                                    publicationWait: publicationWait).ConfigureAwait(false);
                             }
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
@@ -1070,8 +1076,10 @@ public sealed class GameModIntakeService
         GameModStorage.EnsureDirectories(library);
         RefuseReparseComponents(library.InboxRoot);
         var wasCreated = isDirectory
-            ? await CopyDirectoryIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget, skipArchivedSources, ct).ConfigureAwait(false)
-            : await CopyArchiveIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget, ct, copyProgress).ConfigureAwait(false);
+            ? await CopyDirectoryIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget,
+                skipArchivedSources, publicationWait, ct).ConfigureAwait(false)
+            : await CopyArchiveIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget,
+                copyProgress, publicationWait, ct).ConfigureAwait(false);
         output.Add(new(reportSource, owner.Id,
             wasCreated ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
             wasCreated
@@ -1081,8 +1089,8 @@ public sealed class GameModIntakeService
     }
 
     private async Task<bool> CopyArchiveIntoInboxAsync(string source, string inboxRoot, string gameId,
-        HashSet<string> receipts, IntakeBudget budget, CancellationToken ct,
-        Action<long, long>? copyProgress = null)
+        HashSet<string> receipts, IntakeBudget budget, Action<long, long>? copyProgress,
+        Action? publicationWait, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var inputBytes = new FileInfo(source).Length;
@@ -1126,7 +1134,7 @@ public sealed class GameModIntakeService
             if (receipts.Contains(receiptKey)) return false;
             // A second manager process may have published a receipt since this import
             // loaded its initial snapshot. Serialize only final publication, not I/O.
-            await using var receiptLease = await AcquireReceiptWriterLockAsync(ct).ConfigureAwait(false);
+            await using var receiptLease = await AcquireReceiptWriterLockAsync(publicationWait, ct).ConfigureAwait(false);
             var durableReceipts = LoadReceipts();
             if (durableReceipts.Contains(receiptKey))
             {
@@ -1160,7 +1168,8 @@ public sealed class GameModIntakeService
     }
 
     private async Task<bool> CopyDirectoryIntoInboxAsync(string source, string inboxRoot, string gameId,
-        HashSet<string> receipts, IntakeBudget budget, bool skipArchivedSources, CancellationToken ct)
+        HashSet<string> receipts, IntakeBudget budget, bool skipArchivedSources, Action? publicationWait,
+        CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var files = SnapshotFolderFiles(source, ct, skipArchivedSources);
@@ -1210,7 +1219,7 @@ public sealed class GameModIntakeService
             if (receipts.Contains(receiptKey)) return false;
             // A second manager process may have published a receipt since this import
             // loaded its initial snapshot. Serialize only final publication, not I/O.
-            await using var receiptLease = await AcquireReceiptWriterLockAsync(ct).ConfigureAwait(false);
+            await using var receiptLease = await AcquireReceiptWriterLockAsync(publicationWait, ct).ConfigureAwait(false);
             var durableReceipts = LoadReceipts();
             if (durableReceipts.Contains(receiptKey))
             {
@@ -1650,7 +1659,7 @@ public sealed class GameModIntakeService
     /// reread, Inbox publication and durable index replacement. The lease file
     /// must not be deleted: unlink/recreate would allow two independent owners.
     /// </summary>
-    private async Task<FileStream> AcquireReceiptWriterLockAsync(CancellationToken ct)
+    private async Task<FileStream> AcquireReceiptWriterLockAsync(Action? publicationWait, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         RefuseReparseComponents(stateRoot);
@@ -1668,6 +1677,7 @@ public sealed class GameModIntakeService
             catch (IOException ex) when (
                 ((ex.HResult & 0xFFFF) == 32 || (ex.HResult & 0xFFFF) == 33) && retry < 120)
             {
+                if (retry == 0) publicationWait?.Invoke();
                 await Task.Delay(50, ct).ConfigureAwait(false);
             }
         }
