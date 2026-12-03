@@ -18,7 +18,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="78"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="32"/>
+            <RowDefinition Height="Auto" MinHeight="32"/>
         </Grid.RowDefinitions>
 
         <!-- App bar -->
@@ -1794,9 +1794,31 @@
         <Border Grid.Row="2" Background="#090C10" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
             <Grid Margin="14,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="6" Height="6" Fill="{StaticResource Good}" Margin="0,0,8,0"/>
-                    <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding FooterText}"/>
+                <StackPanel Margin="0,5,12,5" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
+                               TextWrapping="Wrap" MaxHeight="72" ToolTip="{Binding ApplyFeedback}"
+                               AutomationProperties.AutomationId="LastApplyResult" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ApplyFeedback}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding FooterText}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding FooterText}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
                 <ProgressBar Grid.Column="1" Width="170" Height="4" IsIndeterminate="True" Visibility="{Binding BusyVisibility}"/>
             </Grid>
