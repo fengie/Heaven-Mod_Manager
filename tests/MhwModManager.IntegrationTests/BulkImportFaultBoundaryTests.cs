@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
@@ -400,13 +402,28 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
         var second = Path.Combine(source, "MHW Armor B.zip");
         CreateZip(first, "nativePC/pl/armor/first.tex");
         CreateZip(second, "nativePC/pl/armor/second.tex");
+        var firstHash = HashFile(first);
+        var secondHash = HashFile(second);
+        var firstReceipt = ArchiveReceipt(firstHash);
+        var secondReceipt = ArchiveReceipt(secondHash);
+        var receiptPath = Path.Combine(root, "Manager", "State", "mod-intake-receipts.json");
+        var games = Path.Combine(root, "Games");
+        var deployedFile = Path.Combine(games, "MHW", "nativePC", "keep.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(deployedFile)!);
+        await File.WriteAllTextAsync(deployedFile, "Existing deployment", TestToken);
+        var deployedHash = HashFile(deployedFile);
+
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         var updates = new List<GameModIntakeProgress>();
         var progress = new InlineProgress<GameModIntakeProgress>(update =>
         {
             updates.Add(update);
             if (update.Completed == 1 && update.Stage == "Completed")
+            {
+                Assert.Equal(first, update.CurrentPath);
+                Assert.Equal(firstReceipt, Assert.Single(ReadReceipts()));
                 cancel.Cancel();
+            }
         });
         var intake = CreateIntake();
 
@@ -414,12 +431,44 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
             () => intake.ImportPathsAsync([first, second], progress, cancel.Token));
 
         var inbox = Path.Combine(root, "Manager", "Mods by Game", "monster-hunter-world", "Inbox");
-        Assert.Single(Directory.GetFiles(inbox, "*.zip"));
+        var firstPackage = Assert.Single(Directory.GetFiles(inbox, "*.zip"));
+        Assert.Equal(firstHash, HashFile(firstPackage));
         Assert.True(File.Exists(first));
         Assert.True(File.Exists(second));
         Assert.Contains(updates, item => item.Completed == 1 && item.Stage == "Completed");
         Assert.DoesNotContain(updates, item => item.Completed == 2);
         Assert.False(File.Exists(intake.ReportPath));
+
+        var reopened = CreateIntake();
+        var retry = await reopened.ImportPathsAsync([first, second], ct: TestToken);
+        Assert.Collection(retry.Items,
+            item =>
+            {
+                Assert.Equal(first, item.SourcePath);
+                Assert.Equal(GameModIntakeStatus.AlreadyPresent, item.Status);
+            },
+            item =>
+            {
+                Assert.Equal(second, item.SourcePath);
+                Assert.Equal(GameModIntakeStatus.Routed, item.Status);
+            });
+
+        var packages = Directory.GetFiles(inbox, "*.zip");
+        Assert.Contains(firstPackage, packages);
+        Assert.Equal(new[] { firstHash, secondHash }.Order(), packages.Select(HashFile).Order());
+        Assert.Equal(new[] { firstReceipt, secondReceipt }.Order(), ReadReceipts().Order());
+        Assert.Equal(firstHash, HashFile(first));
+        Assert.Equal(secondHash, HashFile(second));
+        Assert.Equal(deployedFile, Assert.Single(Directory.GetFiles(games, "*", SearchOption.AllDirectories)));
+        Assert.Equal(deployedHash, HashFile(deployedFile));
+
+        string[] ReadReceipts() => JsonSerializer.Deserialize<string[]>(File.ReadAllText(receiptPath))!;
+
+        static string HashFile(string path) =>
+            Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
+
+        static string ArchiveReceipt(string hash) =>
+            Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("monster-hunter-world|archive|" + hash)));
     }
 
     [Fact]
