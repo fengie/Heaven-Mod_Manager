@@ -1,8 +1,8 @@
-# v8.8.152 - immutable release verified
+# v8.8.153 — adjustable workspace and storage reporting
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `1595c046df236a671bb2c18ad01c24ffdf268aad`. Public immutable [updater-main-687](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-687) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical pre-release source: complete the [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for v8.8.153 before claiming publication.
 
-Verify and publish v8.8.152 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
+See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
 Immutable [build 685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) was published from `077422e9bf8740503d2e72f50903f38f6948cae7`. [Hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47075689112) passed.
 
@@ -37,12 +37,14 @@ Windows Gate `47105395901` passed for `1595c046df236a671bb2c18ad01c24ffdf268aad`
 
 Verified release `updater-main-687`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
+Build 687 passed [hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47107562217/attempts/2) and [Heaven2 Apply acceptance](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7378727827).
+
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 
 - **Unresolved risk:** [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791) retains genuine hundreds-mod Sifu/Stellar Blade/MHW corpus, large solid RAR/7z, nested mixed-game, installed WPF Explorer drag/drop/progress/cancel and p50/p95 acceptance. Small genuine RAR4/RAR5/7z format regressions merged via #850 and passed [main Windows Release Gate 44047541323](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/44047541323); they do not prove these larger workloads.
-- [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks personal H2 installation and bounded endurance; build 649 hosted success is not current personal proof.
+- [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks broader on-device endurance and fault cases beyond the verified build 687 installation.
 - [#817](https://github.com/fengie/Heaven-Mod_Manager/issues/817) source-level release continuity repair [PR #852](https://github.com/fengie/Heaven-Mod_Manager/pull/852) is integrated at `main@687607cfa3466bd2f55f29f0a333cceaf4c4b4ec` after all five exact-head gates passed. Bounded source/receipt and next-step sync now reject stale candidate preambles; keep root README/CHANGELOG publication-neutrality for the next serialized version, and distinguish packaged release from physical installation.
 
 Preserve security, privacy, publisher ownership, rollback and source-bound verification. Every successor must recursively propagate the continuity protocol and active Learned Rules to the next agent again. Do not break the chain.

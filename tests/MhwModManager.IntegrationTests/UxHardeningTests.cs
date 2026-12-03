@@ -42,6 +42,35 @@ public sealed class UxHardeningTests
     }
 
     [Fact]
+    public void Mods_library_columns_have_stable_identity_independent_of_their_labels()
+    {
+        var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(FindRepositoryRoot(),
+            "src", "MhwModManager.App", "MainWindow.xaml"));
+        var grid = xaml.Descendants().Single(element => element.Name.LocalName == "DataGrid" &&
+            element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == "ModLibraryGrid"));
+        var columns = grid.Elements().Single(element => element.Name.LocalName == "DataGrid.Columns").Elements();
+        var ids = columns.Select(column => (string?)column.Attribute("AutomationProperties.AutomationId")).ToArray();
+        Assert.All(ids, id => Assert.False(string.IsNullOrWhiteSpace(id)));
+        Assert.Equal(ids.Length, ids.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void Mods_details_can_reuse_one_template_inline_or_in_a_resizable_dock()
+    {
+        var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(FindRepositoryRoot(),
+            "src", "MhwModManager.App", "MainWindow.xaml"));
+        System.Xml.Linq.XElement Named(string name) => xaml.Descendants().Single(element =>
+            element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == name));
+
+        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)Named("ModLibraryGrid").Attribute("RowDetailsTemplate"));
+        var pane = Named("DockedModDetails");
+        Assert.Equal("{Binding SelectedLibraryItem}", (string?)pane.Attribute("Content"));
+        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)pane.Attribute("ContentTemplate"));
+        Assert.Equal("Columns", (string?)Named("ModDetailsSplitter").Attribute("ResizeDirection"));
+        Assert.Equal("PreviousAndNext", (string?)Named("ModDetailsSplitter").Attribute("ResizeBehavior"));
+    }
+
+    [Fact]
     public void Main_window_keeps_the_hero_first_visual_redesign()
     {
         var root=FindRepositoryRoot();
@@ -90,11 +119,13 @@ public sealed class UxHardeningTests
         Assert.Contains("<WrapPanel x:Name=\"ModLibraryToolbar\"",xaml);
         Assert.DoesNotContain("HorizontalScrollBarVisibility=\"Auto\"",xaml);
         Assert.Contains("<StackPanel Orientation=\"Horizontal\" VerticalAlignment=\"Center\">",xaml);
-        Assert.Contains("<Grid x:Name=\"ModLibraryRegion\" Grid.Row=\"2\">",xaml);
-        Assert.Contains("<StackPanel Grid.Column=\"1\" Margin=\"12,0,0,0\" Orientation=\"Horizontal\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\">",xaml);
+        Assert.Contains("<Grid x:Name=\"ModDockGrid\" Grid.Row=\"2\"",xaml);
+        Assert.Contains("<Grid x:Name=\"ModLibraryRegion\" Grid.Column=\"2\">",xaml);
+        Assert.Contains("<WrapPanel Grid.Column=\"1\" Margin=\"12,0,0,0\" Orientation=\"Horizontal\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\">",xaml);
+        Assert.Contains("Resize mod tools and library",xaml);
         var modsTab=System.Xml.Linq.XDocument.Parse(xaml).Descendants()
             .Single(element=>element.Name.LocalName=="TabItem"&&(string?)element.Attribute("Header")=="Mods");
-        var modsWrapper=Assert.Single(modsTab.Elements(),element=>element.Name.LocalName!="TabItem.Tag");
+        var modsWrapper=Assert.Single(modsTab.Elements(),element=>!element.Name.LocalName.Contains('.'));
         Assert.Equal("Grid",modsWrapper.Name.LocalName);
         Assert.Equal("Stretch",(string?)modsWrapper.Attribute("HorizontalAlignment"));
         Assert.Null(modsWrapper.Attribute("Width"));

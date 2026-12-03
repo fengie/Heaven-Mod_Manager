@@ -12,6 +12,7 @@ public sealed class ManagerSettings
     public bool UiAnimationsEnabled { get; set; } = true;
     public bool RememberLastTab { get; set; } = true;
     public int LastSelectedTab { get; set; }
+    public WorkspaceLayout? Workspace { get; set; }
     public bool ConfirmBeforeApply { get; set; } = true;
     public bool ConfirmBeforeDiscardStaged { get; set; } = true;
     public bool BackgroundMetadataRefreshEnabled { get; set; } = true;
@@ -49,7 +50,9 @@ public sealed class ManagerSettingsStore
 
         try
         {
-            var current = JsonSerializer.Deserialize<ManagerSettings>(File.ReadAllText(path), JsonOptions)
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            var current = JsonSerializer.Deserialize<ManagerSettings>(reader.ReadToEnd(), JsonOptions)
                 ?? new ManagerSettings();
             return new ManagerSettingsStore(path, current);
         }
@@ -80,7 +83,9 @@ public sealed class ManagerSettingsStore
         {
             if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
             File.WriteAllText(tempPath, JsonSerializer.Serialize(Current, JsonOptions));
-            File.Move(tempPath, path, true);
+            // A cooperative reader can finish reading its snapshot after replacement.
+            if (File.Exists(path)) File.Replace(tempPath, path, destinationBackupFileName: null);
+            else File.Move(tempPath, path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

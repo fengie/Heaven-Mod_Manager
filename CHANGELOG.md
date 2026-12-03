@@ -1,3 +1,9 @@
+# v8.8.153 — December 3, 2026
+
+- Save navigation order, pane dimensions, and library columns. Dock mod details on either side of the library and operate the resize handles with the keyboard. [#990](https://github.com/fengie/Heaven-Mod_Manager/issues/990)
+- Include bytes from removed updater folders in the storage cleanup result. [#1077](https://github.com/fengie/Heaven-Mod_Manager/pull/1077)
+- Stage the generated next steps with the Windows release evidence and discard obsolete release instructions and rollback pointers on a source change. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793)
+
 # v8.8.152 — December 3, 2026
 
 - Recognize Stracker's Loader when the bootstrap sits beside nativePC and include it when Apply deploys native plugins. [#1069](https://github.com/fengie/Heaven-Mod_Manager/pull/1069)

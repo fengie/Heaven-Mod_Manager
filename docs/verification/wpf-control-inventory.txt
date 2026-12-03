@@ -61,7 +61,7 @@ MainWindow.xaml |  | Menu |
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Completed package progress ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Current package file and byte progress ; parent={Binding BusyVisibility}, {Binding BusyItemProgressVisibility}
 MainWindow.xaml |  | ProgressBar | Visibility={Binding BusyVisibility}
-MainWindow.xaml |  | TabControl | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
+MainWindow.xaml |  | WorkspaceNavigationTabs | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
 MainWindow.xaml |  | TabItem | Header={Binding CoverageTabLabel}
 MainWindow.xaml |  | TabItem | Header=Browse Mods
 MainWindow.xaml |  | TabItem | Header=Dashboard
@@ -203,29 +203,24 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Review and retry ; Command={Bi
 MainWindow.xaml | TabItem:Mods | Button | Content=Select All ; Click=OnSelectAllVisibleMods ; IsEnabled={Binding HasVisibleMods} ; AutomationProperties.Name=Select all visible mods
 MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoCommand} ; AutomationProperties.Name=Undo Last Applied Change
 MainWindow.xaml | TabItem:Mods | DataGrid | Name=ModLibraryGrid ; ItemsSource={Binding LibraryView} ; SelectedItem={Binding SelectedLibraryItem,Mode=TwoWay} ; SelectionChanged=OnModLibrarySelectionChanged ; IsReadOnly=True ; AutomationProperties.Name=Mod library
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STATUS
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=DATE ADDED ; IsReadOnly=True ; Binding={Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=INDEXED SIZE ; IsReadOnly=True ; Binding={Binding IndexedSizeText,Mode=OneWay}
-MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=LOAD ORDER ; Binding={Binding Priority} ; IsReadOnly=True
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header= ; AutomationProperties.AutomationId=LibraryThumbnail
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON ; AutomationProperties.AutomationId=LibraryStaged
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT ; AutomationProperties.AutomationId=LibraryPlannedEffect
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM ; AutomationProperties.AutomationId=LibrarySource
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD ; AutomationProperties.AutomationId=LibraryMod
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STATUS ; AutomationProperties.AutomationId=LibraryStatus
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryCategory
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=DATE ADDED ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryDateAdded ; Binding={Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=INDEXED SIZE ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryIndexedSize ; Binding={Binding IndexedSizeText,Mode=OneWay}
+MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=LOAD ORDER ; Binding={Binding Priority} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryLoadOrder
 MainWindow.xaml | TabItem:Mods | KeyBinding | Key=Enter ; Command={Binding SubmitModSearchCommand}
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector |
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector.ExternalStyle |
 MainWindow.xaml | TabItem:Mods | TextBox | Name=ModSearchBox ; Text={Binding SearchText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search mods
 MainWindow.xaml | TabItem:Mods/DataGridTemplateColumn:STAGED ON/DataTemplate: | CheckBox | IsEnabled={Binding CanStage} ; IsChecked={Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding DisplayName}
-MainWindow.xaml | TabItem:Mods/DataTemplate: | ItemsControl | ItemsSource={Binding GalleryPaths}
-MainWindow.xaml | TabItem:Mods/DataTemplate: | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanStage}
-MainWindow.xaml | TabItem:Mods/DataTemplate: | ItemsControl | ItemsSource={Binding SuggestedParents}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedLibraryItem.DisplayName, FallbackValue='Select a mod to see its sources and components.', TargetNullValue='Select a mod to see its sources and components.'}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedLibraryItem.SourceSummary, StringFormat='Package sources: {0}'}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedMod.PartsLabel, StringFormat='Components: {0}'}
-MainWindow.xaml | TabItem:Mods/DataTemplate:/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title}
-MainWindow.xaml | TabItem:Mods/DataTemplate:/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanStage}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report game crash ; Command={Binding ReportGameCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report GPU/graphics crash ; Command={Binding ReportGpuGraphicsCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | DataGrid | ItemsSource={Binding Conflicts} ; SelectedItem={Binding SelectedConflict} ; IsReadOnly=True ; AutomationProperties.Name=Unresolved conflicts
@@ -450,3 +445,27 @@ MainWindow.xaml | TabItem:Mods | Button | Content={Binding FavoriteActionLabel} 
 MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding CustomCategoryText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Custom category
 MainWindow.xaml | TabItem:Mods | Button | Content=Set category ; Command={Binding AssignCustomCategoryCommand}
 MainWindow.xaml | TabItem:Mods | Expander | Header=Library organization and range selection ; IsExpanded=False
+App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | WorkspaceTabPanel | Name=PART_NavigationHeaderPanel
+App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | GridSplitter | Name=PART_NavigationSplitter ; AutomationProperties.Name=Resize navigation pane
+MainWindow.xaml | TabItem:Mods | ScrollViewer |
+MainWindow.xaml | TabItem:Mods | GridSplitter | AutomationProperties.Name=Resize mod tools and library ; KeyUp=OnWorkspaceSplitterKeyUp
+MainWindow.xaml |  | Button | Content=Reset Layout ; Click=OnResetWorkspaceLayout ; AutomationProperties.Name=Reset workspace layout
+MainWindow.xaml.cs | event | workspaceSidebarSplitter.KeyUp | OnWorkspaceSplitterKeyUp
+MainWindow.xaml.cs | event | workspaceHeaderPanel.OrderChanged | OnWorkspaceOrderChanged
+WorkspaceTabPanel.cs | keyboard | Key.Up
+WorkspaceTabPanel.cs | keyboard | Key.Up
+WorkspaceTabPanel.cs | keyboard | Key.Down
+WorkspaceTabPanel.cs | keyboard | Key.Down
+MainWindow.xaml | TabItem:Mods | ComboBox | Name=ModDetailsDockChoice ; AutomationProperties.Name=Mod details position ; SelectionChanged=OnModDetailsDockChanged
+MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Details inline
+MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details left
+MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details right
+MainWindow.xaml | TabItem:Mods | ContentControl | Name=DockedModDetails ; Content={Binding SelectedLibraryItem} ; parent=Collapsed
+MainWindow.xaml | TabItem:Mods | Grid | Name=ModDockGrid ; SizeChanged=OnModDockSizeChanged
+MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModDetailsSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize mod details pane ; KeyUp=OnWorkspaceSplitterKeyUp
+MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Docked mod details ; parent=Collapsed
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding GalleryPaths}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanStage}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanStage}

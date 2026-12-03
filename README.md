@@ -1,14 +1,20 @@
-# v8.8.152 — MHW Manual Mod Manager
+# v8.8.153 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 3, 2026 · 5:31:30 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 3, 2026 · 9:07:41 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.152**.
+Current product version: **8.8.153**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.153 — adjustable workspace and storage reporting
+
+- Reorder navigation, resize panes with the keyboard, and dock mod details on either side of the library. [#990](https://github.com/fengie/Heaven-Mod_Manager/issues/990)
+- Show bytes reclaimed from removed updater folders. [#1077](https://github.com/fengie/Heaven-Mod_Manager/pull/1077)
+- Keep the current release acceptance in the evidence commit so successor agents can resume from the verified build. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793)
 
 ## v8.8.152 — loader recognition and mod library cleanup
 
@@ -19,10 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.151 — clear Apply outcomes
 
 - Apply Mod Changes shows why a batch was blocked or confirms the committed deployment. A missing native plugin loader keeps choices pending and explains how to retry. [#1055](https://github.com/fengie/Heaven-Mod_Manager/pull/1055)
-
-## v8.8.150 — one staging checkbox per mod
-
-- Use one checkbox to stage each mod and select rows with Ctrl or Shift for bulk changes. Apply Mod Changes commits the pending setup. [#1051](https://github.com/fengie/Heaven-Mod_Manager/pull/1051)
 
 ## Current plans & progress
 
