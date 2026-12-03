@@ -12,7 +12,12 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
     [Fact(Skip = "Requires the disposable hosted Windows acceptance workflow", SkipUnless = nameof(IsOptedIn))]
     [Trait("Category", "InstalledWpf")]
     public Task EveryDiscoveredGameRunsItsOwnInstalledModLifecycle() =>
-        VerifyAllGamesAsync("game", ExerciseGameWindowAsync);
+        VerifyAllGamesAsync("game", async (game, passed, ct) =>
+        {
+            await ExerciseGameWindowAsync(game, passed, ct);
+            if (game.IsMonsterHunterWorld)
+                await ExerciseMissingLoaderApplyAsync(game, passed, ct);
+        });
 
     [Fact(Skip = "Requires the disposable hosted Windows acceptance workflow", SkipUnless = nameof(IsOptedIn))]
     [Trait("Category", "InstalledWpf")]
