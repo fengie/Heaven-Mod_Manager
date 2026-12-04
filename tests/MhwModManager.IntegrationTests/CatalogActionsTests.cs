@@ -190,6 +190,7 @@ public sealed class CatalogActionsTests
             Assert.Equal(seed.CanonicalId, Assert.Single(vm.CatalogItems).Mod.CanonicalId);
 
             var reopened = new CatalogRepository(new ManagerDatabase(services.Paths.DatabasePath));
+            provider.Health = provider.Health with { RateLimit = provider.Health.RateLimit! with { HourlyRemaining = 30 } };
             if (interruptWrite)
             {
                 await ExecuteSqlAsync("""
@@ -200,16 +201,20 @@ public sealed class CatalogActionsTests
                 await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
                 Assert.Equal("a", await ReadCursorAsync());
                 Assert.Null(await reopened.GetAsync(accepted.CanonicalId, ct));
+                Assert.Equal(42, await ReadRateAsync());
                 Assert.Contains("retry available", vm.CatalogStatusText, StringComparison.Ordinal);
                 await ExecuteSqlAsync("DROP TRIGGER fixture_cursor_write_fault");
             }
 
             await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
             Assert.Equal("b", await ReadCursorAsync());
+            Assert.Equal(30, await ReadRateAsync());
             Assert.Contains(vm.CatalogItems, row => row.Mod.CanonicalId == accepted.CanonicalId);
 
+            provider.Health = provider.Health with { RateLimit = provider.Health.RateLimit! with { HourlyRemaining = 20 } };
             await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
             Assert.Equal("b", await ReadCursorAsync());
+            Assert.Equal(30, await ReadRateAsync());
             Assert.Null(await reopened.GetAsync(invalid.CanonicalId, ct));
             Assert.DoesNotContain(vm.CatalogItems, row => row.Mod.CanonicalId == invalid.CanonicalId);
             Assert.Equal(Visibility.Visible, vm.CatalogLoadMoreVisibility);
@@ -218,6 +223,7 @@ public sealed class CatalogActionsTests
             corrected = true;
             await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
             Assert.Null(await ReadCursorAsync());
+            Assert.Equal(20, await ReadRateAsync());
             Assert.Contains(vm.CatalogItems, row => row.Mod.CanonicalId == recovered.CanonicalId);
             Assert.Equal(Visibility.Collapsed, vm.CatalogLoadMoreVisibility);
             string?[] expectedCursors = interruptWrite ? [null, "a", "a", "b", "b"] : [null, "a", "b", "b"];
@@ -242,6 +248,18 @@ public sealed class CatalogActionsTests
                 var cursor = rows.IsDBNull(0) ? null : rows.GetString(0);
                 Assert.False(await rows.ReadAsync(ct));
                 return cursor;
+            }
+
+            async Task<int> ReadRateAsync()
+            {
+                await using var db = await new ManagerDatabase(services.Paths.DatabasePath).OpenAsync(ct);
+                await using var command = db.CreateCommand();
+                command.CommandText = "SELECT hourly_remaining FROM catalog_rate_state WHERE provider_id = 'fixture'";
+                await using var rows = await command.ExecuteReaderAsync(ct);
+                Assert.True(await rows.ReadAsync(ct));
+                var remaining = rows.GetInt32(0);
+                Assert.False(await rows.ReadAsync(ct));
+                return remaining;
             }
         });
 

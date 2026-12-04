@@ -106,19 +106,23 @@ public sealed class CatalogRepository(ManagerDatabase db)
     public Task UpsertBatchAsync(
         IReadOnlyList<(CachedCatalogMod Cached, bool ReplaceFiles)> batch,
         CancellationToken ct = default) =>
-        WriteBatchAsync(batch, null, null, ct);
+        WriteBatchAsync(batch, null, null, null, null, ct);
 
     internal Task PublishPageAsync(
         IReadOnlyList<(CachedCatalogMod Cached, bool ReplaceFiles)> batch,
         CatalogSyncState state,
         string? requestedCursor,
+        string? expectedStamp,
+        CatalogRateState? rate,
         CancellationToken ct) =>
-        WriteBatchAsync(batch, state, requestedCursor, ct);
+        WriteBatchAsync(batch, state, requestedCursor, expectedStamp, rate, ct);
 
     private async Task WriteBatchAsync(
         IReadOnlyList<(CachedCatalogMod Cached, bool ReplaceFiles)> batch,
         CatalogSyncState? state,
         string? requestedCursor,
+        string? expectedStamp,
+        CatalogRateState? rate,
         CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"count={batch?.Count ?? 0}");
@@ -134,7 +138,12 @@ public sealed class CatalogRepository(ManagerDatabase db)
         await using var c = await db.OpenAsync(ct);
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync(ct);
         if (state is not null)
+        {
+            var currentStamp = await ReadSyncWriteStampAsync(c, tx, state.ProviderId, state.ScopeKey, ct);
+            if (currentStamp != expectedStamp)
+                throw new InvalidOperationException("The catalog scope changed while the page was loading.");
             await RecordPageCursorAsync(c, tx, state, requestedCursor, ct);
+        }
         foreach (var entry in batch)
         {
             ct.ThrowIfCancellationRequested();
@@ -146,7 +155,9 @@ public sealed class CatalogRepository(ManagerDatabase db)
             await ReindexAsync(c, tx, entry.Cached.Mod, ct);
         }
         if (state is not null)
-            await WriteSyncStateAsync(c, tx, state, failureOnly: false, ct);
+            await WriteSyncStateAsync(c, tx, state, expectedStamp, failureOnly: false, ct);
+        if (rate is not null)
+            await WriteRateStateAsync(c, tx, rate, ct);
         await tx.CommitAsync(ct);
     }
 
@@ -364,17 +375,46 @@ public sealed class CatalogRepository(ManagerDatabase db)
         ArgumentException.ThrowIfNullOrWhiteSpace(state.ScopeKey);
 
         await using var c = await db.OpenAsync(ct);
-        await WriteSyncStateAsync(c, null, state, failureOnly: false, ct);
+        await using var tx = c.BeginTransaction(deferred: false);
+        var stamp = await ReadSyncWriteStampAsync(c, tx, state.ProviderId, state.ScopeKey, ct);
+        await WriteSyncStateAsync(c, tx, state, stamp, failureOnly: false, ct);
+        await tx.CommitAsync(ct);
     }
 
-    internal async Task RecordSyncFailureAsync(CatalogSyncState state, CancellationToken ct)
+    internal async Task RecordSyncFailureAsync(
+        CatalogSyncState state, string? expectedStamp, CatalogRateState? rate, CancellationToken ct)
     {
         await using var c = await db.OpenAsync(ct);
-        await WriteSyncStateAsync(c, null, state, failureOnly: true, ct);
+        await using var tx = c.BeginTransaction(deferred: false);
+        var stamp = await ReadSyncWriteStampAsync(c, tx, state.ProviderId, state.ScopeKey, ct);
+        if (stamp != expectedStamp) return;
+
+        await WriteSyncStateAsync(c, tx, state, stamp, failureOnly: true, ct);
+        if (rate is not null)
+            await WriteRateStateAsync(c, tx, rate, ct);
+        await tx.CommitAsync(ct);
+    }
+
+    internal async Task<string?> GetSyncWriteStampAsync(string providerId, string scopeKey, CancellationToken ct)
+    {
+        await using var c = await db.OpenAsync(ct);
+        return await ReadSyncWriteStampAsync(c, null, providerId, scopeKey, ct);
+    }
+
+    private static async Task<string?> ReadSyncWriteStampAsync(
+        SqliteConnection c, SqliteTransaction? tx, string providerId, string scopeKey, CancellationToken ct)
+    {
+        await using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = "SELECT updated_at FROM catalog_sync_state WHERE provider_id=$provider AND scope_key=$scope";
+        cmd.Parameters.AddWithValue("$provider", providerId);
+        cmd.Parameters.AddWithValue("$scope", scopeKey);
+        return await cmd.ExecuteScalarAsync(ct) as string;
     }
 
     private static async Task WriteSyncStateAsync(
-        SqliteConnection c, SqliteTransaction? tx, CatalogSyncState state, bool failureOnly, CancellationToken ct)
+        SqliteConnection c, SqliteTransaction tx, CatalogSyncState state, string? previousStamp,
+        bool failureOnly, CancellationToken ct)
     {
         await using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
@@ -395,7 +435,12 @@ public sealed class CatalogRepository(ManagerDatabase db)
         cmd.Parameters.AddWithValue("$success", DbValue(Format(state.LastSuccessAt)));
         cmd.Parameters.AddWithValue("$attempt", DbValue(Format(state.LastAttemptAt)));
         cmd.Parameters.AddWithValue("$failureKind", state.LastFailureKind.ToString());
-        cmd.Parameters.AddWithValue("$updated", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+        // The existing timestamp also identifies this committed scope version.
+        // Advance it even when concurrent requests share a clock tick.
+        var updated = DateTimeOffset.UtcNow;
+        if (ParseDate(previousStamp) is { } previous && previous >= updated)
+            updated = previous.AddTicks(1);
+        cmd.Parameters.AddWithValue("$updated", Format(updated)!);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -443,7 +488,14 @@ public sealed class CatalogRepository(ManagerDatabase db)
         ArgumentException.ThrowIfNullOrWhiteSpace(state.ScopeKey);
 
         await using var c = await db.OpenAsync(ct);
+        await WriteRateStateAsync(c, null, state, ct);
+    }
+
+    private static async Task WriteRateStateAsync(
+        SqliteConnection c, SqliteTransaction? tx, CatalogRateState state, CancellationToken ct)
+    {
         await using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
         cmd.CommandText = """
             INSERT INTO catalog_rate_state(
                 provider_id,scope_key,hourly_limit,hourly_remaining,daily_limit,daily_remaining,retry_after,observed_at)

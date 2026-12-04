@@ -166,6 +166,9 @@ public sealed class CatalogSyncService
             provider.DisplayName,
             provider.Compliance,
             ct).ConfigureAwait(false);
+        var expectedStamp = await repository.GetSyncWriteStampAsync(provider.ProviderId, scopeKey, ct)
+            .ConfigureAwait(false);
+        var publishing = false;
 
         try
         {
@@ -207,8 +210,7 @@ public sealed class CatalogSyncService
                     ReplaceFiles: options.HydrateFiles || cached.Mod.Files.Count > 0))
                 .ToArray();
             var health = await TryGetHealthAsync(provider, ct).ConfigureAwait(false);
-            await PersistRateStateAsync(provider.ProviderId, scopeKey, health, ct).ConfigureAwait(false);
-
+            publishing = true;
             await repository.PublishPageAsync(
                 persistenceBatch,
                 new CatalogSyncState(
@@ -219,6 +221,8 @@ public sealed class CatalogSyncService
                     LastAttemptAt: attemptedAt,
                     CatalogSyncFailureKind.None),
                 cursor,
+                expectedStamp,
+                ToRateState(provider.ProviderId, scopeKey, health),
                 ct).ConfigureAwait(false);
 
             return new CatalogSyncResult(
@@ -237,7 +241,8 @@ public sealed class CatalogSyncService
                 scopeKey,
                 attemptedAt,
                 ClassifyFailure(ex, health),
-                health,
+                expectedStamp,
+                publishing || ex is InvalidDataException ? null : ToRateState(provider.ProviderId, scopeKey, health),
                 ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
             throw;
@@ -318,17 +323,13 @@ public sealed class CatalogSyncService
         string scopeKey,
         DateTimeOffset attemptedAt,
         CatalogSyncFailureKind failureKind,
-        CatalogProviderHealth? health,
+        string? expectedStamp,
+        CatalogRateState? rate,
         CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         try
         {
-            await PersistRateStateAsync(
-                providerId,
-                scopeKey,
-                health,
-                ct).ConfigureAwait(false);
             await repository.RecordSyncFailureAsync(
                 new CatalogSyncState(
                     providerId,
@@ -337,6 +338,8 @@ public sealed class CatalogSyncService
                     LastSuccessAt: null,
                     attemptedAt,
                     failureKind),
+                expectedStamp,
+                rate,
                 ct).ConfigureAwait(false);
         }
         catch
@@ -346,18 +349,8 @@ public sealed class CatalogSyncService
         }
     }
 
-    private async Task PersistRateStateAsync(
-        string providerId,
-        string scopeKey,
-        CatalogProviderHealth? health,
-        CancellationToken ct)
-    {
-        using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (health?.RateLimit is null) return;
-        await repository.UpsertRateStateAsync(
-            new CatalogRateState(providerId, scopeKey, health.RateLimit),
-            ct).ConfigureAwait(false);
-    }
+    private static CatalogRateState? ToRateState(string providerId, string scopeKey, CatalogProviderHealth? health) =>
+        health?.RateLimit is { } rate ? new CatalogRateState(providerId, scopeKey, rate) : null;
 
     private static CatalogSyncFailureKind ClassifyFailure(
         Exception ex,
