@@ -56,7 +56,6 @@ public sealed class CatalogSyncService
             request,
             cursor: null,
             options,
-            visitedCursors: null,
             ct).ConfigureAwait(false);
     }
 
@@ -87,19 +86,12 @@ public sealed class CatalogSyncService
             && previous.LastSuccessAt is not null)
             return 0;
 
-        // Track requested cursors, including the persisted resume point, before
-        // accepting the next page. Invalid cycles must not overwrite the last
-        // good continuation or publish their unverified page into the cache.
-        var visitedCursors = new HashSet<string>(StringComparer.Ordinal);
         var cursor = string.IsNullOrWhiteSpace(previous?.Cursor) ? null : previous?.Cursor;
         var total = 0;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            if (cursor is not null)
-                visitedCursors.Add(cursor);
-            var current = await SyncPageAsync(provider, request, cursor, options,
-                visitedCursors, ct).ConfigureAwait(false);
+            var current = await SyncPageAsync(provider, request, cursor, options, ct).ConfigureAwait(false);
             total = checked(total + current.ItemCount);
             if (!current.HasMore)
                 return total;
@@ -147,7 +139,6 @@ public sealed class CatalogSyncService
             request,
             previous.Cursor,
             options,
-            visitedCursors: null,
             ct).ConfigureAwait(false);
     }
 
@@ -156,7 +147,6 @@ public sealed class CatalogSyncService
         CatalogBrowseRequest request,
         string? cursor,
         CatalogSyncOptions? options,
-        HashSet<string>? visitedCursors,
         CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -198,7 +188,7 @@ public sealed class CatalogSyncService
                 if (page.Items.Count == 0)
                     throw new InvalidDataException(
                         $"Catalog provider '{provider.ProviderId}' returned an empty page with a continuation cursor.");
-                if (StringComparer.Ordinal.Equals(cursor, next) || visitedCursors?.Contains(next) == true)
+                if (StringComparer.Ordinal.Equals(cursor, next))
                     throw new InvalidDataException(
                         $"Catalog provider '{provider.ProviderId}' repeated a continuation cursor.");
             }
@@ -216,16 +206,11 @@ public sealed class CatalogSyncService
                     Cached: cached,
                     ReplaceFiles: options.HydrateFiles || cached.Mod.Files.Count > 0))
                 .ToArray();
-            await repository
-                .UpsertBatchAsync(persistenceBatch, ct)
-                .ConfigureAwait(false);
-
             var health = await TryGetHealthAsync(provider, ct).ConfigureAwait(false);
             await PersistRateStateAsync(provider.ProviderId, scopeKey, health, ct).ConfigureAwait(false);
 
-            // Advance continuation only after every item in this page has been persisted.
-            // A failed write therefore leaves the previous cursor available for a safe retry.
-            await repository.UpsertSyncStateAsync(
+            await repository.PublishPageAsync(
+                persistenceBatch,
                 new CatalogSyncState(
                     provider.ProviderId,
                     scopeKey,
@@ -233,6 +218,7 @@ public sealed class CatalogSyncService
                     LastSuccessAt: attemptedAt,
                     LastAttemptAt: attemptedAt,
                     CatalogSyncFailureKind.None),
+                cursor,
                 ct).ConfigureAwait(false);
 
             return new CatalogSyncResult(
@@ -343,16 +329,12 @@ public sealed class CatalogSyncService
                 scopeKey,
                 health,
                 ct).ConfigureAwait(false);
-            var previous = await repository.GetSyncStateAsync(
-                providerId,
-                scopeKey,
-                ct).ConfigureAwait(false);
-            await repository.UpsertSyncStateAsync(
+            await repository.RecordSyncFailureAsync(
                 new CatalogSyncState(
                     providerId,
                     scopeKey,
-                    previous?.Cursor,
-                    previous?.LastSuccessAt,
+                    Cursor: null,
+                    LastSuccessAt: null,
                     attemptedAt,
                     failureKind),
                 ct).ConfigureAwait(false);
