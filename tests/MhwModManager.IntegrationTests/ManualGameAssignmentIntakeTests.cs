@@ -106,6 +106,68 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Manual_assignment_rechecks_the_selected_game_after_waiting_to_publish(bool useArchive)
+    {
+        Directory.CreateDirectory(home);
+        var source = Path.Combine(home, useArchive ? "Unknown Mod.zip" : "Unknown Mod");
+        if (useArchive)
+        {
+            using var zip = ZipFile.Open(source, ZipArchiveMode.Create);
+            using var payload = zip.CreateEntry("plugin.dll").Open();
+            await payload.WriteAsync(new byte[] { 42 }, TestToken);
+        }
+        else
+        {
+            Directory.CreateDirectory(source);
+            await File.WriteAllBytesAsync(Path.Combine(source, "plugin.dll"), new byte[] { 42 }, TestToken);
+        }
+        var original = useArchive ? source : Path.Combine(source, "plugin.dll");
+        var bytes = await File.ReadAllBytesAsync(original, TestToken);
+        var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
+        Directory.CreateDirectory(state);
+        var scratch = Path.Combine(state, "ModIntakeScratch");
+        var games = Games;
+        var selected = games.Single(game => game.Id == "nier-automata");
+        var service = new GameModIntakeService(manager, state, () => Volatile.Read(ref games));
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(4));
+        Task<GameModIntakeScan> assignment;
+        await using (var heldLock = new FileStream(Path.Combine(state, "mod-intake-receipts.lock"),
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            assignment = service.AssignReviewedPackageAsync(source, selected.Id, deadline.Token);
+            try
+            {
+                while (!Directory.Exists(scratch) || !Directory.EnumerateFileSystemEntries(scratch).Any())
+                {
+                    Assert.False(assignment.IsCompleted);
+                    await Task.Delay(20, deadline.Token);
+                }
+                Volatile.Write(ref games, [games[0], selected with { GameRoot = Path.Combine(home, "Other installation") }]);
+            }
+            catch
+            {
+                await deadline.CancelAsync();
+                try { await assignment; } catch (OperationCanceledException) { }
+                throw;
+            }
+        }
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => assignment);
+        Assert.Contains("registration changed", error.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(manager, "Mods by Game", selected.Id, "Inbox")));
+        Assert.Empty(Directory.GetFileSystemEntries(scratch));
+        Assert.False(File.Exists(Path.Combine(state, "mod-intake-receipts.json")));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(original, TestToken));
+        var retry = await service.AssignReviewedPackageAsync(source, selected.Id, TestToken);
+        Assert.Equal(1, retry.Routed);
+    }
+
+    [Theory]
     [InlineData("zip")]
     [InlineData("rar")]
     [InlineData("7z")]

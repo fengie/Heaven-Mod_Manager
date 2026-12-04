@@ -473,6 +473,13 @@ public sealed class GameModIntakeService
             ?? throw new InvalidDataException("Select a currently registered game before assigning this package.");
     }
 
+    private void ConfirmManualGameRegistration(GameProfile selected)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (ReadManualAssignmentGame(selected.Id, out _) != selected)
+            throw new InvalidDataException("The selected game registration changed during archive review. Select the game again.");
+    }
+
     private async Task<GameModIntakeScan> AssignPhysicalPackageAsync(
         string source, string gameId, CancellationToken ct, IntakeBudget? budget = null,
         GameProfile? reviewedGame = null)
@@ -1223,11 +1230,12 @@ public sealed class GameModIntakeService
         var library = GameModStorage.Resolve(managerHome, owner);
         GameModStorage.EnsureDirectories(library);
         RefuseReparseComponents(library.InboxRoot);
+        Action? confirmRegistration = manualGameId is null ? null : () => ConfirmManualGameRegistration(owner);
         var wasCreated = isDirectory
             ? await CopyDirectoryIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget,
-                skipArchivedSources, publicationWait, ct).ConfigureAwait(false)
+                skipArchivedSources, publicationWait, confirmRegistration, ct).ConfigureAwait(false)
             : await CopyArchiveIntoInboxAsync(source, library.InboxRoot, owner.Id, receipts, budget,
-                copyProgress, publicationWait, ct).ConfigureAwait(false);
+                copyProgress, publicationWait, confirmRegistration, ct).ConfigureAwait(false);
         output.Add(new(reportSource, owner.Id,
             wasCreated ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
             wasCreated
@@ -1238,7 +1246,7 @@ public sealed class GameModIntakeService
 
     private async Task<bool> CopyArchiveIntoInboxAsync(string source, string inboxRoot, string gameId,
         HashSet<string> receipts, IntakeBudget budget, Action<long, long>? copyProgress,
-        Action? publicationWait, CancellationToken ct)
+        Action? publicationWait, Action? confirmRegistration, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var inputBytes = new FileInfo(source).Length;
@@ -1279,10 +1287,15 @@ public sealed class GameModIntakeService
             }
             var sha = Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant();
             var receiptKey = ReceiptKey(gameId, sha, isDirectory: false);
-            if (receipts.Contains(receiptKey)) return false;
+            if (receipts.Contains(receiptKey))
+            {
+                confirmRegistration?.Invoke();
+                return false;
+            }
             // A second manager process may have published a receipt since this import
             // loaded its initial snapshot. Serialize only final publication, not I/O.
             await using var receiptLease = await AcquireReceiptWriterLockAsync(publicationWait, ct).ConfigureAwait(false);
+            confirmRegistration?.Invoke();
             var durableReceipts = LoadReceipts();
             if (durableReceipts.Contains(receiptKey))
             {
@@ -1302,6 +1315,7 @@ public sealed class GameModIntakeService
                 var existingSha = Convert.ToHexString(await SHA256.HashDataAsync(existing, ct).ConfigureAwait(false));
                 if (!existingSha.Equals(sha, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("An existing auto-sorted package is corrupt; it was not overwritten.");
+                confirmRegistration?.Invoke();
                 RememberReceipt(receipts, durableReceipts, receiptKey);
                 return false;
             }
@@ -1316,7 +1330,7 @@ public sealed class GameModIntakeService
     }
 
     private async Task<bool> CopyDirectoryIntoInboxAsync(string source, string inboxRoot, string gameId,
-        HashSet<string> receipts, IntakeBudget budget, bool skipArchivedSources, Action? publicationWait,
+        HashSet<string> receipts, IntakeBudget budget, bool skipArchivedSources, Action? publicationWait, Action? confirmRegistration,
         CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -1364,10 +1378,15 @@ public sealed class GameModIntakeService
             }
             var sha = Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant();
             var receiptKey = ReceiptKey(gameId, sha, isDirectory: true);
-            if (receipts.Contains(receiptKey)) return false;
+            if (receipts.Contains(receiptKey))
+            {
+                confirmRegistration?.Invoke();
+                return false;
+            }
             // A second manager process may have published a receipt since this import
             // loaded its initial snapshot. Serialize only final publication, not I/O.
             await using var receiptLease = await AcquireReceiptWriterLockAsync(publicationWait, ct).ConfigureAwait(false);
+            confirmRegistration?.Invoke();
             var durableReceipts = LoadReceipts();
             if (durableReceipts.Contains(receiptKey))
             {
@@ -1385,6 +1404,7 @@ public sealed class GameModIntakeService
                 var other = await HashDirectoryAsync(destination, ct).ConfigureAwait(false);
                 if (!other.Equals(sha, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("An existing auto-sorted folder is corrupt; it was not overwritten.");
+                confirmRegistration?.Invoke();
                 RememberReceipt(receipts, durableReceipts, receiptKey);
                 return false;
             }
