@@ -50,6 +50,42 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task IndexedPackageRemainsSelectableWhenItsOriginalPathCannotBeResolved(bool captureOtherPackage)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = await CreateDbAsync("indexed.db");
+        var game = GameProfile.Generic("fixture", "Fixture", Path.Combine(root, "game"), "game.exe", "Mods", "generic-files");
+        var mod = await AddModAsync(db, "indexed", "Indexed", 10);
+        await db.UpsertModAsync(mod with { SourcePath = root + Path.DirectorySeparatorChar + "stale\0source" }, ct);
+        await db.ReplaceModFilesAsync(mod.Id, [ModFile(mod.Id, @"root\Mods\indexed.bin", "hash", FileClass.GameData)], ct);
+        var store = new BlobStore(Path.Combine(root, "blobs"), db);
+        if (captureOtherPackage)
+        {
+            var other = await AddModAsync(db, "other", "Other", 5);
+            await File.WriteAllTextAsync(Path.Combine(other.SourcePath, "other.bin"), "package", ct);
+            await db.UpsertModAsync(new("bad", "bad", "Bad", "invalid\0source", false, 0), ct);
+        }
+        var service = new AutoPopulateService(new PlannerSnapshotRepository(db),
+            new DeploymentPlanner(new ConflictEngine(game), game),
+            new DependencyDoctorService(db, game.GameRoot, game), game.GameRoot, game,
+            store, new ModScanner(db, store, new HashingService(), game));
+
+        var result = await service.BuildAsync([mod.Id], ct);
+
+        Assert.True(result.State[mod.Id].Enabled);
+        if (captureOtherPackage)
+        {
+            Assert.True(result.State["other"].Enabled);
+            Assert.False(result.State["bad"].Enabled);
+            Assert.Contains("Package source path cannot be resolved", result.Decisions.Single(row => row.ModId == "bad").Reason);
+        }
+        Assert.All(await db.GetModsAsync(ct), row => Assert.False(row.Enabled));
+        Assert.False(Directory.Exists(game.GameRoot));
+    }
+
+    [Theory]
     [InlineData("unreal-paks", "Test/Content/Paks", ".pak")]
     [InlineData("generic-files", "Mods", ".bin")]
     public async Task ExistingUnindexedPackagesRetainSourceAndExplicitChoice(string adapter, string mount, string extension)

@@ -549,23 +549,28 @@ public sealed class AutoPopulateService(
                 preparationErrors[item.Id] = $"Requires one explicit selection in '{group.Key.Group}'.";
         }
         var indexed = snapshot.Files.Select(file => file.ModId).ToHashSet(PathRules.Comparer);
-        var filesForPlan = snapshot.Files.ToList();
-        var sourceFolders = snapshot.Mods.Where(mod => !string.IsNullOrWhiteSpace(mod.SourcePath))
-            .Select(mod => Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.SourcePath))).ToHashSet(PathRules.Comparer);
-        var containers = new HashSet<string>(PathRules.Comparer);
-        foreach (var source in sourceFolders)
-            for (var parent = Path.GetDirectoryName(source); parent is not null; parent = Path.GetDirectoryName(parent))
-                if (sourceFolders.Contains(parent)) containers.Add(parent);
+        List<ModFileDescriptor>? filesForPlan = null;
+        HashSet<string>? containers = null;
 
         foreach (var mod in snapshot.Mods.Where(mod => !mod.IsSuperseded))
         {
             ct.ThrowIfCancellationRequested();
             if (mod.RequiresLayoutReview) preparationErrors[mod.Id] = "Package layout needs review before activation.";
             if (preparationErrors.ContainsKey(mod.Id) || indexed.Contains(mod.Id)) continue;
-            if (!string.IsNullOrWhiteSpace(mod.SourcePath) && containers.Contains(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.SourcePath))))
+            if (!string.IsNullOrWhiteSpace(mod.SourcePath))
             {
-                preparationErrors[mod.Id] = "Collection contains independently registered packages; evaluate its children.";
-                continue;
+                var source = NormalizeCaptureSource(mod.SourcePath);
+                if (source is null)
+                {
+                    preparationErrors[mod.Id] = "Package source path cannot be resolved.";
+                    continue;
+                }
+                containers ??= FindRegisteredContainers(snapshot.Mods);
+                if (containers.Contains(source))
+                {
+                    preparationErrors[mod.Id] = "Collection contains independently registered packages; evaluate its children.";
+                    continue;
+                }
             }
             if (scanner is null)
             {
@@ -574,14 +579,17 @@ public sealed class AutoPopulateService(
             }
             try
             {
-                filesForPlan.AddRange(await scanner.CaptureForAutoPopulateAsync(mod, ct));
+                var captured = await scanner.CaptureForAutoPopulateAsync(mod, ct);
+                if (captured.Count > 0)
+                    (filesForPlan ??= snapshot.Files.ToList()).AddRange(captured);
             }
             catch (Exception ex) when (ex is InvalidDataException or DirectoryNotFoundException or FileNotFoundException or UnauthorizedAccessException)
             {
                 preparationErrors[mod.Id] = ex.Message;
             }
         }
-        snapshot = snapshot with { Files = filesForPlan };
+        if (filesForPlan is not null)
+            snapshot = snapshot with { Files = filesForPlan };
         var mods = snapshot.Mods.Where(m => !m.IsSuperseded).ToArray();
         var modsById = mods.ToDictionary(m => m.Id, PathRules.Comparer);
         var filesByMod = snapshot.Files
@@ -929,6 +937,33 @@ public sealed class AutoPopulateService(
             plannerPasses,
             plannerFastPathCandidates,
             plannerElapsed.TotalMilliseconds) { SharedExportIds = exports.SharedWith.Keys.ToArray() };
+    }
+
+    private static HashSet<string> FindRegisteredContainers(IReadOnlyList<ModDescriptor> mods)
+    {
+        var sourceFolders = new HashSet<string>(PathRules.Comparer);
+        foreach (var mod in mods)
+            if (NormalizeCaptureSource(mod.SourcePath) is { } source)
+                sourceFolders.Add(source);
+
+        var containers = new HashSet<string>(PathRules.Comparer);
+        foreach (var source in sourceFolders)
+            for (var parent = Path.GetDirectoryName(source); parent is not null; parent = Path.GetDirectoryName(parent))
+                if (sourceFolders.Contains(parent)) containers.Add(parent);
+        return containers;
+    }
+
+    private static string? NormalizeCaptureSource(string source)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return null;
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(source));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     private ClosureResult ResolveClosure(
