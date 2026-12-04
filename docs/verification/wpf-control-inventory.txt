@@ -205,7 +205,7 @@ MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON ; Aut
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT ; AutomationProperties.AutomationId=LibraryPlannedEffect
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM ; AutomationProperties.AutomationId=LibrarySource
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD ; AutomationProperties.AutomationId=LibraryMod
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STATUS ; AutomationProperties.AutomationId=LibraryStatus
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=APPLIED STATE ; AutomationProperties.AutomationId=LibraryStatus
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryCategory
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=DATE ADDED ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryDateAdded ; Binding={Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=INDEXED SIZE ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryIndexedSize ; Binding={Binding IndexedSizeText,Mode=OneWay}
