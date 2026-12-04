@@ -49,6 +49,12 @@
                                           "runId":  47330291678,
                                           "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.154-heaven-windows-closure.log"
                                       },
+    "lastClosedVerification":  {
+                                     "sourceSha":  "bfb3f4c2247aef030714d55a4cd7f39256063864",
+                                     "updaterBuild":  694,
+                                     "installedClientE2ERun":  47333044685,
+                                     "evidence":  "_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.154.log"
+                                 },
     "publishedRelease":  {
                              "tag":  "updater-main-694",
                              "version":  "8.8.154",

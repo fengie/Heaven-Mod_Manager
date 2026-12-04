@@ -2,8 +2,6 @@
 
 Canonical source: `fengie/Heaven-Mod_Manager@main` at `bfb3f4c2247aef030714d55a4cd7f39256063864`. Public immutable [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The latest verified publication is v8.8.153 [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), built from `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`. Bootstrap `fengie/heaven-toolbox@main` before other work.
-
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
 The [verification boundary](#verification-boundary) records the current hosted updater result and remaining physical acceptance.
@@ -37,7 +35,7 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 Windows Gate `47330291678` passed for `bfb3f4c2247aef030714d55a4cd7f39256063864`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.154-heaven-windows-closure.log`.
 
-Verified release `updater-main-694`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-694`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). [Hosted attempt 2](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47333044685/attempts/2) confirmed the update from build 60 to 694 and restored build 60 after an injected failure. Physical Heaven2 adoption and endurance remain open under [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

@@ -2,11 +2,7 @@
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `bfb3f4c2247aef030714d55a4cd7f39256063864`. Public immutable [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-Canonical state belongs to `fengie/Heaven-Mod_Manager@main`. The latest verified publication is v8.8.153 [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), built from `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`. Bootstrap `fengie/heaven-toolbox@main` before other work.
-
 See [current release acceptance](NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
-
-Immutable [build 685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) was published from `077422e9bf8740503d2e72f50903f38f6948cae7`. [Hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47075689112) passed.
 
 ## v8.8.150 — verified predecessor
 
@@ -92,7 +88,9 @@ Current hosted-Windows closure: v8.8.154 source `bfb3f4c2247aef030714d55a4cd7f39
 
 Verified immutable GitHub release: [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694), exact source `bfb3f4c2247aef030714d55a4cd7f39256063864`, ZIP SHA-256 `e043e6708229a800647f4037da61b5843dd2ea15410a986b3cec33588f99688b` and manifest SHA-256 `b003f9601e6c8fa55893897c587599ad7befcfc6e5a2e3e5df793e791f2d6a78`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `bfb3f4c2247aef030714d55a4cd7f39256063864` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+[Hosted attempt 2](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47333044685/attempts/2) confirmed the update from build 60 to 694 and restored build 60 after an injected failure. All four user-file sentinels were preserved. Physical Heaven2 adoption and endurance remain open.
+
+The tested source remains `bfb3f4c2247aef030714d55a4cd7f39256063864`. Any later source, workflow, test, or release-input change requires fresh verification of those inputs.
 
 ## Remaining acceptance and risks
 
