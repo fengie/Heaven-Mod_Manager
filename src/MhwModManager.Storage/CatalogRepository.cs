@@ -229,12 +229,13 @@ public sealed class CatalogRepository(ManagerDatabase db)
         bool includeStale = true,
         int limit = 100,
         DateTimeOffset? now = null,
+        CatalogSortOrder sort = CatalogSortOrder.Default,
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         return await SearchPageAsync(
             query, providerId, gameId, includeStale, limit, now,
-            offset: 0, ct: ct);
+            offset: 0, ct: ct, sort: sort);
     }
 
     /// <summary>
@@ -250,6 +251,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
         int limit = 100,
         DateTimeOffset? now = null,
         int offset = 0,
+        CatalogSortOrder sort = CatalogSortOrder.Default,
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -284,6 +286,18 @@ public sealed class CatalogRepository(ManagerDatabase db)
             cmd.Parameters.AddWithValue("$now", Format(now ?? DateTimeOffset.UtcNow)!);
         }
 
+        const string nameOrder = "i.name COLLATE NOCASE,i.canonical_id COLLATE BINARY ASC";
+        var order = sort switch
+        {
+            CatalogSortOrder.Default when ftsQuery is not null =>
+                "bm25(catalog_items_fts),COALESCE(i.updated_at,i.fetched_at) DESC,i.canonical_id COLLATE BINARY ASC",
+            CatalogSortOrder.Default => "COALESCE(i.updated_at,i.fetched_at) DESC," + nameOrder,
+            CatalogSortOrder.Updated => "i.updated_at DESC," + nameOrder,
+            CatalogSortOrder.Downloads => "i.downloads DESC," + nameOrder,
+            CatalogSortOrder.Endorsements => "i.endorsements DESC," + nameOrder,
+            CatalogSortOrder.Name => nameOrder,
+            _ => throw new ArgumentOutOfRangeException(nameof(sort))
+        };
         var suffix = where.Count == 0 ? string.Empty : " AND " + string.Join(" AND ", where);
         if (ftsQuery is null)
         {
@@ -292,7 +306,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
                 SELECT {ItemColumns}
                 FROM catalog_items i
                 {plainWhere}
-                ORDER BY COALESCE(i.updated_at,i.fetched_at) DESC,i.name COLLATE NOCASE,i.canonical_id COLLATE BINARY ASC
+                ORDER BY {order}
                 LIMIT $limit OFFSET $offset
                 """;
         }
@@ -303,7 +317,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
                 FROM catalog_items_fts
                 JOIN catalog_items i ON i.canonical_id=catalog_items_fts.canonical_id
                 WHERE catalog_items_fts MATCH $query{suffix}
-                ORDER BY bm25(catalog_items_fts),COALESCE(i.updated_at,i.fetched_at) DESC,i.canonical_id COLLATE BINARY ASC
+                ORDER BY {order}
                 LIMIT $limit OFFSET $offset
                 """;
             cmd.Parameters.AddWithValue("$query", ftsQuery);

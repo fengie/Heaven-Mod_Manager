@@ -99,7 +99,9 @@ public sealed class CatalogActionsTests
             var game = services.Paths.Game;
             var repository = new CatalogRepository(services.Database);
             await repository.UpsertSourceAsync("Fixture", CatalogComplianceFixture.Active("fixture"), ct);
-            var items = Enumerable.Range(0, 1001).Select(i => Cached(Item(game, $"Cache {i:D4}"))).ToArray();
+            var items = Enumerable.Range(0, 1001)
+                .Select(i => Cached(Item(game, $"Cache {i:D4}") with { Downloads = i }))
+                .ToArray();
             await repository.UpsertBatchAsync(items.Select(item => (item,true)).ToArray(), ct);
             var first = Item(game, "Amber");
             var second = Item(game, "Jade");
@@ -117,9 +119,14 @@ public sealed class CatalogActionsTests
             Assert.Equal(Visibility.Visible, vm.CatalogProviderRetryVisibility);
             Assert.Equal(Visibility.Visible, vm.CatalogLoadMoreCachedVisibility);
             var before = provider.BrowsePageCalls;
+            vm.CatalogSort = CatalogSortOrder.Downloads;
+            for (var tick = 0; tick < 100 && vm.CatalogItems.FirstOrDefault()?.Name != "Cache 1000"; tick++)
+                await Task.Delay(25, ct);
+            Assert.Equal("Cache 1000", vm.CatalogItems[0].Name);
             await vm.LoadMoreCachedCatalogCommand.ExecuteAsync(null);
             Assert.Equal(before, provider.BrowsePageCalls);
             Assert.Equal(1001, vm.CatalogItems.Select(row => row.Mod.CanonicalId).Distinct().Count());
+            Assert.Equal("Cache 0000", vm.CatalogItems[^1].Name);
             Assert.Equal(Visibility.Collapsed, vm.CatalogLoadMoreCachedVisibility);
             provider.SearchException = null;
             await vm.RefreshCatalogCommand.ExecuteAsync(null);
