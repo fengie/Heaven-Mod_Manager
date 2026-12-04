@@ -162,7 +162,7 @@ public sealed class DuplicateCleanupService(
             faultInjector?.Invoke(DuplicateArchiveFaultPoint.AfterMoveBeforeDatabaseRetirement, id);
             try
             {
-                await db.RetireModAsync(id,ct);
+                await db.RetireArchiveCandidateAsync(mod, ct);
             }
             catch(Exception deleteError)
             {

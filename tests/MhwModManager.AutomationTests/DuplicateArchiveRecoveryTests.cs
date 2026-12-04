@@ -104,6 +104,46 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
         Assert.Empty(Directory.GetFiles(archive, ".duplicate-archive-*.pending.json"));
     }
 
+    [Theory]
+    [InlineData("enabled")]
+    [InlineData("relinked")]
+    [InlineData("reprioritized")]
+    public async Task CatalogEditDuringArchivePreservesTheLatestRowAndRestoresTheMovedPackage(string edit)
+    {
+        var (db, source, keeper, archive) = await SeedDuplicatePairAsync("edited-during-archive.db");
+        var old = (await db.GetModsAsync(Token)).Single(mod => mod.Id == "old");
+        var changed = edit switch
+        {
+            "enabled" => old with { Enabled = true },
+            "relinked" => old with { SourcePath = Directory.CreateDirectory(Path.Combine(root, "relinked")).FullName },
+            "reprioritized" => old with { Priority = 42 },
+            _ => throw new ArgumentOutOfRangeException(nameof(edit))
+        };
+        if (edit == "relinked")
+            await File.WriteAllTextAsync(Path.Combine(changed.SourcePath, "new-source.txt"), "separate source", Token);
+        await db.SetSettingAsync("preview:old", "preserve-selected-preview", Token);
+
+        var service = new DuplicateCleanupService(db, archive, (point, id) =>
+        {
+            if (point != DuplicateArchiveFaultPoint.AfterMoveBeforeDatabaseRetirement) return;
+            Assert.Equal("old", id);
+            Assert.False(Directory.Exists(source));
+            db.UpsertModAsync(changed, Token).GetAwaiter().GetResult();
+        });
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ArchiveSafeAsync(Token));
+        Assert.Contains("changed", failure.Message, StringComparison.OrdinalIgnoreCase);
+        var current = (await db.GetModsAsync(Token)).Single(mod => mod.Id == "old");
+        Assert.Equal((changed.Enabled, changed.SourcePath, changed.Priority),
+            (current.Enabled, current.SourcePath, current.Priority));
+        Assert.Equal("preserve-selected-preview", await db.GetSettingAsync("preview:old", Token));
+        Assert.Equal("preserve-source", await File.ReadAllTextAsync(Path.Combine(source, "sentinel.txt"), Token));
+        Assert.Equal("preserve-source", await File.ReadAllTextAsync(Path.Combine(keeper, "sentinel.txt"), Token));
+        if (edit == "relinked")
+            Assert.Equal("separate source", await File.ReadAllTextAsync(Path.Combine(changed.SourcePath, "new-source.txt"), Token));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(archive));
+    }
+
     private async Task<(ManagerDatabase Db, string Source, string Keeper, string Archive)> SeedDuplicatePairAsync(
         string fileName, bool hideCopy = false)
     {
