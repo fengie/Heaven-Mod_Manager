@@ -349,8 +349,11 @@ public sealed class CatalogSyncService
         }
     }
 
-    private static CatalogRateState? ToRateState(string providerId, string scopeKey, CatalogProviderHealth? health) =>
-        health?.RateLimit is { } rate ? new CatalogRateState(providerId, scopeKey, rate) : null;
+    private static CatalogRateState? ToRateState(string providerId, string scopeKey, CatalogProviderHealth? health)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return health?.RateLimit is { } rate ? new CatalogRateState(providerId, scopeKey, rate) : null;
+    }
 
     private static CatalogSyncFailureKind ClassifyFailure(
         Exception ex,

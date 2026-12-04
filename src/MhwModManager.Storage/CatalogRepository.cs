@@ -105,8 +105,11 @@ public sealed class CatalogRepository(ManagerDatabase db)
 
     public Task UpsertBatchAsync(
         IReadOnlyList<(CachedCatalogMod Cached, bool ReplaceFiles)> batch,
-        CancellationToken ct = default) =>
-        WriteBatchAsync(batch, null, null, null, null, ct);
+        CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return WriteBatchAsync(batch, null, null, null, null, ct);
+    }
 
     internal Task PublishPageAsync(
         IReadOnlyList<(CachedCatalogMod Cached, bool ReplaceFiles)> batch,
@@ -114,8 +117,11 @@ public sealed class CatalogRepository(ManagerDatabase db)
         string? requestedCursor,
         string? expectedStamp,
         CatalogRateState? rate,
-        CancellationToken ct) =>
-        WriteBatchAsync(batch, state, requestedCursor, expectedStamp, rate, ct);
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return WriteBatchAsync(batch, state, requestedCursor, expectedStamp, rate, ct);
+    }
 
     private async Task WriteBatchAsync(
         IReadOnlyList<(CachedCatalogMod Cached, bool ReplaceFiles)> batch,
@@ -164,6 +170,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
     private static async Task RecordPageCursorAsync(
         SqliteConnection c, SqliteTransaction tx, CatalogSyncState state, string? requestedCursor, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
         cmd.Parameters.AddWithValue("$provider", state.ProviderId);
@@ -384,6 +391,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
     internal async Task RecordSyncFailureAsync(
         CatalogSyncState state, string? expectedStamp, CatalogRateState? rate, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var c = await db.OpenAsync(ct);
         await using var tx = c.BeginTransaction(deferred: false);
         var stamp = await ReadSyncWriteStampAsync(c, tx, state.ProviderId, state.ScopeKey, ct);
@@ -397,6 +405,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
 
     internal async Task<string?> GetSyncWriteStampAsync(string providerId, string scopeKey, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var c = await db.OpenAsync(ct);
         return await ReadSyncWriteStampAsync(c, null, providerId, scopeKey, ct);
     }
@@ -404,6 +413,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
     private static async Task<string?> ReadSyncWriteStampAsync(
         SqliteConnection c, SqliteTransaction? tx, string providerId, string scopeKey, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = "SELECT updated_at FROM catalog_sync_state WHERE provider_id=$provider AND scope_key=$scope";
@@ -416,6 +426,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
         SqliteConnection c, SqliteTransaction tx, CatalogSyncState state, string? previousStamp,
         bool failureOnly, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
@@ -494,6 +505,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
     private static async Task WriteRateStateAsync(
         SqliteConnection c, SqliteTransaction? tx, CatalogRateState state, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var cmd = c.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
