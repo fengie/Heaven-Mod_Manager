@@ -104,6 +104,23 @@ function Test-SourceBoundPublication {
     return [pscustomobject][ordered]@{tag=$tag;version=$Version;sourceSha=$Source;buildNumber=$build;artifactName=$name;artifactSha256=$digest;manifestSha256=$sideHash}
 }
 
+function Get-RetainedPublication($Revision,[string]$Version){
+    $property=$Revision.PSObject.Properties['publishedRelease']
+    if($null -eq $property -or $null -eq $property.Value){return}
+    $receipt=$property.Value
+    foreach($name in @('version','sourceSha','buildNumber','tag','artifactName','artifactSha256','manifestSha256')){
+        if($null -eq $receipt.PSObject.Properties[$name]){return}
+    }
+    $build=0L
+    if($receipt.version -cne $Version -or $receipt.sourceSha -cnotmatch '^[0-9a-f]{40}$' -or
+       -not [long]::TryParse([string]$receipt.buildNumber,[ref]$build) -or $build -le 0 -or
+       $receipt.tag -cne "updater-main-$build" -or $receipt.artifactName -cne "MHW-Manual-Mod-Manager-v$Version-win-x64.zip" -or
+       $receipt.artifactSha256 -cnotmatch '^[0-9a-f]{64}$' -or $receipt.manifestSha256 -cnotmatch '^[0-9a-f]{64}$'){
+        return
+    }
+    return $receipt
+}
+
 function Replace-VerificationSection([string]$Relative,[string]$Section){
     $path=Join-Path $Root ($Relative.Replace([char]47,[char]92))
     $text=Read-Utf8 $path
@@ -165,15 +182,24 @@ if(-not [regex]::IsMatch($nextStepsText,'(?m)^## Current release acceptance[ \t]
 $revisionPath=Join-Path $Root '_AGENT_CONTEXT\CURRENT_REVISION.json'
 $revision=(Read-Utf8 $revisionPath) | ConvertFrom-Json
 if([string]$revision.currentVersion -ne $version){throw 'CURRENT_REVISION currentVersion must already match VERSION.txt before evidence synchronization.'}
+$retainedPublication=if($null -eq $publication){Get-RetainedPublication $revision $version}
+$shipped=if($null -ne $publication){$publication}else{$retainedPublication}
 $revision.verificationAppliesToCommit=$SourceSha
 $revision.lastClosedVerificationCommit=$SourceSha
 $revision.lastClosedVerificationRun="v$version source ${SourceSha}: hosted Windows verification run $RunId PASS; exact evidence $normalizedEvidence. The later evidence-only commit is not the tested source."
 $revision.verificationScopeNote="v$version exact source $SourceSha passed hosted Windows verification run $RunId. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification."
 $rollback=$revision.PSObject.Properties['lastClosedVerification']
 if($null -ne $rollback){
-    # The installed-client workflow owns rollback evidence. Retain only a summary of this exact source.
+    # A rollback receipt belongs to the shipped build, even when a later source passed CI.
     $rollbackSource=if($null -ne $rollback.Value){$rollback.Value.PSObject.Properties['sourceSha']}
-    if($null -eq $rollbackSource -or -not [string]::Equals([string]$rollbackSource.Value,$SourceSha,[StringComparison]::OrdinalIgnoreCase)){
+    $rollbackBuild=if($null -ne $rollback.Value){$rollback.Value.PSObject.Properties['updaterBuild']}
+    $rollbackMatches=if($null -ne $shipped){
+        $null -ne $rollbackSource -and $rollbackSource.Value -ieq $shipped.sourceSha -and
+        $null -ne $rollbackBuild -and [string]$rollbackBuild.Value -ceq [string]$shipped.buildNumber
+    }else{
+        $null -ne $rollbackSource -and $rollbackSource.Value -ieq $SourceSha
+    }
+    if(-not $rollbackMatches){
         $revision.PSObject.Properties.Remove('lastClosedVerification')
     }
 }
@@ -188,7 +214,11 @@ if($null -ne $publication){
     $revision.status="v$version-source-verified-publication-unverified"
     $revision.nextMilestone="Source v$version at $SourceSha passed Windows Gate $RunId, but exact public immutable publication for this source is NOT VERIFIED."
     $revision.nextRequiredAction="Verify a source-bound immutable public GitHub release and tag before claiming shipment. Another source's same-version release is not sufficient."
-    if($null -ne $revision.PSObject.Properties['publishedRelease']){$revision.PSObject.Properties.Remove('publishedRelease')}
+    if($null -ne $retainedPublication){
+        $revision.nextRequiredAction="Keep $($retainedPublication.tag) bound to its shipped source $($retainedPublication.sourceSha). Continue installed acceptance for that build. Verify publication separately if the newer source ships."
+    }elseif($null -ne $revision.PSObject.Properties['publishedRelease']){
+        $revision.PSObject.Properties.Remove('publishedRelease')
+    }
 }
 $windows=[pscustomobject][ordered]@{sourceSha=$SourceSha;runId=$runNumber;evidence=$normalizedEvidence}
 if($null -eq $revision.PSObject.Properties['lastClosedWindowsVerification']){
@@ -201,6 +231,9 @@ $publicationNote=if($null -ne $publication){
 }else{
     "Public release status: **NOT VERIFIED** for source ``$SourceSha``. Successful build or another source's same-version release is not proof of publication."
 }
+$retainedNote=if($null -ne $retainedPublication){
+    " The stored receipt for ``$($retainedPublication.tag)`` remains bound to shipped source ``$($retainedPublication.sourceSha)``."
+}else{''}
 $headTitle=if($null -ne $publication){"# v$version - immutable release verified"}else{"# v$version - source verified, publication unverified"}
 $intro=if($null -ne $publication){
     "Canonical source: ``fengie/Heaven-Mod_Manager@main`` at ``$SourceSha``. Public immutable [$($publication.tag)](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/$($publication.tag)) contains this exact source. Bootstrap ``fengie/heaven-toolbox@main`` before other work."
@@ -215,7 +248,7 @@ $section=@"
 
 Current hosted-Windows closure: v$version source ``$SourceSha`` passed run ``$RunId`` with 0 failed checks. Exact evidence: ``$normalizedEvidence``.
 
-$publicationNote
+$publicationNote$retainedNote
 
 The tested source remains ``$SourceSha`` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 "@
@@ -230,7 +263,7 @@ $startupSection=@"
 
 Windows Gate ``$RunId`` passed for ``$SourceSha``. Evidence ``$normalizedEvidence``.
 
-$startupPublication
+$startupPublication$retainedNote
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 "@
@@ -240,7 +273,7 @@ $nextStepsSection=@"
 
 Current v$version Windows verification: source ``$SourceSha``; run ``$RunId`` (0 failures).
 
-$publicationNote
+$publicationNote$retainedNote
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 "@
