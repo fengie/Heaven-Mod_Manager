@@ -2,8 +2,6 @@
 
 Canonical source: `fengie/Heaven-Mod_Manager@main` at `602186d0b64f352bc9bc264caccb46fc4d6bb523`. Public immutable [updater-main-699](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-699) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The latest verified publication is v8.8.154 [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694), built from `bfb3f4c2247aef030714d55a4cd7f39256063864`. Bootstrap `fengie/heaven-toolbox@main` before other work.
-
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
 The [verification boundary](#verification-boundary) records the current hosted updater result and remaining physical acceptance.
@@ -38,6 +36,8 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 Windows Gate `47402824354` passed for `602186d0b64f352bc9bc264caccb46fc4d6bb523`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.155-heaven-windows-closure.log`.
 
 Verified release `updater-main-699`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+The [hosted updater run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47404976938) confirmed build 699 and restored build 60 after the injected failure. Physical Heaven2 adoption of build 699 remains open under #793.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
