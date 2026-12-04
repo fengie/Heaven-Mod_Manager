@@ -20,6 +20,19 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         try { Directory.Delete(root, true); } catch { }
     }
 
+    [Fact]
+    public async Task Cleanup_does_not_create_a_missing_updater_directory()
+    {
+        Assert.False(Directory.Exists(root));
+        var messages = new List<string>();
+        var result = await UpdateStorageMaintenance.CleanupRootAsync(root, DateTimeOffset.UtcNow,
+            UpdateStorageMaintenance.DefaultMinimumAge, messages.Add, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new UpdateStorageCleanupResult(0, 0, 0), result);
+        Assert.False(Directory.Exists(root));
+        Assert.Empty(messages);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

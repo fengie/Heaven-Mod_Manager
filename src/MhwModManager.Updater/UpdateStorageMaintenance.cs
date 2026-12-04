@@ -44,7 +44,8 @@ public static class UpdateStorageMaintenance
                 "Updater cleanup minimum age may not be negative.");
 
         var fullRoot = NormalizeDirectory(updaterRoot);
-        EnsureCleanupRootAllowed(fullRoot);
+        if (!IsCleanupRootPresent(fullRoot))
+            return new UpdateStorageCleanupResult(0, 0, 0);
 
         string? protectedStagingAttempt;
         try
@@ -475,12 +476,11 @@ public static class UpdateStorageMaintenance
         }
     }
 
-    private static void EnsureCleanupRootAllowed(string updaterRoot)
+    private static bool IsCleanupRootPresent(string updaterRoot)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var canonicalRoot = NormalizeDirectory(
             UpdatePackageStager.GetUpdaterRoot());
-        UpdatePackageStager.EnsureUpdaterRoot(canonicalRoot);
         var relative = Path.GetRelativePath(
             canonicalRoot,
             updaterRoot);
@@ -489,13 +489,23 @@ public static class UpdateStorageMaintenance
             throw new InvalidDataException(
                 "Updater cleanup root must be the canonical updater root or one of its descendants.");
 
-        if (!Directory.Exists(updaterRoot))
-            UpdatePathSafety.CreateDirectorySafely(
-                canonicalRoot,
-                updaterRoot);
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         UpdatePathSafety.EnsureExistingComponentsNotReparse(
-            canonicalRoot,
+            localAppData,
             updaterRoot);
+
+        try
+        {
+            var attributes = File.GetAttributes(updaterRoot);
+            if ((attributes & FileAttributes.Directory) == 0 ||
+                (attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Updater cleanup root must be a regular directory.");
+            return true;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static string GetCanonicalStagingAttemptRoot(
