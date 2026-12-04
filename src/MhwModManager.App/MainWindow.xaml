@@ -1474,6 +1474,7 @@
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <TextBox Text="{Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="Search provider catalog"
@@ -1488,12 +1489,34 @@
                                             Command="{Binding SearchCatalogCommand}"
                                             Style="{StaticResource QuietButton}"
                                             ToolTip="Search supported provider APIs, then show matching cached results. Unsupported providers are not probed."/>
-                                    <ComboBox Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                    <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox ItemsSource="{Binding CatalogProviderChoices}"
+                                                  SelectedValue="{Binding CatalogProviderId,Mode=TwoWay}"
+                                                  SelectedValuePath="Key" DisplayMemberPath="Value"
+                                                  AutomationProperties.Name="Filter cached mods by provider"/>
+                                        <ComboBox Grid.Column="1" Margin="8,0,0,0"
                                               ItemsSource="{Binding CatalogSortChoices}"
                                               SelectedValue="{Binding CatalogSort,Mode=TwoWay}"
                                               SelectedValuePath="Order" DisplayMemberPath="Label"
                                               AutomationProperties.Name="Sort cached catalog results"
                                               ToolTip="Order all matching cached mods. Updating the order does not contact providers."/>
+                                    </Grid>
+                                    <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Right" Margin="8,0,0,0"
+                                                Content="Reset Filters" Style="{StaticResource QuietButton}"
+                                                Command="{Binding ResetCatalogFiltersCommand}"
+                                                IsEnabled="{Binding HasCatalogFilters}"
+                                                AutomationProperties.Name="Reset catalog provider and category filters"/>
+                                        <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                   Text="Category contains"/>
+                                        <TextBox Text="{Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Category contains"
+                                                 ToolTip="Enter part of a category name to filter cached mods."/>
+                                    </DockPanel>
                                 </Grid>
                             </Border>
                             <Grid Grid.Row="1" Margin="2,8,2,8">
