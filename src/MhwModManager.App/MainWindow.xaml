@@ -1471,6 +1471,10 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
                                     <TextBox Text="{Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="Search provider catalog"
                                              ToolTip="Typing filters the local cache. Press Enter or choose Search to query supported providers.">
@@ -1484,6 +1488,12 @@
                                             Command="{Binding SearchCatalogCommand}"
                                             Style="{StaticResource QuietButton}"
                                             ToolTip="Search supported provider APIs, then show matching cached results. Unsupported providers are not probed."/>
+                                    <ComboBox Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0"
+                                              ItemsSource="{Binding CatalogSortChoices}"
+                                              SelectedValue="{Binding CatalogSort,Mode=TwoWay}"
+                                              SelectedValuePath="Order" DisplayMemberPath="Label"
+                                              AutomationProperties.Name="Sort cached catalog results"
+                                              ToolTip="Order all matching cached mods. Updating the order does not contact providers."/>
                                 </Grid>
                             </Border>
                             <Grid Grid.Row="1" Margin="2,8,2,8">
@@ -1553,6 +1563,7 @@
                                 <DataGrid ItemsSource="{Binding CatalogItems}"
                                           SelectedItem="{Binding SelectedCatalogItem,Mode=TwoWay}"
                                           AutoGenerateColumns="False"
+                                          CanUserSortColumns="False"
                                           IsReadOnly="True"
                                           RowHeight="88"
                                           EnableRowVirtualization="True"
