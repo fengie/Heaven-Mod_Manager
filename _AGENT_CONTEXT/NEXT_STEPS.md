@@ -4,13 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify and publish v8.8.154 through the Windows Release Gate after source integration. Verify hosted update and rollback and the installed Browse Mods flow separately.
+Current v8.8.154 Windows verification: source `bfb3f4c2247aef030714d55a4cd7f39256063864`; run `47330291678` (0 failures).
 
-Latest verified v8.8.153 Windows source: `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`; run `47180956652` (0 failures).
+Verified immutable GitHub release: [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694), exact source `bfb3f4c2247aef030714d55a4cd7f39256063864`, ZIP SHA-256 `e043e6708229a800647f4037da61b5843dd2ea15410a986b3cec33588f99688b` and manifest SHA-256 `b003f9601e6c8fa55893897c587599ad7befcfc6e5a2e3e5df793e791f2d6a78`. Public release and tag ref independently match the built artifact.
 
-Verified immutable GitHub release: [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), exact source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`, ZIP SHA-256 `493740ba85991bf632d5924edeba5c19c86dd5e8419c4ecbfcc61d356c03d1b0` and manifest SHA-256 `852c04fcaa4c79b88da300e943504b774c2ebf24403a5c8e45eb3d189fc8c2c5`. Public release and tag ref independently match the built artifact.
-
-[Hosted updater E2E](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47183404699/job/144528973479) confirmed build 691 from build 60 and restored build 60 after an injected failure. [Exact updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.153.log). Physical Heaven2 build 691 and workspace behavior still require verification.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
