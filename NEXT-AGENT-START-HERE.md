@@ -1,6 +1,6 @@
-# v8.8.153 - immutable release verified
+# v8.8.154 — Browse Mods paging recovery
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`. Public immutable [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+The latest verified publication is v8.8.153 [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), built from `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 

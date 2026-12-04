@@ -4,7 +4,9 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.153 Windows verification: source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`; run `47180956652` (0 failures).
+Verify and publish v8.8.154 through the Windows Release Gate after source integration. Verify hosted update and rollback and the installed Browse Mods flow separately.
+
+Latest verified v8.8.153 Windows source: `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`; run `47180956652` (0 failures).
 
 Verified immutable GitHub release: [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), exact source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`, ZIP SHA-256 `493740ba85991bf632d5924edeba5c19c86dd5e8419c4ecbfcc61d356c03d1b0` and manifest SHA-256 `852c04fcaa4c79b88da300e943504b774c2ebf24403a5c8e45eb3d189fc8c2c5`. Public release and tag ref independently match the built artifact.
 
