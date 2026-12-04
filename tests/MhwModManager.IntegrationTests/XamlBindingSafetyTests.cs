@@ -657,7 +657,14 @@ public sealed partial class XamlBindingSafetyTests
 
         Assert.Contains("IsChecked=\"{Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}\"", xaml);
         Assert.Contains("AutomationProperties.HelpText=", xaml);
-        Assert.Contains("PendingStateLabel", xaml);
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var columns = XDocument.Parse(xaml).Descendants(wpf + "DataGridTemplateColumn").ToArray();
+        var applied = Assert.Single(columns, column => (string?)column.Attribute("AutomationProperties.AutomationId") == "LibraryStatus");
+        var staged = Assert.Single(columns, column => (string?)column.Attribute("AutomationProperties.AutomationId") == "LibraryStaged");
+        Assert.Equal("APPLIED STATE", (string?)applied.Attribute("Header"));
+        Assert.Contains(applied.Descendants(wpf + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding StateLabel}");
+        Assert.DoesNotContain(applied.Descendants(wpf + "DataTrigger"), trigger => (string?)trigger.Attribute("Binding") == "{Binding HasStagedChanges}");
+        Assert.Contains(staged.Descendants(wpf + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding PendingStateLabel}");
         Assert.Contains(
             "<CheckBox IsChecked=\"{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}\" VerticalAlignment=\"Center\" AutomationProperties.Name=\"{Binding Label}\"",
             xaml);

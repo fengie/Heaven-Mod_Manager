@@ -180,19 +180,12 @@ public partial class ModRowViewModel:ObservableObject
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
             if (!CanStage) return "Needs layout review";
-            return HasStagedChanges
-                ? StagedEnabledMembers switch
-                {
-                    0=>"Will disable",
-                    var n when n==MemberCount=>"Will enable",
-                    _=>$"Will enable {StagedEnabledMembers}/{MemberCount} parts"
-                }
-                : StagedEnabledMembers switch
-                {
-                    0=>"Disabled",
-                    var n when n==MemberCount=>"Enabled",
-                    _=>$"Partially enabled {StagedEnabledMembers}/{MemberCount}"
-                };
+            return AppliedEnabledMembers switch
+            {
+                0 => "Disabled",
+                var count when count == MemberCount => "Enabled",
+                var count => $"Partially enabled {count}/{MemberCount}"
+            };
         }
     }
 
