@@ -596,7 +596,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="STATUS" Width="132" AutomationProperties.AutomationId="LibraryStatus">
+                                <DataGridTemplateColumn Header="APPLIED STATE" Width="132" AutomationProperties.AutomationId="LibraryStatus">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border HorizontalAlignment="Left">
@@ -607,20 +607,16 @@
                                                                 <Setter Property="Background" Value="#13241C"/>
                                                                 <Setter Property="BorderBrush" Value="#28553E"/>
                                                             </DataTrigger>
-                                                            <DataTrigger Binding="{Binding HasStagedChanges}" Value="True">
-                                                                <Setter Property="Background" Value="#272113"/>
-                                                                <Setter Property="BorderBrush" Value="#5B4720"/>
-                                                            </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
                                                 </Border.Style>
-                                                <TextBlock Text="{Binding StateLabel}" FontSize="11" FontWeight="SemiBold">
+                                                <TextBlock Text="{Binding StateLabel}" FontSize="11" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding StateLabel}">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="Foreground" Value="{StaticResource Muted}"/>
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding StateLabel}" Value="Enabled"><Setter Property="Foreground" Value="{StaticResource Good}"/></DataTrigger>
-                                                                <DataTrigger Binding="{Binding HasStagedChanges}" Value="True"><Setter Property="Foreground" Value="{StaticResource AccentBright}"/></DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>

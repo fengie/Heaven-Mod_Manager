@@ -7,6 +7,36 @@ namespace MhwModManager.IntegrationTests;
 public sealed class ModRowCompositionTests
 {
     [Fact]
+    public void AppliedLabelStaysStableUntilPendingChangesAreCommitted()
+    {
+        var members = new[]
+        {
+            new ModDescriptor("first", "First", "First", "first", true, 10),
+            new ModDescriptor("second", "Second", "Second", "second", false, 20)
+        };
+        var row = new ModRowViewModel(new LogicalModFamily("test-family", "Fixture", "Fixture", members, "Armor"), () => { });
+
+        Assert.Equal("Partially enabled 1/2", row.StateLabel);
+        row.SetMemberEnabled("second", true);
+        Assert.Equal("Pending enable", row.PendingStateLabel);
+        Assert.Equal("Partially enabled 1/2", row.StateLabel);
+
+        row.CommitApplied(row.ExpandStage());
+        Assert.Empty(row.PendingStateLabel);
+        Assert.Equal("Enabled", row.StateLabel);
+
+        row.ApplyProfileState(new Dictionary<string, (bool, int)> { ["first"] = (true, 30), ["second"] = (true, 20) });
+        Assert.Equal("Pending changes", row.PendingStateLabel);
+        Assert.Equal("Enabled", row.StateLabel);
+        row.SetMemberEnabled("first", false);
+        Assert.Equal("Pending disable", row.PendingStateLabel);
+        Assert.Equal("Enabled", row.StateLabel);
+        row.DiscardStaged();
+        Assert.Empty(row.PendingStateLabel);
+        Assert.Equal("Enabled", row.StateLabel);
+    }
+
+    [Fact]
     public void Layout_review_stays_visible_and_cannot_be_enabled_by_bulk_parts_or_profile()
     {
         var review = new ModDescriptor("options","Options","Camera options","shelf/options",false,9) { RequiresLayoutReview = true };
