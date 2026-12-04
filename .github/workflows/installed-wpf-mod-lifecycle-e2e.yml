@@ -192,7 +192,7 @@ jobs:
           $evidence = $env:MHW_GAME_UI_EVIDENCE
           $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
           $method = "$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo"
-          $expectedCases = 16
+          $expectedCases = 17
           $remainingCases = $expectedCases - 5
           $focused = "$class.BrightMemoryInfiniteSecondPackageDisableRegression"
           $sword = "$class.SwordAndFairy7SecondPackageDisableRegression"
