@@ -7,13 +7,13 @@
     "currentVersion":  "8.8.154",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.154-release-acceptance-pending",
-    "nextMilestone":  "Verify and publish v8.8.154 through the Windows Release Gate after source integration. Preserve immutable updater-main-691.",
-    "nextRequiredAction":  "Follow _AGENT_CONTEXT/NEXT_STEPS.md for exact v8.8.154 publication, hosted updater confirmation and rollback, and physical acceptance.",
-    "verificationAppliesToCommit":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-    "lastClosedVerificationCommit":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-    "lastClosedVerificationRun":  "v8.8.153 source aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8: hosted Windows verification run 47180956652 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.153-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "v8.8.153 exact source aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8 passed hosted Windows verification run 47180956652. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+    "status":  "v8.8.154-immutable-release-published",
+    "nextMilestone":  "Current v8.8.154 immutable updater-main-694 is source-verified at bfb3f4c2247aef030714d55a4cd7f39256063864 (Windows Gate 47330291678), with exact ZIP/manifest SHA-256. Do not republish.",
+    "nextRequiredAction":  "Continue unresolved real-device, corpus and independent trust acceptance in _AGENT_CONTEXT/PROJECT_PLAN.md. Preserve immutable release and its exact-source receipt.",
+    "verificationAppliesToCommit":  "bfb3f4c2247aef030714d55a4cd7f39256063864",
+    "lastClosedVerificationCommit":  "bfb3f4c2247aef030714d55a4cd7f39256063864",
+    "lastClosedVerificationRun":  "v8.8.154 source bfb3f4c2247aef030714d55a4cd7f39256063864: hosted Windows verification run 47330291678 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.154-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+    "verificationScopeNote":  "v8.8.154 exact source bfb3f4c2247aef030714d55a4cd7f39256063864 passed hosted Windows verification run 47330291678. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -45,23 +45,17 @@
     "activePullRequest":  null,
     "activeIssue":  null,
     "lastClosedWindowsVerification":  {
-                                          "sourceSha":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-                                          "runId":  47180956652,
-                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.153-heaven-windows-closure.log"
+                                          "sourceSha":  "bfb3f4c2247aef030714d55a4cd7f39256063864",
+                                          "runId":  47330291678,
+                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.154-heaven-windows-closure.log"
                                       },
-    "lastClosedVerification":  {
-                                     "sourceSha":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-                                     "updaterBuild":  691,
-                                     "installedClientE2ERun":  47183404699,
-                                     "evidence":  "_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.153.log"
-                                 },
     "publishedRelease":  {
-                             "tag":  "updater-main-691",
-                             "version":  "8.8.153",
-                             "sourceSha":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-                             "buildNumber":  691,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.153-win-x64.zip",
-                             "artifactSha256":  "493740ba85991bf632d5924edeba5c19c86dd5e8419c4ecbfcc61d356c03d1b0",
-                             "manifestSha256":  "852c04fcaa4c79b88da300e943504b774c2ebf24403a5c8e45eb3d189fc8c2c5"
+                             "tag":  "updater-main-694",
+                             "version":  "8.8.154",
+                             "sourceSha":  "bfb3f4c2247aef030714d55a4cd7f39256063864",
+                             "buildNumber":  694,
+                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.154-win-x64.zip",
+                             "artifactSha256":  "e043e6708229a800647f4037da61b5843dd2ea15410a986b3cec33588f99688b",
+                             "manifestSha256":  "b003f9601e6c8fa55893897c587599ad7befcfc6e5a2e3e5df793e791f2d6a78"
                          }
 }
