@@ -1,6 +1,6 @@
-# v8.8.154 - immutable release verified
+# v8.8.155 — Browse Mods filters and layout
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` at `bfb3f4c2247aef030714d55a4cd7f39256063864`. Public immutable [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state belongs to `fengie/Heaven-Mod_Manager@main`. The latest verified publication is v8.8.154 [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694), built from `bfb3f4c2247aef030714d55a4cd7f39256063864`. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 

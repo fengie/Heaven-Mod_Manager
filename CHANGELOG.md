@@ -1,3 +1,8 @@
+# v8.8.155 — December 4, 2026
+
+- Sort the full cached Browse Mods result set before paging. Filter by provider and category, and reset both filters while preserving the search and sort. [#1088](https://github.com/fengie/Heaven-Mod_Manager/pull/1088) · [#1089](https://github.com/fengie/Heaven-Mod_Manager/pull/1089)
+- Fit Browse Mods and exact-file details in the minimum-width window. Full filenames wrap, and installation still requires explicitly choosing one provider file. [#1091](https://github.com/fengie/Heaven-Mod_Manager/pull/1091)
+
 # v8.8.154 — December 4, 2026
 
 - Reject repeated Browse Mods page continuations across Load more requests. Commit valid rows, continuation history, and rate state together so a retry or late response leaves the newer saved view intact. [#1034](https://github.com/fengie/Heaven-Mod_Manager/issues/1034)
