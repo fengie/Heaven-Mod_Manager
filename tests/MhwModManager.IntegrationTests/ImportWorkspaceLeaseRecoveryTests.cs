@@ -71,6 +71,43 @@ public sealed class ImportWorkspaceLeaseRecoveryTests
     }
 
     [Fact]
+    public void Partial_cleanup_reports_deleted_files_and_preserves_the_lease_until_retry()
+    {
+        using var temp = new TemporaryWorkspace();
+        var staging = ImportPublicationWorkspace.Allocate(temp.ModsRoot, "archive");
+        Directory.CreateDirectory(staging);
+        var first = Path.Combine(staging, "00-reclaimable.bin");
+        var last = Path.Combine(staging, "99-held.bin");
+        File.WriteAllBytes(first, [1, 2, 3, 4]);
+        File.WriteAllBytes(last, [5, 6, 7]);
+        MakeOwnerExited(staging);
+        var lease = staging + ImportWorkspaceMaintenance.LeaseSuffix;
+        var leaseBytes = new FileInfo(lease).Length;
+        var now = DateTimeOffset.UtcNow.AddHours(2);
+
+        using (File.Open(last, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var partial = ImportWorkspaceMaintenance.CleanupRoot(
+                temp.ModsRoot, now, TimeSpan.FromHours(1), long.MaxValue, null, CancellationToken.None);
+            Assert.False(File.Exists(first));
+            Assert.True(File.Exists(last));
+            Assert.True(File.Exists(lease));
+            Assert.Equal(0, partial.DeletedWorkspaces);
+            Assert.Equal(0, partial.DeletedLeases);
+            Assert.Equal(1, partial.DeferredEntries);
+            Assert.Equal(4, partial.ReclaimedBytes);
+        }
+
+        var retry = ImportWorkspaceMaintenance.CleanupRoot(
+            temp.ModsRoot, now, TimeSpan.FromHours(1), long.MaxValue, null, CancellationToken.None);
+        Assert.False(Directory.Exists(staging));
+        Assert.False(File.Exists(lease));
+        Assert.Equal(1, retry.DeletedWorkspaces);
+        Assert.Equal(1, retry.DeletedLeases);
+        Assert.Equal(3 + leaseBytes, retry.ReclaimedBytes);
+    }
+
+    [Fact]
     public void Active_owner_and_unverifiable_owner_never_become_quota_deletion_targets()
     {
         using var temp = new TemporaryWorkspace();

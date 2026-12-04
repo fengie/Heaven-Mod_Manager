@@ -176,6 +176,7 @@ public static class ImportWorkspaceMaintenance
                 continue;
             }
 
+            var reclaimedBefore = reclaimedBytes;
             try
             {
                 // Revalidate the lease and the entire tree immediately before unlink.
@@ -196,18 +197,21 @@ public static class ImportWorkspaceMaintenance
 
                 if (Directory.Exists(candidate.StagingPath))
                 {
-                    ImportPublicationWorkspace.RejectReparseAncestors(candidate.StagingPath);
-                    SafeRecursiveTraversal.EnsureNoReparsePoints(candidate.StagingPath, ct);
-                    Directory.Delete(candidate.StagingPath, recursive: true);
+                    DeleteOwnedWorkspace(candidate.StagingPath, ref reclaimedBytes, ct);
                     deletedWorkspaces++;
                 }
+                if (ReadValidLease(root, candidate.LeasePath) != current)
+                {
+                    deferred++;
+                    continue;
+                }
                 ImportPublicationWorkspace.RejectReparseAncestors(candidate.LeasePath);
+                var leaseBytes = new FileInfo(candidate.LeasePath).Length;
                 File.Delete(candidate.LeasePath);
                 deletedLeases++;
-                reclaimedBytes = checked(reclaimedBytes + inspection.Bytes);
-                ownedBytes = Math.Max(0, ownedBytes - candidate.Bytes);
+                reclaimedBytes = checked(reclaimedBytes + leaseBytes);
                 log?.Invoke("import cleanup reclaimed workspace="
-                    + Path.GetFileName(candidate.StagingPath) + " bytes=" + inspection.Bytes);
+                    + Path.GetFileName(candidate.StagingPath) + " bytes=" + (reclaimedBytes - reclaimedBefore));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        or InvalidDataException or JsonException or OverflowException)
@@ -216,9 +220,51 @@ public static class ImportWorkspaceMaintenance
                 log?.Invoke("import cleanup deferred workspace="
                     + Path.GetFileName(candidate.StagingPath) + " type=" + ex.GetType().Name);
             }
+            finally
+            {
+                ownedBytes = Math.Max(0, ownedBytes - (reclaimedBytes - reclaimedBefore));
+            }
         }
 
         return new(deletedWorkspaces, deletedLeases, deferred, reclaimedBytes);
+    }
+
+    private static void DeleteOwnedWorkspace(string stagingPath, ref long reclaimedBytes, CancellationToken ct)
+    {
+        ImportPublicationWorkspace.RejectReparseAncestors(stagingPath);
+        var snapshot = SafeRecursiveTraversal.Snapshot(stagingPath, ct);
+        Exception? deferredFile = null;
+        foreach (var path in snapshot.Files)
+        {
+            ct.ThrowIfCancellationRequested();
+            ImportPublicationWorkspace.RejectReparseAncestors(path);
+            try
+            {
+                var length = new FileInfo(path).Length;
+                File.Delete(path);
+                reclaimedBytes = checked(reclaimedBytes + length);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                deferredFile ??= ex;
+            }
+        }
+        if (deferredFile is not null)
+            throw new IOException("Some import workspace files could not be removed.", deferredFile);
+
+        // Snapshot lists parents before descendants. Remove directories without
+        // recursing so files added after inspection remain protected.
+        for (var index = snapshot.Directories.Count - 1; index >= 0; index--)
+        {
+            ct.ThrowIfCancellationRequested();
+            var directory = snapshot.Directories[index];
+            ImportPublicationWorkspace.RejectReparseAncestors(directory);
+            Directory.Delete(directory, recursive: false);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        ImportPublicationWorkspace.RejectReparseAncestors(stagingPath);
+        Directory.Delete(stagingPath, recursive: false);
     }
 
     private static ImportWorkspaceLease ReadValidLease(string root, string leasePath)
