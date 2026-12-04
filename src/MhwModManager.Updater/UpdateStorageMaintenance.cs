@@ -108,7 +108,7 @@ public static class UpdateStorageMaintenance
                         if (SamePath(attempt, await ReadPendingStagingAttemptAsync(fullRoot, ct)))
                             continue;
 
-                        reclaimedBytes += DeleteSafeTree(fullRoot, attempt, ct);
+                        DeleteSafeTree(fullRoot, attempt, ref reclaimedBytes, ct);
                         deferred.Remove(attempt);
                         deletedStaging++;
                         log?.Invoke(
@@ -191,9 +191,10 @@ public static class UpdateStorageMaintenance
                             continue;
                         }
 
-                        reclaimedBytes += DeleteSafeTree(
+                        DeleteSafeTree(
                             fullRoot,
                             transaction,
+                            ref reclaimedBytes,
                             ct);
                         deferred.Remove(transaction);
                         deletedTransactions++;
@@ -227,7 +228,7 @@ public static class UpdateStorageMaintenance
                         continue;
                     }
 
-                    reclaimedBytes += DeleteSafeTree(fullRoot, transaction, ct);
+                    DeleteSafeTree(fullRoot, transaction, ref reclaimedBytes, ct);
                     deferred.Remove(transaction);
                     deletedTransactions++;
                     log?.Invoke(
@@ -375,7 +376,7 @@ public static class UpdateStorageMaintenance
                     continue;
                 }
 
-                reclaimedBytes += DeleteSafeTree(updaterRoot, candidate.Path, ct);
+                DeleteSafeTree(updaterRoot, candidate.Path, ref reclaimedBytes, ct);
                 deferred.Remove(candidate.Path);
                 deleted++;
                 log?.Invoke(
@@ -466,9 +467,11 @@ public static class UpdateStorageMaintenance
                 updaterRoot,
                 attemptRoot,
                 CancellationToken.None);
+            long reclaimedBytes = 0;
             DeleteSafeTree(
                 updaterRoot,
                 attemptRoot,
+                ref reclaimedBytes,
                 CancellationToken.None);
             log?.Invoke(
                 $"update confirmed staging cleanup removed attempt={Path.GetFileName(attemptRoot)}");
@@ -672,9 +675,10 @@ public static class UpdateStorageMaintenance
         return newest;
     }
 
-    private static long DeleteSafeTree(
+    private static void DeleteSafeTree(
         string updaterRoot,
         string directory,
+        ref long reclaimedBytes,
         CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -687,7 +691,6 @@ public static class UpdateStorageMaintenance
 
         var directories = new List<string>();
         var pending = new Stack<string>();
-        long reclaimedBytes = 0;
         pending.Push(directory);
         while (pending.Count > 0)
         {
@@ -712,6 +715,7 @@ public static class UpdateStorageMaintenance
 
                 var length = new FileInfo(entry).Length;
                 File.Delete(entry);
+                // Keep completed deletions in the receipt if a later entry is deferred.
                 reclaimedBytes += length;
             }
         }
@@ -725,8 +729,6 @@ public static class UpdateStorageMaintenance
                     $"Updater cleanup refuses reparse directory: {directories[i]}");
             Directory.Delete(directories[i], recursive: false);
         }
-
-        return reclaimedBytes;
     }
 
     private static bool IsOldEnough(

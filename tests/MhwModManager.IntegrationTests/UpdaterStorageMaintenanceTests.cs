@@ -269,6 +269,37 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     }
 
     [Fact]
+    public async Task Cleanup_reports_files_removed_before_a_locked_staging_file_defers_the_attempt()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ct = TestContext.Current.CancellationToken;
+        var payloadDirectory = CreateStagingAttempt(105, now, "will be locked");
+        var attempt = Path.GetDirectoryName(payloadDirectory)!;
+        var removableFile = Path.Combine(attempt, "loose.bin");
+        await File.WriteAllBytesAsync(removableFile, [4, 5, 6, 7], ct);
+        var blockedFile = Path.Combine(payloadDirectory, "app.exe");
+        await File.WriteAllBytesAsync(blockedFile, [1, 2, 3], ct);
+
+        using (File.Open(blockedFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var partial = await UpdateStorageMaintenance.CleanupRootAsync(root, now.AddHours(2),
+                TimeSpan.FromHours(1), log: null, ct);
+            Assert.False(File.Exists(removableFile));
+            Assert.True(File.Exists(blockedFile));
+            Assert.Equal(0, partial.DeletedStagingAttempts);
+            Assert.Equal(1, partial.DeferredEntries);
+            Assert.Equal(4, partial.ReclaimedBytes);
+        }
+
+        var retry = await UpdateStorageMaintenance.CleanupRootAsync(root, now.AddHours(2),
+            TimeSpan.FromHours(1), log: null, ct);
+        Assert.False(Directory.Exists(attempt));
+        Assert.Equal(1, retry.DeletedStagingAttempts);
+        Assert.Equal(0, retry.DeferredEntries);
+        Assert.Equal(3, retry.ReclaimedBytes);
+    }
+
+    [Fact]
     public async Task Cleanup_never_deletes_reparse_target()
     {
         var now = DateTimeOffset.UtcNow;
