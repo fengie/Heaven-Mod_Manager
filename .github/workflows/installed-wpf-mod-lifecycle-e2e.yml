@@ -95,7 +95,16 @@ jobs:
           dotnet build .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-restore -warnaserror
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify dependency notices before packaging
+        id: dependency_notice
+        timeout-minutes: 3
+        shell: powershell
+        env:
+          MHW_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .\scripts\testing\Assert-PackagedDependencyNotices.ps1 -ExpectedSourceSha $env:MHW_CANDIDATE_SHA -ResultsDirectory $env:RUNNER_TEMP
+
       - name: Publish candidate app to disposable runner
+        if: ${{ steps.dependency_notice.outcome == 'success' }}
         shell: powershell
         run: |
           dotnet publish .\src\MhwModManager.App\MhwModManager.App.csproj -c Release --no-restore -o "$env:MHW_WPF_E2E_PACKAGE_DIR"
