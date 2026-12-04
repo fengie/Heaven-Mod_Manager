@@ -189,9 +189,11 @@ jobs:
         shell: cmd
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\\scripts\\release\\Verify-Release.ps1" -FeatureCandidate
 
-      - name: Restore workflow projects
+      # A successful exact-source verification has already restored and built the solution.
+      # Keep the fallback build only for diagnostics after an unrelated verifier failure.
+      - name: Restore workflow projects for fallback diagnostics
         id: restore
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.repository_verify.outcome == 'failure' }}
         shell: powershell
         run: |
           dotnet restore .\src\MhwModManager.App\MhwModManager.App.csproj
@@ -214,35 +216,35 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run focused UX and XAML regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~UxHardeningTests|FullyQualifiedName~XamlBindingSafetyTests|FullyQualifiedName~SupportBundlePrivacyTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run legacy migration regression
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~LegacyMigrationTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run deployment concurrency regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~DeploymentTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run catalog sync regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~CatalogSyncServiceTests|FullyQualifiedName~CatalogDiscoveryServiceTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run focused workflow regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.AutomationTests\MhwModManager.AutomationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~WorkflowTests|FullyQualifiedName~AutomationServiceTests|FullyQualifiedName~StartupMaintenanceScaleTests"
