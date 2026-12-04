@@ -528,10 +528,10 @@ public sealed class AutoPopulateService(
         IReadOnlyCollection<string> excludedModIds, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var snapshot = await plannerSnapshots.LoadAsync(ct);
+        var (catalog, indexed) = await plannerSnapshots.LoadCaptureIndexAsync(ct);
         var preparationErrors = excludedModIds.Distinct(PathRules.Comparer)
             .ToDictionary(id => id, _ => "Explicitly staged off for this operation.", PathRules.Comparer);
-        var anchors = (preferredModIds ?? snapshot.Mods.Where(mod => mod.Enabled).Select(mod => mod.Id).ToArray()).ToHashSet(PathRules.Comparer);
+        var anchors = (preferredModIds ?? catalog.Where(mod => mod.Enabled).Select(mod => mod.Id).ToArray()).ToHashSet(PathRules.Comparer);
         var choices = await plannerSnapshots.LoadExclusiveChoicesAsync(ct);
         foreach (var group in choices.GroupBy(item => (item.Family,item.Group)))
         {
@@ -542,16 +542,14 @@ public sealed class AutoPopulateService(
             foreach (var item in group.Where(item => !PathRules.Comparer.Equals(item.Id,selectedMember)))
                 preparationErrors[item.Id] = $"Requires one explicit selection in '{group.Key.Group}'.";
         }
-        var indexed = snapshot.Files.Select(file => file.ModId).ToHashSet(PathRules.Comparer);
-        var filesForPlan = snapshot.Files.ToList();
-        var sourceFolders = snapshot.Mods.Where(mod => !string.IsNullOrWhiteSpace(mod.SourcePath))
+        var sourceFolders = catalog.Where(mod => !string.IsNullOrWhiteSpace(mod.SourcePath))
             .Select(mod => Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.SourcePath))).ToHashSet(PathRules.Comparer);
         var containers = new HashSet<string>(PathRules.Comparer);
         foreach (var source in sourceFolders)
             for (var parent = Path.GetDirectoryName(source); parent is not null; parent = Path.GetDirectoryName(parent))
                 if (sourceFolders.Contains(parent)) containers.Add(parent);
 
-        foreach (var mod in snapshot.Mods.Where(mod => !mod.IsSuperseded))
+        foreach (var mod in catalog.Where(mod => !mod.IsSuperseded))
         {
             ct.ThrowIfCancellationRequested();
             if (mod.RequiresLayoutReview) preparationErrors[mod.Id] = "Package layout needs review before activation.";
@@ -568,14 +566,16 @@ public sealed class AutoPopulateService(
             }
             try
             {
-                filesForPlan.AddRange(await scanner.CaptureForAutoPopulateAsync(mod, ct));
+                await scanner.CaptureForAutoPopulateAsync(mod, ct);
             }
             catch (Exception ex) when (ex is InvalidDataException or DirectoryNotFoundException or FileNotFoundException or UnauthorizedAccessException)
             {
                 preparationErrors[mod.Id] = ex.Message;
             }
         }
-        snapshot = snapshot with { Files = filesForPlan };
+        // Capture commits a package atomically. Read its descriptors once, after the whole
+        // intake pass, so indexing does not retain a second in-memory file catalog.
+        var snapshot = await plannerSnapshots.LoadForCatalogAsync(catalog, null, null, ct);
         var mods = snapshot.Mods.Where(m => !m.IsSuperseded).ToArray();
         var modsById = mods.ToDictionary(m => m.Id, PathRules.Comparer);
         var filesByMod = snapshot.Files

@@ -69,8 +69,12 @@ public sealed class AutoPopulateServiceTests : IDisposable
             INSERT INTO family_preferences VALUES('family','body','choice-b','2026-11-20');
             """, ct: ct);
         var store = new BlobStore(Path.Combine(root, "blobs"),db);
+        var scanner = new ModScanner(db,store,new HashingService(),game);
+        var keep = (await db.GetModsAsync(ct)).Single(mod => mod.Id == "keep");
+        // A previous session closed after capturing this package but before it reached the others.
+        var firstFile = Assert.Single(await scanner.CaptureForAutoPopulateAsync(keep,ct));
         var service = new AutoPopulateService(new PlannerSnapshotRepository(db),new DeploymentPlanner(new ConflictEngine(game),game),
-            new DependencyDoctorService(db,game.GameRoot,game),game.GameRoot,game,store,new ModScanner(db,store,new HashingService(),game));
+            new DependencyDoctorService(db,game.GameRoot,game),game.GameRoot,game,store,scanner);
         for (var pass = 0; pass < 2; pass++)
         {
             var result = await service.BuildAsync([], ["manual-off"],ct);
@@ -82,7 +86,10 @@ public sealed class AutoPopulateServiceTests : IDisposable
             Assert.False(result.State["archive"].Enabled);
             Assert.Equal(adapter != "unreal-paks", result.State["partial"].Enabled);
             Assert.All(await db.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
-            Assert.DoesNotContain(await db.GetModFilesAsync(ct), file => file.ModId == "shelf" || file.ModId == "archive");
+            var files = await db.GetModFilesAsync(ct);
+            Assert.Equal(firstFile, Assert.Single(files, file => file.ModId == "keep"));
+            Assert.Single(files, file => file.ModId == "choice-b");
+            Assert.DoesNotContain(files, file => file.ModId == "shelf" || file.ModId == "archive");
         }
         Assert.False(Directory.Exists(game.GameRoot));
     }

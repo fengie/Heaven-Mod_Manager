@@ -16,6 +16,19 @@ public sealed class PlannerSnapshotRepository(ManagerDatabase db)
         return LoadAsync(null, ct);
     }
 
+    public async Task<(IReadOnlyList<ModDescriptor> Mods, HashSet<string> Indexed)> LoadCaptureIndexAsync(CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var mods = await db.GetModsAsync(ct);
+        var indexed = new HashSet<string>(PathRules.Comparer);
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT mod_id FROM mod_files";
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct)) indexed.Add(reader.GetString(0));
+        return (mods, indexed);
+    }
+
     public async Task<IReadOnlyList<(string Family,string Group,string Id,string? Selected)>> LoadExclusiveChoicesAsync(CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -45,7 +58,13 @@ public sealed class PlannerSnapshotRepository(ManagerDatabase db)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
 
-        var mods = await db.GetModsAsync(ct);
+        return await LoadForCatalogAsync(await db.GetModsAsync(ct), fileModIds, selection, ct);
+    }
+
+    public async Task<PlannerSnapshot> LoadForCatalogAsync(IReadOnlyList<ModDescriptor> mods,
+        IReadOnlyCollection<string>? fileModIds, ArmorOutfitSelection? selection, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
         var files = new List<ModFileDescriptor>();
         var rules = new List<ConflictRule>();
         var exact = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
