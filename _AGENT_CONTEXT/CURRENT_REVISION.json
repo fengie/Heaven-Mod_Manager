@@ -4,16 +4,16 @@
     "canonicalRepository":  "fengie/Heaven-Mod_Manager",
     "canonicalBranch":  "main",
     "workingBranch":  "main",
-    "currentVersion":  "8.8.153",
+    "currentVersion":  "8.8.155",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.153-immutable-release-published",
-    "nextMilestone":  "Current v8.8.153 immutable updater-main-691 is source-verified at aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8 (Windows Gate 47180956652), with exact ZIP/manifest SHA-256. Do not republish.",
+    "status":  "v8.8.155-immutable-release-published",
+    "nextMilestone":  "Current v8.8.155 immutable updater-main-699 is source-verified at 602186d0b64f352bc9bc264caccb46fc4d6bb523 (Windows Gate 47402824354), with exact ZIP/manifest SHA-256. Do not republish.",
     "nextRequiredAction":  "Continue unresolved real-device, corpus and independent trust acceptance in _AGENT_CONTEXT/PROJECT_PLAN.md. Preserve immutable release and its exact-source receipt.",
-    "verificationAppliesToCommit":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-    "lastClosedVerificationCommit":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-    "lastClosedVerificationRun":  "v8.8.153 source aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8: hosted Windows verification run 47180956652 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.153-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "v8.8.153 exact source aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8 passed hosted Windows verification run 47180956652. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+    "verificationAppliesToCommit":  "602186d0b64f352bc9bc264caccb46fc4d6bb523",
+    "lastClosedVerificationCommit":  "602186d0b64f352bc9bc264caccb46fc4d6bb523",
+    "lastClosedVerificationRun":  "v8.8.155 source 602186d0b64f352bc9bc264caccb46fc4d6bb523: hosted Windows verification run 47402824354 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.155-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+    "verificationScopeNote":  "v8.8.155 exact source 602186d0b64f352bc9bc264caccb46fc4d6bb523 passed hosted Windows verification run 47402824354. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -23,7 +23,7 @@
                             "Issue #350 cannot be fully closed until a real production public updater trust anchor is embedded, its private key is provisioned outside the repository/ordinary release credentials, and one real signed release is verified end to end.",
                             "Issue #354: the repository is public and Protect main ruleset 24823741 is active, but enforce alone is currently required at the server; independent publisher identity, runner isolation and complete native required-check/bypass proof remain unverified.",
                             "Steam Workshop remains unsupported for Monster Hunter: World until a reviewed operation-specific Workshop discovery/acquisition contract exists; a Steam app ID alone is not capability evidence.",
-                            "Issue #735 remains open for installed enable/disable + Auto Populate UI/persistence timing, transitive recomputation evidence, and a durable responsiveness budget; issue #559 remains open for broader discovery UX.",
+                            "Issue #735 remains open for installed enable/disable and Auto Populate timing and persistence. Verify installed Browse Mods filtering, minimum-width layout, and exact-file selection for the v8.8.155 release under #1091.",
                             "RECOVERY-007 still needs representative installed Windows/runtime discovery proof and RECOVERY-005 retains installed WPF interaction acceptance.",
                             "Artifact attestations and independent signed publisher authority must be verified for the current public repository and release; visibility does not prove an entitlement, signer or installed trust root.",
                             "GitHub Actions artifact storage quota was exhausted during v8.8.79 updater E2E artifact upload; repository-persisted E2E closure evidence remains the required durable fallback.",
@@ -45,23 +45,17 @@
     "activePullRequest":  null,
     "activeIssue":  null,
     "lastClosedWindowsVerification":  {
-                                          "sourceSha":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-                                          "runId":  47180956652,
-                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.153-heaven-windows-closure.log"
+                                          "sourceSha":  "602186d0b64f352bc9bc264caccb46fc4d6bb523",
+                                          "runId":  47402824354,
+                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.155-heaven-windows-closure.log"
                                       },
-    "lastClosedVerification":  {
-                                     "sourceSha":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-                                     "updaterBuild":  691,
-                                     "installedClientE2ERun":  47183404699,
-                                     "evidence":  "_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.153.log"
-                                 },
     "publishedRelease":  {
-                             "tag":  "updater-main-691",
-                             "version":  "8.8.153",
-                             "sourceSha":  "aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8",
-                             "buildNumber":  691,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.153-win-x64.zip",
-                             "artifactSha256":  "493740ba85991bf632d5924edeba5c19c86dd5e8419c4ecbfcc61d356c03d1b0",
-                             "manifestSha256":  "852c04fcaa4c79b88da300e943504b774c2ebf24403a5c8e45eb3d189fc8c2c5"
+                             "tag":  "updater-main-699",
+                             "version":  "8.8.155",
+                             "sourceSha":  "602186d0b64f352bc9bc264caccb46fc4d6bb523",
+                             "buildNumber":  699,
+                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.155-win-x64.zip",
+                             "artifactSha256":  "2f640ad93e0fc9a579a005910bcd83fdacc71dc9689ef6c71ed80192886bdd2f",
+                             "manifestSha256":  "a148252215b249b7a4e67e95d2c948f05fc7e04586c35fff5e1b08e7771b0842"
                          }
 }

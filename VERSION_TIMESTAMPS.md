@@ -4,6 +4,8 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.155 | December 4, 2026 · 11:13:47 AM EST | Version metadata prepared for Browse Mods filters and layout |
+| 8.8.154 | December 4, 2026 · 6:03:24 AM EST | Version metadata prepared for Browse Mods paging recovery |
 | 8.8.153 | December 3, 2026 · 9:07:41 AM EST | Version metadata prepared for the next updater release |
 | 8.8.152 | December 3, 2026 · 7:37:43 AM EST | Immutable updater-main-687 published from 1595c046. Windows Gate 47105395901 and hosted update and rollback 47107562217 attempt 2 passed |
 | 8.8.151 | December 3, 2026 · 2:36:33 AM EST | Immutable updater-main-685 published from 077422e9. Windows Gate 47073674686 and hosted update and rollback 47075689112 passed |

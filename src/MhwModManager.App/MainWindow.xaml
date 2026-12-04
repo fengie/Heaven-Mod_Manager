@@ -1471,6 +1471,11 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
                                     <TextBox Text="{Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="Search provider catalog"
                                              ToolTip="Typing filters the local cache. Press Enter or choose Search to query supported providers.">
@@ -1484,6 +1489,34 @@
                                             Command="{Binding SearchCatalogCommand}"
                                             Style="{StaticResource QuietButton}"
                                             ToolTip="Search supported provider APIs, then show matching cached results. Unsupported providers are not probed."/>
+                                    <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox ItemsSource="{Binding CatalogProviderChoices}"
+                                                  SelectedValue="{Binding CatalogProviderId,Mode=TwoWay}"
+                                                  SelectedValuePath="Key" DisplayMemberPath="Value"
+                                                  AutomationProperties.Name="Filter cached mods by provider"/>
+                                        <ComboBox Grid.Column="1" Margin="8,0,0,0"
+                                              ItemsSource="{Binding CatalogSortChoices}"
+                                              SelectedValue="{Binding CatalogSort,Mode=TwoWay}"
+                                              SelectedValuePath="Order" DisplayMemberPath="Label"
+                                              AutomationProperties.Name="Sort cached catalog results"
+                                              ToolTip="Order all matching cached mods. Updating the order does not contact providers."/>
+                                    </Grid>
+                                    <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Right" Margin="8,0,0,0"
+                                                Content="Reset Filters" Style="{StaticResource QuietButton}"
+                                                Command="{Binding ResetCatalogFiltersCommand}"
+                                                IsEnabled="{Binding HasCatalogFilters}"
+                                                AutomationProperties.Name="Reset catalog provider and category filters"/>
+                                        <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                   Text="Category contains"/>
+                                        <TextBox Text="{Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Category contains"
+                                                 ToolTip="Enter part of a category name to filter cached mods."/>
+                                    </DockPanel>
                                 </Grid>
                             </Border>
                             <Grid Grid.Row="1" Margin="2,8,2,8">
@@ -1553,6 +1586,7 @@
                                 <DataGrid ItemsSource="{Binding CatalogItems}"
                                           SelectedItem="{Binding SelectedCatalogItem,Mode=TwoWay}"
                                           AutoGenerateColumns="False"
+                                          CanUserSortColumns="False"
                                           IsReadOnly="True"
                                           RowHeight="88"
                                           EnableRowVirtualization="True"
@@ -1579,23 +1613,28 @@
                                                         <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                             <TextBlock Margin="0,3,0,0" Text="{Binding Summary}" Foreground="{StaticResource Muted}" FontSize="10" MaxHeight="30" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                                                            <StackPanel Margin="0,5,0,0" Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Author}" Foreground="{StaticResource Muted}" FontSize="10" TextTrimming="CharacterEllipsis" MaxWidth="120"/>
-                                                                <TextBlock Text="  •  " Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                                <TextBlock Text="{Binding Category}" Foreground="{StaticResource AccentBright}" FontSize="10" TextTrimming="CharacterEllipsis" MaxWidth="110"/>
-                                                                <TextBlock Text="  •  " Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                                <TextBlock Text="{Binding Downloads}" Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                                <TextBlock Text=" downloads" Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                            </StackPanel>
+                                                            <TextBlock Margin="0,5,0,0" Foreground="{StaticResource Muted}" FontSize="10" TextTrimming="CharacterEllipsis">
+                                                                <Run Text="{Binding Author,Mode=OneWay}"/><Run Text=" · "/>
+                                                                <Run Text="{Binding Category,Mode=OneWay}" Foreground="{StaticResource AccentBright}"/><Run Text=" · "/>
+                                                                <Run Text="{Binding Downloads,Mode=OneWay}"/><Run Text=" downloads"/>
+                                                            </TextBlock>
                                                         </StackPanel>
                                                     </Grid>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="SOURCE" Binding="{Binding Provider}" Width="105"/>
-                                        <DataGridTextColumn Header="VERSION" Binding="{Binding Version}" Width="100"/>
-                                        <DataGridTextColumn Header="UPDATED" Binding="{Binding Updated}" Width="135"/>
-                                        <DataGridTextColumn Header="CACHE" Binding="{Binding CacheState}" Width="145"/>
+                                        <DataGridTemplateColumn Header="SOURCE" Width="1.2*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="4,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Provider}" ToolTip="{Binding Provider}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding CacheState}" ToolTip="{Binding CacheState}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"/>
+                                                        <TextBlock Text="{Binding Version}" ToolTip="{Binding Version}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="10"/>
+                                                        <TextBlock Text="{Binding Updated}" ToolTip="{Binding Updated}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="10"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <Border Style="{StaticResource SubtleCard}"
@@ -1713,13 +1752,14 @@
                                             <TextBlock Margin="0,10,0,0" Text="{Binding SelectedCatalogItem.Summary}" TextWrapping="Wrap" MaxHeight="90"/>
                                         </StackPanel>
                                     </Grid>
-                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,10">
+                                    <WrapPanel Grid.Row="1" Margin="0,14,0,10">
                                         <Button Content="Load Exact Files"
                                                 Command="{Binding LoadCatalogFilesCommand}"
                                                 Style="{StaticResource QuietButton}"
+                                                Margin="0,0,6,4"
                                                 AutomationProperties.Name="Load exact provider files"/>
-                                        <Button Content="Open Provider Page" Command="{Binding OpenCatalogSourceCommand}" Margin="6,0,0,0"/>
-                                    </StackPanel>
+                                        <Button Content="Open Provider Page" Command="{Binding OpenCatalogSourceCommand}" Margin="0,0,0,4"/>
+                                    </WrapPanel>
                                     <Grid Grid.Row="2">
                                         <Border Visibility="{Binding CatalogFileStateVisibility}"
                                                 Style="{StaticResource SubtleCard}"
@@ -1754,11 +1794,21 @@
                                                   IsReadOnly="True"
                                                   AutomationProperties.Name="Exact provider files">
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="FILE" Binding="{Binding Name}" Width="1.7*"/>
-                                                <DataGridTextColumn Header="TYPE" Binding="{Binding Category}" Width="92"/>
-                                                <DataGridTextColumn Header="VERSION" Binding="{Binding Version}" Width="90"/>
-                                                <DataGridTextColumn Header="SIZE" Binding="{Binding Size}" Width="86"/>
-                                                <DataGridTextColumn Header="UPLOADED" Binding="{Binding Uploaded}" Width="135"/>
+                                                <DataGridTemplateColumn Header="FILE" Width="*" SortMemberPath="Name">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Margin="4,4,8,4">
+                                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}">
+                                                                    <Run Text="{Binding Category,Mode=OneWay}"/><Run Text=" · Version "/>
+                                                                    <Run Text="{Binding Version,Mode=OneWay}"/><Run Text=" · "/>
+                                                                    <Run Text="{Binding Size,Mode=OneWay}"/><Run Text=" · "/>
+                                                                    <Run Text="{Binding Uploaded,Mode=OneWay}"/>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </Grid>

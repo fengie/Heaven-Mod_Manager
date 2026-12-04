@@ -1,8 +1,8 @@
-# v8.8.153 — MHW Manual Mod Manager
+# v8.8.155 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 3, 2026 · 9:07:41 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 4, 2026 · 11:13:47 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.153**.
+Current product version: **8.8.155**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,21 +10,20 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
+## v8.8.155 — Browse Mods filters and layout
+
+- Sort the full cached catalog before paging. Filter by provider and category and clear both filters without changing the search or sort. [#1088](https://github.com/fengie/Heaven-Mod_Manager/pull/1088) · [#1089](https://github.com/fengie/Heaven-Mod_Manager/pull/1089)
+- Browse results and choose the exact provider file at the minimum window width. [#1091](https://github.com/fengie/Heaven-Mod_Manager/pull/1091)
+
+## v8.8.154 — Browse Mods paging recovery
+
+- Keep the last valid Browse Mods page and retry position when a catalog provider repeats a page. Save accepted pages, continuation history, and provider rate state in one transaction. [#1034](https://github.com/fengie/Heaven-Mod_Manager/issues/1034)
+
 ## v8.8.153 — adjustable workspace and storage reporting
 
 - Reorder navigation, resize panes with the keyboard, and dock mod details on either side of the library. [#990](https://github.com/fengie/Heaven-Mod_Manager/issues/990)
 - Show bytes reclaimed from removed updater folders. [#1077](https://github.com/fengie/Heaven-Mod_Manager/pull/1077)
 - Keep the current release acceptance in the evidence commit so successor agents can resume from the verified build. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793)
-
-## v8.8.152 — loader recognition and mod library cleanup
-
-- Recognize Stracker's Loader when the bootstrap sits beside nativePC and include it when Apply deploys native plugins. [#1069](https://github.com/fengie/Heaven-Mod_Manager/pull/1069)
-- Move routed downloads into recoverable storage and sort Mods by date added and indexed size. [#1071](https://github.com/fengie/Heaven-Mod_Manager/pull/1071)
-- Show the outcome of Launch Game and keep archive assignment results on the selected review row. [#1064](https://github.com/fengie/Heaven-Mod_Manager/pull/1064), [#1061](https://github.com/fengie/Heaven-Mod_Manager/pull/1061)
-
-## v8.8.151 — clear Apply outcomes
-
-- Apply Mod Changes shows why a batch was blocked or confirms the committed deployment. A missing native plugin loader keeps choices pending and explains how to retry. [#1055](https://github.com/fengie/Heaven-Mod_Manager/pull/1055)
 
 ## Current plans & progress
 
@@ -50,7 +49,7 @@ Canonical ledger: [`_AGENT_CONTEXT/PROJECT_PLAN.md`](_AGENT_CONTEXT/PROJECT_PLAN
 - [x] **BROWSE-557 / P1** — v8.8.64 rich Browse Mods rows/details passed all required exact-head gates and integrated via PR #561.
 - [ ] **CATALOG-SCALE-558 / P1** — v8.8.97 extends the shared continuation path to CurseForge after v8.8.96 delivered GameBanana + **Load More**; remaining provider breadth and end-to-end scale/performance acceptance stay under #558.
 - [x] **CATALOG-UPDATES-569 / P1** — v8.8.71 removes duplicate GameBanana installed-origin detail fetches through an optional provider snapshot contract and deterministic request-count coverage via PR #573.
-- [ ] **BROWSE-UX-559 / P1** — v8.8.72 adds explicit no-selection/detail/install gating and v8.8.78 adds actionable empty/no-match states; filters, sorting, provider-health presentation, loading/stale/partial-failure states, and broader discovery UX remain open under #559.
+- [ ] **BROWSE-UX-559 / P1** — Provider and cache states shipped earlier. Sorting, filtering, reset and minimum-width layout are included in v8.8.155 source. Verify the published build and installed browsing and exact-file selection.
 - [x] **RECOVERY-002 / P0** — v8.8.62 catalog browser/acquisition, CurseForge, and permitted-crawler recovery is integrated via PR #553 with exact-head gates green; bounded credential-free Vortex handoff interoperability is integrated in v8.8.76, while Steam Workshop remains conditional under issue #281.
 - [x] **RECOVERY-004 / P0** — v8.8.60 runtime/updater hardening is integrated via PR #552 with exact-head required gates green.
 - [ ] **RECOVERY-007 / P0** — v8.8.70 PR #572 repaired the primary stale same-root discovery path; issue #578 tracks canonical-MHW repair and multiple-same-root edge cases, and representative Windows/runtime discovery proof remains before DONE.
