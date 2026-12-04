@@ -1,6 +1,6 @@
-# v8.8.153 - immutable release verified
+# v8.8.153 - source verified, publication unverified
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` at `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`. Public immutable [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` verified at `16464068328209826a4ae31abfdf4d6d5a359844` (Windows Gate 47305733113); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
@@ -86,13 +86,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.153 source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8` passed run `47180956652` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.153-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.153 source `16464068328209826a4ae31abfdf4d6d5a359844` passed run `47305733113` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.153-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), exact source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`, ZIP SHA-256 `493740ba85991bf632d5924edeba5c19c86dd5e8419c4ecbfcc61d356c03d1b0` and manifest SHA-256 `852c04fcaa4c79b88da300e943504b774c2ebf24403a5c8e45eb3d189fc8c2c5`. Public release and tag ref independently match the built artifact.
+Public release status: **NOT VERIFIED** for source `16464068328209826a4ae31abfdf4d6d5a359844`. Successful build or another source's same-version release is not proof of publication.
 
-[Hosted updater E2E](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47183404699/job/144528973479) confirmed build 691 from build 60 and restored build 60 after an injected failure. Physical Heaven2 build 691 and workspace behavior still require verification.
-
-The tested source remains `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `16464068328209826a4ae31abfdf4d6d5a359844` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 
