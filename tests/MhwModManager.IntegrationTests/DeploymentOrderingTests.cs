@@ -99,4 +99,27 @@ public sealed class DeploymentOrderingTests
         Assert.True((await f.Services.Executor.UndoLastAsync(ct)).Success);
         await f.Check(true,ct);
     });
+
+    [Theory, MemberData(nameof(GameIds))]
+    public Task ReorderMetadataNoOpAndSuccessiveUndo(string id) => Run(id,async (f,ct) =>
+    {
+        await f.Apply(true,ct);
+        var plan = await f.Preview(true,ct);
+        Assert.Empty(plan.Changes);
+        var reordered = new Dictionary<string,(bool,int)> { ["outfit"] = (true,88) };
+        Assert.True((await f.Services.Executor.ApplyAsync(plan,"Reorder",reordered,ct:ct)).Success);
+        var row = new Dictionary<string,string?> { ["namespace"]="demo", ["mod_id"]="outfit" };
+        var edit = new MetadataRowChange("resource_providers",row,null,row);
+        Assert.True((await f.Services.Executor.ApplyWithMetadataAsync(await f.Preview(true,ct),"Edit provider",[edit],ct:ct)).Success);
+        Assert.True((await f.Services.Executor.ApplyAsync(await f.Preview(true,ct),"Same order",reordered,ct:ct)).Success);
+        Assert.Single(await DeploymentMetadata.ReadRowsAsync(f.Services.Database,"resource_providers",ct));
+        Assert.True((await f.Services.Executor.UndoLastAsync(ct)).Success);
+        Assert.Empty(await DeploymentMetadata.ReadRowsAsync(f.Services.Database,"resource_providers",ct));
+        Assert.Equal(88,Assert.Single(await f.Services.Database.GetModsAsync(ct)).Priority);
+        Assert.True((await f.Services.Executor.UndoLastAsync(ct)).Success);
+        Assert.Equal(5,Assert.Single(await f.Services.Database.GetModsAsync(ct)).Priority);
+        await f.Check(true,ct);
+        Assert.True((await f.Services.Executor.UndoLastAsync(ct)).Success);
+        await f.Check(false,ct);
+    });
 }
