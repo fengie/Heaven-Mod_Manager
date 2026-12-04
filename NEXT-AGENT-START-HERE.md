@@ -1,6 +1,6 @@
-# v8.8.155 — Browse Mods filters and layout
+# v8.8.155 - immutable release verified
 
-The latest verified publication is v8.8.154 [updater-main-694](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-694), built from `bfb3f4c2247aef030714d55a4cd7f39256063864`. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `602186d0b64f352bc9bc264caccb46fc4d6bb523`. Public immutable [updater-main-699](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-699) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
@@ -33,9 +33,11 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Windows Gate `47330291678` passed for `bfb3f4c2247aef030714d55a4cd7f39256063864`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.154-heaven-windows-closure.log`.
+Windows Gate `47402824354` passed for `602186d0b64f352bc9bc264caccb46fc4d6bb523`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.155-heaven-windows-closure.log`.
 
-Verified release `updater-main-694`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). [Hosted attempt 2](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47333044685/attempts/2) confirmed the update from build 60 to 694 and restored build 60 after an injected failure. Physical Heaven2 adoption and endurance remain open under [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793).
+Verified release `updater-main-699`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+The [hosted updater run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47404976938) confirmed build 699 and restored build 60 after the injected failure. Physical Heaven2 adoption of build 699 remains open under #793.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

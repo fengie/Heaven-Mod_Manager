@@ -1,0 +1,55 @@
+﻿MHW Manual Mod Manager v8.8.155 installed-client updater E2E closure
+source_sha=602186d0b64f352bc9bc264caccb46fc4d6bb523
+run_id=47404976938
+evidence_sha256=8B7D6806044AAE207B65DA3DD328A732BC95EADBD960A5E0BEA03056A363A432
+provenance_sha256=D9BCCAD624DCCBB3C38A2620EDDF73CC1DB708543228F69864CDDD28961BAB1D
+installed_client_test_log_sha256=8C74CCEA875833F00E8C232E2428357EB4CA58AD95994E3F038264336F3666F6
+rollback_regression_log_sha256=594D460BE0BC39B145713D7190347807506DC7191CE0D97D87D6477671BADCB0
+durable_evidence_schema=mhw-mod-manager/updater-installed-client-e2e-durable/v1
+
+=== DURABLE_EVIDENCE.JSON ===
+{
+    "schema":  "mhw-mod-manager/updater-installed-client-e2e-durable/v1",
+    "sourceEvidenceSchemaVersion":  1,
+    "oldRelease":  {
+                       "tag":  "updater-main-60",
+                       "build":  60,
+                       "source":  "ffd218b6ad4e9f4fea4b143d266712a6fa17a285"
+                   },
+    "target":  {
+                   "build":  699,
+                   "source":  "602186d0b64f352bc9bc264caccb46fc4d6bb523"
+               },
+    "update":  {
+                   "status":  "PASS",
+                   "targetBuild":  699,
+                   "targetSource":  "602186d0b64f352bc9bc264caccb46fc4d6bb523",
+                   "oldClientExitCode":  0,
+                   "healthBuild":  699,
+                   "healthSource":  "602186d0b64f352bc9bc264caccb46fc4d6bb523",
+                   "selectorDisplayText":  "Updater E2E Fake Game",
+                   "gameSelectorEnabled":  true,
+                   "settingsButtonEnabled":  true,
+                   "journalPhase":  "Confirmed",
+                   "sentinelSha256":  {
+                                          "mod":  "A07B3B13C359CAA1487A6123593EEF4366F9A2FB38182392BE6F04244CFF13BA",
+                                          "downloads":  "C2541C062CD3D52E2D3B0C45321672D204693D8B93F0D6A15BB25AF88042C0E5",
+                                          "state":  "B90D2BB9B54BFFD364F410D926F57FF416A7566E7C39BFDB401BFDB450BB5E44",
+                                          "unknownUserFile":  "16CC71C24DAC23CB320F57C4A5F638DD7B43AEE6105BC5C4799AE119BE02250F"
+                                      }
+               },
+    "rollback":  {
+                     "status":  "PASS",
+                     "journalPhase":  "RolledBack",
+                     "restoredBuild":  60,
+                     "restoredSource":  "ffd218b6ad4e9f4fea4b143d266712a6fa17a285",
+                     "oldOwnedFileCount":  689,
+                     "targetOnlyFileCount":  176,
+                     "sentinelSha256":  {
+                                            "mod":  "A07B3B13C359CAA1487A6123593EEF4366F9A2FB38182392BE6F04244CFF13BA",
+                                            "downloads":  "C2541C062CD3D52E2D3B0C45321672D204693D8B93F0D6A15BB25AF88042C0E5",
+                                            "state":  "B90D2BB9B54BFFD364F410D926F57FF416A7566E7C39BFDB401BFDB450BB5E44",
+                                            "unknownUserFile":  "16CC71C24DAC23CB320F57C4A5F638DD7B43AEE6105BC5C4799AE119BE02250F"
+                                        }
+                 }
+}
