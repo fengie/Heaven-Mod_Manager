@@ -4,11 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.153 Windows verification: source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`; run `47180956652` (0 failures).
+Current v8.8.153 Windows verification: source `773d8b9b278a9e6d109fa9014c8bea17f30d37d3`; run `47322301591` (0 failures).
 
-Verified immutable GitHub release: [updater-main-691](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-691), exact source `aa07c53ba9b556c2fa4cfaedbff52a89007f8bf8`, ZIP SHA-256 `493740ba85991bf632d5924edeba5c19c86dd5e8419c4ecbfcc61d356c03d1b0` and manifest SHA-256 `852c04fcaa4c79b88da300e943504b774c2ebf24403a5c8e45eb3d189fc8c2c5`. Public release and tag ref independently match the built artifact.
+Public release status: **NOT VERIFIED** for source `773d8b9b278a9e6d109fa9014c8bea17f30d37d3`. Successful build or another source's same-version release is not proof of publication.
 
-[Hosted updater E2E](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47183404699/job/144528973479) confirmed build 691 from build 60 and restored build 60 after an injected failure. [Exact updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.153.log). Physical Heaven2 build 691 and workspace behavior still require verification.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
