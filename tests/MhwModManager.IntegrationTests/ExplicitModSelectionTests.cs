@@ -8,6 +8,81 @@ public sealed class ExplicitModSelectionTests
 {
     private static readonly string[] FixtureIds = ["one", "two", "three"];
 
+    public static bool IsExplicitApplyMeasurementEnabled =>
+        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("MANAGER_735_PROBE_OUTPUT"));
+
+    [Fact(Skip = "Set MANAGER_735_PROBE_OUTPUT to a new file to capture disposable apply timings",
+        SkipUnless = nameof(IsExplicitApplyMeasurementEnabled))]
+    public Task MeasureDisposableExplicitApply() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var output = Environment.GetEnvironmentVariable("MANAGER_735_PROBE_OUTPUT")
+                ?? throw new InvalidOperationException("The disposable measurement destination is required.");
+            using var vm = new MainWindowViewModel(services) { ConfirmBeforeApply = false };
+            vm.BackgroundMetadataRefreshEnabled = false;
+            var fixtureFiles = new Dictionary<string, string>(PathRules.Comparer);
+            var samples = new List<object>();
+            try
+            {
+                for (var i = 1; i <= 8; i++)
+                {
+                    var id = $"fixture-{i:D2}";
+                    var directory = Directory.CreateDirectory(Path.Combine(services.Paths.ToolRoot, id));
+                    await File.WriteAllTextAsync(Path.Combine(directory.FullName, id + ".bin"), id, ct);
+                    var mod = new ModDescriptor(id, id, id, directory.FullName, false, i);
+                    await services.Database.UpsertModAsync(mod, ct);
+                    var file = Assert.Single(await services.Scanner.CaptureAsync(mod, ct));
+                    fixtureFiles.Add(id, services.Executor.Destination(file.Path));
+                    vm.Mods.Add(new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { }));
+                }
+
+                for (var round = 0; round <= 6; round++)
+                {
+                    int[] sizes = round % 2 == 0 ? [2, 8] : [8, 2];
+                    foreach (var size in sizes)
+                    {
+                        var selected = fixtureFiles.Keys.Order(StringComparer.Ordinal).Take(size).ToHashSet(PathRules.Comparer);
+                        await MeasureAsync(enable: true);
+                        await MeasureAsync(enable: false);
+
+                        async Task MeasureAsync(bool enable)
+                        {
+                            foreach (var row in vm.Mods)
+                                row.BulkSelected = selected.Contains(Assert.Single(row.Members).Id);
+                            Assert.Equal(size, vm.BulkSelectedCount);
+                            var stageStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                            var stage = enable ? vm.EnableSelectedCommand : vm.DisableSelectedCommand;
+                            await stage.ExecuteAsync(null);
+                            var stageMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(stageStarted).TotalMilliseconds;
+                            Assert.Equal(size, vm.StagedCount);
+                            Assert.All(fixtureFiles, file => Assert.Equal(!enable && selected.Contains(file.Key), File.Exists(file.Value)));
+
+                            var applyStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                            await vm.ApplyCommand.ExecuteAsync(null);
+                            var applyMilliseconds = System.Diagnostics.Stopwatch.GetElapsedTime(applyStarted).TotalMilliseconds;
+                            Assert.False(vm.HasPendingDeployment);
+                            Assert.Equal(0, vm.StagedCount);
+                            var enabled = (await services.Database.GetModsAsync(ct)).Where(x => x.Enabled)
+                                .Select(x => x.Id).ToHashSet(PathRules.Comparer);
+                            Assert.True(enable ? enabled.SetEquals(selected) : enabled.Count == 0);
+                            foreach (var (id, path) in fixtureFiles)
+                            {
+                                if (enabled.Contains(id))
+                                    Assert.Equal(id, await File.ReadAllTextAsync(path, ct));
+                                else
+                                    Assert.False(File.Exists(path));
+                            }
+                            samples.Add(new { round, size, enable, stageMilliseconds, applyMilliseconds });
+                        }
+                    }
+                }
+                Assert.Equal(28, samples.Count);
+                await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write);
+                await System.Text.Json.JsonSerializer.SerializeAsync(stream, samples, cancellationToken: ct);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        });
+
     [Fact]
     public Task MarkingAndBulkStagingNeverDeployUntilApply() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
