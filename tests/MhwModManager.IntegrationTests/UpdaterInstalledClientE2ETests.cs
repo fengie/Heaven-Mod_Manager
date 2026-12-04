@@ -135,6 +135,7 @@ public sealed class UpdaterInstalledClientE2ETests
                 targetBuild,
                 targetSource,
                 TimeSpan.FromMinutes(5),
+                evidence,
                 TestToken);
 
             using (var oldExitTimeout = CancellationTokenSource.CreateLinkedTokenSource(TestToken))
@@ -301,12 +302,14 @@ public sealed class UpdaterInstalledClientE2ETests
         long targetBuild,
         string targetSource,
         TimeSpan timeout,
+        Dictionary<string, object?> evidence,
         CancellationToken ct)
     {
         var deadline = DateTimeOffset.UtcNow + timeout;
         var transactionsRoot = Path.Combine(updaterRoot, "transactions");
         var expectedRoot = Path.TrimEndingDirectorySeparator(installRoot);
         var expectedProcessId = launchedClient.Id;
+        var lastObservation = "AwaitingApplyRequest";
         var matchingRequestObserved = false;
         var otherRequestObserved = false;
         var healthFileObserved = false;
@@ -347,6 +350,7 @@ public sealed class UpdaterInstalledClientE2ETests
                     }
 
                     matchingRequestObserved = true;
+                    lastObservation = "AwaitingJournal";
                     var hasHealthFile = File.Exists(request.HealthFile);
                     healthFileObserved |= hasHealthFile;
                     if (!File.Exists(request.JournalPath))
@@ -362,10 +366,12 @@ public sealed class UpdaterInstalledClientE2ETests
                     }
                     catch (Exception ex) when (ex is IOException or JsonException)
                     {
+                        lastObservation = "JournalUnreadable";
                         continue;
                     }
 
                     journalPhases.Add(journal.Phase);
+                    lastObservation = "AwaitingConfirmation";
                     if (journal.Phase == UpdateJournalPhase.RolledBack)
                         throw new InvalidOperationException(
                             "Real installed-client update rolled back instead of reaching startup health.");
@@ -373,7 +379,11 @@ public sealed class UpdaterInstalledClientE2ETests
                         throw new InvalidOperationException(
                             "Real installed-client update entered Failed state.");
 
-                    if (journal.Phase != UpdateJournalPhase.Confirmed || !hasHealthFile)
+                    if (journal.Phase != UpdateJournalPhase.Confirmed)
+                        continue;
+
+                    lastObservation = "AwaitingStartupHealth";
+                    if (!hasHealthFile)
                         continue;
 
                     UpdateStartupHealth? health;
@@ -385,10 +395,15 @@ public sealed class UpdaterInstalledClientE2ETests
                     }
                     catch (Exception ex) when (ex is IOException or JsonException)
                     {
+                        lastObservation = "StartupHealthUnreadable";
                         continue;
                     }
 
-                    if (health is null) continue;
+                    if (health is null)
+                    {
+                        lastObservation = "StartupHealthUnreadable";
+                        continue;
+                    }
                     Assert.Equal(request.HealthToken, health.Token);
                     Assert.Equal(targetBuild, health.BuildNumber);
                     Assert.Equal(targetSource, health.SourceSha, ignoreCase: true);
@@ -406,7 +421,18 @@ public sealed class UpdaterInstalledClientE2ETests
         }
 
         var clientState = launchedClient.HasExited ? $"exited ({launchedClient.ExitCode})" : "running";
-        var phases = journalPhases.Count == 0 ? "none" : string.Join(", ", journalPhases.Order());
+        var phaseNames = journalPhases.Order().Select(phase => phase.ToString()).ToArray();
+        evidence["confirmationTimeout"] = new
+        {
+            lastObservation = !matchingRequestObserved && otherRequestObserved ? "AwaitingScopedApplyRequest" : lastObservation,
+            clientState,
+            matchingRequestObserved,
+            otherRequestObserved,
+            healthFileObserved,
+            journalPhases = phaseNames,
+            runtimeLogPresentAtTimeout = File.Exists(Path.Combine(updaterRoot, "updater.log"))
+        };
+        var phases = phaseNames.Length == 0 ? "none" : string.Join(", ", phaseNames);
         throw new TimeoutException(
             $"Timed out waiting for real installed-client update to confirm build {targetBuild}. " +
             $"Legacy client: {clientState}. Matching request observed: {matchingRequestObserved}. " +
@@ -720,12 +746,18 @@ public sealed class UpdaterInstalledClientE2ETests
         using var client = Process.GetCurrentProcess();
         try
         {
+            var evidence = new Dictionary<string, object?>();
             var error = await Assert.ThrowsAsync<TimeoutException>(() => WaitForConfirmedTransactionAsync(
-                sandbox.FullName, sandbox.FullName, client, OldBuild + 1, OldSource, TimeSpan.FromMilliseconds(100), TestToken));
+                sandbox.FullName, sandbox.FullName, client, OldBuild + 1, OldSource, TimeSpan.FromMilliseconds(100), evidence, TestToken));
             Assert.Contains("Legacy client: running", error.Message, StringComparison.Ordinal);
             Assert.Contains("Matching request observed: False", error.Message, StringComparison.Ordinal);
             Assert.Contains("Journal phases observed: none", error.Message, StringComparison.Ordinal);
             Assert.Contains("Health file observed: False", error.Message, StringComparison.Ordinal);
+            var timeout = JsonSerializer.SerializeToElement(evidence["confirmationTimeout"]);
+            Assert.Equal("AwaitingApplyRequest", timeout.GetProperty("lastObservation").GetString());
+            Assert.Equal("running", timeout.GetProperty("clientState").GetString());
+            Assert.False(timeout.GetProperty("matchingRequestObserved").GetBoolean());
+            Assert.False(timeout.GetProperty("runtimeLogPresentAtTimeout").GetBoolean());
         }
         finally { sandbox.Delete(recursive: true); }
     }
@@ -742,6 +774,7 @@ public sealed class UpdaterInstalledClientE2ETests
         try
         {
             var installRoot = sandbox.CreateSubdirectory("installed").FullName;
+            const string privateCanary = "synthetic-private-updater-evidence-canary";
             var transaction = Directory.CreateDirectory(Path.Combine(sandbox.FullName, "transactions", "fixture")).FullName;
             var fixtureManifest = new UpdateManifest(UpdateProtocol.ManifestSchemaVersion, UpdateProtocol.Channel,
                 "8.0.0", OldSource, OldBuild + 1, "fixture.zip", 1, new string('0', 64), new string('1', 64),
@@ -749,7 +782,7 @@ public sealed class UpdaterInstalledClientE2ETests
             var request = new UpdateApplyRequest(fixtureManifest, otherRoot ? sandbox.FullName : installRoot,
                 transaction, transaction, Path.Combine(transaction, "journal.json"),
                 Path.Combine(transaction, "pending.json"), Path.Combine(transaction, "health.json"),
-                "fixture-health", otherProcess ? checked(client.Id + 1) : client.Id, []);
+                privateCanary, otherProcess ? checked(client.Id + 1) : client.Id, []);
             var phase = otherRoot || otherProcess ? UpdateJournalPhase.Confirmed : UpdateJournalPhase.AppliedAwaitingHealth;
             await File.WriteAllTextAsync(Path.Combine(transaction, "apply-request.json"),
                 JsonSerializer.Serialize(request, UpdateProtocol.Json), TestToken);
@@ -765,14 +798,31 @@ public sealed class UpdaterInstalledClientE2ETests
                 await File.WriteAllTextAsync(request.HealthFile, JsonSerializer.Serialize(health, UpdateProtocol.Json), TestToken);
             }
 
+            await File.WriteAllTextAsync(Path.Combine(sandbox.FullName, "updater.log"), privateCanary, TestToken);
+            var evidence = new Dictionary<string, object?>();
             var error = await Assert.ThrowsAsync<TimeoutException>(() => WaitForConfirmedTransactionAsync(
                 sandbox.FullName, installRoot, client, fixtureManifest.BuildNumber, OldSource,
-                TimeSpan.FromMilliseconds(200), TestToken));
+                TimeSpan.FromMilliseconds(200), evidence, TestToken));
             Assert.Contains($"Matching request observed: {!otherRequest}", error.Message, StringComparison.Ordinal);
             Assert.Contains($"Other same-build request observed: {otherRequest}", error.Message, StringComparison.Ordinal);
             Assert.Contains($"Journal phases observed: {(otherRequest ? "none" : nameof(UpdateJournalPhase.AppliedAwaitingHealth))}",
                 error.Message, StringComparison.Ordinal);
             Assert.Contains("Health file observed: False", error.Message, StringComparison.Ordinal);
+            var evidencePath = Path.Combine(sandbox.FullName, "evidence.json");
+            await WriteEvidenceAsync(evidencePath, evidence, TestToken);
+            var json = await File.ReadAllTextAsync(evidencePath, TestToken);
+            Assert.DoesNotContain(privateCanary, json, StringComparison.Ordinal);
+            Assert.DoesNotContain("apply-request.json", json, StringComparison.Ordinal);
+            Assert.DoesNotContain(JsonEncodedText.Encode(installRoot).ToString(), json, StringComparison.Ordinal);
+            using var payload = JsonDocument.Parse(json);
+            var timeout = payload.RootElement.GetProperty("confirmationTimeout");
+            Assert.Equal(otherRequest ? "AwaitingScopedApplyRequest" : "AwaitingConfirmation",
+                timeout.GetProperty("lastObservation").GetString());
+            Assert.Equal(!otherRequest, timeout.GetProperty("matchingRequestObserved").GetBoolean());
+            Assert.Equal(otherRequest, timeout.GetProperty("otherRequestObserved").GetBoolean());
+            Assert.True(timeout.GetProperty("runtimeLogPresentAtTimeout").GetBoolean());
+            var phases = timeout.GetProperty("journalPhases").EnumerateArray().Select(phase => phase.GetString());
+            Assert.Equal(otherRequest ? [] : new[] { nameof(UpdateJournalPhase.AppliedAwaitingHealth) }, phases);
         }
         finally { sandbox.Delete(recursive: true); }
     }
