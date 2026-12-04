@@ -1,6 +1,6 @@
-# v8.8.155 - immutable release verified
+# v8.8.155 - source verified, publication unverified
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` at `602186d0b64f352bc9bc264caccb46fc4d6bb523`. Public immutable [updater-main-699](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-699) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` verified at `bc70e9ef9857a4e552ce2d1f241ac2e413582e02` (Windows Gate 47426415599); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
@@ -84,13 +84,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.155 source `602186d0b64f352bc9bc264caccb46fc4d6bb523` passed run `47402824354` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.155-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.155 source `bc70e9ef9857a4e552ce2d1f241ac2e413582e02` passed run `47426415599` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.155-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-699](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-699), exact source `602186d0b64f352bc9bc264caccb46fc4d6bb523`, ZIP SHA-256 `2f640ad93e0fc9a579a005910bcd83fdacc71dc9689ef6c71ed80192886bdd2f` and manifest SHA-256 `a148252215b249b7a4e67e95d2c948f05fc7e04586c35fff5e1b08e7771b0842`. Public release and tag ref independently match the built artifact.
+Public release status: **NOT VERIFIED** for source `bc70e9ef9857a4e552ce2d1f241ac2e413582e02`. Successful build or another source's same-version release is not proof of publication. The stored receipt for `updater-main-699` remains bound to shipped source `602186d0b64f352bc9bc264caccb46fc4d6bb523`.
 
-Hosted installed-client evidence is recorded in [the updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.155.log). It confirms build 699 and a separate injected rollback to build 60. Physical Heaven2 adoption of build 699 remains open.
-
-The tested source remains `602186d0b64f352bc9bc264caccb46fc4d6bb523` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `bc70e9ef9857a4e552ce2d1f241ac2e413582e02` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 

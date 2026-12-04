@@ -1,13 +1,13 @@
 ﻿{
     "formatVersion":  1,
     "sourceVersion":  "8.8.155",
-    "updatedAtUtc":  "2026-12-04T19:01:35.3062040+00:00",
+    "updatedAtUtc":  "2026-12-04T21:29:50.6015391+00:00",
     "stages":  [
                    {
                        "id":  "strict:App",
                        "fingerprint":  "cb31efa8bbca32eda88621c85f5cc75ca82d63a5150c3dceffd6bfee41072c19",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:59:05.6950743+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:55.5674061+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "App",
                        "evidence":  "Verified by current run with exit code 0."
@@ -16,7 +16,7 @@
                        "id":  "strict:Automation",
                        "fingerprint":  "399f08c06bfee52a55d7a49fa957938bf302be7d53b767ff44f94f10138a7181",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:29.0323965+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:09.2525733+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "Automation",
                        "evidence":  "Verified by current run with exit code 0."
@@ -25,7 +25,7 @@
                        "id":  "strict:AutomationTests",
                        "fingerprint":  "09da8c391d6b1ac3b134a8041e2fd3aa137684d2fe190afd4623a24c76e13eef",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:38.2723135+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:19.5491158+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "AutomationTests",
                        "evidence":  "Verified by current run with exit code 0."
@@ -34,7 +34,7 @@
                        "id":  "strict:Benchmarks",
                        "fingerprint":  "f5c4f8731d6a62b0d1c3f68217e1473780dea2eb627e1849d6dd2458ef145341",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:50.5401403+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:35.7948310+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "Benchmarks",
                        "evidence":  "Verified by current run with exit code 0."
@@ -43,7 +43,7 @@
                        "id":  "strict:Core",
                        "fingerprint":  "c80837d6aaeb6c339d224b0752861bc660f8f9efa9d3826de04bebc79923461a",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:11.2929077+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:25:48.0199232+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "Core",
                        "evidence":  "Verified by current run with exit code 0."
@@ -52,7 +52,7 @@
                        "id":  "strict:Diagnostics",
                        "fingerprint":  "af86a7a7611586186f6ccb88867df38859ff647e55e0c07d03de8a54ea24a113",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:24.6831276+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:04.1658569+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "Diagnostics",
                        "evidence":  "Verified by current run with exit code 0."
@@ -61,7 +61,7 @@
                        "id":  "strict:Filesystem",
                        "fingerprint":  "6119c28ebce033d5e447766f6a05429811e222d4932964a4196249ebeb2c987b",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:19.1196236+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:25:57.1427343+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "Filesystem",
                        "evidence":  "Verified by current run with exit code 0."
@@ -70,16 +70,16 @@
                        "id":  "strict:FunctionVerifier",
                        "fingerprint":  "ed4442eac011ef8ee7c33af059a2b4bc5006557f30dffff9cd1009a1b35b4d13",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:56.3325324+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:43.4484575+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "FunctionVerifier",
                        "evidence":  "Verified by current run with exit code 0."
                    },
                    {
                        "id":  "strict:IntegrationTests",
-                       "fingerprint":  "b87f635be4b8e41022af4c1b603c72668d4685ee2d86abb3807a9f58c65dfc6c",
+                       "fingerprint":  "eb6ac2951777dda02fc518a4c1bb1a8fab7ad68ef357d6fac16f7eacb1beb333",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:47.0423084+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:31.3664844+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "IntegrationTests",
                        "evidence":  "Verified by current run with exit code 0."
@@ -88,7 +88,7 @@
                        "id":  "strict:Mhw",
                        "fingerprint":  "7d1054eb38c828ac338e4473a0af7f1cb98f83ae0e2e34988f59b13ff69d75ea",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:21.5552971+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:00.3143057+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "Mhw",
                        "evidence":  "Verified by current run with exit code 0."
@@ -97,7 +97,7 @@
                        "id":  "strict:SelfTest",
                        "fingerprint":  "0efa67ce8f5cfff1dfebe359d264eead1473d3bacb81049297531dd2c76da0f1",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:53.8382622+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:39.9320787+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "SelfTest",
                        "evidence":  "Verified by current run with exit code 0."
@@ -106,7 +106,7 @@
                        "id":  "strict:Storage",
                        "fingerprint":  "82743f9ec70e19d03950d6fe1099f3881f8d2a2d9a929970997ed0924ecea8fd",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:15.0059520+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:25:52.3026583+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "Storage",
                        "evidence":  "Verified by current run with exit code 0."
@@ -115,7 +115,7 @@
                        "id":  "strict:UnitTests",
                        "fingerprint":  "9219a21c90c649e9392ab28033350403fdc9bd38164961a7b31b10c3c4ed442e",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:58:33.3233041+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:26:14.4526451+00:00",
                        "group":  "Strict compile/analyzers",
                        "name":  "UnitTests",
                        "evidence":  "Verified by current run with exit code 0."
@@ -124,7 +124,7 @@
                        "id":  "test:Automation unit tests",
                        "fingerprint":  "9937d926a707904874c9c3c328a666246edf39c0e1db6f626ebdf9a0ce8491d3",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:59:38.3782775+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:27:32.8055669+00:00",
                        "group":  "Tests",
                        "name":  "Automation unit tests",
                        "evidence":  "Verified by current run with exit code 0."
@@ -133,7 +133,7 @@
                        "id":  "test:Core unit tests",
                        "fingerprint":  "b4195abc10fbff1fffd123f1d71500d3eb38f9bcdde07b7187f663e2910733f5",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T18:59:25.9676602+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:27:19.1140827+00:00",
                        "group":  "Tests",
                        "name":  "Core unit tests",
                        "evidence":  "Verified by current run with exit code 0."
@@ -142,16 +142,16 @@
                        "id":  "test:Full automation self-test",
                        "fingerprint":  "897af70a950b2bb2d5f632ec113c0072d4987eb05a2c9f472652dd7b350f13f0",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T19:01:35.3031960+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:29:50.5981318+00:00",
                        "group":  "Tests",
                        "name":  "Full automation self-test",
                        "evidence":  "Verified by current run with exit code 0."
                    },
                    {
                        "id":  "test:Integration + fault injection",
-                       "fingerprint":  "d6ae7664a3b2a97a32dd54ce4de79a1bbbd5afc2db19493e320934ec3c687341",
+                       "fingerprint":  "0b1b9c582af20a9bc37c431129d086c7cc0ef0943d0ee0b91dafe228b886daa8",
                        "verified":  true,
-                       "verifiedAtUtc":  "2026-12-04T19:01:30.8982061+00:00",
+                       "verifiedAtUtc":  "2026-12-04T21:29:45.8177409+00:00",
                        "group":  "Tests",
                        "name":  "Integration + fault injection",
                        "evidence":  "Verified by current run with exit code 0."
