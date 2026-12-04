@@ -719,10 +719,16 @@ public sealed partial class MainWindowViewModel
     }
 
     partial void OnCatalogQueryChanged(string value)
-        => QueueCatalogCacheRefresh(debounce: true);
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        QueueCatalogCacheRefresh(debounce: true);
+    }
 
     partial void OnCatalogSortChanged(CatalogSortOrder value)
-        => QueueCatalogCacheRefresh(debounce: false);
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        QueueCatalogCacheRefresh(debounce: false);
+    }
 
     private void QueueCatalogCacheRefresh(bool debounce)
     {
