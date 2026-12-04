@@ -135,6 +135,35 @@ public sealed class CatalogRepositoryTests : IAsyncLifetime
 
     [Theory]
     [InlineData(null)]
+    [InlineData("fixture")]
+    public async Task Cached_filters_apply_before_pagination_and_use_literal_category_text(string? query)
+    {
+        var repository = await CreateRepositoryAsync("filters-" + (query ?? "plain"));
+        await repository.UpsertSourceAsync("Other Source", CatalogComplianceFixture.Active("other"), TestToken);
+        foreach (var (provider, id, category) in new[] {
+            ("nexus", "a", "Armor 100%"), ("nexus", "b", "Armor 100%"),
+            ("nexus", "c", "Armor 100X"), ("other", "d", "Armor 100%") })
+        {
+            var cached = CreateCached(provider + ":" + id, id, "fixture", "", null, provider, id);
+            await repository.UpsertAsync(cached with { Mod = cached.Mod with { Category = category } }, TestToken);
+        }
+        var providers = await repository.GetBrowseProvidersAsync(TestToken);
+        Assert.Equal(["nexus", "other"], providers.Select(choice => choice.Key));
+        var first = await repository.SearchAsync(query, "nexus", limit: 1, sort: CatalogSortOrder.Name,
+            ct: TestToken, category: " armor 100% ");
+        Assert.Equal("nexus:a", Assert.Single(first).Mod.CanonicalId);
+        Assert.True(await repository.HasAdditionalMatchesAsync(query, "monsterhunterworld", 1,
+            providerId: "nexus", category: "armor 100%", ct: TestToken));
+        var next = await repository.SearchPageAsync(query, "nexus", limit: 1, offset: 1,
+            sort: CatalogSortOrder.Name, ct: TestToken, category: "armor 100%");
+        Assert.Equal("nexus:b", Assert.Single(next).Mod.CanonicalId);
+        Assert.False(await repository.HasAdditionalMatchesAsync(query, "monsterhunterworld", 2,
+            providerId: "nexus", category: "armor 100%", ct: TestToken));
+        Assert.Equal(4, (await repository.SearchAsync(query, ct: TestToken)).Count);
+    }
+
+    [Theory]
+    [InlineData(null)]
     [InlineData("Tie")]
     public async Task Cached_page_order_uses_canonical_identity_for_equal_ranked_items(string? query)
     {

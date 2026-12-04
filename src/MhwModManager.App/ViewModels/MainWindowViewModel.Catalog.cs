@@ -191,12 +191,15 @@ public sealed record CatalogBrowseResultState(
             : $"{visibleCount} {(visibleCount == 1 ? "result" : "results")}";
     }
 
-    public static CatalogBrowseResultState From(string? query, int resultCount)
+    public static CatalogBrowseResultState From(string? query, int resultCount, bool hasFilters = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var hasQuery = !string.IsNullOrWhiteSpace(query);
         var hasResults = resultCount > 0;
         if (hasResults) return new CatalogBrowseResultState(hasQuery, true, string.Empty, string.Empty);
+        if (hasFilters)
+            return new CatalogBrowseResultState(hasQuery, false, "No cached mods match these filters",
+                "Change the provider or category, or use Reset Filters to show more cached results.");
 
         return hasQuery
             ? new CatalogBrowseResultState(
@@ -414,6 +417,11 @@ public sealed partial class MainWindowViewModel
 
     [ObservableProperty] private string catalogQuery = "";
     [ObservableProperty] private CatalogSortOrder catalogSort;
+    [ObservableProperty] private string? catalogProviderId = "";
+    [ObservableProperty] private string catalogCategory = "";
+    private bool updatingCatalogFilters;
+    private static readonly KeyValuePair<string, string> AllCatalogProviders = new("", "All providers");
+    public ObservableRangeCollection<KeyValuePair<string, string>> CatalogProviderChoices { get; } = [AllCatalogProviders];
 
     public IReadOnlyList<CatalogSortChoice> CatalogSortChoices { get; } =
         Array.AsReadOnly<CatalogSortChoice>(
@@ -458,7 +466,7 @@ public sealed partial class MainWindowViewModel
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return CatalogBrowseResultState.From(CatalogQuery, CatalogItemCount).Title;
+            return CatalogBrowseResultState.From(CatalogQuery, CatalogItemCount, HasCatalogFilters).Title;
         }
     }
     public string CatalogEmptyDetail
@@ -466,7 +474,15 @@ public sealed partial class MainWindowViewModel
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return CatalogBrowseResultState.From(CatalogQuery, CatalogItemCount).Detail;
+            return CatalogBrowseResultState.From(CatalogQuery, CatalogItemCount, HasCatalogFilters).Detail;
+        }
+    }
+    public bool HasCatalogFilters
+    {
+        get
+        {
+            using var __mhwTrace = MasterDebugLog.BeginMethod();
+            return !string.IsNullOrWhiteSpace(CatalogProviderId) || !string.IsNullOrWhiteSpace(CatalogCategory);
         }
     }
     public string CatalogCoverageSummary
@@ -730,10 +746,22 @@ public sealed partial class MainWindowViewModel
         QueueCatalogCacheRefresh(debounce: false);
     }
 
+    partial void OnCatalogProviderIdChanged(string? value)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!updatingCatalogFilters) QueueCatalogCacheRefresh(debounce: false);
+    }
+
+    partial void OnCatalogCategoryChanged(string value)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!updatingCatalogFilters) QueueCatalogCacheRefresh(debounce: true);
+    }
+
     private void QueueCatalogCacheRefresh(bool debounce)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        // Cached continuation belongs to the previous query and sort until
+        // Cached continuation belongs to the previous selection until
         // the new first page finishes. Hide it immediately.
         catalogHasMoreCachedMatches = false;
         NotifyCatalogResultState();
@@ -749,6 +777,7 @@ public sealed partial class MainWindowViewModel
         OnPropertyChanged(nameof(CatalogItemCount));
         OnPropertyChanged(nameof(HasCatalogQuery));
         OnPropertyChanged(nameof(HasCatalogResults));
+        OnPropertyChanged(nameof(HasCatalogFilters));
         OnPropertyChanged(nameof(CatalogEmptyTitle));
         OnPropertyChanged(nameof(CatalogEmptyDetail));
         OnPropertyChanged(nameof(CatalogResultCountLabel));
@@ -1152,6 +1181,8 @@ public sealed partial class MainWindowViewModel
                     var selection = catalogQueryCts;
                     var query = CatalogQuery;
                     var sort = CatalogSort;
+                    var providerId = CatalogProviderId;
+                    var category = CatalogCategory;
                     var gameId = s.Paths.Game.Id;
                     var offset = CatalogItems.Count;
                     if (offset == 0)
@@ -1165,15 +1196,15 @@ public sealed partial class MainWindowViewModel
                     // then refuse stale or duplicate append results.
                     var previousLastId = CatalogItems[offset - 1].Mod.CanonicalId;
                     var boundary = await repository.SearchPageAsync(
-                        query, gameId: gameId, includeStale: true,
-                        limit: 1, ct: ct, offset: offset - 1, sort: sort);
+                        query, providerId: providerId, gameId: gameId, includeStale: true,
+                        limit: 1, ct: ct, offset: offset - 1, sort: sort, category: category);
                     var page = await repository.SearchPageAsync(
-                        query, gameId: gameId, includeStale: true,
-                        limit: CatalogVisibleResultLimit, ct: ct, offset: offset, sort: sort);
+                        query, providerId: providerId, gameId: gameId, includeStale: true,
+                        limit: CatalogVisibleResultLimit, ct: ct, offset: offset, sort: sort, category: category);
                     var visibleCount = checked(offset + page.Count);
                     var hasMore = page.Count == CatalogVisibleResultLimit &&
                         await repository.HasAdditionalMatchesAsync(
-                            query, gameId, visibleCount, ct);
+                            query, gameId, visibleCount, providerId, category, ct);
 
                     var now = DateTimeOffset.UtcNow;
                     var projected = page
@@ -1356,6 +1387,29 @@ public sealed partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private async Task ResetCatalogFilters()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!HasCatalogFilters) return;
+        updatingCatalogFilters = true;
+        try
+        {
+            CatalogProviderId = "";
+            CatalogCategory = "";
+        }
+        finally
+        {
+            updatingCatalogFilters = false;
+        }
+        catalogHasMoreCachedMatches = false;
+        NotifyCatalogResultState();
+        catalogQueryCts?.Cancel();
+        catalogQueryCts?.Dispose();
+        catalogQueryCts = null;
+        await SearchCatalogCacheAsync(CancellationToken.None);
+    }
+
+    [RelayCommand]
     private async Task SearchCatalog()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -1472,18 +1526,23 @@ public sealed partial class MainWindowViewModel
         var selection = catalogQueryCts;
         var query = CatalogQuery;
         var sort = CatalogSort;
+        var providerId = CatalogProviderId;
+        var category = CatalogCategory;
         var gameId = s.Paths.Game.Id;
         var rows = await repository.SearchAsync(
             query,
+            providerId: providerId,
             gameId: gameId,
             includeStale: true,
             limit: CatalogVisibleResultLimit,
             now: DateTimeOffset.UtcNow,
             ct: ct,
-            sort: sort);
+            sort: sort,
+            category: category);
         var hasMoreCachedMatches = rows.Count == CatalogVisibleResultLimit &&
             await repository.HasAdditionalMatchesAsync(
-                query, gameId, CatalogVisibleResultLimit, ct);
+                query, gameId, CatalogVisibleResultLimit, providerId, category, ct);
+        var providers = await repository.GetBrowseProvidersAsync(ct);
         var now = DateTimeOffset.UtcNow;
         var projected = rows
             .Select(row => new CatalogModRow(row.Mod, row.IsStale(now)))
@@ -1496,6 +1555,7 @@ public sealed partial class MainWindowViewModel
                 return;
 
             var selected = SelectedCatalogItem;
+            UpdateCatalogProviderChoices(providers);
             catalogHasMoreCachedMatches = hasMoreCachedMatches;
             CatalogItems.ReplaceAll(projected);
             if (selected is not null)
@@ -1506,6 +1566,28 @@ public sealed partial class MainWindowViewModel
             }
             NotifyCatalogResultState();
         });
+    }
+
+    private void UpdateCatalogProviderChoices(IReadOnlyList<KeyValuePair<string, string>> providers)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var choices = providers.Prepend(AllCatalogProviders).ToList();
+        var selection = CatalogProviderId ?? "";
+        if (!choices.Any(choice => choice.Key == selection))
+            choices.Add(new(selection, selection));
+        if (CatalogProviderChoices.SequenceEqual(choices)) return;
+
+        // Replacing WPF selector items can momentarily clear its two-way binding.
+        updatingCatalogFilters = true;
+        try
+        {
+            CatalogProviderChoices.ReplaceAll(choices);
+            CatalogProviderId = selection;
+        }
+        finally
+        {
+            updatingCatalogFilters = false;
+        }
     }
 
     [RelayCommand]
