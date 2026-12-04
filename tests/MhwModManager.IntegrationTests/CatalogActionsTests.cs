@@ -155,6 +155,115 @@ public sealed class CatalogActionsTests
         });
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task RepeatedBrowseClicksRefuseAStoredCycleAndRetryAfterInterruptedWrite(bool interruptWrite) =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var game = services.Paths.Game;
+            var seed = Item(game, "Seed");
+            var accepted = Item(game, "Accepted");
+            var invalid = Item(game, "Invalid cycle");
+            var recovered = Item(game, "Recovered");
+            var requestCursors = new List<string?>();
+            var corrected = false;
+            var provider = new CatalogSyncServiceTests.FakeProvider
+            {
+                BrowsePageFactory = cursor =>
+                {
+                    requestCursors.Add(cursor);
+                    return cursor switch
+                    {
+                        null => new CatalogBrowsePage([seed], "a"),
+                        "a" => new CatalogBrowsePage([accepted], "b"),
+                        "b" when corrected => new CatalogBrowsePage([recovered]),
+                        "b" => new CatalogBrowsePage([invalid], "a"),
+                        _ => throw new InvalidDataException("Unexpected fixture cursor.")
+                    };
+                }
+            };
+            var transport = new NoNetwork();
+            using var http = new HttpClient(transport);
+            using var vm = new MainWindowViewModel(services, http, [provider]);
+            await vm.RefreshCatalogCommand.ExecuteAsync(null);
+            Assert.Equal(Visibility.Visible, vm.CatalogLoadMoreVisibility);
+            Assert.Equal(seed.CanonicalId, Assert.Single(vm.CatalogItems).Mod.CanonicalId);
+
+            var reopened = new CatalogRepository(new ManagerDatabase(services.Paths.DatabasePath));
+            provider.Health = provider.Health with { RateLimit = provider.Health.RateLimit! with { HourlyRemaining = 30 } };
+            if (interruptWrite)
+            {
+                await ExecuteSqlAsync("""
+                    CREATE TRIGGER fixture_cursor_write_fault BEFORE UPDATE OF cursor ON catalog_sync_state
+                    WHEN NEW.cursor = 'b'
+                    BEGIN SELECT RAISE(ABORT, 'fixture interrupted cursor write'); END;
+                    """);
+                await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
+                Assert.Equal("a", await ReadCursorAsync());
+                Assert.Null(await reopened.GetAsync(accepted.CanonicalId, ct));
+                Assert.Equal(42, await ReadRateAsync());
+                Assert.Contains("retry available", vm.CatalogStatusText, StringComparison.Ordinal);
+                await ExecuteSqlAsync("DROP TRIGGER fixture_cursor_write_fault");
+            }
+
+            await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
+            Assert.Equal("b", await ReadCursorAsync());
+            Assert.Equal(30, await ReadRateAsync());
+            Assert.Contains(vm.CatalogItems, row => row.Mod.CanonicalId == accepted.CanonicalId);
+
+            provider.Health = provider.Health with { RateLimit = provider.Health.RateLimit! with { HourlyRemaining = 20 } };
+            await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
+            Assert.Equal("b", await ReadCursorAsync());
+            Assert.Equal(30, await ReadRateAsync());
+            Assert.Null(await reopened.GetAsync(invalid.CanonicalId, ct));
+            Assert.DoesNotContain(vm.CatalogItems, row => row.Mod.CanonicalId == invalid.CanonicalId);
+            Assert.Equal(Visibility.Visible, vm.CatalogLoadMoreVisibility);
+            Assert.Contains("retry available", vm.CatalogStatusText, StringComparison.Ordinal);
+
+            corrected = true;
+            await vm.LoadMoreCatalogCommand.ExecuteAsync(null);
+            Assert.Null(await ReadCursorAsync());
+            Assert.Equal(20, await ReadRateAsync());
+            Assert.Contains(vm.CatalogItems, row => row.Mod.CanonicalId == recovered.CanonicalId);
+            Assert.Equal(Visibility.Collapsed, vm.CatalogLoadMoreVisibility);
+            string?[] expectedCursors = interruptWrite ? [null, "a", "a", "b", "b"] : [null, "a", "b", "b"];
+            Assert.Equal(expectedCursors, requestCursors);
+            Assert.Equal(0, transport.Requests);
+
+            async Task ExecuteSqlAsync(string sql)
+            {
+                await using var db = await services.Database.OpenAsync(ct);
+                await using var command = db.CreateCommand();
+                command.CommandText = sql;
+                await command.ExecuteNonQueryAsync(ct);
+            }
+
+            async Task<string?> ReadCursorAsync()
+            {
+                await using var db = await new ManagerDatabase(services.Paths.DatabasePath).OpenAsync(ct);
+                await using var command = db.CreateCommand();
+                command.CommandText = "SELECT cursor FROM catalog_sync_state WHERE provider_id = 'fixture'";
+                await using var rows = await command.ExecuteReaderAsync(ct);
+                Assert.True(await rows.ReadAsync(ct));
+                var cursor = rows.IsDBNull(0) ? null : rows.GetString(0);
+                Assert.False(await rows.ReadAsync(ct));
+                return cursor;
+            }
+
+            async Task<int> ReadRateAsync()
+            {
+                await using var db = await new ManagerDatabase(services.Paths.DatabasePath).OpenAsync(ct);
+                await using var command = db.CreateCommand();
+                command.CommandText = "SELECT hourly_remaining FROM catalog_rate_state WHERE provider_id = 'fixture'";
+                await using var rows = await command.ExecuteReaderAsync(ct);
+                Assert.True(await rows.ReadAsync(ct));
+                var remaining = rows.GetInt32(0);
+                Assert.False(await rows.ReadAsync(ct));
+                return remaining;
+            }
+        });
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

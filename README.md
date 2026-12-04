@@ -1,14 +1,18 @@
-# v8.8.153 — MHW Manual Mod Manager
+# v8.8.154 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 3, 2026 · 9:07:41 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 4, 2026 · 6:03:24 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.153**.
+Current product version: **8.8.154**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.154 — Browse Mods paging recovery
+
+- Keep the last valid Browse Mods page and retry position when a catalog provider repeats a page. Save accepted pages, continuation history, and provider rate state in one transaction. [#1034](https://github.com/fengie/Heaven-Mod_Manager/issues/1034)
 
 ## v8.8.153 — adjustable workspace and storage reporting
 
@@ -21,10 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Recognize Stracker's Loader when the bootstrap sits beside nativePC and include it when Apply deploys native plugins. [#1069](https://github.com/fengie/Heaven-Mod_Manager/pull/1069)
 - Move routed downloads into recoverable storage and sort Mods by date added and indexed size. [#1071](https://github.com/fengie/Heaven-Mod_Manager/pull/1071)
 - Show the outcome of Launch Game and keep archive assignment results on the selected review row. [#1064](https://github.com/fengie/Heaven-Mod_Manager/pull/1064), [#1061](https://github.com/fengie/Heaven-Mod_Manager/pull/1061)
-
-## v8.8.151 — clear Apply outcomes
-
-- Apply Mod Changes shows why a batch was blocked or confirms the committed deployment. A missing native plugin loader keeps choices pending and explains how to retry. [#1055](https://github.com/fengie/Heaven-Mod_Manager/pull/1055)
 
 ## Current plans & progress
 

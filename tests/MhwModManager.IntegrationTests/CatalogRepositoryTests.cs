@@ -520,7 +520,7 @@ public sealed class CatalogRepositoryTests : IAsyncLifetime
         var repositoryRoot = FindRepositoryRoot();
         var source = File.ReadAllText(
             Path.Combine(repositoryRoot, "src", "MhwModManager.Storage", "CatalogSyncService.cs"));
-        Assert.Contains("UpsertBatchAsync(persistenceBatch, ct)", source, StringComparison.Ordinal);
+        Assert.Matches(@"repository\.PublishPageAsync\(\s*persistenceBatch,", source);
         Assert.DoesNotContain("await repository.UpsertAsync(cached, replaceFiles, ct)", source, StringComparison.Ordinal);
     }
 
