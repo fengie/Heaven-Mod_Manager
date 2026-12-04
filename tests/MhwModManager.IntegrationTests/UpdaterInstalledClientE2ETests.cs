@@ -234,6 +234,8 @@ public sealed class UpdaterInstalledClientE2ETests
 
             var rollbackJournal = await ReadJournalAsync(rollbackRequest.JournalPath, TestToken);
             Assert.Equal(UpdateJournalPhase.RolledBack, rollbackJournal.Phase);
+            Assert.Equal(targetBuild, rollbackJournal.TargetBuildNumber);
+            Assert.Equal(targetSource, rollbackJournal.TargetSourceSha, ignoreCase: true);
 
             var oldOwnedAfter = await SnapshotOwnedAsync(
                 rollbackInstall, rollbackOldManifest, TestToken);
@@ -312,6 +314,7 @@ public sealed class UpdaterInstalledClientE2ETests
         var lastObservation = "AwaitingApplyRequest";
         var matchingRequestObserved = false;
         var otherRequestObserved = false;
+        var mismatchedJournalObserved = false;
         var healthFileObserved = false;
         var journalPhases = new HashSet<UpdateJournalPhase>();
         while (DateTimeOffset.UtcNow < deadline)
@@ -370,6 +373,15 @@ public sealed class UpdaterInstalledClientE2ETests
                         continue;
                     }
 
+                    if (journal.TargetBuildNumber != request.Manifest.BuildNumber ||
+                        !string.Equals(journal.TargetSourceSha, request.Manifest.SourceSha,
+                            StringComparison.OrdinalIgnoreCase))
+                    {
+                        mismatchedJournalObserved = true;
+                        lastObservation = "JournalTargetMismatch";
+                        continue;
+                    }
+
                     journalPhases.Add(journal.Phase);
                     lastObservation = "AwaitingConfirmation";
                     if (journal.Phase == UpdateJournalPhase.RolledBack)
@@ -420,14 +432,17 @@ public sealed class UpdaterInstalledClientE2ETests
             await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
         }
 
-        var clientState = launchedClient.HasExited ? $"exited ({launchedClient.ExitCode})" : "running";
+        int? clientExitCode = launchedClient.HasExited ? launchedClient.ExitCode : null;
+        var clientState = clientExitCode is int exitCode ? $"exited ({exitCode})" : "running";
         var phaseNames = journalPhases.Order().Select(phase => phase.ToString()).ToArray();
         evidence["confirmationTimeout"] = new
         {
             lastObservation = !matchingRequestObserved && otherRequestObserved ? "AwaitingScopedApplyRequest" : lastObservation,
-            clientState,
+            clientState = clientExitCode.HasValue ? "exited" : "running",
+            clientExitCode,
             matchingRequestObserved,
             otherRequestObserved,
+            mismatchedJournalObserved,
             healthFileObserved,
             journalPhases = phaseNames,
             runtimeLogPresentAtTimeout = File.Exists(Path.Combine(updaterRoot, "updater.log"))
@@ -756,6 +771,7 @@ public sealed class UpdaterInstalledClientE2ETests
             var timeout = JsonSerializer.SerializeToElement(evidence["confirmationTimeout"]);
             Assert.Equal("AwaitingApplyRequest", timeout.GetProperty("lastObservation").GetString());
             Assert.Equal("running", timeout.GetProperty("clientState").GetString());
+            Assert.Equal(JsonValueKind.Null, timeout.GetProperty("clientExitCode").ValueKind);
             Assert.False(timeout.GetProperty("matchingRequestObserved").GetBoolean());
             Assert.False(timeout.GetProperty("runtimeLogPresentAtTimeout").GetBoolean());
         }
@@ -763,11 +779,13 @@ public sealed class UpdaterInstalledClientE2ETests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task Installed_e2e_timeout_distinguishes_scoped_progress_from_other_same_build_requests(
-        bool otherRoot, bool otherProcess)
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
+    [InlineData(false, false, false, true)]
+    public async Task Installed_e2e_timeout_distinguishes_scoped_progress_from_other_transactions(
+        bool otherRoot, bool otherProcess, bool otherJournalBuild, bool otherJournalSource)
     {
         var sandbox = Directory.CreateTempSubdirectory("mhwmm-e2e-confirmation-");
         using var client = Process.GetCurrentProcess();
@@ -783,15 +801,17 @@ public sealed class UpdaterInstalledClientE2ETests
                 transaction, transaction, Path.Combine(transaction, "journal.json"),
                 Path.Combine(transaction, "pending.json"), Path.Combine(transaction, "health.json"),
                 privateCanary, otherProcess ? checked(client.Id + 1) : client.Id, []);
-            var phase = otherRoot || otherProcess ? UpdateJournalPhase.Confirmed : UpdateJournalPhase.AppliedAwaitingHealth;
+            var otherRequest = otherRoot || otherProcess;
+            var mismatchedJournal = otherJournalBuild || otherJournalSource;
+            var phase = otherRequest || mismatchedJournal ? UpdateJournalPhase.Confirmed : UpdateJournalPhase.AppliedAwaitingHealth;
             await File.WriteAllTextAsync(Path.Combine(transaction, "apply-request.json"),
                 JsonSerializer.Serialize(request, UpdateProtocol.Json), TestToken);
             await File.WriteAllTextAsync(request.JournalPath,
-                JsonSerializer.Serialize(new UpdateJournal(phase, fixtureManifest.BuildNumber, OldSource,
+                JsonSerializer.Serialize(new UpdateJournal(phase, fixtureManifest.BuildNumber + (otherJournalBuild ? 1 : 0),
+                    otherJournalSource ? new string('f', 40) : OldSource,
                     DateTimeOffset.UtcNow), UpdateProtocol.Json), TestToken);
 
-            var otherRequest = otherRoot || otherProcess;
-            if (otherRequest)
+            if (otherRequest || mismatchedJournal)
             {
                 var health = new UpdateStartupHealth(request.HealthToken, "fixture-attempt", client.Id,
                     fixtureManifest.BuildNumber, OldSource, DateTimeOffset.UtcNow);
@@ -805,9 +825,9 @@ public sealed class UpdaterInstalledClientE2ETests
                 TimeSpan.FromMilliseconds(200), evidence, TestToken));
             Assert.Contains($"Matching request observed: {!otherRequest}", error.Message, StringComparison.Ordinal);
             Assert.Contains($"Other same-build request observed: {otherRequest}", error.Message, StringComparison.Ordinal);
-            Assert.Contains($"Journal phases observed: {(otherRequest ? "none" : nameof(UpdateJournalPhase.AppliedAwaitingHealth))}",
+            Assert.Contains($"Journal phases observed: {(otherRequest || mismatchedJournal ? "none" : nameof(UpdateJournalPhase.AppliedAwaitingHealth))}",
                 error.Message, StringComparison.Ordinal);
-            Assert.Contains("Health file observed: False", error.Message, StringComparison.Ordinal);
+            Assert.Contains($"Health file observed: {mismatchedJournal}", error.Message, StringComparison.Ordinal);
             var evidencePath = Path.Combine(sandbox.FullName, "evidence.json");
             await WriteEvidenceAsync(evidencePath, evidence, TestToken);
             var json = await File.ReadAllTextAsync(evidencePath, TestToken);
@@ -816,13 +836,14 @@ public sealed class UpdaterInstalledClientE2ETests
             Assert.DoesNotContain(JsonEncodedText.Encode(installRoot).ToString(), json, StringComparison.Ordinal);
             using var payload = JsonDocument.Parse(json);
             var timeout = payload.RootElement.GetProperty("confirmationTimeout");
-            Assert.Equal(otherRequest ? "AwaitingScopedApplyRequest" : "AwaitingConfirmation",
+            Assert.Equal(otherRequest ? "AwaitingScopedApplyRequest" : mismatchedJournal ? "JournalTargetMismatch" : "AwaitingConfirmation",
                 timeout.GetProperty("lastObservation").GetString());
             Assert.Equal(!otherRequest, timeout.GetProperty("matchingRequestObserved").GetBoolean());
             Assert.Equal(otherRequest, timeout.GetProperty("otherRequestObserved").GetBoolean());
+            Assert.Equal(mismatchedJournal, timeout.GetProperty("mismatchedJournalObserved").GetBoolean());
             Assert.True(timeout.GetProperty("runtimeLogPresentAtTimeout").GetBoolean());
             var phases = timeout.GetProperty("journalPhases").EnumerateArray().Select(phase => phase.GetString());
-            Assert.Equal(otherRequest ? [] : new[] { nameof(UpdateJournalPhase.AppliedAwaitingHealth) }, phases);
+            Assert.Equal(otherRequest || mismatchedJournal ? [] : new[] { nameof(UpdateJournalPhase.AppliedAwaitingHealth) }, phases);
         }
         finally { sandbox.Delete(recursive: true); }
     }
