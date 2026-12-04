@@ -17,10 +17,12 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
 
     public DuplicateArchiveRecoveryTests() => Directory.CreateDirectory(root);
 
-    [Fact]
-    public async Task CrashAfterDirectoryMoveRestoresSourceBeforeCatalogRefresh()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CrashAfterDirectoryMoveRestoresSourceBeforeCatalogRefresh(bool hideCopy)
     {
-        var (db, source, keeper, archive) = await SeedDuplicatePairAsync("moved-before-retirement.db");
+        var (db, source, keeper, archive) = await SeedDuplicatePairAsync("moved-before-retirement.db", hideCopy);
         var interrupted = new DuplicateCleanupService(db, archive, (point, _) =>
         {
             if (point == DuplicateArchiveFaultPoint.AfterMoveBeforeDatabaseRetirement)
@@ -30,22 +32,25 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => interrupted.ArchiveSafeAsync(Token));
         Assert.False(Directory.Exists(source));
         Assert.True(Directory.Exists(keeper));
-        Assert.Equal(2, (await db.GetModsAsync(Token)).Count);
+        Assert.Equal(2, (await db.GetModsAsync(includeShelfSources: true, includeExactCopies: true, Token)).Count);
         Assert.Single(Directory.GetFiles(archive, ".duplicate-archive-*.pending.json"));
 
         var recovered = await new DuplicateCleanupService(db, archive).RecoverInterruptedArchivesAsync(Token);
         Assert.Equal(1, recovered);
         Assert.Equal("preserve-source", await File.ReadAllTextAsync(Path.Combine(source, "sentinel.txt"), Token));
         Assert.True(Directory.Exists(keeper));
-        Assert.Equal(2, (await db.GetModsAsync(Token)).Count);
+        Assert.Equal(2, (await db.GetModsAsync(includeShelfSources: true, includeExactCopies: true, Token)).Count);
+        Assert.Equal(hideCopy ? 1 : 2, (await db.GetModsAsync(Token)).Count);
         Assert.Empty(Directory.GetFiles(archive, ".duplicate-archive-*.pending.json"));
         Assert.Equal(0, await new DuplicateCleanupService(db, archive).RecoverInterruptedArchivesAsync(Token));
     }
 
-    [Fact]
-    public async Task CrashAfterDatabaseRetirementKeepsArchiveAndClearsPendingIntent()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CrashAfterDatabaseRetirementKeepsArchiveAndClearsPendingIntent(bool hideCopy)
     {
-        var (db, source, keeper, archive) = await SeedDuplicatePairAsync("retired-before-cleanup.db");
+        var (db, source, keeper, archive) = await SeedDuplicatePairAsync("retired-before-cleanup.db", hideCopy);
         var interrupted = new DuplicateCleanupService(db, archive, (point, _) =>
         {
             if (point == DuplicateArchiveFaultPoint.AfterDatabaseRetirementBeforeJournalCleanup)
@@ -55,7 +60,7 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => interrupted.ArchiveSafeAsync(Token));
         Assert.False(Directory.Exists(source));
         Assert.Equal("preserve-source", await File.ReadAllTextAsync(Path.Combine(keeper, "sentinel.txt"), Token));
-        Assert.Single(await db.GetModsAsync(Token));
+        Assert.Single(await db.GetModsAsync(includeShelfSources: true, includeExactCopies: true, Token));
         Assert.Single(Directory.GetFiles(archive, ".duplicate-archive-*.pending.json"));
 
         var recovered = await new DuplicateCleanupService(db, archive).RecoverInterruptedArchivesAsync(Token);
@@ -99,7 +104,8 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
         Assert.Empty(Directory.GetFiles(archive, ".duplicate-archive-*.pending.json"));
     }
 
-    private async Task<(ManagerDatabase Db, string Source, string Keeper, string Archive)> SeedDuplicatePairAsync(string fileName)
+    private async Task<(ManagerDatabase Db, string Source, string Keeper, string Archive)> SeedDuplicatePairAsync(
+        string fileName, bool hideCopy = false)
     {
         var db = new ManagerDatabase(Path.Combine(root, fileName));
         await db.InitializeAsync(Token);
@@ -111,11 +117,16 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(source, "sentinel.txt"), "preserve-source", Token);
         await File.WriteAllTextAsync(Path.Combine(keeper, "sentinel.txt"), "preserve-source", Token);
         await db.UpsertModAsync(new("old", "Older", "Older", source, false, 1), Token);
-        await db.UpsertModAsync(new("new", "Newer", "Newer", keeper, false, 2), Token);
+        await db.UpsertModAsync(new("new", "Newer", "Newer", keeper, hideCopy, 2), Token);
         await db.ReplaceModFilesAsync("old",
             [new ModFileDescriptor("old", @"nativePC\shared.tex", "identical", null, 1, DateTimeOffset.UtcNow, FileClass.Texture)], Token);
         await db.ReplaceModFilesAsync("new",
             [new ModFileDescriptor("new", @"nativePC\shared.tex", "identical", null, 1, DateTimeOffset.UtcNow, FileClass.Texture)], Token);
+        if (hideCopy)
+        {
+            await db.ReconcileExactCopiesAsync([["old", "new"]], Token);
+            Assert.Equal("new", Assert.Single(await db.GetModsAsync(Token)).Id);
+        }
         return (db, source, keeper, archive);
     }
 

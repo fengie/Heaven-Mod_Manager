@@ -75,8 +75,10 @@ internal sealed class DuplicateArchiveJournalService(ManagerDatabase db, string 
             .ToArray();
         if (pending.Length == 0) return 0;
 
+        // Recovery needs persisted rows even when the catalog hides copies or shelf entries.
         // SQLite mod IDs use binary equality; case variants are independent records.
-        var mods = (await db.GetModsAsync(ct)).ToDictionary(mod => mod.Id, StringComparer.Ordinal);
+        var mods = (await db.GetModsAsync(includeShelfSources: true, includeExactCopies: true, ct))
+            .ToDictionary(mod => mod.Id, StringComparer.Ordinal);
         var restored = 0;
         foreach (var path in pending)
         {
