@@ -1,14 +1,18 @@
-# v8.8.155 — MHW Manual Mod Manager
+# v8.8.156 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 4, 2026 · 11:13:47 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 4, 2026 · 6:03:21 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.155**.
+Current product version: **8.8.156**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.156 — Applied state and staged changes
+
+- See the applied state beside pending enablement, disablement, and order changes in the mod library. [#1095](https://github.com/fengie/Heaven-Mod_Manager/pull/1095)
 
 ## v8.8.155 — Browse Mods filters and layout
 
@@ -18,12 +22,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.154 — Browse Mods paging recovery
 
 - Keep the last valid Browse Mods page and retry position when a catalog provider repeats a page. Save accepted pages, continuation history, and provider rate state in one transaction. [#1034](https://github.com/fengie/Heaven-Mod_Manager/issues/1034)
-
-## v8.8.153 — adjustable workspace and storage reporting
-
-- Reorder navigation, resize panes with the keyboard, and dock mod details on either side of the library. [#990](https://github.com/fengie/Heaven-Mod_Manager/issues/990)
-- Show bytes reclaimed from removed updater folders. [#1077](https://github.com/fengie/Heaven-Mod_Manager/pull/1077)
-- Keep the current release acceptance in the evidence commit so successor agents can resume from the verified build. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793)
 
 ## Current plans & progress
 

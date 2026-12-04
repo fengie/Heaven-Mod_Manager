@@ -4,7 +4,9 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.155 Windows verification: source `602186d0b64f352bc9bc264caccb46fc4d6bb523`; run `47402824354` (0 failures).
+Verify and publish v8.8.156 through the Windows Release Gate after source integration. Verify the exact updater asset digests, hosted update and rollback, and the applied-state and staging columns on an installed client.
+
+Latest published Windows verification covers v8.8.155 source `602186d0b64f352bc9bc264caccb46fc4d6bb523` in run `47402824354` with zero failures.
 
 Verified immutable GitHub release: [updater-main-699](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-699), exact source `602186d0b64f352bc9bc264caccb46fc4d6bb523`, ZIP SHA-256 `2f640ad93e0fc9a579a005910bcd83fdacc71dc9689ef6c71ed80192886bdd2f` and manifest SHA-256 `a148252215b249b7a4e67e95d2c948f05fc7e04586c35fff5e1b08e7771b0842`. Public release and tag ref independently match the built artifact.
 
