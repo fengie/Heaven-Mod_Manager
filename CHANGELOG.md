@@ -1,3 +1,7 @@
+# v8.8.156 — December 4, 2026
+
+- The mod library shows applied state beside staged changes. The applied status still describes the last committed setup while you stage enablement, disablement, or order changes. [#1095](https://github.com/fengie/Heaven-Mod_Manager/pull/1095)
+
 # v8.8.155 — December 4, 2026
 
 - Sort the full cached Browse Mods result set before paging. Filter by provider and category, and reset both filters while preserving the search and sort. [#1088](https://github.com/fengie/Heaven-Mod_Manager/pull/1088) · [#1089](https://github.com/fengie/Heaven-Mod_Manager/pull/1089)
