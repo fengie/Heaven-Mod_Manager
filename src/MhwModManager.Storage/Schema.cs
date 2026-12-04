@@ -277,6 +277,12 @@ CREATE TABLE IF NOT EXISTS catalog_sync_state(
     updated_at TEXT NOT NULL,
     PRIMARY KEY(provider_id,scope_key)
 );
+CREATE TABLE IF NOT EXISTS catalog_visited_cursors(
+    provider_id TEXT NOT NULL REFERENCES catalog_sources(provider_id) ON DELETE CASCADE,
+    scope_key TEXT NOT NULL,
+    cursor TEXT NOT NULL,
+    PRIMARY KEY(provider_id,scope_key,cursor)
+);
 CREATE TABLE IF NOT EXISTS catalog_rate_state(
     provider_id TEXT NOT NULL REFERENCES catalog_sources(provider_id) ON DELETE CASCADE,
     scope_key TEXT NOT NULL,

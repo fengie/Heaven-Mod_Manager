@@ -13,6 +13,55 @@ public sealed class CatalogSyncServiceTests : IDisposable
 
     public CatalogSyncServiceTests() => Directory.CreateDirectory(root);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Late_browse_attempt_cannot_replace_a_newer_page_or_rate_state(bool lateProviderFailure)
+    {
+        var repository = await CreateRepositoryAsync("late-browse");
+        var now = new DateTimeOffset(2026, 9, 30, 4, 20, 0, TimeSpan.Zero);
+        var service = new CatalogSyncService(repository, new FixedTimeProvider(now));
+        var game = GameProfile.MonsterHunterWorld(Path.Combine(root, "late-browse-game"));
+        var request = new CatalogBrowseRequest(game);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var stale = new FakeProvider
+        {
+            AsyncBrowsePageFactory = async (_, ct) =>
+            {
+                entered.SetResult();
+                await release.Task.WaitAsync(ct);
+                if (lateProviderFailure) throw new HttpRequestException("Fixture late failure.");
+                return new CatalogBrowsePage([CreateMod("fixture", "late")], "old-cursor");
+            }
+        };
+        var fresh = new FakeProvider
+        {
+            BrowsePageFactory = _ => new CatalogBrowsePage([CreateMod("fixture", "current")], "new-cursor"),
+            Health = stale.Health with { RateLimit = stale.Health.RateLimit! with { HourlyRemaining = 81 } }
+        };
+
+        var oldAttempt = service.SyncAsync(stale, request, ct: TestToken);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10), TestToken);
+        CatalogSyncResult current;
+        try { current = await service.SyncAsync(fresh, request, ct: TestToken); }
+        finally { release.TrySetResult(); }
+
+        if (lateProviderFailure)
+            await Assert.ThrowsAsync<HttpRequestException>(() => oldAttempt);
+        else
+            await Assert.ThrowsAsync<InvalidOperationException>(() => oldAttempt);
+
+        var stored = await repository.GetSyncStateAsync("fixture", current.ScopeKey, TestToken);
+        Assert.NotNull(stored);
+        Assert.Equal("new-cursor", stored.Cursor);
+        Assert.Equal(CatalogSyncFailureKind.None, stored.LastFailureKind);
+        var rate = await repository.GetRateStateAsync("fixture", current.ScopeKey, TestToken);
+        Assert.Equal(81, rate?.RateLimit.HourlyRemaining);
+        Assert.Null(await repository.GetAsync(CreateMod("fixture", "late").CanonicalId, TestToken));
+        Assert.NotNull(await repository.GetAsync(CreateMod("fixture", "current").CanonicalId, TestToken));
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(root, true); } catch { }
@@ -543,6 +592,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
         public CatalogAcquisitionResolution? Acquisition { get; set; }
 
         public Func<string?, CatalogBrowsePage>? BrowsePageFactory { get; set; }
+        public Func<string?, CancellationToken, Task<CatalogBrowsePage>>? AsyncBrowsePageFactory { get; set; }
 
         public int BrowsePageCalls { get; private set; }
 
@@ -600,6 +650,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
             BrowsePageCalls++;
             if (SearchException is not null)
                 return Task.FromException<CatalogBrowsePage>(SearchException);
+            if (AsyncBrowsePageFactory is not null) return AsyncBrowsePageFactory(cursor, ct);
             return Task.FromResult(
                 BrowsePageFactory?.Invoke(cursor)
                 ?? new CatalogBrowsePage(SearchResults));
