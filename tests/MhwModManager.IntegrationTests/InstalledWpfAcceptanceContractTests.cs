@@ -70,7 +70,8 @@ public sealed class InstalledWpfAcceptanceContractTests
     [Fact]
     public void InstalledWpfWorkflowRequiresExactDependencyNoticeEvidenceBeforePublishing()
     {
-        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+        var root = FindRepositoryRoot();
+        var workflow = File.ReadAllText(Path.Combine(root,
             ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
         var ordered = Regex.Match(workflow,
             @"(?ms)^      - name: Build strict Windows integration runner\r?\n.*?^      - name: Verify dependency notices before packaging\r?\n(?<gate>.*?)^      - name: Publish candidate app to disposable runner\r?\n");
@@ -82,6 +83,8 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.DoesNotContain("continue-on-error", gate, StringComparison.Ordinal);
         var publish = workflow[(ordered.Index + ordered.Length)..];
         Assert.StartsWith("        if: ${{ steps.dependency_notice.outcome == 'success' }}", publish, StringComparison.Ordinal);
+        var runner = File.ReadAllText(Path.Combine(root, "scripts", "testing", "Assert-PackagedDependencyNotices.ps1"));
+        Assert.Matches(@"(?ms)^Push-Location -LiteralPath \$repo\r?\ntry \{\r?\n    & \$runner .*?^\} finally \{\r?\n    Pop-Location\r?$", runner);
     }
 
     [Fact]

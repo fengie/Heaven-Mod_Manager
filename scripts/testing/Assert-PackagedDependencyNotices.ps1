@@ -25,6 +25,8 @@ $filename = 'dependency-notice-' + [guid]::NewGuid().ToString('N') + '.json'
 $receipt = Join-Path $results $filename
 if (Test-Path -LiteralPath $receipt) { throw 'DEPENDENCY_NOTICE_RECEIPT_ALREADY_EXISTS' }
 $method = 'MhwModManager.IntegrationTests.ComplianceSurfaceTests.ThirdPartyNoticeTracksEveryCentralPackageVersion'
+# The integration assertion resolves the working directory before the test binary's directory.
+Push-Location -LiteralPath $repo
 try {
     & $runner --filter-method $method --minimum-expected-tests 1 --progress off `
         --report-xunit-ctrf --report-xunit-ctrf-filename $filename --results-directory $results
@@ -48,5 +50,6 @@ try {
     Assert-CandidateSource
     Write-Output "DEPENDENCY_NOTICE_VERIFIED source=$ExpectedSourceSha test=$method"
 } finally {
+    Pop-Location
     if (Test-Path -LiteralPath $receipt -PathType Leaf) { Remove-Item -LiteralPath $receipt }
 }
