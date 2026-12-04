@@ -12,6 +12,36 @@ namespace MhwModManager.IntegrationTests;
 public sealed class WatchedImportCleanupAndSortingTests
 {
     [Fact]
+    public Task PageShutdownWaitsForAFormerIntakeWatcherStillStopping() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
+            using var lifetime = new CancellationTokenSource();
+            var workerExited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var watchers = (IDictionary<string, (CancellationTokenSource, Task)>)
+                typeof(MainWindowViewModel).GetField("intakeWatchers", privateInstance)!.GetValue(vm)!;
+            var folder = services.Paths.ToolRoot;
+            watchers.Add(folder, (lifetime, workerExited.Task));
+            var removedWatcher = (Task)typeof(MainWindowViewModel).GetMethod("StopIntakeWatcherAsync", privateInstance)!
+                .Invoke(vm, [folder])!;
+            Assert.True(lifetime.IsCancellationRequested);
+            Assert.Empty(watchers);
+
+            var stopped = vm.StopPageReadsAsync();
+            try
+            {
+                Assert.False(stopped.IsCompleted);
+            }
+            finally
+            {
+                workerExited.TrySetResult();
+                await removedWatcher.WaitAsync(ct);
+                await stopped.WaitAsync(ct);
+            }
+        });
+
+    [Fact]
     public async Task WatchedPackagesAreMovedOnlyAfterTheirCopiesAreRouted()
     {
         var ct = TestContext.Current.CancellationToken;

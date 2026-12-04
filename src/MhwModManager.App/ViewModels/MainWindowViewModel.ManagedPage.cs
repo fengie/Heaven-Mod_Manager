@@ -50,7 +50,8 @@ public sealed partial class MainWindowViewModel
         using var trace=MasterDebugLog.BeginMethod();
         if(disposed) return;
         backgroundCts.Cancel();
-        var stoppingWatchers = Task.WhenAll(intakeWatchers.Keys.ToArray().Select(StopIntakeWatcherAsync));
+        foreach (var folder in intakeWatchers.Keys.ToArray()) _ = StopIntakeWatcherAsync(folder);
+        var stoppingWatchers = Task.WhenAll(stoppingIntakeWatchers);
         // A visit can start a catalog or inventory read before completing.
         try { await pageVisits; }
         catch(OperationCanceledException) when(backgroundCts.IsCancellationRequested) { }

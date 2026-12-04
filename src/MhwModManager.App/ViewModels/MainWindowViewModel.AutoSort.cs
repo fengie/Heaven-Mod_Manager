@@ -12,6 +12,7 @@ public sealed partial class MainWindowViewModel
 {
     private GameModIntakeService? gameIntake;
     private readonly Dictionary<string, (CancellationTokenSource Lifetime, Task Worker)> intakeWatchers = new(PathRules.Comparer);
+    private readonly List<Task> stoppingIntakeWatchers = [];
     private readonly SemaphoreSlim intakeScanGate = new(1, 1);
     private readonly object intakeScheduleGate = new();
     private CancellationTokenSource? intakeScheduleCts;
@@ -234,6 +235,7 @@ public sealed partial class MainWindowViewModel
     private void RefreshAutoSortWatchers()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (backgroundCts.IsCancellationRequested) return;
         var inboxRoots = ActiveInboxRoots.ToHashSet(PathRules.Comparer);
         var configured = AutoSortFolders.Concat(inboxRoots).ToHashSet(PathRules.Comparer);
         foreach (var folder in intakeWatchers.Keys.Where(folder => !configured.Contains(folder)).ToArray())
@@ -268,16 +270,24 @@ public sealed partial class MainWindowViewModel
         }
     }
 
-    private async Task StopIntakeWatcherAsync(string folder)
+    private Task StopIntakeWatcherAsync(string folder)
     {
         using var trace = MasterDebugLog.BeginMethod();
-        if (!intakeWatchers.Remove(folder, out var watcher)) return;
-        try
+        if (!intakeWatchers.Remove(folder, out var watcher)) return Task.CompletedTask;
+        stoppingIntakeWatchers.RemoveAll(stop => stop.IsCompletedSuccessfully);
+        var stopping = FinishStopAsync(watcher.Lifetime, watcher.Worker);
+        stoppingIntakeWatchers.Add(stopping);
+        return stopping;
+
+        static async Task FinishStopAsync(CancellationTokenSource lifetime, Task worker)
         {
-            watcher.Lifetime.Cancel();
-            await watcher.Worker.ConfigureAwait(false);
+            try
+            {
+                lifetime.Cancel();
+                await worker.ConfigureAwait(false);
+            }
+            finally { lifetime.Dispose(); }
         }
-        finally { watcher.Lifetime.Dispose(); }
     }
 
     internal static async Task WatchIntakeFolderAsync(string folder, TimeSpan interval, Action<string?> changed, CancellationToken ct)
