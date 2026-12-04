@@ -26,33 +26,29 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
     public Task EveryDiscoveredGameCanRelinkItsMovedExecutable() =>
         VerifyAllGamesAsync("repair", ExerciseRepairAsync);
 
-    // Run the previously failing adapter/profile first on disposable hosted Windows,
-    // without weakening the separately required exhaustive every-profile acceptance.
-    [Fact(Skip = "Requires the disposable hosted Windows acceptance workflow", SkipUnless = nameof(IsOptedIn))]
-    [Trait("Category", "InstalledWpf")]
-    public Task BrightMemoryInfiniteSecondPackageDisableRegression() =>
-        VerifyAllGamesAsync("focused", ExerciseGameWindowAsync, onlyGameId: "bright-memory-infinite");
+    private static bool IsEarlyLifecycleProfile(GameProfile game) =>
+        game.Id is "bright-memory-infinite" or "sword-and-fairy-7";
 
-    [Fact(Skip = "Requires the disposable hosted Windows acceptance workflow", SkipUnless = nameof(IsOptedIn))]
-    [Trait("Category", "InstalledWpf")]
-    public Task SwordAndFairy7SecondPackageDisableRegression() =>
-        VerifyAllGamesAsync("focused", ExerciseGameWindowAsync, onlyGameId: "sword-and-fairy-7");
+    internal static IReadOnlyList<GameProfile> OrderAcceptanceProfiles(IReadOnlyList<GameProfile> games, bool lifecycle)
+    {
+        var byAdapter = games.GroupBy(game => game.AdapterId).ToArray();
+        var early = lifecycle ? games.Where(IsEarlyLifecycleProfile) : Enumerable.Empty<GameProfile>();
+        return early.Concat(byAdapter.Select(group => group.First()))
+            .Concat(byAdapter.SelectMany(group => group.Skip(1)))
+            .DistinctBy(game => game.Id, StringComparer.Ordinal).ToArray();
+    }
 
     private static async Task VerifyAllGamesAsync(string scenario,
-        Func<GameProfile, List<string>, CancellationToken, Task> exercise,
-        string? onlyGameId = null)
+        Func<GameProfile, List<string>, CancellationToken, Task> exercise)
     {
         IReadOnlyList<GameProfile> games = DiscoveredGameProfiles.Load();
-        if (onlyGameId is not null)
-            games = games.Where(game => StringComparer.Ordinal.Equals(game.Id, onlyGameId)).ToArray();
         Assert.NotEmpty(games);
         var failures = new List<string>();
         var failedOperations = new HashSet<(string LastSuccess, string Error)>();
-        // Test one of each adapter early so a common fixture failure is distinguishable
-        // from a single game's behavior. A green run must still exercise every profile.
-        var byAdapter = games.GroupBy(game => game.AdapterId).ToArray();
-        var ordered = byAdapter.Select(group => group.First())
-            .Concat(byAdapter.SelectMany(group => group.Skip(1))).ToArray();
+        // Previously failing lifecycle profiles lead the same receipt-producing matrix.
+        // Other adapters still get an early representative, followed by every profile.
+        var lifecycle = scenario == "game";
+        var ordered = OrderAcceptanceProfiles(games, lifecycle);
         foreach (var game in ordered)
         {
             TestToken.ThrowIfCancellationRequested();
@@ -75,6 +71,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             if (!string.IsNullOrEmpty(evidence))
                 File.WriteAllText(Path.Combine(evidence, $"{scenario}-{game.Id}.json"),
                     JsonSerializer.Serialize(new { game.Id, game.AdapterId, passed, error, exceptionDetail }));
+            if (error is not null && lifecycle && IsEarlyLifecycleProfile(game))
+                break;
             if (error is not null && !failedOperations.Add((passed.LastOrDefault() ?? "startup", error)))
             {
                 failures.Add("The same operation failed twice. Remaining profiles require a corrected candidate.");

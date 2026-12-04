@@ -88,6 +88,22 @@ public sealed class InstalledWpfAcceptanceContractTests
     }
 
     [Fact]
+    public void PreviouslyFailingLifecycleProfilesRunFirstAndEveryProfileRunsExactlyOnce()
+    {
+        var profiles = DiscoveredGameProfiles.Load();
+        var lifecycle = InstalledWpfModLifecycleE2ETests.OrderAcceptanceProfiles(profiles, lifecycle: true);
+        Assert.Collection(lifecycle.Take(2).Select(game => game.Id).Order(),
+            id => Assert.Equal("bright-memory-infinite", id),
+            id => Assert.Equal("sword-and-fairy-7", id));
+        var expected = profiles.Select(game => game.Id).Order();
+        Assert.Equal(expected, lifecycle.Select(game => game.Id).Order());
+
+        var repair = InstalledWpfModLifecycleE2ETests.OrderAcceptanceProfiles(profiles, lifecycle: false);
+        Assert.Equal(expected, repair.Select(game => game.Id).Order());
+        Assert.Equal(repair[0].Id, profiles[0].Id);
+    }
+
+    [Fact]
     public void InstalledWpfMatrixHasBoundedInventoryBudgetAndStreamsEvidence()
     {
         var root = FindRepositoryRoot();
