@@ -229,12 +229,14 @@ public sealed class CatalogRepository(ManagerDatabase db)
         bool includeStale = true,
         int limit = 100,
         DateTimeOffset? now = null,
+        CatalogSortOrder sort = CatalogSortOrder.Default,
+        string? category = null,
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         return await SearchPageAsync(
             query, providerId, gameId, includeStale, limit, now,
-            offset: 0, ct: ct);
+            offset: 0, ct: ct, sort: sort, category: category);
     }
 
     /// <summary>
@@ -250,6 +252,8 @@ public sealed class CatalogRepository(ManagerDatabase db)
         int limit = 100,
         DateTimeOffset? now = null,
         int offset = 0,
+        CatalogSortOrder sort = CatalogSortOrder.Default,
+        string? category = null,
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -268,11 +272,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
         await using var cmd = c.CreateCommand();
 
         var where = new List<string>();
-        if (!string.IsNullOrWhiteSpace(providerId))
-        {
-            where.Add("i.provider_id=$provider");
-            cmd.Parameters.AddWithValue("$provider", providerId);
-        }
+        AddBrowseFilters(cmd, where, providerId, category);
         if (!string.IsNullOrWhiteSpace(gameId))
         {
             where.Add("i.game_id=$game");
@@ -284,6 +284,18 @@ public sealed class CatalogRepository(ManagerDatabase db)
             cmd.Parameters.AddWithValue("$now", Format(now ?? DateTimeOffset.UtcNow)!);
         }
 
+        const string nameOrder = "i.name COLLATE NOCASE,i.canonical_id COLLATE BINARY ASC";
+        var order = sort switch
+        {
+            CatalogSortOrder.Default when ftsQuery is not null =>
+                "bm25(catalog_items_fts),COALESCE(i.updated_at,i.fetched_at) DESC,i.canonical_id COLLATE BINARY ASC",
+            CatalogSortOrder.Default => "COALESCE(i.updated_at,i.fetched_at) DESC," + nameOrder,
+            CatalogSortOrder.Updated => "i.updated_at DESC," + nameOrder,
+            CatalogSortOrder.Downloads => "i.downloads DESC," + nameOrder,
+            CatalogSortOrder.Endorsements => "i.endorsements DESC," + nameOrder,
+            CatalogSortOrder.Name => nameOrder,
+            _ => throw new ArgumentOutOfRangeException(nameof(sort))
+        };
         var suffix = where.Count == 0 ? string.Empty : " AND " + string.Join(" AND ", where);
         if (ftsQuery is null)
         {
@@ -292,7 +304,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
                 SELECT {ItemColumns}
                 FROM catalog_items i
                 {plainWhere}
-                ORDER BY COALESCE(i.updated_at,i.fetched_at) DESC,i.name COLLATE NOCASE,i.canonical_id COLLATE BINARY ASC
+                ORDER BY {order}
                 LIMIT $limit OFFSET $offset
                 """;
         }
@@ -303,7 +315,7 @@ public sealed class CatalogRepository(ManagerDatabase db)
                 FROM catalog_items_fts
                 JOIN catalog_items i ON i.canonical_id=catalog_items_fts.canonical_id
                 WHERE catalog_items_fts MATCH $query{suffix}
-                ORDER BY bm25(catalog_items_fts),COALESCE(i.updated_at,i.fetched_at) DESC,i.canonical_id COLLATE BINARY ASC
+                ORDER BY {order}
                 LIMIT $limit OFFSET $offset
                 """;
             cmd.Parameters.AddWithValue("$query", ftsQuery);
@@ -339,6 +351,8 @@ public sealed class CatalogRepository(ManagerDatabase db)
         string? query,
         string gameId,
         int visibleLimit,
+        string? providerId = null,
+        string? category = null,
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -353,18 +367,21 @@ public sealed class CatalogRepository(ManagerDatabase db)
         }
         await using var connection = await db.OpenAsync(ct);
         await using var command = connection.CreateCommand();
+        var where = new List<string> { "i.game_id=$game" };
+        AddBrowseFilters(command, where, providerId, category);
+        var predicate = string.Join(" AND ", where);
         command.CommandText = ftsQuery is null
-            ? """
+            ? $"""
                 SELECT 1
                 FROM catalog_items i
-                WHERE i.game_id = $game
+                WHERE {predicate}
                 LIMIT 1 OFFSET $offset
                 """
-            : """
+            : $"""
                 SELECT 1
                 FROM catalog_items_fts
                 JOIN catalog_items i ON i.canonical_id = catalog_items_fts.canonical_id
-                WHERE catalog_items_fts MATCH $query AND i.game_id = $game
+                WHERE catalog_items_fts MATCH $query AND {predicate}
                 LIMIT 1 OFFSET $offset
                 """;
         command.Parameters.AddWithValue("$game", gameId);
@@ -372,6 +389,39 @@ public sealed class CatalogRepository(ManagerDatabase db)
         if (ftsQuery is not null)
             command.Parameters.AddWithValue("$query", ftsQuery);
         return await command.ExecuteScalarAsync(ct) is not null;
+    }
+
+    private static void AddBrowseFilters(
+        SqliteCommand command, List<string> where, string? providerId, string? category)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!string.IsNullOrWhiteSpace(providerId))
+        {
+            where.Add("i.provider_id=$provider");
+            command.Parameters.AddWithValue("$provider", providerId);
+        }
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            where.Add("instr(lower(i.category),lower($category)) > 0");
+            command.Parameters.AddWithValue("$category", category.Trim());
+        }
+    }
+
+    public async Task<IReadOnlyList<KeyValuePair<string, string>>> GetBrowseProvidersAsync(CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT provider_id,display_name
+            FROM catalog_sources
+            ORDER BY display_name COLLATE NOCASE,provider_id
+            """;
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var providers = new List<KeyValuePair<string, string>>();
+        while (await reader.ReadAsync(ct))
+            providers.Add(new(reader.GetString(0), reader.GetString(1)));
+        return providers;
     }
 
     public async Task UpsertSyncStateAsync(CatalogSyncState state, CancellationToken ct = default)
