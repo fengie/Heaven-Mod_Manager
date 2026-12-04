@@ -1,0 +1,106 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows.Automation;
+using Xunit;
+
+namespace MhwModManager.IntegrationTests;
+
+public sealed partial class InstalledWpfModLifecycleE2ETests
+{
+    [Fact(Skip = "Requires the disposable hosted Windows acceptance workflow", SkipUnless = nameof(IsOptedIn))]
+    [Trait("Category", "InstalledWpf")]
+    public async Task WarmAutoSelectKeepsOneHundredAppliedUnrealPackages()
+    {
+        const int packageCount = 100;
+        const int minimumPollMilliseconds = 12;
+        using var run = new DisposableWpfRun(seedInbox: false, unreal: true);
+        var payloads = new Dictionary<string, byte[]>();
+        for (var index = 0; index < packageCount; index++)
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, $"Outfit {index:D3}"));
+            var filename = $"outfit_{index:D3}_P.pak";
+            byte[] payload = [31, (byte)index, 90];
+            File.WriteAllBytes(Path.Combine(folder.FullName, filename), payload);
+            payloads.Add(Path.Combine(run.FirstGame.LiveModRoot, "~mods", filename), payload);
+        }
+
+        var window = await WaitForMainWindowAsync(run.Launch(), TestToken);
+        await SelectModsTabAsync(window, TestToken);
+        AutomationElement? ReadyButton()
+        {
+            var phase = window.FindFirst(TreeScope.Descendants, new PropertyCondition(
+                AutomationElement.NameProperty, "Current operation phase"));
+            if (phase is not null && !phase.Current.IsOffscreen) return null;
+            return FindButton(window, "Pending (0)") is null ? null : FindButton(window, "Auto Select Mods", enabled: true);
+        }
+
+        await WaitForAsync(() => payloads.Keys.All(File.Exists) && ReadyButton() is not null,
+            TimeSpan.FromMinutes(3), "all 100 Unreal packages applied and Mods ready", TestToken);
+        VerifyPayloads();
+        await using var connection = AutoSelectTimingWitness.OpenObserver(run.OpenCatalog().DatabasePath);
+        await connection.OpenAsync(TestToken);
+        var button = await WaitForElementAsync(ReadyButton, UiTimeout, "ready Auto Select Mods", TestToken);
+        var watermark = AutoSelectTimingWitness.ReadWatermark(connection);
+
+        var timer = Stopwatch.StartNew();
+        Invoke(button);
+        var invokeReturnedMs = timer.Elapsed.TotalMilliseconds;
+        long? completion = null;
+        double? durableObservedMs = null;
+        double? uiReadyObservedMs = null;
+        while (timer.Elapsed < UiTimeout)
+        {
+            TestToken.ThrowIfCancellationRequested();
+            if (completion is null)
+            {
+                completion = AutoSelectTimingWitness.ReadCompletion(connection, watermark);
+                if (completion is not null) durableObservedMs = timer.Elapsed.TotalMilliseconds;
+            }
+            if (completion is not null)
+            {
+                try
+                {
+                    if (ReadyButton() is not null)
+                    {
+                        uiReadyObservedMs = timer.Elapsed.TotalMilliseconds;
+                        break;
+                    }
+                }
+                catch (Exception error) when (IsTransientAutomationQueryFailure(error)) { }
+            }
+            await Task.Delay(minimumPollMilliseconds, TestToken);
+        }
+
+        Assert.True(completion > watermark, "No fresh SQLite mods.auto-populate completion followed the UI invocation.");
+        Assert.True(uiReadyObservedMs.HasValue, "The Mods page never returned to enabled, idle Pending (0).");
+        VerifyPayloads();
+
+        var evidenceDirectory = Environment.GetEnvironmentVariable("MHW_GAME_UI_EVIDENCE");
+        Assert.False(string.IsNullOrWhiteSpace(evidenceDirectory), "The hosted evidence directory is required.");
+        var evidence = JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            packageCount,
+            minimumPollMilliseconds,
+            invokeReturnedMs,
+            durableObservedMs,
+            uiReadyObservedMs,
+            watermark,
+            completionRow = completion,
+            processorCount = Environment.ProcessorCount,
+            osArchitecture = RuntimeInformation.OSArchitecture.ToString(),
+            runnerImage = Environment.GetEnvironmentVariable("ImageOS"),
+            imageVersion = Environment.GetEnvironmentVariable("ImageVersion")
+        });
+        File.WriteAllText(Path.Combine(evidenceDirectory!, "auto-select-warm-timing.json"), evidence);
+        Console.WriteLine(evidence);
+
+        void VerifyPayloads()
+        {
+            foreach (var (path, payload) in payloads)
+                Assert.Equal(payload, File.ReadAllBytes(path));
+            Assert.Equal(run.BaselineBytes, File.ReadAllBytes(run.SentinelPath));
+        }
+    }
+}
