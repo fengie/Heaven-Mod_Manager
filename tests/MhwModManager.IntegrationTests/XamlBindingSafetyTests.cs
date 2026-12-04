@@ -239,9 +239,9 @@ public sealed partial class XamlBindingSafetyTests
 
         Assert.Contains("Source=\"{Binding ThumbnailUri}\"", xaml);
         Assert.Contains("SelectedCatalogItem.ThumbnailUri", xaml);
-        Assert.Contains("Binding=\"{Binding Version}\"", xaml);
-        Assert.Contains("Binding=\"{Binding Updated}\"", xaml);
-        Assert.Contains("Text=\"{Binding Downloads}\"", xaml);
+        Assert.Contains("Text=\"{Binding Version}\"", xaml);
+        Assert.Contains("Text=\"{Binding Updated}\"", xaml);
+        Assert.Contains("Text=\"{Binding Downloads,Mode=OneWay}\"", xaml);
         Assert.Contains("EnableRowVirtualization=\"True\"", xaml);
         Assert.Contains("VirtualizingPanel.VirtualizationMode=\"Recycling\"", xaml);
         Assert.Contains("private const int CatalogProviderRefreshLimit = 100;", source);

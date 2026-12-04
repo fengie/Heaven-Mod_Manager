@@ -3,6 +3,7 @@ using System.Windows.Automation.Peers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -15,6 +16,54 @@ public sealed class ContextualPageDetailsTests
 {
     [Fact]
     public Task ExpandedDetailsFollowTheCurrentPageAndItsSelectedItem() => RunStaAsync(VerifyPageDetails);
+
+    [Fact]
+    public Task CatalogResultsAndExactFilesUseTheAvailablePaneWidths() => RunStaAsync(() =>
+    {
+        var (_, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var windowWidth = int.Parse((string)main.Root!.Attribute("MinWidth")!, System.Globalization.CultureInfo.InvariantCulture);
+        var paneWidth = windowWidth - 236 - 52 - 12;
+        var resultWidth = Math.Floor(paneWidth * 1.45 / 2.45);
+        var grids = new[]
+        {
+            (Name: "Provider catalog results", Width: resultWidth),
+            (Name: "Exact provider files", Width: paneWidth - resultWidth - 28)
+        };
+        foreach (var (name, width) in grids)
+        {
+            var element = new XElement(main.Descendants(w + "DataGrid")
+                .Single(e => (string?)e.Attribute("AutomationProperties.Name") == name));
+            element.Attribute("ItemsSource")!.Remove();
+            element.Attribute("SelectedItem")!.Remove();
+            element.Attribute("Visibility")!.Remove();
+            foreach (var brush in element.Descendants().Attributes().Where(a =>
+                         a.Value is "{StaticResource Border}" or "{StaticResource AccentBright}" or "{StaticResource Muted}"))
+                brush.Value = "Gray";
+            var grid = (DataGrid)XamlReader.Parse(element.ToString());
+            using var fixture = new HwndSource(new HwndSourceParameters("Catalog layout fixture")
+            {
+                Width = (int)width, Height = 250, WindowStyle = 0
+            });
+            grid.Width = width;
+            grid.Height = 250;
+            grid.Items.Add(new
+            {
+                Name = "Example exact provider file with a long title to wrap.zip",
+                Summary = "Synthetic summary", Author = "Author", Category = "Gameplay", Downloads = "100",
+                Provider = "Example provider", Version = "1.2.3", CacheState = "Fresh", Updated = "2026-12-04",
+                Size = "512 KiB", Uploaded = "2026-12-03", ThumbnailUri = (Uri?)null
+            });
+            fixture.RootVisual = grid;
+            grid.ApplyTemplate();
+            grid.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            grid.UpdateLayout();
+            Assert.All(grid.Columns, column => Assert.True(column.Width.IsStar));
+            Assert.InRange(grid.Columns[0].ActualWidth, width * 0.5, width);
+            Assert.InRange(grid.Columns.Sum(column => column.ActualWidth), width * 0.85, width);
+        }
+    });
 
     [Fact]
     public Task NavigationExposesItsResizeHandleAndTabSelectionToAutomation() => RunStaAsync(() =>
