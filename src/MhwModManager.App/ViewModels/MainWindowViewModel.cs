@@ -1737,6 +1737,18 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         },feedback:ForegroundFeedback.Launch);
     }
 
+    internal WorkspaceLayout ReadWorkspaceLayout()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return WorkspaceLayout.Normalize(s.Settings.Current.Workspace);
+    }
+
+    internal void SaveWorkspaceLayout(WorkspaceLayout layout)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        s.Settings.Update(settings=>settings.Workspace=WorkspaceLayout.Normalize(layout));
+    }
+
     private async Task<InboxRunResult> ProcessInboxWithProgressAsync(CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();

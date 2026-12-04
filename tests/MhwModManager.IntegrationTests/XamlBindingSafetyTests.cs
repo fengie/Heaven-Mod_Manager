@@ -25,10 +25,17 @@ public sealed partial class XamlBindingSafetyTests
             element => (string?)element.Attribute("ItemsSource") == "{Binding LibraryView}");
         Assert.Equal("True", (string?)library.Attribute("IsReadOnly"));
         Assert.Equal("False", (string?)library.Attribute("CanUserAddRows"));
-        var controls = library.Descendants(wpf + "CheckBox")
-            .Select(box => (string?)box.Attribute("IsChecked")).ToArray();
-        Assert.Contains("{Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}", controls);
-        Assert.Contains("{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}", controls);
+        Assert.Contains(library.Descendants(wpf + "CheckBox"), box =>
+            (string?)box.Attribute("IsChecked") == "{Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}");
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var details = Assert.Single(document.Descendants(wpf + "DataTemplate"),
+            template => (string?)template.Attribute(xaml + "Key") == "ModDetailsTemplate");
+        Assert.Contains(details.Descendants(wpf + "CheckBox"), box =>
+            (string?)box.Attribute("IsChecked") == "{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}");
+        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)library.Attribute("RowDetailsTemplate"));
+        var docked = Assert.Single(document.Descendants(wpf + "ContentControl"),
+            content => (string?)content.Attribute(xaml + "Name") == "DockedModDetails");
+        Assert.Equal((string?)library.Attribute("RowDetailsTemplate"), (string?)docked.Attribute("ContentTemplate"));
     }
 
     [Fact]
@@ -232,9 +239,9 @@ public sealed partial class XamlBindingSafetyTests
 
         Assert.Contains("Source=\"{Binding ThumbnailUri}\"", xaml);
         Assert.Contains("SelectedCatalogItem.ThumbnailUri", xaml);
-        Assert.Contains("Binding=\"{Binding Version}\"", xaml);
-        Assert.Contains("Binding=\"{Binding Updated}\"", xaml);
-        Assert.Contains("Text=\"{Binding Downloads}\"", xaml);
+        Assert.Contains("Text=\"{Binding Version}\"", xaml);
+        Assert.Contains("Text=\"{Binding Updated}\"", xaml);
+        Assert.Contains("Text=\"{Binding Downloads,Mode=OneWay}\"", xaml);
         Assert.Contains("EnableRowVirtualization=\"True\"", xaml);
         Assert.Contains("VirtualizingPanel.VirtualizationMode=\"Recycling\"", xaml);
         Assert.Contains("private const int CatalogProviderRefreshLimit = 100;", source);
@@ -631,7 +638,13 @@ public sealed partial class XamlBindingSafetyTests
         Assert.Contains("x:Name=\"ModLibraryToolbar\"", xaml);
         Assert.Contains("<WrapPanel x:Name=\"ModLibraryToolbar\"", xaml);
         Assert.DoesNotContain("HorizontalScrollBarVisibility=\"Auto\"", xaml);
-        Assert.Contains("Grid x:Name=\"ModLibraryRegion\" Grid.Row=\"2\"", xaml);
+        var markup = XDocument.Parse(xaml);
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace names = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var libraryRegion = Assert.Single(markup.Descendants(wpf + "Grid"),
+            grid => (string?)grid.Attribute(names + "Name") == "ModLibraryRegion");
+        Assert.Equal("ModDockGrid", (string?)libraryRegion.Parent?.Attribute(names + "Name"));
+        Assert.Equal("2", (string?)libraryRegion.Parent?.Attribute("Grid.Row"));
         Assert.Contains("ToolTip=\"{Binding PlanPreviewText}\"", xaml);
         Assert.Contains("MinHeight=\"32\"", xaml);
     }
@@ -703,7 +716,7 @@ public sealed partial class XamlBindingSafetyTests
         var xaml = File.ReadAllText(Path.Combine(root, "src", "MhwModManager.App", "MainWindow.xaml"));
 
         Assert.Contains(
-            "AutomationProperties.Name=\"{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=DataGridRow},StringFormat='Preview image for {0}'}\"",
+            "AutomationProperties.Name=\"{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=ItemsControl},StringFormat='Preview image for {0}'}\"",
             xaml);
         Assert.Contains(
             "AutomationProperties.Name=\"{Binding DisplayName,StringFormat='Thumbnail for {0}'}\"",

@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -68,6 +69,7 @@ public partial class MainWindow:Window
         {
             MasterDebugLog.Write("GAME-SWITCH", "Previous game view-model disposal failed after commit.", ex);
         }
+        ConfigureWorkspaceLayout();
         replacement.StartProgramUpdater();
     }
 
@@ -100,7 +102,174 @@ public partial class MainWindow:Window
     private void OnWindowLoaded(object sender,RoutedEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ConfigureWorkspaceLayout();
         AnimateElement(RootLayout,0.94,0,6,170);
+    }
+
+    private ColumnDefinition? workspaceSidebarColumn;
+    private GridSplitter? workspaceSidebarSplitter;
+    private WorkspaceTabPanel? workspaceHeaderPanel;
+    private WorkspaceModColumns? workspaceModColumns;
+    private WorkspaceDetailsDock modDetailsDock;
+    private double modDetailsWidth = WorkspaceLayout.DefaultModDetailsWidth;
+
+    private void ConfigureWorkspaceLayout()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (DataContext is not MainWindowViewModel vm) return;
+        MainTabs.ApplyTemplate();
+        var template = MainTabs.Template;
+        if (template?.FindName("PART_NavigationWidth", MainTabs) is not ColumnDefinition column ||
+            template.FindName("PART_NavigationSplitter", MainTabs) is not GridSplitter splitter ||
+            template.FindName("PART_NavigationHeaderPanel", MainTabs) is not WorkspaceTabPanel headers) return;
+        if (!ReferenceEquals(workspaceSidebarSplitter, splitter))
+        {
+            if (workspaceSidebarSplitter is not null)
+            {
+                workspaceSidebarSplitter.DragCompleted -= OnWorkspaceSplitterCompleted;
+                workspaceSidebarSplitter.KeyUp -= OnWorkspaceSplitterKeyUp;
+            }
+            workspaceSidebarSplitter = splitter;
+            workspaceSidebarSplitter.DragCompleted += OnWorkspaceSplitterCompleted;
+            workspaceSidebarSplitter.KeyUp += OnWorkspaceSplitterKeyUp;
+        }
+        if (!ReferenceEquals(workspaceHeaderPanel, headers))
+        {
+            if (workspaceHeaderPanel is not null) workspaceHeaderPanel.OrderChanged -= OnWorkspaceOrderChanged;
+            workspaceHeaderPanel = headers;
+            workspaceHeaderPanel.OrderChanged += OnWorkspaceOrderChanged;
+        }
+        workspaceSidebarColumn = column;
+        var layout = vm.ReadWorkspaceLayout();
+        ApplyWorkspaceLayout(layout);
+        if (workspaceModColumns is null)
+        {
+            workspaceModColumns = new WorkspaceModColumns(ModLibraryGrid);
+            workspaceModColumns.Apply(layout.ModColumns);
+            ModLibraryGrid.ColumnReordered += (_, _) => PersistWorkspaceLayout();
+            ModLibraryGrid.AddHandler(Thumb.DragCompletedEvent,
+                new DragCompletedEventHandler(OnWorkspaceModColumnResizeCompleted), handledEventsToo: true);
+        }
+    }
+
+    private void ApplyWorkspaceLayout(WorkspaceLayout layout)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        layout = WorkspaceLayout.Normalize(layout);
+        if (workspaceSidebarColumn is not null) workspaceSidebarColumn.Width = new GridLength(layout.SidebarWidth);
+        workspaceHeaderPanel?.SetOrder(layout.NavigationOrder);
+        ModToolsRow.Height = layout.ModToolsHeight is double height ? new GridLength(height) : GridLength.Auto;
+        modDetailsDock = layout.ModDetailsDock;
+        modDetailsWidth = layout.ModDetailsWidth;
+        ModDetailsDockChoice.SelectedValue = modDetailsDock.ToString();
+        ArrangeModDetails();
+    }
+
+    private void PersistWorkspaceLayout()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (DataContext is not MainWindowViewModel vm ||
+            workspaceSidebarColumn is null || workspaceHeaderPanel is null) return;
+        var width = workspaceSidebarColumn.Width.IsAbsolute ? workspaceSidebarColumn.Width.Value : workspaceSidebarColumn.ActualWidth;
+        var height = ModToolsRow.Height.IsAbsolute ? (double?)ModToolsRow.Height.Value : null;
+        var layout = WorkspaceLayout.Normalize(new WorkspaceLayout(workspaceHeaderPanel.Order, width, height)
+        {
+            ModColumns = workspaceModColumns?.Capture() ?? [],
+            ModDetailsDock = modDetailsDock,
+            ModDetailsWidth = modDetailsWidth
+        });
+        var saved = vm.ReadWorkspaceLayout();
+        if (saved.SidebarWidth != layout.SidebarWidth || saved.ModToolsHeight != layout.ModToolsHeight ||
+            saved.ModDetailsDock != layout.ModDetailsDock || saved.ModDetailsWidth != layout.ModDetailsWidth ||
+            !saved.NavigationOrder.SequenceEqual(layout.NavigationOrder) ||
+            !saved.ModColumns.SequenceEqual(layout.ModColumns))
+            vm.SaveWorkspaceLayout(layout);
+    }
+
+    private void OnWorkspaceModColumnResizeCompleted(object sender, DragCompletedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!e.Canceled && e.OriginalSource is Thumb { TemplatedParent: DataGridColumnHeader })
+            PersistWorkspaceLayout();
+    }
+
+    private void OnWorkspaceOrderChanged(object? sender, EventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        PersistWorkspaceLayout();
+    }
+
+    private void OnWorkspaceSplitterCompleted(object sender, DragCompletedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (e.Canceled) return;
+        RememberModDetailsWidth(sender);
+        PersistWorkspaceLayout();
+    }
+
+    private void OnWorkspaceSplitterKeyUp(object sender, KeyEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        RememberModDetailsWidth(sender);
+        PersistWorkspaceLayout();
+    }
+
+    private void RememberModDetailsWidth(object splitter)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!ReferenceEquals(splitter, ModDetailsSplitter) || !ModDetailsSplitter.IsVisible) return;
+        var details = modDetailsDock == WorkspaceDetailsDock.Left ? ModLeftColumn : ModRightColumn;
+        modDetailsWidth = details.Width.IsAbsolute ? details.Width.Value : details.ActualWidth;
+    }
+
+    private void OnModDetailsDockChanged(object sender, SelectionChangedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (ModDetailsDockChoice?.SelectedValue is not string value ||
+            !Enum.TryParse<WorkspaceDetailsDock>(value, out var dock) || dock == modDetailsDock) return;
+        modDetailsDock = dock;
+        ArrangeModDetails();
+        PersistWorkspaceLayout();
+    }
+
+    private void OnModDockSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (e.WidthChanged) ArrangeModDetails();
+    }
+
+    private void ArrangeModDetails()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (ModLibraryGrid is null || ModDetailsPane is null) return;
+        var singleSelection = ModLibraryGrid.SelectedItems.Count == 1;
+        var width = WorkspaceLayout.FitModDetails(modDetailsDock, modDetailsWidth, ModDockGrid.ActualWidth, singleSelection);
+        var docked = width.HasValue;
+        var onLeft = !docked || modDetailsDock == WorkspaceDetailsDock.Left;
+        var detailsColumn = onLeft ? ModLeftColumn : ModRightColumn;
+        var libraryColumn = onLeft ? ModRightColumn : ModLeftColumn;
+        Grid.SetColumn(ModLibraryRegion, onLeft ? 2 : 0);
+        Grid.SetColumn(ModDetailsPane, onLeft ? 0 : 2);
+        detailsColumn.MinWidth = docked ? WorkspaceLayout.MinimumModDetailsWidth : 0;
+        detailsColumn.MaxWidth = WorkspaceLayout.MaximumModDetailsWidth;
+        detailsColumn.Width = new GridLength(width.GetValueOrDefault());
+        libraryColumn.MinWidth = docked ? WorkspaceLayout.MinimumDockedLibraryWidth : 0;
+        libraryColumn.MaxWidth = double.PositiveInfinity;
+        libraryColumn.Width = new GridLength(1, GridUnitType.Star);
+        ModDividerColumn.Width = new GridLength(docked ? WorkspaceLayout.ModDetailsDividerWidth : 0);
+        var visibility = docked ? Visibility.Visible : Visibility.Collapsed;
+        ModDetailsPane.Visibility = visibility;
+        ModDetailsSplitter.Visibility = visibility;
+        ModLibraryGrid.RowDetailsVisibilityMode = !docked && singleSelection
+            ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+    }
+
+    private void OnResetWorkspaceLayout(object sender, RoutedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ApplyWorkspaceLayout(WorkspaceLayout.Default);
+        workspaceModColumns?.Apply(WorkspaceLayout.Default.ModColumns);
+        PersistWorkspaceLayout();
     }
 
     private bool synchronizingModSelection;
@@ -109,7 +278,7 @@ public partial class MainWindow:Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (synchronizingModSelection || sender is not DataGrid grid || !ReferenceEquals(e.OriginalSource, grid)) return;
-        grid.RowDetailsVisibilityMode = grid.SelectedItems.Count == 1 ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+        ArrangeModDetails();
         if (grid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(grid.SelectedItems);
     }
 
@@ -127,7 +296,7 @@ public partial class MainWindow:Window
         finally
         {
             synchronizingModSelection = false;
-            ModLibraryGrid.RowDetailsVisibilityMode = ModLibraryGrid.SelectedItems.Count == 1 ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+            ArrangeModDetails();
             if (ModLibraryGrid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
         }
     }
@@ -239,6 +408,7 @@ public partial class MainWindow:Window
     private void OnWindowPreviewDragOver(object sender, DragEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (e.Data.GetDataPresent(WorkspaceTabPanel.DragFormat, false)) return;
         e.Effects = SupportedModDropPaths(e.Data).Length > 0
             ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
@@ -247,6 +417,7 @@ public partial class MainWindow:Window
     private async void OnWindowPreviewDrop(object sender, DragEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (e.Data.GetDataPresent(WorkspaceTabPanel.DragFormat, false)) return;
         e.Handled = true;
         var paths = SupportedModDropPaths(e.Data);
         if (paths.Length == 0 || DataContext is not MainWindowViewModel vm) return;
@@ -274,6 +445,7 @@ public partial class MainWindow:Window
     private void OnClosed(object? sender,EventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        PersistWorkspaceLayout();
         if(DataContext is IDisposable disposable)disposable.Dispose();
     }
 

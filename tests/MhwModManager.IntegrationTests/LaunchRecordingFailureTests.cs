@@ -38,6 +38,29 @@ public sealed class LaunchRecordingFailureTests
     public Task CancellationBeforeStartupObservationPreservesPriorRecordingEvidence(bool throughUi) =>
         VerifyLaunchRecordingAsync(exitsDuringStartup: false, RecordingFault.CanceledStartup, throughUi);
 
+    [Fact]
+    public async Task ProbeCleanupWaitsForTheExecutableToBecomeDeletable()
+    {
+        var directory = Directory.CreateTempSubdirectory("manager-launch-cleanup-");
+        var path = Path.Combine(directory.FullName, "probe.exe");
+        var ct = TestContext.Current.CancellationToken;
+        try
+        {
+            Task cleanup;
+            using (var handle = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                cleanup = DeleteExitedProbeAsync(path);
+                Assert.False(cleanup.IsCompleted);
+            }
+            await cleanup.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static Task VerifyLaunchRecordingAsync(bool exitsDuringStartup, RecordingFault fault, bool throughUi = false) =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
@@ -238,6 +261,7 @@ public sealed class LaunchRecordingFailureTests
                             Assert.Equal(0, observedProbeExit);
                     }
                 }
+                await DeleteExitedProbeAsync(game.ExecutablePath);
             }
             Assert.Equal(0, observedProbeExit);
 
@@ -306,6 +330,25 @@ public sealed class LaunchRecordingFailureTests
                 return Assert.IsType<byte[]>(await command.ExecuteScalarAsync(ct));
             }
         });
+
+    private static async Task DeleteExitedProbeAsync(string path)
+    {
+        // Windows can retain an executable lock briefly after the observed process exits.
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                File.Delete(path);
+                return;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) &&
+                                       elapsed.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), CancellationToken.None);
+            }
+        }
+    }
 
     private static async Task<string[]> WaitForLaunchReceiptAsync(string path, CancellationToken ct)
     {

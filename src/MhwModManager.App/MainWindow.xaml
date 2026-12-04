@@ -92,12 +92,13 @@
         </Border>
 
         <!-- Sidebar + pages -->
-        <TabControl x:Name="MainTabs" Style="{StaticResource MainNavigationTabs}"
+        <local:WorkspaceNavigationTabs x:Name="MainTabs" Style="{StaticResource MainNavigationTabs}"
                     Grid.Row="1"
                     TabStripPlacement="Left"
                     SelectedIndex="{Binding SelectedTab}"
                     SelectionChanged="OnMainTabSelectionChanged">
             <TabItem Header="Dashboard">
+                <AutomationProperties.AutomationId>DashboardTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -301,6 +302,74 @@
             </TabItem>
 
             <TabItem Header="Mods">
+                <AutomationProperties.AutomationId>ModsTab</AutomationProperties.AutomationId>
+                <TabItem.Resources>
+                    <DataTemplate x:Key="ModDetailsTemplate">
+                        <Border Margin="0,2,0,10" Padding="14" Background="#0D1217" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8">
+                            <StackPanel>
+                                <TextBlock Text="Mod preview" FontWeight="SemiBold"/>
+                                <TextBlock Margin="0,3,0,8" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Text="Cached Nexus artwork and screenshots found inside the source packages. Select a mod to load its gallery."/>
+                                <ItemsControl ItemsSource="{Binding GalleryPaths}" Margin="0,0,0,14">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="156" Height="102" Margin="0,0,8,8" CornerRadius="6" Background="#090D12" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
+                                                <Image Source="{Binding Converter={StaticResource SafeImage},ConverterParameter=320}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=ItemsControl},StringFormat='Preview image for {0}'}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Border Margin="0,0,0,12" Padding="10" Background="#111923" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSuggestedParents}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel>
+                                        <TextBlock Text="Possible parent relationships — review before linking" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                        <TextBlock Text="Matching game paths do not prove mod dependency. These suggestions do not install or enable anything." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
+                                        <ItemsControl ItemsSource="{Binding SuggestedParents}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,4">
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap" FontSize="10" Foreground="{StaticResource Muted}" MaxWidth="640"/>
+                                                        </StackPanel>
+                                                        <Button Grid.Column="1" Margin="10,0,0,0" Content="Attach as add-on"
+                                                                Command="{Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                ToolTip="Confirm a saved parent/add-on override relationship."
+                                                                AutomationProperties.Name="{Binding Title}"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                 </Border>
+                                 <TextBlock Text="Advanced mod options" FontWeight="SemiBold"/>
+                                <TextBlock Margin="0,3,0,10" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Text="The main toggle stages the whole mod. Use these options to stage individual add-ons or components, then Apply Mod Changes."/>
+                                <ItemsControl ItemsSource="{Binding Parts}" IsEnabled="{Binding CanStage}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,3">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
+                                                <CheckBox IsChecked="{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center"/>
+                                                <Border Grid.Column="2" Padding="7,2" CornerRadius="9" BorderBrush="#303844" BorderThickness="1" HorizontalAlignment="Left"><TextBlock Text="{Binding Role}" FontSize="10" Foreground="{StaticResource AccentBright}"/></Border>
+                                                <TextBlock Grid.Column="3" Text="{Binding NexusLabel}" Foreground="{StaticResource Muted}" FontSize="10" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </TabItem.Resources>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -312,7 +381,7 @@
                 </TabItem.Tag>
                 <Grid HorizontalAlignment="Stretch">
                 <Grid Margin="8,6,8,6">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition x:Name="ModToolsRow" Height="Auto" MinHeight="80" MaxHeight="340"/><RowDefinition Height="*" MinHeight="120"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid Margin="0,0,0,2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -338,7 +407,8 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border Grid.Row="1" Margin="0,6,0,6" Style="{StaticResource SubtleCard}" Padding="8">
+                    <Border Grid.Row="1" Margin="0,6,0,10" Style="{StaticResource SubtleCard}" Padding="8">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <Grid>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <Grid>
@@ -409,6 +479,13 @@
                             </WrapPanel>
                             <Expander Grid.Row="3" Header="Library organization and range selection" Margin="0,5,0,0" IsExpanded="False">
                                 <WrapPanel Margin="0,4,0,0" VerticalAlignment="Center">
+                                    <ComboBox x:Name="ModDetailsDockChoice" Width="145" Margin="0,0,6,4"
+                                              AutomationProperties.Name="Mod details position" ToolTip="Show selected mod details in the table or in a separate pane."
+                                              SelectedValuePath="Tag" SelectionChanged="OnModDetailsDockChanged">
+                                        <ComboBoxItem Content="Details inline" Tag="Inline"/>
+                                        <ComboBoxItem Content="Dock details left" Tag="Left"/>
+                                        <ComboBoxItem Content="Dock details right" Tag="Right"/>
+                                    </ComboBox>
                                     <ComboBox Width="150" Margin="0,0,6,4" ItemsSource="{Binding LibraryCategories}" SelectedItem="{Binding CategoryFilter,Mode=TwoWay}" AutomationProperties.Name="Category filter"/>
                                     <ComboBox Width="170" Margin="0,0,6,4" ItemsSource="{Binding SavedLibraryViews}" SelectedItem="{Binding SelectedSavedLibraryView,Mode=TwoWay}" DisplayMemberPath="Name" AutomationProperties.Name="Saved library views"/>
                                     <Button Content="Use view" Command="{Binding UseSavedLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
@@ -422,11 +499,22 @@
                                 </WrapPanel>
                             </Expander>
                         </Grid>
+                        </ScrollViewer>
                     </Border>
+                    <GridSplitter Grid.Row="1" Height="7" VerticalAlignment="Bottom" HorizontalAlignment="Stretch"
+                                  ResizeDirection="Rows" ResizeBehavior="CurrentAndNext" Background="{StaticResource Border}"
+                                  Cursor="SizeNS" ShowsPreview="False" Focusable="True" AutomationProperties.Name="Resize mod tools and library"
+                                  DragCompleted="OnWorkspaceSplitterCompleted" KeyUp="OnWorkspaceSplitterKeyUp"/>
 
-                    <Grid x:Name="ModLibraryRegion" Grid.Row="2">
+                    <Grid x:Name="ModDockGrid" Grid.Row="2" SizeChanged="OnModDockSizeChanged">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ModLeftColumn" Width="0"/>
+                            <ColumnDefinition x:Name="ModDividerColumn" Width="0"/>
+                            <ColumnDefinition x:Name="ModRightColumn" Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="ModLibraryRegion" Grid.Column="2">
                         <Border CornerRadius="9" ClipToBounds="True" BorderBrush="{StaticResource Border}" BorderThickness="1">
-                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="VisibleWhenSelected" RowHeight="58" AutomationProperties.Name="Mod library">
+                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="VisibleWhenSelected" RowDetailsTemplate="{StaticResource ModDetailsTemplate}" RowHeight="58" AutomationProperties.Name="Mod library">
                             <DataGrid.ItemContainerStyleSelector>
                                 <vm:LibraryRowStyleSelector>
                                     <vm:LibraryRowStyleSelector.ExternalStyle>
@@ -448,75 +536,8 @@
                                     </vm:LibraryRowStyleSelector.ExternalStyle>
                                 </vm:LibraryRowStyleSelector>
                             </DataGrid.ItemContainerStyleSelector>
-                            <DataGrid.RowDetailsTemplate>
-                                <DataTemplate>
-                                    <Border Margin="72,2,18,10" Padding="14" Background="#0D1217" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8">
-                                        <StackPanel>
-                                            <TextBlock Text="Mod preview" FontWeight="SemiBold"/>
-                                            <TextBlock Margin="0,3,0,8" Foreground="{StaticResource Muted}" FontSize="11" Text="Cached Nexus artwork and screenshots found inside the source packages. Select a mod to load its gallery."/>
-                                            <ItemsControl ItemsSource="{Binding GalleryPaths}" Margin="0,0,0,14">
-                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Width="156" Height="102" Margin="0,0,8,8" CornerRadius="6" Background="#090D12" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
-                                                            <Image Source="{Binding Converter={StaticResource SafeImage},ConverterParameter=320}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=DataGridRow},StringFormat='Preview image for {0}'}"/>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <Border Margin="0,0,0,12" Padding="10" Background="#111923" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding HasSuggestedParents}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <StackPanel>
-                                                    <TextBlock Text="Possible parent relationships — review before linking" FontWeight="SemiBold" Margin="0,0,0,5"/>
-                                                    <TextBlock Text="Matching game paths do not prove mod dependency. These suggestions do not install or enable anything." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
-                                                    <ItemsControl ItemsSource="{Binding SuggestedParents}">
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <Grid Margin="0,4">
-                                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                                    <StackPanel>
-                                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                                        <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap" FontSize="10" Foreground="{StaticResource Muted}" MaxWidth="640"/>
-                                                                    </StackPanel>
-                                                                    <Button Grid.Column="1" Margin="10,0,0,0" Content="Attach as add-on"
-                                                                            Command="{Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                            CommandParameter="{Binding}"
-                                                                            ToolTip="Confirm a saved parent/add-on override relationship."
-                                                                            AutomationProperties.Name="{Binding Title}"/>
-                                                                </Grid>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </StackPanel>
-                                             </Border>
-                                             <TextBlock Text="Advanced mod options" FontWeight="SemiBold"/>
-                                            <TextBlock Margin="0,3,0,10" Foreground="{StaticResource Muted}" FontSize="11" Text="The main toggle stages the whole mod. Use these options to stage individual add-ons or components, then Apply Mod Changes."/>
-                                            <ItemsControl ItemsSource="{Binding Parts}" IsEnabled="{Binding CanStage}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Grid Margin="0,3">
-                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
-                                                            <CheckBox IsChecked="{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}"/>
-                                                            <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center"/>
-                                                            <Border Grid.Column="2" Padding="7,2" CornerRadius="9" BorderBrush="#303844" BorderThickness="1" HorizontalAlignment="Left"><TextBlock Text="{Binding Role}" FontSize="10" Foreground="{StaticResource AccentBright}"/></Border>
-                                                            <TextBlock Grid.Column="3" Text="{Binding NexusLabel}" Foreground="{StaticResource Muted}" FontSize="10" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                                        </Grid>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </DataGrid.RowDetailsTemplate>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="STAGED ON" Width="72">
+                                <DataGridTemplateColumn Header="STAGED ON" Width="72" AutomationProperties.AutomationId="LibraryStaged">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel HorizontalAlignment="Center">
@@ -537,7 +558,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="" Width="90">
+                                <DataGridTemplateColumn Header="" Width="90" AutomationProperties.AutomationId="LibraryThumbnail">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border Width="76" Height="48" CornerRadius="5" Background="#0B1016" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
@@ -549,7 +570,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="MOD" Width="2.8*" SortMemberPath="DisplayName">
+                                <DataGridTemplateColumn Header="MOD" Width="2.8*" SortMemberPath="DisplayName" AutomationProperties.AutomationId="LibraryMod">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center">
@@ -575,7 +596,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="STATUS" Width="132">
+                                <DataGridTemplateColumn Header="STATUS" Width="132" AutomationProperties.AutomationId="LibraryStatus">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Border HorizontalAlignment="Left">
@@ -608,7 +629,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="PLANNED EFFECT" Width="155">
+                                <DataGridTemplateColumn Header="PLANNED EFFECT" Width="155" AutomationProperties.AutomationId="LibraryPlannedEffect">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel ToolTip="{Binding EffectiveReason}">
@@ -618,13 +639,15 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="CATEGORY" Binding="{Binding DisplayCategory,Mode=OneWay}" Width="125" IsReadOnly="True"/>
-                                <DataGridTextColumn Header="DATE ADDED" SortMemberPath="ImportedAt" Width="104" IsReadOnly="True"
+                                <DataGridTextColumn Header="CATEGORY" Binding="{Binding DisplayCategory,Mode=OneWay}" Width="125" IsReadOnly="True"
+                                                    AutomationProperties.AutomationId="LibraryCategory"/>
+                                <DataGridTextColumn Header="DATE ADDED" SortMemberPath="ImportedAt" Width="104" IsReadOnly="True" AutomationProperties.AutomationId="LibraryDateAdded"
                                                     Binding="{Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}"/>
-                                <DataGridTextColumn Header="INDEXED SIZE" SortMemberPath="IndexedSizeBytes" Width="104" IsReadOnly="True"
+                                <DataGridTextColumn Header="INDEXED SIZE" SortMemberPath="IndexedSizeBytes" Width="104" IsReadOnly="True" AutomationProperties.AutomationId="LibraryIndexedSize"
                                                     Binding="{Binding IndexedSizeText,Mode=OneWay}"/>
-                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="76" IsReadOnly="True"/>
-                                <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary">
+                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="76" IsReadOnly="True"
+                                                    AutomationProperties.AutomationId="LibraryLoadOrder"/>
+                                <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary" AutomationProperties.AutomationId="LibrarySource">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceSummary}" VerticalAlignment="Center"/>
@@ -670,9 +693,29 @@
                             </StackPanel>
                         </Border>
                     </Grid>
+                        <GridSplitter x:Name="ModDetailsSplitter" Grid.Column="1" Width="7"
+                                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"
+                                      Background="{StaticResource Border}" Cursor="SizeWE" Focusable="True"
+                                      Visibility="Collapsed" AutomationProperties.Name="Resize mod details pane"
+                                      DragCompleted="OnWorkspaceSplitterCompleted" KeyUp="OnWorkspaceSplitterKeyUp"/>
+                        <Border x:Name="ModDetailsPane" Grid.Column="0" CornerRadius="9" ClipToBounds="True"
+                                Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1"
+                                Visibility="Collapsed">
+                            <DockPanel Margin="8">
+                                <TextBlock DockPanel.Dock="Top" Margin="6,4,6,3" FontWeight="SemiBold"
+                                           Text="{Binding SelectedLibraryItem.DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                              AutomationProperties.Name="Docked mod details">
+                                    <ContentControl x:Name="DockedModDetails" Content="{Binding SelectedLibraryItem}"
+                                                    ContentTemplate="{StaticResource ModDetailsTemplate}"/>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                     <Border Grid.Row="3" Margin="0,6,0,0" Style="{StaticResource SubtleCard}" Padding="6,5">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2.4*"/></Grid.ColumnDefinitions>
                             <TextBlock VerticalAlignment="Center"
                                        Foreground="{StaticResource Text}"
                                        FontSize="12"
@@ -680,13 +723,13 @@
                                        Text="{Binding StagedSummary}"
                                        TextTrimming="CharacterEllipsis"
                                        ToolTip="{Binding PlanPreviewText}"/>
-                            <StackPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <WrapPanel Grid.Column="1" Margin="12,0,0,0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                 <Button Content="Apply Mod Changes" Command="{Binding ApplyCommand}" IsEnabled="{Binding HasPendingDeployment}" Style="{StaticResource PrimaryButton}" MinHeight="32" Padding="10,5" Margin="2,0" ToolTip="Verify and commit all pending changes as one operation."/>
                                 <Button Content="Review and retry" Command="{Binding ApplyCommand}" Visibility="{Binding ReviewRetryVisibility}" ToolTip="Review a held change and retry after resolving its cause."/>
                                 <Button Content="Preview Mod Changes" Command="{Binding PreviewApplyCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2,0" ToolTip="See exactly what would change without editing game files." IsEnabled="{Binding HasPendingDeployment}" AutomationProperties.HelpText="{Binding PendingActionsHelp}"/>
                                 <Button Content="Discard Pending Changes" Command="{Binding DiscardStagedCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2,0" ToolTip="Discard all pending enable/disable changes. Installed game files are not changed." IsEnabled="{Binding HasStagedChanges}" AutomationProperties.HelpText="{Binding PendingActionsHelp}"/>
                                 <Button Content="Undo" Command="{Binding UndoCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="2,0" ToolTip="Restore the previous applied mod setup. Ctrl+Z." AutomationProperties.Name="Undo Last Applied Change"/>
-                            </StackPanel>
+                            </WrapPanel>
                         </Grid>
                     </Border>
                 </Grid>
@@ -694,6 +737,7 @@
             </TabItem>
 
             <TabItem Header="{Binding CoverageTabLabel}">
+                <AutomationProperties.AutomationId>CoverageTab</AutomationProperties.AutomationId>
                 <Grid Margin="28,26,32,28">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                     <Grid>
@@ -794,6 +838,7 @@
             </TabItem>
 
             <TabItem Header="Needs attention">
+                <AutomationProperties.AutomationId>AttentionTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -933,6 +978,7 @@
             </TabItem>
 
             <TabItem Header="Profiles">
+                <AutomationProperties.AutomationId>ProfilesTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -988,6 +1034,7 @@
             </TabItem>
 
             <TabItem Header="History">
+                <AutomationProperties.AutomationId>HistoryTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -1041,6 +1088,7 @@
             </TabItem>
 
             <TabItem Header="Shared Files">
+                <AutomationProperties.AutomationId>SharedFilesTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -1186,6 +1234,7 @@
             </TabItem>
 
             <TabItem Header="Settings">
+                <AutomationProperties.AutomationId>SettingsTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -1345,6 +1394,7 @@
 
 
             <TabItem Header="Browse Mods">
+                <AutomationProperties.AutomationId>BrowseModsTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -1421,6 +1471,11 @@
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
                                     <TextBox Text="{Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged}"
                                              AutomationProperties.Name="Search provider catalog"
                                              ToolTip="Typing filters the local cache. Press Enter or choose Search to query supported providers.">
@@ -1434,6 +1489,34 @@
                                             Command="{Binding SearchCatalogCommand}"
                                             Style="{StaticResource QuietButton}"
                                             ToolTip="Search supported provider APIs, then show matching cached results. Unsupported providers are not probed."/>
+                                    <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox ItemsSource="{Binding CatalogProviderChoices}"
+                                                  SelectedValue="{Binding CatalogProviderId,Mode=TwoWay}"
+                                                  SelectedValuePath="Key" DisplayMemberPath="Value"
+                                                  AutomationProperties.Name="Filter cached mods by provider"/>
+                                        <ComboBox Grid.Column="1" Margin="8,0,0,0"
+                                              ItemsSource="{Binding CatalogSortChoices}"
+                                              SelectedValue="{Binding CatalogSort,Mode=TwoWay}"
+                                              SelectedValuePath="Order" DisplayMemberPath="Label"
+                                              AutomationProperties.Name="Sort cached catalog results"
+                                              ToolTip="Order all matching cached mods. Updating the order does not contact providers."/>
+                                    </Grid>
+                                    <DockPanel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0">
+                                        <Button DockPanel.Dock="Right" Margin="8,0,0,0"
+                                                Content="Reset Filters" Style="{StaticResource QuietButton}"
+                                                Command="{Binding ResetCatalogFiltersCommand}"
+                                                IsEnabled="{Binding HasCatalogFilters}"
+                                                AutomationProperties.Name="Reset catalog provider and category filters"/>
+                                        <TextBlock DockPanel.Dock="Left" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                   Text="Category contains"/>
+                                        <TextBox Text="{Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged}"
+                                                 AutomationProperties.Name="Category contains"
+                                                 ToolTip="Enter part of a category name to filter cached mods."/>
+                                    </DockPanel>
                                 </Grid>
                             </Border>
                             <Grid Grid.Row="1" Margin="2,8,2,8">
@@ -1503,6 +1586,7 @@
                                 <DataGrid ItemsSource="{Binding CatalogItems}"
                                           SelectedItem="{Binding SelectedCatalogItem,Mode=TwoWay}"
                                           AutoGenerateColumns="False"
+                                          CanUserSortColumns="False"
                                           IsReadOnly="True"
                                           RowHeight="88"
                                           EnableRowVirtualization="True"
@@ -1529,23 +1613,28 @@
                                                         <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                                             <TextBlock Margin="0,3,0,0" Text="{Binding Summary}" Foreground="{StaticResource Muted}" FontSize="10" MaxHeight="30" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                                                            <StackPanel Margin="0,5,0,0" Orientation="Horizontal">
-                                                                <TextBlock Text="{Binding Author}" Foreground="{StaticResource Muted}" FontSize="10" TextTrimming="CharacterEllipsis" MaxWidth="120"/>
-                                                                <TextBlock Text="  •  " Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                                <TextBlock Text="{Binding Category}" Foreground="{StaticResource AccentBright}" FontSize="10" TextTrimming="CharacterEllipsis" MaxWidth="110"/>
-                                                                <TextBlock Text="  •  " Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                                <TextBlock Text="{Binding Downloads}" Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                                <TextBlock Text=" downloads" Foreground="{StaticResource Muted}" FontSize="10"/>
-                                                            </StackPanel>
+                                                            <TextBlock Margin="0,5,0,0" Foreground="{StaticResource Muted}" FontSize="10" TextTrimming="CharacterEllipsis">
+                                                                <Run Text="{Binding Author,Mode=OneWay}"/><Run Text=" · "/>
+                                                                <Run Text="{Binding Category,Mode=OneWay}" Foreground="{StaticResource AccentBright}"/><Run Text=" · "/>
+                                                                <Run Text="{Binding Downloads,Mode=OneWay}"/><Run Text=" downloads"/>
+                                                            </TextBlock>
                                                         </StackPanel>
                                                     </Grid>
                                                 </DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="SOURCE" Binding="{Binding Provider}" Width="105"/>
-                                        <DataGridTextColumn Header="VERSION" Binding="{Binding Version}" Width="100"/>
-                                        <DataGridTextColumn Header="UPDATED" Binding="{Binding Updated}" Width="135"/>
-                                        <DataGridTextColumn Header="CACHE" Binding="{Binding CacheState}" Width="145"/>
+                                        <DataGridTemplateColumn Header="SOURCE" Width="1.2*">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="4,0,8,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Provider}" ToolTip="{Binding Provider}" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Text="{Binding CacheState}" ToolTip="{Binding CacheState}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}"/>
+                                                        <TextBlock Text="{Binding Version}" ToolTip="{Binding Version}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="10"/>
+                                                        <TextBlock Text="{Binding Updated}" ToolTip="{Binding Updated}" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" FontSize="10"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <Border Style="{StaticResource SubtleCard}"
@@ -1663,13 +1752,14 @@
                                             <TextBlock Margin="0,10,0,0" Text="{Binding SelectedCatalogItem.Summary}" TextWrapping="Wrap" MaxHeight="90"/>
                                         </StackPanel>
                                     </Grid>
-                                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,10">
+                                    <WrapPanel Grid.Row="1" Margin="0,14,0,10">
                                         <Button Content="Load Exact Files"
                                                 Command="{Binding LoadCatalogFilesCommand}"
                                                 Style="{StaticResource QuietButton}"
+                                                Margin="0,0,6,4"
                                                 AutomationProperties.Name="Load exact provider files"/>
-                                        <Button Content="Open Provider Page" Command="{Binding OpenCatalogSourceCommand}" Margin="6,0,0,0"/>
-                                    </StackPanel>
+                                        <Button Content="Open Provider Page" Command="{Binding OpenCatalogSourceCommand}" Margin="0,0,0,4"/>
+                                    </WrapPanel>
                                     <Grid Grid.Row="2">
                                         <Border Visibility="{Binding CatalogFileStateVisibility}"
                                                 Style="{StaticResource SubtleCard}"
@@ -1704,11 +1794,21 @@
                                                   IsReadOnly="True"
                                                   AutomationProperties.Name="Exact provider files">
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="FILE" Binding="{Binding Name}" Width="1.7*"/>
-                                                <DataGridTextColumn Header="TYPE" Binding="{Binding Category}" Width="92"/>
-                                                <DataGridTextColumn Header="VERSION" Binding="{Binding Version}" Width="90"/>
-                                                <DataGridTextColumn Header="SIZE" Binding="{Binding Size}" Width="86"/>
-                                                <DataGridTextColumn Header="UPLOADED" Binding="{Binding Uploaded}" Width="135"/>
+                                                <DataGridTemplateColumn Header="FILE" Width="*" SortMemberPath="Name">
+                                                    <DataGridTemplateColumn.CellTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Margin="4,4,8,4">
+                                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource Muted}">
+                                                                    <Run Text="{Binding Category,Mode=OneWay}"/><Run Text=" · Version "/>
+                                                                    <Run Text="{Binding Version,Mode=OneWay}"/><Run Text=" · "/>
+                                                                    <Run Text="{Binding Size,Mode=OneWay}"/><Run Text=" · "/>
+                                                                    <Run Text="{Binding Uploaded,Mode=OneWay}"/>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </DataGridTemplateColumn.CellTemplate>
+                                                </DataGridTemplateColumn>
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </Grid>
@@ -1766,6 +1866,7 @@
             </TabItem>
 
             <TabItem Header="Installed files">
+                <AutomationProperties.AutomationId>InstalledFilesTab</AutomationProperties.AutomationId>
                 <TabItem.Tag>
                     <DataTemplate DataType="{x:Type vm:MainWindowViewModel}">
                         <StackPanel>
@@ -1792,11 +1893,11 @@
                     </DataGrid>
                 </DockPanel>
             </TabItem>
-        </TabControl>
+        </local:WorkspaceNavigationTabs>
 
-        <!-- Footer -->
+        <!-- Global operation status -->
         <Border Grid.Row="2" Background="#090C10" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
-            <Grid Margin="14,0">
+            <Grid Margin="14,4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Margin="0,5,12,5" VerticalAlignment="Center">
                     <TextBlock Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
@@ -1837,7 +1938,12 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </StackPanel>
-                <ProgressBar Grid.Column="1" Width="170" Height="4" IsIndeterminate="True" Visibility="{Binding BusyVisibility}"/>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <Button Content="Reset Layout" Click="OnResetWorkspaceLayout" AutomationProperties.Name="Reset workspace layout"
+                            Style="{StaticResource QuietButton}" Padding="8,3"
+                            ToolTip="Restore default pane sizes and navigation order without changing your mods."/>
+                    <ProgressBar Margin="0,4,0,0" Width="100" Height="4" IsIndeterminate="True" Visibility="{Binding BusyVisibility}"/>
+                </StackPanel>
             </Grid>
         </Border>
 

@@ -20,6 +20,11 @@ try{
   "verificationAppliesToCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "lastClosedVerificationCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "lastClosedVerificationRun": "predecessor",
+  "lastClosedVerification": {
+    "sourceSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "updaterBuild": 899,
+    "installedClientE2ERun": 47034908193
+  },
   "verificationScopeNote": "predecessor",
   "nextMilestone": "predecessor",
   "nextRequiredAction": "predecessor"
@@ -27,6 +32,8 @@ try{
 '@ | Set-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\CURRENT_REVISION.json') -Encoding utf8
     @'
 # v9.9.9 test — canonical state
+
+Canonical state belongs to `fengie/Heaven-Mod_Manager@main`. The latest verified publication is v9.9.8.
 
 ## Verification boundary
 
@@ -42,6 +49,10 @@ Predecessor evidence only.
 Canonical source: stale release source 8888.
 Canonical pre-release source: v9.9.9 not yet published.
 
+The latest verified publication is v9.9.8 [updater-main-998](https://example.invalid/998).
+
+Verify and publish v9.9.9 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
+
 **Mandatory recursive continuity:** The successor must preserve and propagate the protocol to the next agent.
 
 ## Verification boundary
@@ -50,7 +61,7 @@ Predecessor evidence only.
 
 ## Unresolved risks and next work
 
-- test
+- Historical release v9.9.8 remains available for rollback.
 '@ | Set-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Encoding utf8
     @'
 # Current engineering next steps
@@ -86,10 +97,22 @@ Overall: **PASS** - 26 passed / 0 failed
         $text=Get-Content -LiteralPath (Join-Path $fixture $relative) -Raw -Encoding UTF8
         if(-not $text.Contains($source) -or -not $text.Contains($run)){throw "Sync regression: $relative does not carry exact source/run."}
         if($text -match '(?i)predecessor evidence only'){throw "Sync regression: $relative retained stale verification prose."}
+        if($text -match '(?m)^(?:Canonical state belongs to|The latest verified publication is v9\.9\.8)'){
+            throw "Sync regression: $relative retained a legacy current-release claim."
+        }
     }
 
     $handoffPrepub=Get-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Raw -Encoding UTF8
     $stepsPrepub=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md') -Raw -Encoding UTF8
+    if(-not $handoffPrepub.Contains('Historical release v9.9.8 remains available for rollback.')){
+        throw 'Sync regression: historical release text was removed from outside the preamble.'
+    }
+    if($handoffPrepub -match '(?m)^Verify and publish v9\.9\.9 through the normal updater\.'){
+        throw 'Sync regression: stale preamble action competes with the canonical release acceptance section.'
+    }
+    if($null -ne $revision.PSObject.Properties['lastClosedVerification']){
+        throw 'Sync regression: previous-source updater rollback pointer survived exact-source verification.'
+    }
     if($handoffPrepub -match 'Canonical pre-release source:' -or $handoffPrepub -match 'not yet published'){
         throw 'Sync regression: obsolete release-candidate preamble survived source verification.'
     }
@@ -193,6 +216,11 @@ Overall: **PASS** - 26 passed / 0 failed
         throw 'Sync regression: bounded current-release next steps are stale or lost.'
     }
 
+    $revisionFile=Join-Path $fixture '_AGENT_CONTEXT\CURRENT_REVISION.json'
+    $currentRollback=[pscustomobject]@{sourceSha=$source;updaterBuild=900;installedClientE2ERun=47034908195}
+    Add-Member -InputObject $verified -MemberType NoteProperty -Name lastClosedVerification -Value $currentRollback
+    [IO.File]::WriteAllText($revisionFile,($verified | ConvertTo-Json -Depth 20),(New-Object Text.UTF8Encoding($false)))
+
     # A tiny synthetic handoff cannot detect growth at the real startup budget.
     # Replay the actual tracked handoff with the fixture's version and a full
     # publication receipt, preserving its unrelated sections and recursive rules.
@@ -202,6 +230,11 @@ Overall: **PASS** - 26 passed / 0 failed
     $realPath=Join-Path $fixture 'NEXT-AGENT-START-HERE.md'
     [IO.File]::WriteAllText($realPath,$realFixture,(New-Object Text.UTF8Encoding($false)))
     & $sync -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative -ManifestPath $manifestPath -ReleaseJsonPath $releasePath -TagRefJsonPath $tagPath
+    $replayedRevision=Get-Content -LiteralPath $revisionFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($replayedRevision.lastClosedVerification.sourceSha -ne $source -or
+       $replayedRevision.lastClosedVerification.installedClientE2ERun -ne $currentRollback.installedClientE2ERun){
+        throw 'Sync regression: exact-source rollback evidence did not survive replay.'
+    }
     $realBytes=(Get-Item -LiteralPath $realPath).Length
     if($realBytes -gt 7000){throw "Sync regression: generated real handoff is $realBytes UTF-8 bytes; limit is 7000."}
     $projected=Get-Content -LiteralPath $realPath -Raw -Encoding UTF8
@@ -258,6 +291,42 @@ Overall: **PASS** - 26 passed / 0 failed
     if(-not $digestRejected){throw 'Sync regression: wrong published ZIP digest was accepted.'}
     if(-not [Linq.Enumerable]::SequenceEqual([byte[]]$beforeIdempotent['_AGENT_CONTEXT\CURRENT_REVISION.json'],[byte[]][IO.File]::ReadAllBytes((Join-Path $fixture '_AGENT_CONTEXT\CURRENT_REVISION.json')))){
         throw 'Sync regression: invalid release digest modified continuity state.'
+    }
+
+    # A successful build of newer source at the same version must not erase
+    # the immutable release and hosted rollback of the actual shipped build.
+    $newSource='d'*40
+    $newRun='47034908196'
+    $newEvidence=(Get-Content -LiteralPath $evidencePath -Raw -Encoding UTF8).Replace("source_sha=$source","source_sha=$newSource").Replace("run_id=$run","run_id=$newRun")
+    Set-Content -LiteralPath $evidencePath -Value $newEvidence -Encoding utf8
+    & $sync -Root $fixture -SourceSha $newSource -RunId $newRun -EvidencePath $evidenceRelative
+    $retained=Get-Content -LiteralPath $revisionFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($retained.verificationAppliesToCommit -cne $newSource -or
+       $retained.status -cne 'v9.9.9-source-verified-publication-unverified' -or
+       $null -eq $retained.PSObject.Properties['publishedRelease'] -or
+       $retained.publishedRelease.sourceSha -cne $source -or
+       $retained.publishedRelease.buildNumber -ne 900 -or
+       $null -eq $retained.PSObject.Properties['lastClosedVerification'] -or
+       $retained.lastClosedVerification.installedClientE2ERun -ne $currentRollback.installedClientE2ERun){
+        throw 'Sync regression: source-only verification erased or relabeled the distinct published build and its rollback.'
+    }
+    foreach($rel in @('_AGENT_CONTEXT\CURRENT_STATE.md','NEXT-AGENT-START-HERE.md','_AGENT_CONTEXT\NEXT_STEPS.md')){
+        $text=Get-Content -LiteralPath (Join-Path $fixture $rel) -Raw -Encoding UTF8
+        if(-not $text.Contains($newSource) -or -not $text.Contains($source) -or
+           -not $text.Contains('updater-main-900') -or $text -notmatch 'NOT VERIFIED'){
+            throw "Sync regression: $rel no longer distinguishes the tested source from the shipped release."
+        }
+    }
+    if((Get-Item -LiteralPath $realPath).Length -gt 7000){throw 'Sync regression: the two-source handoff exceeds the startup byte budget.'}
+
+    # A receipt from another semantic version cannot fill the current release slot.
+    $retained.publishedRelease.version='9.9.8'
+    [IO.File]::WriteAllText($revisionFile,($retained | ConvertTo-Json -Depth 20),(New-Object Text.UTF8Encoding($false)))
+    & $sync -Root $fixture -SourceSha $newSource -RunId $newRun -EvidencePath $evidenceRelative
+    $rejectedPredecessor=Get-Content -LiteralPath $revisionFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($null -ne $rejectedPredecessor.PSObject.Properties['publishedRelease'] -or
+       $null -ne $rejectedPredecessor.PSObject.Properties['lastClosedVerification']){
+        throw 'Sync regression: unrelated predecessor release or rollback became current evidence.'
     }
 
     Write-Host 'PASS: verification continuity sync helper projects exact evidence and fails closed on mismatched source.' -ForegroundColor Green
