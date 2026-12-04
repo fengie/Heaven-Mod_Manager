@@ -119,7 +119,15 @@ public sealed class CatalogActionsTests
             Assert.Equal(Visibility.Visible, vm.CatalogProviderRetryVisibility);
             Assert.Equal(Visibility.Visible, vm.CatalogLoadMoreCachedVisibility);
             var before = provider.BrowsePageCalls;
-            vm.CatalogSort = CatalogSortOrder.Downloads;
+            var sort = (ComboBox)XamlReader.Parse(
+                MainWindowControl(element => element.Name.LocalName == "ComboBox" &&
+                    element.Attribute("AutomationProperties.Name")?.Value == "Sort cached catalog results").ToString());
+            sort.DataContext = vm;
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind, ct);
+            Assert.Equal(CatalogSortOrder.Default, sort.SelectedValue);
+            sort.SelectedItem = Assert.Single(sort.Items.OfType<CatalogSortChoice>(), choice => choice.Order == CatalogSortOrder.Downloads);
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind, ct);
+            Assert.Equal(CatalogSortOrder.Downloads, vm.CatalogSort);
             for (var tick = 0; tick < 100 && vm.CatalogItems.FirstOrDefault()?.Name != "Cache 1000"; tick++)
                 await Task.Delay(25, ct);
             Assert.Equal("Cache 1000", vm.CatalogItems[0].Name);
@@ -455,12 +463,17 @@ public sealed class CatalogActionsTests
     private static CatalogMod Item(GameProfile game, string name) =>
         CatalogSyncServiceTests.CreateMod("fixture", game.Id + "-" + name.Replace(' ', '-')) with { GameId = game.Id, Name = name };
 
-    private static (TextBox Field, ICommand Command) EnterBinding(MainWindowViewModel vm, string property)
+    private static XElement MainWindowControl(Func<XElement, bool> predicate)
     {
         var path = new DirectoryInfo(AppContext.BaseDirectory);
         while (path is not null && !File.Exists(Path.Combine(path.FullName, "MhwModManager.sln"))) path = path.Parent;
         var source = XDocument.Load(Path.Combine(path!.FullName, "src", "MhwModManager.App", "MainWindow.xaml"));
-        var input = source.Descendants().Single(e => e.Name.LocalName == "TextBox" &&
+        return source.Descendants().Single(predicate);
+    }
+
+    private static (TextBox Field, ICommand Command) EnterBinding(MainWindowViewModel vm, string property)
+    {
+        var input = MainWindowControl(e => e.Name.LocalName == "TextBox" &&
             ((string?)e.Attribute("Text"))?.StartsWith("{Binding " + property + ",", StringComparison.Ordinal) == true);
         var field = (TextBox)XamlReader.Parse(input.ToString());
         field.DataContext = vm;

@@ -102,6 +102,7 @@ MainWindow.xaml | TabItem:Browse Mods | Button | Content=Open Provider Page ; Co
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Retry Loading Files ; Command={Binding LoadCatalogFilesCommand} ; Visibility={Binding CatalogFileRetryVisibility} ; AutomationProperties.Name=Retry loading exact provider files ; parent={Binding CatalogFileStateVisibility}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Retry Providers ; Command={Binding RefreshCatalogCommand} ; Visibility={Binding CatalogProviderRetryVisibility} ; AutomationProperties.Name=Retry failed catalog providers
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Search ; Command={Binding SearchCatalogCommand}
+MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogSortChoices} ; AutomationProperties.Name=Sort cached catalog results
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogItems} ; SelectedItem={Binding SelectedCatalogItem,Mode=TwoWay} ; IsReadOnly=True ; Visibility={Binding CatalogResultsVisibility} ; AutomationProperties.Name=Provider catalog results
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogOriginStatuses} ; IsReadOnly=True ; AutomationProperties.Name=Installed catalog origin status
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | Visibility={Binding CatalogFilesVisibility} ; ItemsSource={Binding CatalogFiles} ; SelectedItem={Binding SelectedCatalogFile,Mode=TwoWay} ; IsReadOnly=True ; AutomationProperties.Name=Exact provider files
