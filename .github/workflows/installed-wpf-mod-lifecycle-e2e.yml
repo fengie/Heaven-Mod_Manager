@@ -163,7 +163,7 @@ jobs:
           $evidence = $env:MHW_GAME_UI_EVIDENCE
           $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
           $method = "$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo"
-          $expectedCases = 14
+          $expectedCases = 15
           $remainingCases = $expectedCases - 3
           # Stream progress and retain partial diagnostics even if the bounded step times out.
           & $runner '--filter-class' $class '--filter-not-method' $method 2>&1 |
