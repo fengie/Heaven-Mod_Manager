@@ -4,15 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify v8.8.160 through packaged folder-picker acceptance and the Windows Release Gate after integration. Check the immutable build, hosted updater confirmation and rollback, and installed mixed-folder intake on Heaven2. Keep the last verified release and rollback evidence.
+Current v8.8.160 Windows verification: source `27b914060a0542c7e12094176096d23fae2cc039`; run `47572714722` (0 failures).
 
-The preceding v8.8.159 [immutable build 722](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-722) matches source `84a1622ca53c99ae9e15fedeefcf23ea2825670e`. Its [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47558881904) and [hosted installed-client update and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47560216949) passed. Physical build 722 acceptance remains open.
+Verified immutable GitHub release: [updater-main-724](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-724), exact source `27b914060a0542c7e12094176096d23fae2cc039`, ZIP SHA-256 `7b0b522120dd5dc4633af786588200e4065f69b957089dbf7f651304c6445e93` and manifest SHA-256 `40cc3d3f54d522375baa73b8c5158c1e579e2df9211447401d054f8d324fe357`. Public release and tag ref independently match the built artifact.
 
-Last closed Windows verification was v8.8.158 source `74e4c173818f72085b96c81d279b585070a4c4be`, run `47505443591` with zero failures.
-
-Verified immutable GitHub release: [updater-main-711](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-711), exact source `74e4c173818f72085b96c81d279b585070a4c4be`, ZIP SHA-256 `a39b13f5c27cbdc05899da9a89b94e8513933df83e6bb4830c4de0ab89114e5e` and manifest SHA-256 `8e018ab216cd8d5056db6b432dc0e1a0f9e42a7e8c0fdcaa90429bd4a5340eae`. Public release and tag ref independently match the built artifact.
-
-[Hosted installed-client run 47506687037](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47506687037) confirmed build 711, restored build 60 after an injected failure, and preserved all four user-file sentinels. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log). Physical Heaven2 acceptance remains open. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
