@@ -598,6 +598,18 @@ if($classifierIndex -lt 0 -or $restoreIndex -lt 0 -or $classifierIndex -ge $rest
 }
 
 
+# Keep the release receipts and text logs while limiting routine binary diagnostics.
+$excludePassingBinlogs = "`${{ success() && github.event_name != 'workflow_dispatch' && '!BuildLogs/**/*.binlog' || '' }}"
+foreach ($workflowName in 'windows-release-gate.yml', 'updater-publication-pr-gate.yml') {
+  $workflowText = Get-Content -LiteralPath (Join-Path $repoRoot ".github/workflows/$workflowName") -Raw
+  $uploadStep = [regex]::Match($workflowText, '(?ms)^      - name: Preserve [^\r\n]+evidence\r?\n.*?(?=^      - name:|\z)').Value
+  Assert-Equal $true ($uploadStep.Contains($excludePassingBinlogs)) "$workflowName omits binary logs only on routine success"
+  foreach ($preserved in 'if: always()', 'retention-days: 3', 'BuildLogs/**', 'artifacts/**/*.json',
+      'release/**/*.json', '.verification/function-status.json', '.verification/stage-status.json', 'MHW-DEBUG-ALL.log') {
+    Assert-Equal $true ($uploadStep.Contains($preserved)) "$workflowName retains $preserved"
+  }
+}
+
 # Protected main requires PR-only evidence promotion. A green verification,
 # signed release or E2E result is not authority to push directly to main.
 Assert-Equal $false ($releaseWorkflow.Contains('git push origin HEAD:main')) 'Windows release evidence never directly pushes protected main'
