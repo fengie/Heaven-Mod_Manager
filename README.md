@@ -1,14 +1,18 @@
-# v8.8.157 — MHW Manual Mod Manager
+# v8.8.158 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 4, 2026 · 9:11:13 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 5, 2026 · 2:53:04 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.157**.
+Current product version: **8.8.158**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.158 — Updater recovery files
+
+- Keep updater recovery files when a directory or unreadable entry obstructs a journal or owner lease. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669)
 
 ## v8.8.157 — Applied and pending dashboard
 
@@ -17,11 +21,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.156 — Applied state and staged changes
 
 - See the applied state beside pending enablement, disablement, and order changes in the mod library. [#1095](https://github.com/fengie/Heaven-Mod_Manager/pull/1095)
-
-## v8.8.155 — Browse Mods filters and layout
-
-- Sort the full cached catalog before paging. Filter by provider and category and clear both filters without changing the search or sort. [#1088](https://github.com/fengie/Heaven-Mod_Manager/pull/1088) · [#1089](https://github.com/fengie/Heaven-Mod_Manager/pull/1089)
-- Browse results and choose the exact provider file at the minimum window width. [#1091](https://github.com/fengie/Heaven-Mod_Manager/pull/1091)
 
 ## Current plans & progress
 
