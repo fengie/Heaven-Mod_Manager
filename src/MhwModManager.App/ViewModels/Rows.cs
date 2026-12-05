@@ -140,6 +140,7 @@ public partial class ModRowViewModel:ObservableObject
         }
     }
     public ObservableRangeCollection<string> GalleryPaths{get;}=[];
+    [ObservableProperty]private bool isPreviewGalleryExpanded;
     public bool CanStage
     {
         get

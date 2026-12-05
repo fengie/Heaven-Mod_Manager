@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -95,16 +96,9 @@ public sealed class ContextualPageDetailsTests
             new StagingPart(shortLabel, "Main", "Source package") { Enabled = true },
             new StagingPart(longLabel, "Optional", "Optional lighting package")
         };
-        var galleryPaths = new System.Collections.ObjectModel.ObservableCollection<string>();
-        pane.DataContext = new
-        {
-            SelectedLibraryItem = new
-            {
-                DisplayName = "Expedition Toolkit", HasSuggestedParents = true, CanStage = true,
-                SuggestedParents = new[] { new { Title = "Expedition Base", Evidence = "Matching game paths in the base package." } },
-                GalleryPaths = galleryPaths, Parts = parts
-            }
-        };
+        var galleryPaths = new ObservableCollection<string>();
+        var selectedPackage = new InspectorPackage("Expedition Toolkit", galleryPaths, parts);
+        pane.DataContext = new { SelectedLibraryItem = selectedPackage };
         const double height = 460;
         foreach (var width in new[] { MhwModManager.App.WorkspaceLayout.MinimumModDetailsWidth,
                      MhwModManager.App.WorkspaceLayout.DefaultModDetailsWidth })
@@ -129,7 +123,9 @@ public sealed class ContextualPageDetailsTests
                 galleryPeer.GetPattern(PatternInterface.ExpandCollapse));
             galleryAction.Expand();
             Assert.True(gallery.IsExpanded);
+            Assert.True(selectedPackage.IsPreviewGalleryExpanded);
             galleryAction.Collapse();
+            Assert.False(selectedPackage.IsPreviewGalleryExpanded);
 
             var boxes = visuals.OfType<CheckBox>().ToArray();
             Assert.Equal(2, boxes.Length);
@@ -155,9 +151,37 @@ public sealed class ContextualPageDetailsTests
             Assert.Equal(Visibility.Collapsed, gallery.Visibility);
         }
 
+        galleryPaths.Add("synthetic-preview.png");
+        var firstGallery = Assert.Single(VisualDescendants(pane).OfType<Expander>());
+        firstGallery.SetCurrentValue(Expander.IsExpandedProperty, true);
+        Assert.True(selectedPackage.IsPreviewGalleryExpanded);
+
+        var secondPackage = new InspectorPackage("Other package", ["other-preview.png"], parts);
+        Assert.False(SelectGallery(secondPackage).IsExpanded);
+        Assert.True(SelectGallery(selectedPackage).IsExpanded);
+
+        Expander SelectGallery(InspectorPackage package)
+        {
+            pane.DataContext = new { SelectedLibraryItem = package };
+            dock.UpdateLayout();
+            return Assert.Single(VisualDescendants(pane).OfType<Expander>());
+        }
+
         Rect Bounds(FrameworkElement element) => element.TransformToAncestor(pane)
             .TransformBounds(new Rect(element.RenderSize));
     });
+
+    private sealed class InspectorPackage(string displayName,
+        ObservableCollection<string> galleryPaths, StagingPart[] parts)
+    {
+        public string DisplayName { get; } = displayName;
+        public bool HasSuggestedParents { get; } = true;
+        public bool CanStage { get; } = true;
+        public object SuggestedParents { get; } = new[] { new { Title = "Expedition Base", Evidence = "Matching game paths in the base package." } };
+        public ObservableCollection<string> GalleryPaths { get; } = galleryPaths;
+        public StagingPart[] Parts { get; } = parts;
+        public bool IsPreviewGalleryExpanded { get; set; }
+    }
 
     private sealed class StagingPart(string label, string role, string nexusLabel)
     {

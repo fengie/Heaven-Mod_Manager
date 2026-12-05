@@ -23,7 +23,7 @@ Each relationship action exposes both the action and its candidate parent as its
 
 ## Artwork disclosure
 
-Keep the preview gallery as a single native disclosure below the component work. Show the control only when artwork exists. A permanent gallery makes artwork easy to find and expands the pane even while the user is staging parts. A separate gallery tab saves space and adds navigation. The disclosure puts inspection one action away, keeps the staging layout independent of image counts, and uses the native expand/collapse action for assistive technology. Image dimensions and the shared inline and docked template retain the existing layout rules.
+Keep the preview gallery as a single native disclosure below the component work. Show the control only when artwork exists. A permanent gallery makes artwork easy to find and expands the pane even while the user is staging parts. A separate gallery tab saves space and adds navigation. The disclosure puts inspection one action away, keeps the staging layout independent of image counts, and uses the native expand/collapse action for assistive technology. Image dimensions and the shared inline and docked template retain the existing layout rules. The chosen expansion state belongs to the current library row. Switching to a different package starts with that package’s own state, and returning to the earlier row restores its choice.
 
 - [NN/g on progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/)
 - [Windows guidance on expanders](https://learn.microsoft.com/en-us/windows/apps/design/controls/expander)

@@ -371,7 +371,8 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <Expander Header="Preview gallery" Margin="0,12,0,0" AutomationProperties.Name="Preview gallery">
+                                <Expander Header="Preview gallery" Margin="0,12,0,0" AutomationProperties.Name="Preview gallery"
+                                          IsExpanded="{Binding IsPreviewGalleryExpanded,Mode=TwoWay}">
                                     <Expander.Style>
                                         <Style TargetType="Expander">
                                             <Style.Triggers>

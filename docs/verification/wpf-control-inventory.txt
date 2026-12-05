@@ -461,7 +461,7 @@ MainWindow.xaml | TabItem:Mods | ContentControl | Name=DockedModDetails ; Conten
 MainWindow.xaml | TabItem:Mods | Grid | Name=ModDockGrid ; SizeChanged=OnModDockSizeChanged
 MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModDetailsSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize mod details pane ; KeyUp=OnWorkspaceSplitterKeyUp
 MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Docked mod details ; parent=Collapsed
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | Expander | Header=Preview gallery ; AutomationProperties.Name=Preview gallery
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | Expander | Header=Preview gallery ; AutomationProperties.Name=Preview gallery ; IsExpanded={Binding IsPreviewGalleryExpanded,Mode=TwoWay}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding GalleryPaths} ; AutomationProperties.Name=Mod preview gallery
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanStage}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
