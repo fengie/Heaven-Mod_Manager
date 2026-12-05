@@ -121,6 +121,14 @@ public static class ModBoundaryDiscovery
             && IsFomodConfiguration(path)))
             return Review(prefix, "Installer options must be selected; never split FOMOD variants.");
 
+        // Leave an authored main/optional layout intact until intake can
+        // validate its instructions and actual file relationships.
+        if (directories.Any(directory => directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase)) &&
+            directories.Any(directory => directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase)) &&
+            directories.All(directory => directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase) ||
+                directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase) || IsSupplementaryDirectory(directory)))
+            return Review(prefix, "Main and optional files require authored relationship verification.", requiresSelection: true);
+
         var opposites = directories.Select(directory => (directory, option: UnrealPakLayout.ContrastOption(directory)))
             .Where(pair => pair.option.HasValue)
             .GroupBy(pair => pair.option!.Value.Feature, StringComparer.OrdinalIgnoreCase)

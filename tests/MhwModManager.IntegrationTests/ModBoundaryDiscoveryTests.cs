@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using MhwModManager.Automation;
 using MhwModManager.Core;
+using MhwModManager.Filesystem;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -391,6 +392,51 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.True(File.Exists(input));
         Assert.Single(Directory.GetDirectories(Path.Combine(home, "Manager", "Mods by Game",
             "monster-hunter-world", "Inbox")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Nested_main_and_optional_layout_preserves_the_family_before_routing(bool documented)
+    {
+        var input = Path.Combine(home, "collection");
+        var family = Path.Combine(input, "MHW Expedition Kit");
+        var main = Path.Combine("Main File", "nativePC", "pl", "armor.tex");
+        var optional = Path.Combine("Optional File - Weathered", "nativePC", "pl", "armor.tex");
+        foreach (var member in new[] { (optional, "overlay"), (main, "base") })
+        {
+            var path = Path.Combine(family, member.Item1);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, member.Item2, TestToken);
+        }
+        if (documented)
+            await File.WriteAllTextAsync(Path.Combine(family, "README.txt"), "Install the main file first.", TestToken);
+        CreateZip(Path.Combine(input, "NieR Automata Outfit.zip"), "mods/outfit.dds");
+
+        var manager = Path.Combine(home, "Manager");
+        var games = Games;
+        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => games);
+        var result = await service.ImportPathAsync(input, TestToken);
+        Assert.Equal(documented ? 2 : 1, result.Routed);
+        Assert.Equal(documented ? 0 : 1, result.NeedsReview);
+        Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "nier-automata", "Inbox")));
+        Assert.Equal("overlay", await File.ReadAllTextAsync(Path.Combine(family, optional), TestToken));
+
+        var worldInbox = Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox");
+        if (documented)
+        {
+            var package = Assert.Single(Directory.GetDirectories(worldInbox));
+            Assert.Equal("base", await File.ReadAllTextAsync(Path.Combine(package, main), TestToken));
+            Assert.Equal("overlay", await File.ReadAllTextAsync(Path.Combine(package, optional), TestToken));
+            var parts = AuthoredPackageFamily.Read(package, games[0], TestToken);
+            Assert.Collection(parts.OrderBy(part => part.Role, StringComparer.Ordinal),
+                part => Assert.Equal(("Main File", "Main"), (part.Label, part.Role)),
+                part => Assert.Equal(("Optional File - Weathered", "Optional"), (part.Label, part.Role)));
+        }
+        else
+        {
+            Assert.False(Directory.Exists(worldInbox));
+        }
     }
 
     [Fact]
