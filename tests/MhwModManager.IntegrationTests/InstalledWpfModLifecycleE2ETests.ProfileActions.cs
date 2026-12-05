@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Automation;
 using System.Text.Json;
 using MhwModManager.Core;
@@ -121,22 +122,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }, UiTimeout, "support bundle contains this game's deployed file and redacted settings", ct);
         passed.Add("Create support bundle with this profile's manifest");
         Invoke(await Button("Collect Diagnostics"));
-        var captures = Path.Combine(run.ManagerHome, "diagnostics");
-        await WaitForAsync(() =>
-        {
-            if (!Directory.Exists(captures)) return false;
-            var meta = Directory.EnumerateFiles(captures, "capture.json", SearchOption.AllDirectories).SingleOrDefault();
-            if (meta is null || !File.Exists(Path.Combine(Path.GetDirectoryName(meta)!, "process.json"))) return false;
-            try
-            {
-                using var json = JsonDocument.Parse(File.ReadAllText(meta));
-                return json.RootElement.GetProperty("processId").GetInt32() == window.Current.ProcessId;
-            }
-            catch (Exception ex) when (ex is IOException or JsonException) { return false; }
-        }, UiTimeout, "packaged diagnostics script captured this Manager process", ct);
-        passed.Add("Collect diagnostics for the running Manager process");
-
-
+        var diagnosticStarted = Stopwatch.GetTimestamp();
         await SelectTab("Settings");
         var packageDirectory = Environment.GetEnvironmentVariable("MHW_WPF_E2E_PACKAGE_DIR")!;
         Assert.False(MhwModManager.Updater.UpdateClientService.CanSelfUpdate(packageDirectory));
@@ -218,6 +204,23 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }
         await ExerciseFilteredLibraryActionsAsync(run, window, passed, ct);
         await ExerciseWorkflowActionsAsync(run, window, passed, ct);
+
+        // The diagnostic subprocess can record while the remaining UI checks run.
+        // Only wait for completion within the original budget from launch.
+        var captures = Path.Combine(run.ManagerHome, "diagnostics");
+        await WaitForAsync(() =>
+        {
+            if (!Directory.Exists(captures)) return false;
+            var meta = Directory.EnumerateFiles(captures, "capture.json", SearchOption.AllDirectories).SingleOrDefault();
+            if (meta is null || !File.Exists(Path.Combine(Path.GetDirectoryName(meta)!, "process.json"))) return false;
+            try
+            {
+                using var json = JsonDocument.Parse(File.ReadAllText(meta));
+                return json.RootElement.GetProperty("processId").GetInt32() == window.Current.ProcessId;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException) { return false; }
+        }, UiTimeout - Stopwatch.GetElapsedTime(diagnosticStarted), "packaged diagnostics script captured this Manager process", ct);
+        passed.Add("Collect diagnostics for the running Manager process");
     }
 
     // Only the pre-input acquisition is retryable. Re-resolve after SetFocus

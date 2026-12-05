@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -55,6 +56,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             var passed = new List<string>();
             string? error = null;
             string? exceptionDetail = null;
+            var elapsed = Stopwatch.StartNew();
             try
             {
                 await exercise(game, passed, TestToken);
@@ -67,10 +69,13 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                 exceptionDetail = ex.ToString();
                 failures.Add($"{game.Id} after {passed.LastOrDefault() ?? "startup"}: {error}");
             }
+            var durationMs = elapsed.ElapsedMilliseconds;
+            Console.WriteLine(FormattableString.Invariant(
+                $"[installed-wpf-profile] {scenario}/{game.Id} {durationMs}ms {(error is null ? "passed" : "failed")}"));
             var evidence = Environment.GetEnvironmentVariable("MHW_GAME_UI_EVIDENCE");
             if (!string.IsNullOrEmpty(evidence))
                 File.WriteAllText(Path.Combine(evidence, $"{scenario}-{game.Id}.json"),
-                    JsonSerializer.Serialize(new { game.Id, game.AdapterId, passed, error, exceptionDetail }));
+                    JsonSerializer.Serialize(new { game.Id, game.AdapterId, passed, error, exceptionDetail, durationMs }));
             if (error is not null && lifecycle && IsEarlyLifecycleProfile(game))
                 break;
             if (error is not null && !failedOperations.Add((passed.LastOrDefault() ?? "startup", error)))
