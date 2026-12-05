@@ -349,16 +349,25 @@
                                 <ItemsControl ItemsSource="{Binding Parts}" IsEnabled="{Binding CanStage}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,3">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <CheckBox IsChecked="{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Top" AutomationProperties.Name="{Binding Label}"/>
-                                                <StackPanel Grid.Column="1">
-                                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
-                                                    <TextBlock FontSize="11" Foreground="{StaticResource Muted}" TextWrapping="Wrap">
-                                                        <Run Text="{Binding Role,Mode=OneWay}" Foreground="{StaticResource AccentBright}"/><Run Text=" · "/><Run Text="{Binding NexusLabel,Mode=OneWay}"/>
-                                                    </TextBlock>
-                                                </StackPanel>
-                                            </Grid>
+                                            <Border BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" BorderThickness="0,0,0,1">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="36"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" BorderThickness="0,0,1,0">
+                                                        <CheckBox IsChecked="{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+                                                                  HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+                                                                  AutomationProperties.Name="{Binding Label}"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Margin="10,5,0,5">
+                                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                                        <TextBlock FontSize="11" Foreground="{StaticResource Muted}" TextWrapping="Wrap">
+                                                            <Run Text="{Binding Role,Mode=OneWay}" Foreground="{StaticResource AccentBright}"/><Run Text=" · "/><Run Text="{Binding NexusLabel,Mode=OneWay}"/>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

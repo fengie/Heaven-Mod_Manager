@@ -56,6 +56,17 @@ public sealed partial class XamlBindingSafetyTests
         var componentLabel = Assert.Single(parts.Descendants(wpf + "TextBlock"),
             element => (string?)element.Attribute("Text") == "{Binding Label}");
         Assert.Equal("Wrap", (string?)componentLabel.Attribute("TextWrapping"));
+
+        var stagingControl = Assert.Single(parts.Descendants(wpf + "CheckBox"));
+        var rail = stagingControl.Parent!;
+        var row = rail.Parent!;
+        Assert.Equal("0,0,1,0", (string?)rail.Attribute("BorderThickness"));
+        Assert.Equal("Center", (string?)stagingControl.Attribute("HorizontalAlignment"));
+        Assert.Equal("{Binding Label}", (string?)stagingControl.Attribute("AutomationProperties.Name"));
+        Assert.Equal("0,0,0,1", (string?)row.Parent!.Attribute("BorderThickness"));
+        Assert.Equal("1", (string?)componentLabel.Parent!.Attribute("Grid.Column"));
+        Assert.Equal("*", (string?)row.Element(wpf + "Grid.ColumnDefinitions")!
+            .Elements(wpf + "ColumnDefinition").Last().Attribute("Width"));
         Assert.Contains(details.Descendants(wpf + "Button"), element =>
             ((string?)element.Attribute("Command"))?.Contains("ConfirmSuggestedFamilyCommand", StringComparison.Ordinal) == true);
     }
