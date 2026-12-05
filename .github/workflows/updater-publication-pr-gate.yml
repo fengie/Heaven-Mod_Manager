@@ -117,6 +117,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 3
+          # Keep full binary diagnostics on failures and manual runs.
           path: |
             BuildLogs/**
             artifacts/**/*.json
@@ -124,3 +125,4 @@ jobs:
             .verification/function-status.json
             .verification/stage-status.json
             MHW-DEBUG-ALL.log
+            ${{ job.status == 'success' && github.event_name != 'workflow_dispatch' && '!BuildLogs/**/*.binlog' || '' }}
