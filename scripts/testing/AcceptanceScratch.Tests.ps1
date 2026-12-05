@@ -55,6 +55,53 @@ try {
     Assert-That (!(Test-Path -LiteralPath $build.Path)) 'Build cleanup left disposable output behind.'
     Assert-That (Test-Path -LiteralPath $retained) 'Build cleanup removed ordinary output.'
 
+    # Exercise the standalone entry point without building a second product tree.
+    $runnerRoot = Join-Path $testRoot 'runner-fixture'
+    $runnerTesting = Join-Path $runnerRoot 'scripts/testing'
+    $runnerDiagnostics = Join-Path $runnerRoot 'scripts/diagnostics'
+    New-Item -ItemType Directory -Path $runnerTesting, $runnerDiagnostics -Force | Out-Null
+    foreach ($file in 'Run-Tests.ps1', 'AcceptanceScratch.ps1', 'Clear-StaleTestScratch.ps1') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $runnerTesting
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../diagnostics/Master-Debug.ps1') -Destination $runnerDiagnostics
+
+    & {
+        $calls = [Collections.Generic.List[object]]::new()
+        $previousExitCode = Get-Variable LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue
+        $initialExitCode = if ($previousExitCode) { $previousExitCode.Value }
+        function dotnet {
+            $calls.Add(@($args))
+            $artifactFlag = [array]::IndexOf($args, '--artifacts-path')
+            Assert-That ($artifactFlag -ge 0) 'Focused test failed to use disposable outputs.'
+            $selectedScratch = $args[$artifactFlag + 1]
+            Assert-That (Test-Path -LiteralPath (Join-Path $selectedScratch '.mhw-test-scratch.json')) 'Focused build scratch was not marked.'
+            [IO.File]::WriteAllText((Join-Path $selectedScratch 'generated.dll'), 'owned test output')
+            $global:LASTEXITCODE = if ($args -contains 'Missing.Class') { 8 } else { 0 }
+        }
+        try {
+            $runner = Join-Path $runnerTesting 'Run-Tests.ps1'
+            & $runner -Suite Core -FilterClass 'Fixture.Core.Tests'
+            Assert-That ($calls.Count -eq 1) 'Focused Core selected more than one project.'
+            $arguments = $calls[0]
+            Assert-That (($arguments[2] -eq 'tests/MhwModManager.Tests/MhwModManager.Tests.csproj') -and
+                ($arguments[6] -eq 'Fixture.Core.Tests') -and
+                (($arguments[7..8] -join ' ') -eq '--minimum-expected-tests 1')) 'Focused Core did not forward the expected filter.'
+            try {
+                & $runner -Suite Core -FilterClass 'Missing.Class'
+                throw 'Focused runner accepted an unmatched class.'
+            } catch {
+                if ($_.Exception.Message -ne 'Core tests failed with exit code 8') { throw }
+            }
+            foreach ($arguments in $calls) {
+                $path = $arguments[[array]::IndexOf($arguments, '--artifacts-path') + 1]
+                Assert-That (!(Test-Path -LiteralPath $path)) 'Focused runner retained disposable output.'
+            }
+        } finally {
+            if ($previousExitCode) { $global:LASTEXITCODE = $initialExitCode }
+            else { Remove-Variable LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue }
+        }
+    }
+
     if ($env:OS -eq 'Windows_NT') {
         $bootTime = [DateTime]::UtcNow.AddHours(-72)
         $hardwareUuid = 'b640078b-c2f2-41ad-907d-16d6b954b13c'

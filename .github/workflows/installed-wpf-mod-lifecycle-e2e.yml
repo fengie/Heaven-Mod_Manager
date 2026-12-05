@@ -35,13 +35,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: installed-wpf-acceptance-${{ github.event.pull_request.number || github.ref }}
+  # Delayed draft pushes must not cancel a ready run. Explicit conversion back
+  # to draft still cancels the active run for the same pull request.
+  group: installed-wpf-acceptance-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'pull_request' && github.event.pull_request.draft && github.event.action != 'ready_for_review' && github.event.action != 'converted_to_draft' && 'draft' || 'active' }}
   cancel-in-progress: true
 
 jobs:
   installed-wpf:
     name: Actual packaged WPF app with fake game profiles
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: ${{ github.event_name != 'pull_request' || (github.event.action != 'converted_to_draft' && (github.event.action == 'ready_for_review' || !github.event.pull_request.draft)) }}
     runs-on: windows-2025
     # Allow the full profile matrix to finish and reserve time for build and evidence.
     timeout-minutes: 95
