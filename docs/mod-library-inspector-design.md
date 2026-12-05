@@ -1,0 +1,12 @@
+# Mod library inspector design
+
+The inspector follows the order in which a player makes a decision. It names the selected mod, surfaces possible parent relationships when there is evidence to review, exposes component staging, then shows the preview gallery. Inline and docked details share one template. A warning-colored edge identifies a relationship requiring review, alongside a text heading and the actual evidence. Component roles and package source labels sit with their controls and wrap as the pane shrinks.
+
+An artwork-first surface is useful for browsing visual mods. It made the controls jump vertically as galleries changed length. A separate wide evidence table would align the roles at full width, with little space for readable names in the 240-DIP dock. The selected hierarchy keeps relationship decisions and staging near the top and lets names wrap without adding a second layout system.
+
+Reuse semantic brushes and typography from `App.xaml`. Use data and the task order to determine layout and emphasis. Preserve meaning across selection, docking and resizing, and use text alongside color for consequential states. Add a source contract when hierarchy, commands or accessible names would be easy to regress. Packaged desktop verification should cover long names, a suggested parent, a mod without images, inline and minimum-width docked layouts, keyboard focus and high-DPI scaling.
+
+The [Toolbox design review method](https://github.com/fengie/heaven-toolbox/blob/c49166daa37e2040ca335664f0660417d6c8c27a/tools/app-platform/DESIGN_REVIEW.md) supplies the reusable workflow. Booksite applies it to a print-style chapter index. Manager fixes its inspector order in the shared native template so actions stay predictable between layouts.
+
+- [Windows commanding guidance](https://learn.microsoft.com/en-us/windows/apps/design/basics/commanding-basics)
+- [WCAG 2.2 keyboard and focus principles](https://www.w3.org/TR/WCAG22/)

@@ -39,6 +39,28 @@ public sealed partial class XamlBindingSafetyTests
     }
 
     [Fact]
+    public void ModDetailsPutRelationshipsAndComponentsBeforeArtwork()
+    {
+        var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var details = Assert.Single(document.Descendants(wpf + "DataTemplate"),
+            element => (string?)element.Attribute(xaml + "Key") == "ModDetailsTemplate");
+        Assert.Collection(details.Descendants(wpf + "ItemsControl"),
+            section => Assert.Equal("{Binding SuggestedParents}", (string?)section.Attribute("ItemsSource")),
+            section => Assert.Equal("{Binding Parts}", (string?)section.Attribute("ItemsSource")),
+            section => Assert.Equal("{Binding GalleryPaths}", (string?)section.Attribute("ItemsSource")));
+
+        var parts = Assert.Single(details.Descendants(wpf + "ItemsControl"),
+            element => (string?)element.Attribute("ItemsSource") == "{Binding Parts}");
+        var componentLabel = Assert.Single(parts.Descendants(wpf + "TextBlock"),
+            element => (string?)element.Attribute("Text") == "{Binding Label}");
+        Assert.Equal("Wrap", (string?)componentLabel.Attribute("TextWrapping"));
+        Assert.Contains(details.Descendants(wpf + "Button"), element =>
+            ((string?)element.Attribute("Command"))?.Contains("ConfirmSuggestedFamilyCommand", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
     public void EnterInCatalogQueryUsesTheSearchButtonCommand()
     {
         var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));
@@ -658,16 +680,17 @@ public sealed partial class XamlBindingSafetyTests
         Assert.Contains("IsChecked=\"{Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}\"", xaml);
         Assert.Contains("AutomationProperties.HelpText=", xaml);
         XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-        var columns = XDocument.Parse(xaml).Descendants(wpf + "DataGridTemplateColumn").ToArray();
+        var document = XDocument.Parse(xaml);
+        var columns = document.Descendants(wpf + "DataGridTemplateColumn").ToArray();
         var applied = Assert.Single(columns, column => (string?)column.Attribute("AutomationProperties.AutomationId") == "LibraryStatus");
         var staged = Assert.Single(columns, column => (string?)column.Attribute("AutomationProperties.AutomationId") == "LibraryStaged");
         Assert.Equal("APPLIED STATE", (string?)applied.Attribute("Header"));
         Assert.Contains(applied.Descendants(wpf + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding StateLabel}");
         Assert.DoesNotContain(applied.Descendants(wpf + "DataTrigger"), trigger => (string?)trigger.Attribute("Binding") == "{Binding HasStagedChanges}");
         Assert.Contains(staged.Descendants(wpf + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding PendingStateLabel}");
-        Assert.Contains(
-            "<CheckBox IsChecked=\"{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}\" VerticalAlignment=\"Center\" AutomationProperties.Name=\"{Binding Label}\"",
-            xaml);
+        Assert.Contains(document.Descendants(wpf + "CheckBox"), box =>
+            (string?)box.Attribute("IsChecked") == "{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" &&
+            (string?)box.Attribute("AutomationProperties.Name") == "{Binding Label}");
     }
     [Fact]
     public void DashboardKeepsAppliedModsSeparateFromPendingPlanAndBlockers()
