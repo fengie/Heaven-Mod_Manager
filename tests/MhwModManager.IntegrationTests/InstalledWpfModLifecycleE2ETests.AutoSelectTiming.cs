@@ -15,6 +15,9 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         const int packageCount = 100;
         const int minimumPollMilliseconds = 12;
         const int measuredInvocations = 20;
+        const string busyPhaseName = "Current operation phase";
+        const string idlePendingName = "Pending (0)";
+        const string autoSelectName = "Auto Select Mods";
         using var run = new DisposableWpfRun(seedInbox: false, unreal: true);
         var payloads = new Dictionary<string, byte[]>();
         for (var index = 0; index < packageCount; index++)
@@ -28,12 +31,31 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
 
         var window = await WaitForMainWindowAsync(run.Launch(), TestToken);
         await SelectModsTabAsync(window, TestToken);
+        var readinessFilter = new OrCondition(
+            new PropertyCondition(AutomationElement.NameProperty, busyPhaseName),
+            new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button),
+                new OrCondition(new PropertyCondition(AutomationElement.NameProperty, idlePendingName),
+                    new PropertyCondition(AutomationElement.NameProperty, autoSelectName))));
+        var readinessCache = new CacheRequest();
+        readinessCache.Add(AutomationElement.NameProperty);
+        readinessCache.Add(AutomationElement.IsOffscreenProperty);
+        readinessCache.Add(AutomationElement.IsEnabledProperty);
         AutomationElement? ReadyButton()
         {
-            var phase = window.FindFirst(TreeScope.Descendants, new PropertyCondition(
-                AutomationElement.NameProperty, "Current operation phase"));
-            if (phase is not null && !phase.Current.IsOffscreen) return null;
-            return FindButton(window, "Pending (0)") is null ? null : FindButton(window, "Auto Select Mods", enabled: true);
+            AutomationElement? autoSelect = null;
+            var idlePending = false;
+            using (readinessCache.Activate())
+            {
+                foreach (AutomationElement element in window.FindAll(TreeScope.Descendants, readinessFilter))
+                {
+                    var cached = element.Cached;
+                    if (cached.Name == busyPhaseName && !cached.IsOffscreen) return null;
+                    if (cached.Name == idlePendingName) idlePending = true;
+                    if (cached.Name == autoSelectName && cached.IsEnabled) autoSelect ??= element;
+                }
+            }
+            return idlePending ? autoSelect : null;
         }
 
         await WaitForAsync(() => payloads.Keys.All(File.Exists) && ReadyButton() is not null,
@@ -74,6 +96,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             sampleCount = samples.Length,
             warmupInvocations = 1,
             percentileMethod = "nearest-rank",
+            uiProbeStrategy = "filtered-cached-snapshot",
             invokeReturnedMs = Percentiles(samples.Select(sample => sample.InvokeReturnedMs)),
             appElapsedMs = Percentiles(samples.Select(sample => sample.AppElapsedMs)),
             durableObservedMs = Percentiles(samples.Select(sample => sample.DurableObservedMs)),
