@@ -36,7 +36,8 @@ public static class AuthoredPackageFamily
                 ? ParameterFamilyReader.Read(root,ct) : [];
 
         if (dirs.Concat(notes).Any(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)) return [];
-        var text = string.Join(" ",notes.Where(IsInstructionNote)
+        // A note name can identify the file to read. Relationship evidence comes from its contents.
+        var text = string.Join("\n", notes.Where(IsInstructionNote)
             .Select(ReadBoundedNote)).ToLowerInvariant();
         if (alternatives)
         {
@@ -87,7 +88,7 @@ public static class AuthoredPackageFamily
         stream.ReadExactly(bytes);
         using var memory = new MemoryStream(bytes);
         using var reader = new StreamReader(memory,detectEncodingFromByteOrderMarks:true);
-        return Path.GetFileName(path) + "\n" + reader.ReadToEnd();
+        return reader.ReadToEnd();
     }
 
     private static bool IndependentlySelectable(string notes)

@@ -400,8 +400,13 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     [InlineData("README.md", true, true)]
     [InlineData("unrelated.md", false, false)]
     [InlineData(null, false, false)]
+    [InlineData("Main File.txt", false, false, "Changelog for the latest version.")]
+    [InlineData("Main File.txt", false, false, "")]
+    [InlineData("Main File.txt", true, false, "Install the main file first.")]
+    [InlineData("Installation Instructions.txt", true, false, "Install the main file first.")]
     public async Task Nested_main_and_optional_layout_preserves_the_family_before_routing(
-        string? notes, bool documented, bool sameGameArchiveWithLoosePayload)
+        string? notes, bool documented, bool sameGameArchiveWithLoosePayload,
+        string instructions = "Install the main file first.")
     {
         var input = Path.Combine(home, "collection");
         var family = Path.Combine(input, "MHW Expedition Kit");
@@ -414,7 +419,7 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
             await File.WriteAllTextAsync(path, member.Item2, TestToken);
         }
         if (notes is not null)
-            await File.WriteAllTextAsync(Path.Combine(family, notes), "Install the main file first.", TestToken);
+            await File.WriteAllTextAsync(Path.Combine(family, notes), instructions, TestToken);
         var loose = Path.Combine(input, "unassigned.bin");
         if (sameGameArchiveWithLoosePayload)
         {
@@ -456,6 +461,10 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         else
         {
             Assert.False(Directory.Exists(worldInbox));
+            var held = Assert.Single(result.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+            Assert.Equal(family, held.SourcePath);
+            if (notes is not null)
+                Assert.Equal(instructions, await File.ReadAllTextAsync(Path.Combine(family, notes), TestToken));
         }
     }
 
