@@ -223,7 +223,10 @@ public static class ModBoundaryDiscovery
             UnrealPakLayout.HasBundledEditorProject(relative))
             return [new(Display(prefix), ModBoundaryKind.Folder, "One finished Unreal package with its editor project.")];
 
-        var reviewUnattributedFiles = otherFiles.Length > 0 && directories.Length > 0 && independentRoots;
+        // A direct archive is itself an independent package. One proven child
+        // root beside it must count toward the same collection boundary.
+        var reviewUnattributedFiles = otherFiles.Length > 0 && directories.Length > 0
+            && (independentRoots || (archived.Length > 0 && hasPackageRootEvidence));
         if (otherFiles.Length > 0 && !reviewUnattributedFiles)
         {
             if (directories.Length == 0 && archived.Length == 0 && otherFiles.Any(UnrealPakLayout.IsMember))

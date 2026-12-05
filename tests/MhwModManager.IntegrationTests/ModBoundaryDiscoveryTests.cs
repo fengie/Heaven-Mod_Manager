@@ -341,6 +341,39 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task Mixed_folder_routes_unpacked_mod_and_archive_while_holding_loose_files()
+    {
+        var input = Path.Combine(home, "mixed-folder");
+        var archive = Path.Combine(input, "NieR Automata Outfit.zip");
+        var armor = Path.Combine(input, "MHW Armor", "nativePC", "pl", "armor", "armor.tex");
+        var loose = Path.Combine(input, "unknown.bin");
+        Directory.CreateDirectory(Path.GetDirectoryName(armor)!);
+        CreateZip(archive, "mods/outfit.dds");
+        await File.WriteAllTextAsync(armor, "armor", TestToken);
+        await File.WriteAllTextAsync(loose, "unidentified", TestToken);
+
+        var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
+        var service = new GameModIntakeService(manager, state, () => Games);
+        var first = await service.ImportPathAsync(input, TestToken);
+        Assert.Equal(2, first.Routed);
+        Assert.Equal(1, first.NeedsReview);
+        var worldInbox = Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox");
+        var worldMod = Assert.Single(Directory.GetDirectories(worldInbox));
+        Assert.Equal("armor", await File.ReadAllTextAsync(
+            Path.Combine(worldMod, "nativePC", "pl", "armor", "armor.tex"), TestToken));
+        Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "nier-automata", "Inbox")));
+        Assert.Equal("unidentified", await File.ReadAllTextAsync(loose, TestToken));
+        Assert.True(File.Exists(armor));
+        Assert.True(File.Exists(archive));
+
+        var replay = await new GameModIntakeService(manager, state, () => Games).ImportPathAsync(input, TestToken);
+        Assert.Equal(0, replay.Routed);
+        Assert.Equal(2, replay.AlreadyPresent);
+        Assert.Equal(1, replay.NeedsReview);
+    }
+
+    [Fact]
     public async Task Mixed_bundle_holds_fomod_child_without_blocking_independent_mods()
     {
         var input = Path.Combine(home, "mixed-installer.zip");
