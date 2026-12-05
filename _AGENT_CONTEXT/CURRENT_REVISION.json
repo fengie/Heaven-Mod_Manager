@@ -7,13 +7,13 @@
     "currentVersion":  "8.8.158",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.158-release-acceptance-pending",
-    "nextMilestone":  "Verify and publish v8.8.158 through the Windows Release Gate after the handoff repair. Preserve immutable updater-main-706.",
-    "nextRequiredAction":  "Follow _AGENT_CONTEXT/NEXT_STEPS.md for v8.8.158 publication, installed-client update and rollback, and physical acceptance.",
-    "verificationAppliesToCommit":  "50ef919a3e0dd3c72d8877e61a561ffbc1b63e08",
-    "lastClosedVerificationCommit":  "50ef919a3e0dd3c72d8877e61a561ffbc1b63e08",
-    "lastClosedVerificationRun":  "v8.8.157 source 50ef919a3e0dd3c72d8877e61a561ffbc1b63e08: hosted Windows verification run 47471178971 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.157-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "v8.8.157 exact source 50ef919a3e0dd3c72d8877e61a561ffbc1b63e08 passed hosted Windows verification run 47471178971. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+    "status":  "v8.8.158-immutable-release-published",
+    "nextMilestone":  "Current v8.8.158 immutable updater-main-711 is source-verified at 74e4c173818f72085b96c81d279b585070a4c4be (Windows Gate 47505443591), with exact ZIP/manifest SHA-256. Do not republish.",
+    "nextRequiredAction":  "Continue unresolved real-device, corpus and independent trust acceptance in _AGENT_CONTEXT/PROJECT_PLAN.md. Preserve immutable release and its exact-source receipt.",
+    "verificationAppliesToCommit":  "74e4c173818f72085b96c81d279b585070a4c4be",
+    "lastClosedVerificationCommit":  "74e4c173818f72085b96c81d279b585070a4c4be",
+    "lastClosedVerificationRun":  "v8.8.158 source 74e4c173818f72085b96c81d279b585070a4c4be: hosted Windows verification run 47505443591 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.158-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+    "verificationScopeNote":  "v8.8.158 exact source 74e4c173818f72085b96c81d279b585070a4c4be passed hosted Windows verification run 47505443591. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -45,17 +45,17 @@
     "activePullRequest":  null,
     "activeIssue":  null,
     "lastClosedWindowsVerification":  {
-                                          "sourceSha":  "50ef919a3e0dd3c72d8877e61a561ffbc1b63e08",
-                                          "runId":  47471178971,
-                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.157-heaven-windows-closure.log"
+                                          "sourceSha":  "74e4c173818f72085b96c81d279b585070a4c4be",
+                                          "runId":  47505443591,
+                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.158-heaven-windows-closure.log"
                                       },
     "publishedRelease":  {
-                             "tag":  "updater-main-706",
-                             "version":  "8.8.157",
-                             "sourceSha":  "50ef919a3e0dd3c72d8877e61a561ffbc1b63e08",
-                             "buildNumber":  706,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.157-win-x64.zip",
-                             "artifactSha256":  "235d18b3cd990b7fe8feea91b24dc47aa1b2139e3d2f4507ddfb167924d70065",
-                             "manifestSha256":  "8960928d65322d01547f8f5c17dd31962461a1906b1fa3452aebd0e12af974e7"
+                             "tag":  "updater-main-711",
+                             "version":  "8.8.158",
+                             "sourceSha":  "74e4c173818f72085b96c81d279b585070a4c4be",
+                             "buildNumber":  711,
+                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.158-win-x64.zip",
+                             "artifactSha256":  "a39b13f5c27cbdc05899da9a89b94e8513933df83e6bb4830c4de0ab89114e5e",
+                             "manifestSha256":  "8e018ab216cd8d5056db6b432dc0e1a0f9e42a7e8c0fdcaa90429bd4a5340eae"
                          }
 }
