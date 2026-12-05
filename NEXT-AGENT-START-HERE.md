@@ -1,6 +1,6 @@
-# v8.8.157 - immutable release verified
+# v8.8.157 - source verified, publication unverified
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`. Public immutable [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` verified at `cc7628730b46464d54076ad5d2823fa2c5610a2d` (Windows Gate 47480906661); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
@@ -33,11 +33,9 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Windows Gate `47471178971` passed for `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.157-heaven-windows-closure.log`.
+Windows Gate `47480906661` passed for `cc7628730b46464d54076ad5d2823fa2c5610a2d`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.157-heaven-windows-closure.log`.
 
-Verified release `updater-main-706`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
-
-[Hosted run 47472512311](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47472512311) confirmed the update from build 60 to 706 and restored build 60 after an injected failure. All four synthetic user-file hashes matched. Physical Heaven2 adoption remains open under #793.
+Exact immutable release **NOT VERIFIED**. The stored receipt for `updater-main-706` remains bound to shipped source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
