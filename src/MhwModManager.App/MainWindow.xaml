@@ -337,7 +337,7 @@
                                                                 Command="{Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}"
                                                                 CommandParameter="{Binding}"
                                                                 ToolTip="Confirm a saved parent/add-on override relationship."
-                                                                AutomationProperties.Name="{Binding Title}"/>
+                                                                AutomationProperties.Name="{Binding Title, StringFormat='Attach as add-on to {0}'}"/>
                                                     </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>

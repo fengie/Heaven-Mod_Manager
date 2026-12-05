@@ -99,7 +99,8 @@ public sealed class ContextualPageDetailsTests
         {
             SelectedLibraryItem = new
             {
-                DisplayName = "Expedition Toolkit", HasSuggestedParents = false, CanStage = true,
+                DisplayName = "Expedition Toolkit", HasSuggestedParents = true, CanStage = true,
+                SuggestedParents = new[] { new { Title = "Expedition Base", Evidence = "Matching game paths in the base package." } },
                 GalleryPaths = Array.Empty<string>(), Parts = parts
             }
         };
@@ -113,6 +114,9 @@ public sealed class ContextualPageDetailsTests
             dock.UpdateLayout();
 
             var visuals = VisualDescendants(pane).ToArray();
+            var attach = Assert.Single(visuals.OfType<Button>(), button => Equals(button.Content, "Attach as add-on"));
+            Assert.Equal("Attach as add-on to Expedition Base",
+                UIElementAutomationPeer.CreatePeerForElement(attach)!.GetName());
             var boxes = visuals.OfType<CheckBox>().ToArray();
             Assert.Equal(2, boxes.Length);
             Assert.Equal(new[] { shortLabel, longLabel }, boxes.Select(box =>
@@ -122,6 +126,7 @@ public sealed class ContextualPageDetailsTests
             var longText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == longLabel);
             Assert.True(longText.ActualHeight > shortText.ActualHeight);
             var firstToggle = Bounds(boxes[0]);
+            Assert.True(Bounds(attach).Bottom < firstToggle.Top);
             var secondToggle = Bounds(boxes[1]);
             var shortBounds = Bounds(shortText);
             var longBounds = Bounds(longText);
