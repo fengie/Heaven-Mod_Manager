@@ -19,9 +19,13 @@ public sealed class InstalledWpfAcceptanceContractTests
         var events = trigger.Groups["events"].Value.Split(',',
             StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(PackagedAcceptanceEvents, events);
-        Assert.Contains("    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}",
+        Assert.Contains("    if: ${{ github.event_name != 'pull_request' || (github.event.action != 'converted_to_draft' && (github.event.action == 'ready_for_review' || !github.event.pull_request.draft)) }}",
             workflow, StringComparison.Ordinal);
-        Assert.Contains("cancel-in-progress: true", workflow, StringComparison.Ordinal);
+        var concurrency = Regex.Match(workflow, @"(?ms)^concurrency:\r?\n(?<body>.*?)(?=^jobs:)");
+        Assert.True(concurrency.Success);
+        Assert.Contains("github.event.pull_request.draft && github.event.action != 'ready_for_review' && github.event.action != 'converted_to_draft' && 'draft' || 'active'",
+            concurrency.Groups["body"].Value, StringComparison.Ordinal);
+        Assert.Contains("cancel-in-progress: true", concurrency.Groups["body"].Value, StringComparison.Ordinal);
     }
 
     [Fact]
