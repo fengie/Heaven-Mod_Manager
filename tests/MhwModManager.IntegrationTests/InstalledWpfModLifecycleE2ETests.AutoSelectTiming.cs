@@ -14,6 +14,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
     {
         const int packageCount = 100;
         const int minimumPollMilliseconds = 12;
+        const int measuredInvocations = 20;
         using var run = new DisposableWpfRun(seedInbox: false, unreal: true);
         var payloads = new Dictionary<string, byte[]>();
         for (var index = 0; index < packageCount; index++)
@@ -40,54 +41,19 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         VerifyPayloads();
         await using var connection = AutoSelectTimingWitness.OpenObserver(run.OpenCatalog().DatabasePath);
         await connection.OpenAsync(TestToken);
-        var button = await WaitForElementAsync(ReadyButton, UiTimeout, "ready Auto Select Mods", TestToken);
-        var watermark = AutoSelectTimingWitness.ReadWatermark(connection);
-
-        var timer = Stopwatch.StartNew();
-        Invoke(button);
-        var invokeReturnedMs = timer.Elapsed.TotalMilliseconds;
-        long? completion = null;
-        double? durableObservedMs = null;
-        double? uiReadyObservedMs = null;
-        while (timer.Elapsed < UiTimeout)
-        {
-            TestToken.ThrowIfCancellationRequested();
-            if (completion is null)
-            {
-                completion = AutoSelectTimingWitness.ReadCompletion(connection, watermark);
-                if (completion is not null) durableObservedMs = timer.Elapsed.TotalMilliseconds;
-            }
-            if (completion is not null)
-            {
-                try
-                {
-                    if (ReadyButton() is not null)
-                    {
-                        uiReadyObservedMs = timer.Elapsed.TotalMilliseconds;
-                        break;
-                    }
-                }
-                catch (Exception error) when (IsTransientAutomationQueryFailure(error)) { }
-            }
-            await Task.Delay(minimumPollMilliseconds, TestToken);
-        }
-
-        Assert.True(completion > watermark, "No fresh SQLite mods.auto-populate completion followed the UI invocation.");
-        Assert.True(uiReadyObservedMs.HasValue, "The Mods page never returned to enabled, idle Pending (0).");
-        VerifyPayloads();
-
         var evidenceDirectory = Environment.GetEnvironmentVariable("MHW_GAME_UI_EVIDENCE");
         Assert.False(string.IsNullOrWhiteSpace(evidenceDirectory), "The hosted evidence directory is required.");
+        var first = await MeasureInvocationAsync();
         var evidence = JsonSerializer.Serialize(new
         {
             schemaVersion = 1,
             packageCount,
             minimumPollMilliseconds,
-            invokeReturnedMs,
-            durableObservedMs,
-            uiReadyObservedMs,
-            watermark,
-            completionRow = completion,
+            invokeReturnedMs = first.InvokeReturnedMs,
+            durableObservedMs = first.DurableObservedMs,
+            uiReadyObservedMs = first.UiReadyObservedMs,
+            watermark = first.Watermark,
+            completionRow = first.CompletionRow,
             processorCount = Environment.ProcessorCount,
             osArchitecture = RuntimeInformation.OSArchitecture.ToString(),
             runnerImage = Environment.GetEnvironmentVariable("ImageOS"),
@@ -96,6 +62,69 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         File.WriteAllText(Path.Combine(evidenceDirectory!, "auto-select-warm-timing.json"), evidence);
         Console.WriteLine(evidence);
 
+        var samples = new WarmAutoSelectSample[measuredInvocations];
+        for (var index = 0; index < samples.Length; index++)
+            samples[index] = await MeasureInvocationAsync();
+
+        var distribution = new
+        {
+            schemaVersion = 1,
+            packageCount,
+            minimumPollMilliseconds,
+            sampleCount = samples.Length,
+            warmupInvocations = 1,
+            percentileMethod = "nearest-rank",
+            invokeReturnedMs = Percentiles(samples.Select(sample => sample.InvokeReturnedMs)),
+            durableObservedMs = Percentiles(samples.Select(sample => sample.DurableObservedMs)),
+            uiReadyObservedMs = Percentiles(samples.Select(sample => sample.UiReadyObservedMs)),
+            processorCount = Environment.ProcessorCount,
+            osArchitecture = RuntimeInformation.OSArchitecture.ToString(),
+            runnerImage = Environment.GetEnvironmentVariable("ImageOS"),
+            imageVersion = Environment.GetEnvironmentVariable("ImageVersion"),
+            samples
+        };
+        File.WriteAllText(Path.Combine(evidenceDirectory!, "auto-select-warm-distribution.json"),
+            JsonSerializer.Serialize(distribution, JsonSerializerOptions.Web));
+
+        async Task<WarmAutoSelectSample> MeasureInvocationAsync()
+        {
+            var button = await WaitForElementAsync(ReadyButton, UiTimeout, "ready Auto Select Mods", TestToken);
+            var watermark = AutoSelectTimingWitness.ReadWatermark(connection);
+            var timer = Stopwatch.StartNew();
+            Invoke(button);
+            var invokeReturnedMs = timer.Elapsed.TotalMilliseconds;
+            long? completion = null;
+            double? durableObservedMs = null;
+            double? uiReadyObservedMs = null;
+            while (timer.Elapsed < UiTimeout)
+            {
+                TestToken.ThrowIfCancellationRequested();
+                if (completion is null)
+                {
+                    completion = AutoSelectTimingWitness.ReadCompletion(connection, watermark);
+                    if (completion is not null) durableObservedMs = timer.Elapsed.TotalMilliseconds;
+                }
+                if (completion is not null)
+                {
+                    try
+                    {
+                        if (ReadyButton() is not null)
+                        {
+                            uiReadyObservedMs = timer.Elapsed.TotalMilliseconds;
+                            break;
+                        }
+                    }
+                    catch (Exception error) when (IsTransientAutomationQueryFailure(error)) { }
+                }
+                await Task.Delay(minimumPollMilliseconds, TestToken);
+            }
+
+            Assert.True(completion > watermark, "No fresh SQLite mods.auto-populate completion followed the UI invocation.");
+            Assert.True(uiReadyObservedMs.HasValue, "The Mods page never returned to enabled, idle Pending (0).");
+            VerifyPayloads();
+            return new(invokeReturnedMs, durableObservedMs!.Value, uiReadyObservedMs!.Value, watermark, completion!.Value);
+        }
+
         void VerifyPayloads()
         {
             foreach (var (path, payload) in payloads)
@@ -103,4 +132,13 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Equal(run.BaselineBytes, File.ReadAllBytes(run.SentinelPath));
         }
     }
+
+    private static object Percentiles(IEnumerable<double> samples)
+    {
+        var (p50, p95) = AutoSelectTimingWitness.NearestRank(samples);
+        return new { p50, p95 };
+    }
+
+    private sealed record WarmAutoSelectSample(double InvokeReturnedMs, double DurableObservedMs,
+        double UiReadyObservedMs, long Watermark, long CompletionRow);
 }

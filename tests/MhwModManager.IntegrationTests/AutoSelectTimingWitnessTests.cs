@@ -33,10 +33,30 @@ internal static class AutoSelectTimingWitness
         command.Parameters.AddWithValue("$watermark", watermark);
         return command.ExecuteScalar() is long id ? id : null;
     }
+
+    internal static (double P50, double P95) NearestRank(IEnumerable<double> samples)
+    {
+        var sorted = samples.Order().ToArray();
+        if (sorted.Length == 0 || sorted.Any(sample => !double.IsFinite(sample) || sample < 0))
+            throw new ArgumentException("At least one finite, non-negative timing sample is required.", nameof(samples));
+
+        double AtPercentile(double fraction) => sorted[(int)Math.Ceiling(sorted.Length * fraction) - 1];
+        return (AtPercentile(0.50), AtPercentile(0.95));
+    }
 }
 
 public sealed class AutoSelectTimingWitnessTests
 {
+    [Fact]
+    public void WarmTimingUsesNearestRankOnUnsortedSamples()
+    {
+        var samples = Enumerable.Range(1, 20).Reverse().Select(value => (double)value);
+        Assert.Equal((10.0, 19.0), AutoSelectTimingWitness.NearestRank(samples));
+        Assert.Equal((7.0, 7.0), AutoSelectTimingWitness.NearestRank([7.0]));
+        Assert.Throws<ArgumentException>(() => AutoSelectTimingWitness.NearestRank([]));
+        Assert.Throws<ArgumentException>(() => AutoSelectTimingWitness.NearestRank([double.NaN]));
+    }
+
     [Fact]
     public async Task OnlyANewDurableAutoSelectCompletionCanSatisfyTheProbe()
     {
