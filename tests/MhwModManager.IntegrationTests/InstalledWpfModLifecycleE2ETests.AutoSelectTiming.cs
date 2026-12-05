@@ -10,9 +10,15 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
 {
     [Fact(Skip = "Requires the disposable hosted Windows acceptance workflow", SkipUnless = nameof(IsOptedIn))]
     [Trait("Category", "InstalledWpf")]
-    public async Task WarmAutoSelectKeepsOneHundredAppliedUnrealPackages()
+    public async Task WarmAutoSelectPreservesAppliedUnrealPackages()
     {
-        const int packageCount = 100;
+        var packageCount = Environment.GetEnvironmentVariable("MHW_WARM_AUTOSELECT_PACKAGE_COUNT") switch
+        {
+            null or "100" => 100,
+            "1000" => 1000,
+            _ => throw new InvalidOperationException("The warm fixture supports only 100 or 1000 packages.")
+        };
+        var suffix = packageCount == 100 ? "" : "-1000";
         const int minimumPollMilliseconds = 12;
         const int measuredInvocations = 20;
         const string busyPhaseName = "Current operation phase";
@@ -24,7 +30,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             var folder = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, $"Outfit {index:D3}"));
             var filename = $"outfit_{index:D3}_P.pak";
-            byte[] payload = [31, (byte)index, 90];
+            var payload = WarmPackagePayload(index, packageCount);
             File.WriteAllBytes(Path.Combine(folder.FullName, filename), payload);
             payloads.Add(Path.Combine(run.FirstGame.LiveModRoot, "~mods", filename), payload);
         }
@@ -59,7 +65,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }
 
         await WaitForAsync(() => payloads.Keys.All(File.Exists) && ReadyButton() is not null,
-            TimeSpan.FromMinutes(3), "all 100 Unreal packages applied and Mods ready", TestToken);
+            TimeSpan.FromMinutes(3), $"all {packageCount} Unreal packages applied and Mods ready", TestToken);
         VerifyPayloads();
         await using var connection = AutoSelectTimingWitness.OpenObserver(run.OpenCatalog().DatabasePath);
         await connection.OpenAsync(TestToken);
@@ -81,7 +87,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             runnerImage = Environment.GetEnvironmentVariable("ImageOS"),
             imageVersion = Environment.GetEnvironmentVariable("ImageVersion")
         });
-        File.WriteAllText(Path.Combine(evidenceDirectory!, "auto-select-warm-timing.json"), evidence);
+        File.WriteAllText(Path.Combine(evidenceDirectory!, $"auto-select-warm-timing{suffix}.json"), evidence);
         Console.WriteLine(evidence);
 
         var samples = new WarmAutoSelectSample[measuredInvocations];
@@ -108,7 +114,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             imageVersion = Environment.GetEnvironmentVariable("ImageVersion"),
             samples
         };
-        File.WriteAllText(Path.Combine(evidenceDirectory!, "auto-select-warm-distribution.json"),
+        File.WriteAllText(Path.Combine(evidenceDirectory!, $"auto-select-warm-distribution{suffix}.json"),
             JsonSerializer.Serialize(distribution, JsonSerializerOptions.Web));
 
         async Task<WarmAutoSelectSample> MeasureInvocationAsync()
@@ -162,6 +168,11 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Equal(run.BaselineBytes, File.ReadAllBytes(run.SentinelPath));
         }
     }
+
+    internal static byte[] WarmPackagePayload(int index, int packageCount) =>
+        packageCount == 100
+            ? [31, (byte)index, 90]
+            : [31, (byte)(index >> 8), (byte)(index & byte.MaxValue), 90];
 
     private static object Percentiles(IEnumerable<double> samples)
     {

@@ -31,8 +31,15 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             () => FindButton(dialog, choice, enabled: true), UiTimeout, choice, ct));
         async Task<TogglePattern> PrimaryToggle()
         {
+            const string packageName = "E2E Inbox Fixture";
             await SelectModsTabAsync(window, ct);
-            var box = await WaitForElementAsync(() => FindModToggle(window, "E2E Inbox Fixture"),
+            var search = await WaitForElementAsync(() => Find(window, element =>
+                element.Current.ControlType == ControlType.Edit && element.Current.Name == "Search mods"),
+                UiTimeout, "Mods search before adding game", ct);
+            // The prior discovery check can leave the workbench scrolled away from
+            // this package. Filter the virtualized grid before finding the toggle.
+            ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue(packageName);
+            var box = await WaitForElementAsync(() => FindModToggle(window, packageName),
                 UiTimeout, "managed package before adding game", ct);
             return (TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern);
         }
