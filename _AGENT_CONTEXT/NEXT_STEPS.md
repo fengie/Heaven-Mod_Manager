@@ -4,11 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.157 Windows verification: source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`; run `47471178971` (0 failures).
+Current v8.8.157 Windows verification: source `317d5a13e64bf65085caa67fd19505b3c25afa9b`; run `47496668818` (0 failures).
 
-Verified immutable GitHub release: [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706), exact source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`, ZIP SHA-256 `235d18b3cd990b7fe8feea91b24dc47aa1b2139e3d2f4507ddfb167924d70065` and manifest SHA-256 `8960928d65322d01547f8f5c17dd31962461a1906b1fa3452aebd0e12af974e7`. Public release and tag ref independently match the built artifact.
+Public release status: **NOT VERIFIED** for source `317d5a13e64bf65085caa67fd19505b3c25afa9b`. Successful build or another source's same-version release is not proof of publication. The stored receipt for `updater-main-706` remains bound to shipped source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`.
 
-[Hosted run 47472512311](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47472512311) confirmed the update from build 60 to 706 and restored build 60 after an injected failure. All four synthetic user-file hashes matched. Physical Heaven2 adoption remains open under #793. See the [installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.157.log). Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
