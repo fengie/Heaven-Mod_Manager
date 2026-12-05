@@ -395,11 +395,13 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     }
 
     [Theory]
-    [InlineData("README.txt", true)]
-    [InlineData("README.md", true)]
-    [InlineData("unrelated.md", false)]
-    [InlineData(null, false)]
-    public async Task Nested_main_and_optional_layout_preserves_the_family_before_routing(string? notes, bool documented)
+    [InlineData("README.txt", true, false)]
+    [InlineData("README.md", true, false)]
+    [InlineData("README.md", true, true)]
+    [InlineData("unrelated.md", false, false)]
+    [InlineData(null, false, false)]
+    public async Task Nested_main_and_optional_layout_preserves_the_family_before_routing(
+        string? notes, bool documented, bool sameGameArchiveWithLoosePayload)
     {
         var input = Path.Combine(home, "collection");
         var family = Path.Combine(input, "MHW Expedition Kit");
@@ -413,15 +415,31 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         }
         if (notes is not null)
             await File.WriteAllTextAsync(Path.Combine(family, notes), "Install the main file first.", TestToken);
-        CreateZip(Path.Combine(input, "NieR Automata Outfit.zip"), "mods/outfit.dds");
+        var loose = Path.Combine(input, "unassigned.bin");
+        if (sameGameArchiveWithLoosePayload)
+        {
+            CreateZip(Path.Combine(input, "MHW Independent Lantern.zip"), "nativePC/pl/lantern.tex");
+            await File.WriteAllTextAsync(loose, "unknown", TestToken);
+        }
+        else
+        {
+            CreateZip(Path.Combine(input, "NieR Automata Outfit.zip"), "mods/outfit.dds");
+        }
 
         var manager = Path.Combine(home, "Manager");
         var games = Games;
         var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => games);
         var result = await service.ImportPathAsync(input, TestToken);
         Assert.Equal(documented ? 2 : 1, result.Routed);
-        Assert.Equal(documented ? 0 : 1, result.NeedsReview);
-        Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "nier-automata", "Inbox")));
+        Assert.Equal(documented && !sameGameArchiveWithLoosePayload ? 0 : 1, result.NeedsReview);
+        var archiveGame = sameGameArchiveWithLoosePayload ? "monster-hunter-world" : "nier-automata";
+        Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", archiveGame, "Inbox")));
+        if (sameGameArchiveWithLoosePayload)
+        {
+            var held = Assert.Single(result.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+            Assert.Equal(input, held.SourcePath);
+            Assert.Equal("unknown", await File.ReadAllTextAsync(loose, TestToken));
+        }
         Assert.Equal("overlay", await File.ReadAllTextAsync(Path.Combine(family, optional), TestToken));
 
         var worldInbox = Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox");
