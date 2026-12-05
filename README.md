@@ -1,14 +1,18 @@
-# v8.8.160 — MHW Manual Mod Manager
+# v8.8.161 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 5, 2026 · 2:37:13 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 5, 2026 · 4:49:33 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.160**.
+Current product version: **8.8.161**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.161 — Preserve updater payloads and cleanup results
+
+- Preserve published update files and continue eligible cleanup when diagnostic reporting fails. [#1119](https://github.com/fengie/Heaven-Mod_Manager/pull/1119)
 
 ## v8.8.160 — Keep mixed-folder mods separate
 
@@ -17,10 +21,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.159 — Assign a mod from a nested archive
 
 - Choose one reviewed mod from a ZIP, RAR5 or 7z collection and assign it to a registered game's Inbox. Confirmation verifies the source archive and game registration again. [#1117](https://github.com/fengie/Heaven-Mod_Manager/pull/1117)
-
-## v8.8.158 — Updater recovery files
-
-- Keep updater recovery files when a directory or unreadable entry obstructs a journal or owner lease. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669)
 
 ## Current plans & progress
 
