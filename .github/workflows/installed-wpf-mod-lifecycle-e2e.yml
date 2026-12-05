@@ -4,6 +4,7 @@ name: Installed WPF Mod Lifecycle Acceptance
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       # The published WPF app depends on all product projects; a narrow file list misses transitive deployment and launch changes.
       - 'src/**'
@@ -40,6 +41,7 @@ concurrency:
 jobs:
   installed-wpf:
     name: Actual packaged WPF app with fake game profiles
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: windows-2025
     # Allow the full profile matrix to finish and reserve time for build and evidence.
     timeout-minutes: 95

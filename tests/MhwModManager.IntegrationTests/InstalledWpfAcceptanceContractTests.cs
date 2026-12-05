@@ -6,6 +6,24 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class InstalledWpfAcceptanceContractTests
 {
+    private static readonly string[] PackagedAcceptanceEvents =
+        ["opened", "synchronize", "reopened", "ready_for_review", "converted_to_draft"];
+
+    [Fact]
+    public void InstalledWpfMatrixDefersDraftsAndStartsWhenTheyBecomeReady()
+    {
+        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        var trigger = Regex.Match(workflow, @"(?m)^    types: \[(?<events>[^\]]+)\]\r?$");
+        Assert.True(trigger.Success);
+        var events = trigger.Groups["events"].Value.Split(',',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(PackagedAcceptanceEvents, events);
+        Assert.Contains("    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}",
+            workflow, StringComparison.Ordinal);
+        Assert.Contains("cancel-in-progress: true", workflow, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void UndoIsReachableFromVisibleModsPageWithoutSynthesizedKeyboardInput()
     {
