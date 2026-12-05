@@ -95,13 +95,14 @@ public sealed class ContextualPageDetailsTests
             new StagingPart(shortLabel, "Main", "Source package") { Enabled = true },
             new StagingPart(longLabel, "Optional", "Optional lighting package")
         };
+        var galleryPaths = new System.Collections.ObjectModel.ObservableCollection<string>();
         pane.DataContext = new
         {
             SelectedLibraryItem = new
             {
                 DisplayName = "Expedition Toolkit", HasSuggestedParents = true, CanStage = true,
                 SuggestedParents = new[] { new { Title = "Expedition Base", Evidence = "Matching game paths in the base package." } },
-                GalleryPaths = Array.Empty<string>(), Parts = parts
+                GalleryPaths = galleryPaths, Parts = parts
             }
         };
         const double height = 460;
@@ -117,6 +118,19 @@ public sealed class ContextualPageDetailsTests
             var attach = Assert.Single(visuals.OfType<Button>(), button => Equals(button.Content, "Attach as add-on"));
             Assert.Equal("Attach as add-on to Expedition Base",
                 UIElementAutomationPeer.CreatePeerForElement(attach)!.GetName());
+            var gallery = Assert.Single(visuals.OfType<Expander>());
+            Assert.Equal(Visibility.Collapsed, gallery.Visibility);
+            Assert.False(gallery.IsExpanded);
+            galleryPaths.Add("synthetic-preview.png");
+            Assert.Equal(Visibility.Visible, gallery.Visibility);
+            var galleryPeer = UIElementAutomationPeer.CreatePeerForElement(gallery)!;
+            Assert.Equal("Preview gallery", galleryPeer.GetName());
+            var galleryAction = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IExpandCollapseProvider>(
+                galleryPeer.GetPattern(PatternInterface.ExpandCollapse));
+            galleryAction.Expand();
+            Assert.True(gallery.IsExpanded);
+            galleryAction.Collapse();
+
             var boxes = visuals.OfType<CheckBox>().ToArray();
             Assert.Equal(2, boxes.Length);
             Assert.Equal(new[] { shortLabel, longLabel }, boxes.Select(box =>
@@ -137,6 +151,8 @@ public sealed class ContextualPageDetailsTests
             Assert.InRange(longBounds.Right, longBounds.Left + 1, width);
             boxes[1].SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
             Assert.True(parts[1].Enabled);
+            galleryPaths.Clear();
+            Assert.Equal(Visibility.Collapsed, gallery.Visibility);
         }
 
         Rect Bounds(FrameworkElement element) => element.TransformToAncestor(pane)

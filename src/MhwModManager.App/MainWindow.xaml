@@ -371,18 +371,29 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <ItemsControl ItemsSource="{Binding GalleryPaths}" Margin="0,10,0,0"
-                                              AutomationProperties.Name="Mod preview gallery">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="156" Height="102" Margin="0,0,8,8" Background="{StaticResource Bg}"
-                                                    BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
-                                                <Image Source="{Binding Converter={StaticResource SafeImage},ConverterParameter=320}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=ItemsControl},StringFormat='Preview image for {0}'}"/>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                <Expander Header="Preview gallery" Margin="0,12,0,0" AutomationProperties.Name="Preview gallery">
+                                    <Expander.Style>
+                                        <Style TargetType="Expander">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding GalleryPaths.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Expander.Style>
+                                    <ItemsControl ItemsSource="{Binding GalleryPaths}"
+                                                  AutomationProperties.Name="Mod preview gallery">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="156" Height="102" Margin="0,0,8,8" Background="{StaticResource Bg}"
+                                                        BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
+                                                    <Image Source="{Binding Converter={StaticResource SafeImage},ConverterParameter=320}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=ItemsControl},StringFormat='Preview image for {0}'}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
