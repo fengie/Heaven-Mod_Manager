@@ -75,8 +75,10 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             warmupInvocations = 1,
             percentileMethod = "nearest-rank",
             invokeReturnedMs = Percentiles(samples.Select(sample => sample.InvokeReturnedMs)),
+            appElapsedMs = Percentiles(samples.Select(sample => sample.AppElapsedMs)),
             durableObservedMs = Percentiles(samples.Select(sample => sample.DurableObservedMs)),
             uiReadyObservedMs = Percentiles(samples.Select(sample => sample.UiReadyObservedMs)),
+            uiProbeElapsedMs = Percentiles(samples.Select(sample => sample.UiProbeElapsedMs)),
             processorCount = Environment.ProcessorCount,
             osArchitecture = RuntimeInformation.OSArchitecture.ToString(),
             runnerImage = Environment.GetEnvironmentVariable("ImageOS"),
@@ -93,9 +95,10 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             var timer = Stopwatch.StartNew();
             Invoke(button);
             var invokeReturnedMs = timer.Elapsed.TotalMilliseconds;
-            long? completion = null;
+            AutoSelectCompletion? completion = null;
             double? durableObservedMs = null;
             double? uiReadyObservedMs = null;
+            double uiProbeElapsedMs = 0;
             while (timer.Elapsed < UiTimeout)
             {
                 TestToken.ThrowIfCancellationRequested();
@@ -106,6 +109,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                 }
                 if (completion is not null)
                 {
+                    var probeStarted = Stopwatch.GetTimestamp();
                     try
                     {
                         if (ReadyButton() is not null)
@@ -115,14 +119,17 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                         }
                     }
                     catch (Exception error) when (IsTransientAutomationQueryFailure(error)) { }
+                    finally { uiProbeElapsedMs += Stopwatch.GetElapsedTime(probeStarted).TotalMilliseconds; }
                 }
                 await Task.Delay(minimumPollMilliseconds, TestToken);
             }
 
-            Assert.True(completion > watermark, "No fresh SQLite mods.auto-populate completion followed the UI invocation.");
+            Assert.True(completion is not null && completion.Id > watermark,
+                "No fresh SQLite mods.auto-populate completion followed the UI invocation.");
             Assert.True(uiReadyObservedMs.HasValue, "The Mods page never returned to enabled, idle Pending (0).");
             VerifyPayloads();
-            return new(invokeReturnedMs, durableObservedMs!.Value, uiReadyObservedMs!.Value, watermark, completion!.Value);
+            return new(invokeReturnedMs, durableObservedMs!.Value, uiReadyObservedMs!.Value,
+                completion!.AppElapsedMs, uiProbeElapsedMs, watermark, completion.Id);
         }
 
         void VerifyPayloads()
@@ -140,5 +147,5 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
     }
 
     private sealed record WarmAutoSelectSample(double InvokeReturnedMs, double DurableObservedMs,
-        double UiReadyObservedMs, long Watermark, long CompletionRow);
+        double UiReadyObservedMs, double AppElapsedMs, double UiProbeElapsedMs, long Watermark, long CompletionRow);
 }
