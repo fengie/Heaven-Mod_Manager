@@ -30,7 +30,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             var folder = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, $"Outfit {index:D3}"));
             var filename = $"outfit_{index:D3}_P.pak";
-            byte[] payload = packageCount == 100 ? [31, (byte)index, 90] : [31, (byte)(index >> 8), (byte)index, 90];
+            var payload = WarmPackagePayload(index, packageCount);
             File.WriteAllBytes(Path.Combine(folder.FullName, filename), payload);
             payloads.Add(Path.Combine(run.FirstGame.LiveModRoot, "~mods", filename), payload);
         }
@@ -168,6 +168,11 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Equal(run.BaselineBytes, File.ReadAllBytes(run.SentinelPath));
         }
     }
+
+    internal static byte[] WarmPackagePayload(int index, int packageCount) =>
+        packageCount == 100
+            ? [31, (byte)index, 90]
+            : [31, (byte)(index >> 8), (byte)(index & byte.MaxValue), 90];
 
     private static object Percentiles(IEnumerable<double> samples)
     {
