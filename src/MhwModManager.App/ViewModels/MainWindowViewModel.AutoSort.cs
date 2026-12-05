@@ -144,7 +144,7 @@ public sealed partial class MainWindowViewModel
                 Owner = Application.Current.MainWindow
             };
             review.EnableManualAssignment(s.GameRegistry.Load(), (candidate, gameId) =>
-                Task.Run(() => sorter.AssignReviewedPackageAsync(candidate.SourcePath, gameId,
+                Task.Run(() => sorter.AssignReviewedPackageAsync(candidate, gameId,
                     backgroundCts.Token), backgroundCts.Token));
             review.ShowDialog();
         }

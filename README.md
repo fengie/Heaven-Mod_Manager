@@ -1,14 +1,18 @@
-# v8.8.158 — MHW Manual Mod Manager
+# v8.8.159 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 5, 2026 · 2:53:04 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 5, 2026 · 12:13:18 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.158**.
+Current product version: **8.8.159**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.159 — Assign a mod from a nested archive
+
+- Choose one reviewed mod from a ZIP, RAR5 or 7z collection and assign it to a registered game's Inbox. Confirmation verifies the source archive and game registration again. [#1117](https://github.com/fengie/Heaven-Mod_Manager/pull/1117)
 
 ## v8.8.158 — Updater recovery files
 
@@ -17,10 +21,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.157 — Applied and pending dashboard
 
 - See what is already applied to the game and what is still staged. The dashboard shows pending mod activations, shared-file rules, file coverage, and unresolved choices. [#1100](https://github.com/fengie/Heaven-Mod_Manager/pull/1100)
-
-## v8.8.156 — Applied state and staged changes
-
-- See the applied state beside pending enablement, disablement, and order changes in the mod library. [#1095](https://github.com/fengie/Heaven-Mod_Manager/pull/1095)
 
 ## Current plans & progress
 

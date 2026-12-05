@@ -1,3 +1,7 @@
+# v8.8.159 — December 5, 2026
+
+- Assign one reviewed mod from inside a ZIP, RAR5 or 7z collection to a registered game's Inbox. The app verifies the source archive, selected member and game registration before writing the chosen package. [#1117](https://github.com/fengie/Heaven-Mod_Manager/pull/1117)
+
 # v8.8.158 — December 5, 2026
 
 - Preserve updater recovery files when a directory or unreadable entry obstructs the transaction journal or owner lease. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669)
