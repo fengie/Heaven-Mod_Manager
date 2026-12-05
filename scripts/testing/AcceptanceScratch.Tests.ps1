@@ -203,6 +203,16 @@ try {
     if ($env:OS -eq 'Windows_NT') { New-Item -ItemType Junction -Path $junction -Target $unmarked | Out-Null }
     else { New-Item -ItemType SymbolicLink -Path $junction -Target $unmarked | Out-Null }
     try {
+        $stalePayload = Join-Path $stale.Path 'preview-fixture.dll'
+        [IO.File]::WriteAllText($stalePayload, 'disposable fixture bytes')
+        $staleBytes = (Get-Item -LiteralPath $stalePayload).Length +
+            (Get-Item -LiteralPath (Join-Path $stale.Path '.mhw-test-scratch.json')).Length
+        $preview = & (Join-Path $PSScriptRoot 'Clear-StaleTestScratch.ps1') -MinimumAgeHours 24 -Preview
+        Assert-That ($preview.deleted -eq 0 -and $preview.eligible -eq 1 -and $preview.eligibleLogicalBytes -eq $staleBytes) 'Preview did not account for the eligible tree.'
+        Assert-That ($preview.inspectionFailures -eq 1 -and $preview.skippedReasons.unmarked -eq 1 -and
+            $preview.skippedReasons.unexpectedOwner -eq 1 -and $preview.skippedReasons.recentOrActiveProducer -eq 1 -and
+            $preview.skippedReasons.workerOwnershipUnclear -eq 1) 'Preview did not distinguish the protected cases.'
+        Assert-That (Test-Path -LiteralPath $stalePayload) 'Preview removed eligible scratch.'
         & (Join-Path $PSScriptRoot 'Clear-StaleTestScratch.ps1') -MinimumAgeHours 24
         Assert-That (!(Test-Path -LiteralPath $stale.Path)) 'Stale owned scratch was retained.'
         foreach($path in @($active.Path, $unmarked, $foreign.Path, $linked.Path, $workerScope.Path)) {

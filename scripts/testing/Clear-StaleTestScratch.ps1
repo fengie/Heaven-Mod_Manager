@@ -1,8 +1,15 @@
+<#
+.SYNOPSIS
+Reclaims abandoned scratch from the Manager test producers.
+.PARAMETER Preview
+Reports the current eligibility and logical bytes of checked acceptance trees without deleting files.
+#>
 [CmdletBinding()]
 param(
     [ValidateRange(1,720)]
     [int]$MinimumAgeHours=24,
-    [switch]$IncludeStandaloneBuildScratch
+    [switch]$IncludeStandaloneBuildScratch,
+    [switch]$Preview
 )
 
 $ErrorActionPreference='Stop'
@@ -33,6 +40,19 @@ $now=[DateTime]::UtcNow
 $removed=0
 $skipped=0
 $failed=0
+$eligible=0
+$logicalBytes=[long]0
+$unmeasured=0
+$skippedReasons=[ordered]@{
+    unmarked=0
+    redirected=0
+    unexpectedOwner=0
+    recentOrActiveProducer=0
+    unverifiedBuildHost=0
+    unverifiedPriorBoot=0
+    workerOwnershipUnclear=0
+    invalidMarkerIdentity=0
+}
 
 function Convert-MarkerTime($Value) {
     if($Value -is [DateTime]) { return $Value.ToUniversalTime() }
@@ -71,27 +91,37 @@ function Remove-WithRetry([string]$Path) {
 }
 
 foreach($spec in $patterns){
-    Get-ChildItem -LiteralPath $spec.Root -Directory -Filter $spec.Pattern -Force -ErrorAction SilentlyContinue | ForEach-Object {
+    $enumerationErrors=@()
+    Get-ChildItem -LiteralPath $spec.Root -Directory -Filter $spec.Pattern -Force -ErrorAction SilentlyContinue -ErrorVariable enumerationErrors | ForEach-Object {
         $root=$_.FullName
         $markerPath=Join-Path $root $markerName
-        if(($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 -or -not (Test-Path -LiteralPath $markerPath -PathType Leaf)){
+        if(($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){
             $script:skipped++
+            $skippedReasons.redirected++
+            return
+        }
+        if(-not (Test-Path -LiteralPath $markerPath -PathType Leaf)){
+            $script:skipped++
+            $skippedReasons.unmarked++
             return
         }
 
         try {
             if((Get-Item -LiteralPath $markerPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){
                 $script:skipped++
+                $skippedReasons.redirected++
                 return
             }
             $marker=Get-Content -LiteralPath $markerPath -Raw | ConvertFrom-Json
             if($marker.schema -cne 'mhw-test-scratch/v1' -or $marker.owner -cne $spec.Owner){
                 $script:skipped++
+                $skippedReasons.unexpectedOwner++
                 return
             }
             $created=Convert-MarkerTime $marker.createdUtc
             if(($now-$created).TotalHours -lt $MinimumAgeHours -or (Test-SameProcess $marker)){
                 $script:skipped++
+                $skippedReasons.recentOrActiveProducer++
                 return
             }
 
@@ -103,12 +133,14 @@ foreach($spec in $patterns){
                     if ($null -eq $machine -or $machine.Value -cnotmatch '^[0-9a-f]{64}$' -or
                         $machine.Value -cne $localMachine -or $null -eq $boot) {
                         $script:skipped++
+                        $skippedReasons.unverifiedBuildHost++
                         return
                     }
                     $recordedBoot = Convert-MarkerTime $boot.Value
                     $producerStart = Convert-MarkerTime $marker.processStartUtc
                     if ($recordedBoot -gt $producerStart -or $producerStart -gt $created -or $created -ge $currentBoot) {
                         $script:skipped++
+                        $skippedReasons.unverifiedPriorBoot++
                         return
                     }
                 } else {
@@ -116,24 +148,53 @@ foreach($spec in $patterns){
                     $reclaim=$marker.PSObject.Properties['reclaimAfterProducerExit']
                     if($null -eq $reclaim -or $reclaim.Value -isnot [bool] -or !$reclaim.Value){
                         $script:skipped++
+                        $skippedReasons.workerOwnershipUnclear++
                         return
                     }
                 }
                 if($marker.token -cnotmatch '^[a-f0-9]{32}$' -or $_.Name -cne ('mhw-acceptance-'+$marker.token) -or
                     [string]$marker.processId -notmatch '^[1-9][0-9]*$'){
                     $script:skipped++
+                    $skippedReasons.invalidMarkerIdentity++
                     return
                 }
-                Assert-MhwAcceptanceScratchTree $root -ScratchRoot $spec.Root
+                if ($Preview) {
+                    $script:logicalBytes += Assert-MhwAcceptanceScratchTree $root -ScratchRoot $spec.Root -Measure
+                } else {
+                    Assert-MhwAcceptanceScratchTree $root -ScratchRoot $spec.Root
+                }
+            } elseif ($Preview) {
+                # Legacy marker owners do not use the acceptance tree verifier.
+                $script:unmeasured++
+            }
+            if ($Preview) {
+                $script:eligible++
+                return
             }
             Remove-WithRetry $root
             $script:removed++
             Write-Host ('Removed stale marked test scratch: '+$root)
         } catch {
             $script:failed++
-            Write-Warning ('Could not remove stale marked test scratch '+$root+': '+$_.Exception.Message)
+            if (!$Preview) { Write-Warning ('Could not remove stale marked test scratch '+$root+': '+$_.Exception.Message) }
         }
     }
+    if ($Preview) { $script:failed += $enumerationErrors.Count }
+}
+
+if ($Preview) {
+    [pscustomobject]@{
+        mode='Preview'
+        deleted=0
+        eligible=$eligible
+        eligibleLogicalBytes=$logicalBytes
+        eligibleUnmeasured=$unmeasured
+        skipped=$skipped
+        skippedReasons=[pscustomobject]$skippedReasons
+        inspectionFailures=$failed
+        standaloneBuildRootScanned=[bool]$localMachine
+    }
+    return
 }
 
 Write-Host ("Test scratch maintenance: removed={0} skipped={1} failed={2}" -f $removed,$skipped,$failed)
