@@ -1,6 +1,6 @@
-# v8.8.158 - immutable release verified
+# v8.8.159 - release acceptance pending
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `74e4c173818f72085b96c81d279b585070a4c4be`. Public immutable [updater-main-711](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-711) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source is tracked at `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. Version 8.8.159 adds manual assignment of a reviewed nested archive member and awaits exact release verification.
 
 Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 711 release and hosted installed-client result.
 
