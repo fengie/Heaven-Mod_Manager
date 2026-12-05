@@ -1,6 +1,8 @@
-# v8.8.159 - release acceptance pending
+# v8.8.160 - immutable release verified
 
-Canonical state is tracked at `fengie/Heaven-Mod_Manager@main`. Version 8.8.159 adds manual assignment of a reviewed nested archive member. Its release verification is pending. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `27b914060a0542c7e12094176096d23fae2cc039`. Public immutable [updater-main-724](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-724) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+
+Canonical state is tracked at `fengie/Heaven-Mod_Manager@main`. Version 8.8.160 preserves documented main and optional families beside independently imported archives. Its release verification is pending. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
@@ -87,11 +89,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.158 source `74e4c173818f72085b96c81d279b585070a4c4be` passed run `47505443591` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.158-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.160 source `27b914060a0542c7e12094176096d23fae2cc039` passed run `47572714722` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.160-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-711](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-711), exact source `74e4c173818f72085b96c81d279b585070a4c4be`, ZIP SHA-256 `a39b13f5c27cbdc05899da9a89b94e8513933df83e6bb4830c4de0ab89114e5e` and manifest SHA-256 `8e018ab216cd8d5056db6b432dc0e1a0f9e42a7e8c0fdcaa90429bd4a5340eae`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-724](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-724), exact source `27b914060a0542c7e12094176096d23fae2cc039`, ZIP SHA-256 `7b0b522120dd5dc4633af786588200e4065f69b957089dbf7f651304c6445e93` and manifest SHA-256 `40cc3d3f54d522375baa73b8c5158c1e579e2df9211447401d054f8d324fe357`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `74e4c173818f72085b96c81d279b585070a4c4be` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `27b914060a0542c7e12094176096d23fae2cc039` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 
