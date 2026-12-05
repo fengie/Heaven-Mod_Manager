@@ -92,13 +92,32 @@ public sealed class ArchiveInspector
         return ExtractSafelyAsync(archivePath,destination,trustedRoot,limits,null,ct);
     }
 
-    public async Task ExtractSafelyAsync(
+    public Task ExtractSafelyAsync(
         string archivePath,
         string destination,
         string trustedRoot,
         ArchiveExtractionLimits limits,
         IProgress<ArchiveExtractionProgress>? progress,
         CancellationToken ct=default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return ExtractCoreAsync(archivePath, destination, trustedRoot, limits, progress, null, ct);
+    }
+
+    public Task<long> ExtractReviewedMemberAsync(
+        string archivePath, string destination, string trustedRoot, ArchiveExtractionLimits limits,
+        string memberPath, bool isDirectory, CancellationToken ct=default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!PathRules.IsSafeArchiveRelativePath(memberPath))
+            throw new InvalidDataException("Invalid reviewed archive member path.");
+        return ExtractCoreAsync(archivePath, destination, trustedRoot, limits, null, (memberPath, isDirectory), ct);
+    }
+
+    private async Task<long> ExtractCoreAsync(
+        string archivePath, string destination, string trustedRoot, ArchiveExtractionLimits limits,
+        IProgress<ArchiveExtractionProgress>? progress, (string MemberPath, bool IsDirectory)? selection,
+        CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"archive={archivePath}; destination={destination}; trustedRoot={trustedRoot}");
         ArgumentNullException.ThrowIfNull(limits);
@@ -114,10 +133,16 @@ public sealed class ArchiveInspector
         var root=destinationFull+Path.DirectorySeparatorChar;
         using var archive=OpenArchiveOrThrowInvalidData(archivePath);
 
+        var selected = selection is { } reviewed
+            ? Path.GetFullPath(Path.Combine(destinationFull, reviewed.MemberPath.Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar)))
+            : null;
+        var selectedPrefix = selected + Path.DirectorySeparatorChar;
+
         // Validate the whole file manifest before creating any destination path or
         // writing a payload. A late traversal, duplicate, or size violation must not
         // leave earlier extracted files behind as an apparently usable mod.
-        var files=new List<(IArchiveEntry Entry,string Destination)>();
+        var files=new List<(IArchiveEntry Entry,string Destination,bool WriteMember)>();
         var outputs=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var directories=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         long declaredTotal=0;
@@ -145,7 +170,10 @@ public sealed class ArchiveInspector
             declaredTotal+=entry.Size;
             if(!outputs.Add(dest))
                 throw new InvalidDataException($"Archive contains a duplicate output path: {entry.Key}");
-            files.Add((entry,dest));
+            var writeMember = selected is null || (selection?.IsDirectory == true
+                ? dest.StartsWith(selectedPrefix, StringComparison.OrdinalIgnoreCase)
+                : dest.Equals(selected, StringComparison.OrdinalIgnoreCase));
+            files.Add((entry,dest,writeMember));
         }
 
         // A file cannot also be an ancestor directory of another output.
@@ -165,6 +193,15 @@ public sealed class ArchiveInspector
             }
         }
 
+        if (selected is not null)
+        {
+            if (!files.Exists(file => file.WriteMember))
+                throw new InvalidDataException("The reviewed archive member is missing.");
+            // Solid members still need the decoder and byte checks, even when discarded.
+            if (!archive.IsSolid)
+                files.RemoveAll(file => !file.WriteMember);
+        }
+
         EnsureSafeDirectoryPath(trusted,destinationFull);
         long actualTotal=0;
         var completedFiles=0;
@@ -173,11 +210,11 @@ public sealed class ArchiveInspector
         // A solid 7z block has one decoder dictionary. Random entry streams restart that
         // dictionary and decompress all preceding members again for every file.
         using var solid = archive.Type == ArchiveType.SevenZip && archive.IsSolid ? archive.ExtractAllEntries() : null;
-        foreach(var (e,dest) in files)
+        foreach(var (e,dest,writeMember) in files)
         {
             ct.ThrowIfCancellationRequested();
-            var parent=Path.GetDirectoryName(dest)!;
-            EnsureSafeDirectoryPath(trusted,parent);
+            if (writeMember)
+                EnsureSafeDirectoryPath(trusted, Path.GetDirectoryName(dest)!);
 
             var createdOutput=false;
             try
@@ -188,14 +225,14 @@ public sealed class ArchiveInspector
                 using var source = solid is null ? await e.OpenEntryStreamAsync(ct).ConfigureAwait(false) : solid.OpenEntryStream();
                 try
                 {
-                    await using var output=new FileStream(
+                    await using var output = writeMember ? new FileStream(
                         dest,
                         FileMode.CreateNew,
                         FileAccess.Write,
                         FileShare.None,
                         128*1024,
-                        FileOptions.Asynchronous|FileOptions.SequentialScan);
-                    createdOutput=true;
+                        FileOptions.Asynchronous|FileOptions.SequentialScan) : null;
+                    createdOutput = output is not null;
                     var buffer=ArrayPool<byte>.Shared.Rent(128*1024);
                     try
                     {
@@ -206,8 +243,11 @@ public sealed class ArchiveInspector
                             if(read==0)break;
                             if(read>limits.MaxActualOutputBytes-actualTotal)
                                 throw new InvalidDataException("Archive actual-output safety limit exceeded.");
-                            injectFault(ArchiveExtractionFaultPoint.BeforePayloadWrite,dest);
-                            await output.WriteAsync(buffer.AsMemory(0,read),ct).ConfigureAwait(false);
+                            if (output is not null)
+                            {
+                                injectFault(ArchiveExtractionFaultPoint.BeforePayloadWrite,dest);
+                                await output.WriteAsync(buffer.AsMemory(0,read),ct).ConfigureAwait(false);
+                            }
                             actualTotal+=read;
                             if(progress is not null && lastProgress.ElapsedMilliseconds>=250)
                             {
@@ -242,6 +282,7 @@ public sealed class ArchiveInspector
         }
         if (solid is not null && NextSolidFile(solid,ct))
             throw new InvalidDataException("The solid archive contains a file outside its verified manifest.");
+        return actualTotal;
     }
 
     private static bool NextSolidFile(IReader reader,CancellationToken ct)

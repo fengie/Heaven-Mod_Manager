@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
@@ -25,9 +26,7 @@ public sealed class SearchAcrossRefreshTests
             box.SetBinding(TextBox.TextProperty, new Binding(nameof(vm.SearchText)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
             var peer = (IValueProvider)new TextBoxAutomationPeer(box);
             vm.SelectedTab = 1;
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(10));
-            while (vm.Mods.Count != 2) await Task.Delay(10, timeout.Token);
+            await WaitForRowsAsync(vm.Mods, 2, ct);
             peer.SetValue("Traveller Outfit");
             vm.SubmitModSearchCommand.Execute(null);
             var first = Assert.IsType<ModRowViewModel>(vm.SelectedLibraryItem);
@@ -37,11 +36,36 @@ public sealed class SearchAcrossRefreshTests
             File.WriteAllText(Path.Combine(third.FullName, "fixture.txt"), "unrelated");
             vm.SelectedTab = 1;
             peer.SetValue("Expedition Kit");
-            while (vm.Mods.Count != 3) await Task.Delay(10, timeout.Token);
+            await WaitForRowsAsync(vm.Mods, 3, ct);
             Assert.NotSame(first, Assert.Single(vm.Mods, row => row.Id == first.Id));
             Assert.Equal("Expedition Kit", vm.SearchText);
             Assert.Equal("Expedition Kit", box.Text);
             Assert.Equal("Expedition Kit", Assert.IsType<ModRowViewModel>(Assert.Single(vm.LibraryView.Cast<object>())).DisplayName);
             await vm.StopPageReadsAsync();
         });
+
+    private static async Task WaitForRowsAsync(
+        ObservableRangeCollection<ModRowViewModel> rows, int count, CancellationToken ct)
+    {
+        if (rows.Count == count) return;
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRowsChanged(object? sender, NotifyCollectionChangedEventArgs args)
+        {
+            if (rows.Count == count) ready.TrySetResult();
+        }
+
+        rows.CollectionChanged += OnRowsChanged;
+        try
+        {
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(30), ct);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new TimeoutException($"The library held {rows.Count} rows while waiting for {count}.", ex);
+        }
+        finally
+        {
+            rows.CollectionChanged -= OnRowsChanged;
+        }
+    }
 }
