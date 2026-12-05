@@ -2,7 +2,7 @@
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `74e4c173818f72085b96c81d279b585070a4c4be`. Public immutable [updater-main-711](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-711) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). Its first Windows Release Gate failed the handoff-version check. The published release and installed-client evidence below apply to v8.8.157.
+The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
 
 See [current release acceptance](NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
