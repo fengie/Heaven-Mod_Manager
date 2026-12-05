@@ -172,10 +172,9 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git diff --quiet $env:PR_BASE_SHA HEAD -- VERSION.txt
-          $versionDiff = $LASTEXITCODE
-          if ($versionDiff -gt 1) { throw 'Could not compare VERSION.txt with the pull request base.' }
-          if ($versionDiff -eq 1) {
+          $versionFiles = git diff --name-only $env:PR_BASE_SHA HEAD -- VERSION.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not compare VERSION.txt with the pull request base.' }
+          if ($versionFiles -contains 'VERSION.txt') {
             .\scripts\testing\Test-AgentHandoff.ps1
           }
 
