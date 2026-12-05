@@ -1,3 +1,24 @@
+# v8.8.158 — December 5, 2026
+
+- Preserve updater recovery files when a directory or unreadable entry obstructs the transaction journal or owner lease. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669)
+
+# v8.8.157 — December 4, 2026
+
+- The dashboard separates the mods already applied to the game from pending changes. Check staged mod activations, shared-file rules, file coverage, and outstanding choices before applying. [#1100](https://github.com/fengie/Heaven-Mod_Manager/pull/1100)
+
+# v8.8.156 — December 4, 2026
+
+- The mod library shows applied state beside staged changes. The applied status still describes the last committed setup while you stage enablement, disablement, or order changes. [#1095](https://github.com/fengie/Heaven-Mod_Manager/pull/1095)
+
+# v8.8.155 — December 4, 2026
+
+- Sort the full cached Browse Mods result set before paging. Filter by provider and category, and reset both filters while preserving the search and sort. [#1088](https://github.com/fengie/Heaven-Mod_Manager/pull/1088) · [#1089](https://github.com/fengie/Heaven-Mod_Manager/pull/1089)
+- Fit Browse Mods and exact-file details in the minimum-width window. Full filenames wrap, and installation still requires explicitly choosing one provider file. [#1091](https://github.com/fengie/Heaven-Mod_Manager/pull/1091)
+
+# v8.8.154 — December 4, 2026
+
+- Reject repeated Browse Mods page continuations across Load more requests. Commit valid rows, continuation history, and rate state together so a retry or late response leaves the newer saved view intact. [#1034](https://github.com/fengie/Heaven-Mod_Manager/issues/1034)
+
 # v8.8.153 — December 3, 2026
 
 - Save navigation order, pane dimensions, and library columns. Dock mod details on either side of the library and operate the resize handles with the keyboard. [#990](https://github.com/fengie/Heaven-Mod_Manager/issues/990)

@@ -24,6 +24,11 @@ on:
       - 'tests/MhwModManager.IntegrationTests/BepInExPluginLibraryTests.cs'
       - '.github/workflows/installed-wpf-mod-lifecycle-e2e.yml'
   workflow_dispatch:
+    inputs:
+      benchmark_warm_library:
+        description: Measure only warm Auto Select with 100 and 1000 packages
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -95,7 +100,16 @@ jobs:
           dotnet build .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-restore -warnaserror
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Verify dependency notices before packaging
+        id: dependency_notice
+        timeout-minutes: 3
+        shell: powershell
+        env:
+          MHW_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .\scripts\testing\Assert-PackagedDependencyNotices.ps1 -ExpectedSourceSha $env:MHW_CANDIDATE_SHA -ResultsDirectory $env:RUNNER_TEMP
+
       - name: Publish candidate app to disposable runner
+        if: ${{ steps.dependency_notice.outcome == 'success' }}
         shell: powershell
         run: |
           dotnet publish .\src\MhwModManager.App\MhwModManager.App.csproj -c Release --no-restore -o "$env:MHW_WPF_E2E_PACKAGE_DIR"
@@ -121,45 +135,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Disposable game launch probe failed to compile.' }
           "MHW_GAME_UI_EVIDENCE=$evidence" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      - name: Verify Bright Memory's second-package disable before the full profile matrix
-        id: bright_memory
-        timeout-minutes: 7
+      - name: Measure warm Auto Select at two library sizes
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark_warm_library }}
+        timeout-minutes: 18
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $runner = '.\tests\MhwModManager.IntegrationTests\bin\Release\net10.0-windows10.0.19041.0\MhwModManager.IntegrationTests.exe'
-          $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
-          $method = "$class.BrightMemoryInfiniteSecondPackageDisableRegression"
-          $output = @(& $runner '--filter-method' $method 2>&1)
-          $exit = $LASTEXITCODE
-          $output | Add-Content -LiteralPath (Join-Path $env:MHW_GAME_UI_EVIDENCE 'test-run.log') -Encoding UTF8
-          $output | ForEach-Object { Write-Host $_ }
-          if ($exit -ne 0) { throw "Focused Bright Memory WPF regression failed, exit code $exit." }
-          $summary = $output -join [Environment]::NewLine
-          if ($summary -notmatch 'succeeded:\s+1\b' -or $summary -notmatch 'skipped:\s+0\b') {
-            throw 'Focused Bright Memory WPF regression did not execute exactly one passing case.'
-          }
-
-      - name: Verify Sword and Fairy 7's second-package disable before the full profile matrix
-        id: sword_and_fairy
-        timeout-minutes: 7
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $runner = '.\tests\MhwModManager.IntegrationTests\bin\Release\net10.0-windows10.0.19041.0\MhwModManager.IntegrationTests.exe'
-          $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
-          $method = "$class.SwordAndFairy7SecondPackageDisableRegression"
-          $output = @(& $runner '--filter-method' $method 2>&1)
-          $exit = $LASTEXITCODE
-          $output | Add-Content -LiteralPath (Join-Path $env:MHW_GAME_UI_EVIDENCE 'test-run.log') -Encoding UTF8
-          $output | ForEach-Object { Write-Host $_ }
-          if ($exit -ne 0) { throw "Focused Sword and Fairy 7 WPF regression failed, exit code $exit." }
-          $summary = $output -join [Environment]::NewLine
-          if ($summary -notmatch 'succeeded:\s+1\b' -or $summary -notmatch 'skipped:\s+0\b') {
-            throw 'Focused Sword and Fairy 7 WPF regression did not execute exactly one passing case.'
+          $method = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests.WarmAutoSelectPreservesAppliedUnrealPackages'
+          foreach ($count in @(100, 1000)) {
+            $env:MHW_WARM_AUTOSELECT_PACKAGE_COUNT = "$count"
+            $output = @(& $runner '--filter-method' $method 2>&1)
+            $exit = $LASTEXITCODE
+            $output | Add-Content -LiteralPath (Join-Path $env:MHW_GAME_UI_EVIDENCE 'test-run.log') -Encoding UTF8
+            $output | ForEach-Object { Write-Host $_ }
+            $summary = $output -join [Environment]::NewLine
+            if ($exit -ne 0 -or $summary -notmatch 'succeeded:\s+1\b' -or $summary -notmatch 'skipped:\s+0\b') {
+              throw "The $count-package warm Auto Select fixture did not pass."
+            }
+            $suffix = if ($count -eq 100) { '' } else { "-$count" }
+            $result = Get-Content -LiteralPath (Join-Path $env:MHW_GAME_UI_EVIDENCE "auto-select-warm-distribution$suffix.json") -Raw | ConvertFrom-Json
+            if ($result.packageCount -ne $count -or $result.sampleCount -ne 20 -or $result.samples.Count -ne 20) {
+              throw "The $count-package run did not retain its 20 measured samples."
+            }
           }
 
       - name: Verify three package picker and saved-choice cases
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.benchmark_warm_library }}
         id: picker
         timeout-minutes: 12
         shell: powershell
@@ -181,7 +183,7 @@ jobs:
 
 
       - name: Verify remaining lifecycle cases and all registered game receipts
-        if: ${{ !cancelled() && env.MHW_GAME_UI_EVIDENCE != '' && steps.bright_memory.outcome == 'success' && steps.sword_and_fairy.outcome == 'success' && steps.picker.outcome == 'success' }}
+        if: ${{ !cancelled() && env.MHW_GAME_UI_EVIDENCE != '' && steps.picker.outcome == 'success' }}
         # Run 45574865756 reached 34/37 completed profiles at the former 53m limit.
         # Reserve two minutes per registered fixture; retain a finite hard deadline.
         timeout-minutes: 75
@@ -192,12 +194,10 @@ jobs:
           $evidence = $env:MHW_GAME_UI_EVIDENCE
           $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
           $method = "$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo"
-          $expectedCases = 16
-          $remainingCases = $expectedCases - 5
-          $focused = "$class.BrightMemoryInfiniteSecondPackageDisableRegression"
-          $sword = "$class.SwordAndFairy7SecondPackageDisableRegression"
+          $expectedCases = 15
+          $remainingCases = $expectedCases - 3
           # Stream progress and retain partial diagnostics even if the bounded step times out.
-          & $runner '--filter-class' $class '--filter-not-method' $method $focused $sword 2>&1 |
+          & $runner '--filter-class' $class '--filter-not-method' $method 2>&1 |
             Tee-Object -Variable output | ForEach-Object {
               Add-Content -LiteralPath (Join-Path $evidence 'test-run.log') -Value $_ -Encoding UTF8
               Write-Host $_
@@ -248,7 +248,7 @@ jobs:
           Write-Host $proofJson
 
       - name: Report completed, failed and unreached fixture profiles
-        if: ${{ always() && env.MHW_GAME_UI_EVIDENCE != '' }}
+        if: ${{ always() && env.MHW_GAME_UI_EVIDENCE != '' && (github.event_name != 'workflow_dispatch' || !inputs.benchmark_warm_library) }}
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'

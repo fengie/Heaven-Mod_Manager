@@ -102,25 +102,22 @@ MainWindow.xaml | TabItem:Browse Mods | Button | Content=Open Provider Page ; Co
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Retry Loading Files ; Command={Binding LoadCatalogFilesCommand} ; Visibility={Binding CatalogFileRetryVisibility} ; AutomationProperties.Name=Retry loading exact provider files ; parent={Binding CatalogFileStateVisibility}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Retry Providers ; Command={Binding RefreshCatalogCommand} ; Visibility={Binding CatalogProviderRetryVisibility} ; AutomationProperties.Name=Retry failed catalog providers
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Search ; Command={Binding SearchCatalogCommand}
+MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogSortChoices} ; AutomationProperties.Name=Sort cached catalog results
+MainWindow.xaml | TabItem:Browse Mods | Button | Content=Reset Filters ; Command={Binding ResetCatalogFiltersCommand} ; IsEnabled={Binding HasCatalogFilters} ; AutomationProperties.Name=Reset catalog provider and category filters
+MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogProviderChoices} ; AutomationProperties.Name=Filter cached mods by provider
+MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Category contains
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogItems} ; SelectedItem={Binding SelectedCatalogItem,Mode=TwoWay} ; IsReadOnly=True ; Visibility={Binding CatalogResultsVisibility} ; AutomationProperties.Name=Provider catalog results
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogOriginStatuses} ; IsReadOnly=True ; AutomationProperties.Name=Installed catalog origin status
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | Visibility={Binding CatalogFilesVisibility} ; ItemsSource={Binding CatalogFiles} ; SelectedItem={Binding SelectedCatalogFile,Mode=TwoWay} ; IsReadOnly=True ; AutomationProperties.Name=Exact provider files
+MainWindow.xaml | TabItem:Browse Mods | DataGridTemplateColumn | Header=FILE ; parent={Binding CatalogFilesVisibility}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTemplateColumn | Header=MOD ; parent={Binding CatalogResultsVisibility}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=CACHE ; Binding={Binding CacheState} ; parent={Binding CatalogResultsVisibility}
+MainWindow.xaml | TabItem:Browse Mods | DataGridTemplateColumn | Header=SOURCE ; parent={Binding CatalogResultsVisibility}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=DETAIL ; Binding={Binding Message}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=FILE ; Binding={Binding Name} ; parent={Binding CatalogFilesVisibility}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=FILE ID ; Binding={Binding ProviderFileId}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=LOCAL MOD ; Binding={Binding ModId}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=MOD ID ; Binding={Binding ProviderModId}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=SIZE ; Binding={Binding Size} ; parent={Binding CatalogFilesVisibility}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=SOURCE ; Binding={Binding Provider}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=SOURCE ; Binding={Binding Provider} ; parent={Binding CatalogResultsVisibility}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=STATE ; Binding={Binding State}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=TYPE ; Binding={Binding Category} ; parent={Binding CatalogFilesVisibility}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=UPDATED ; Binding={Binding Updated} ; parent={Binding CatalogResultsVisibility}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=UPLOADED ; Binding={Binding Uploaded} ; parent={Binding CatalogFilesVisibility}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=VERSION ; Binding={Binding Version} ; parent={Binding CatalogFilesVisibility}
-MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=VERSION ; Binding={Binding Version} ; parent={Binding CatalogResultsVisibility}
 MainWindow.xaml | TabItem:Browse Mods | Expander | Header=Installed catalog origin checks
 MainWindow.xaml | TabItem:Browse Mods | KeyBinding | Key=Enter ; Command={Binding SearchCatalogCommand}
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search provider catalog
@@ -208,7 +205,7 @@ MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON ; Aut
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT ; AutomationProperties.AutomationId=LibraryPlannedEffect
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM ; AutomationProperties.AutomationId=LibrarySource
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD ; AutomationProperties.AutomationId=LibraryMod
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STATUS ; AutomationProperties.AutomationId=LibraryStatus
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=APPLIED STATE ; AutomationProperties.AutomationId=LibraryStatus
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryCategory
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=DATE ADDED ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryDateAdded ; Binding={Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=INDEXED SIZE ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryIndexedSize ; Binding={Binding IndexedSizeText,Mode=OneWay}

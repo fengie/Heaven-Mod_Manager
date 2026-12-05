@@ -238,7 +238,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             using var __mhwTrace = MasterDebugLog.BeginMethod();
             if (rulesNeedApply) return $"{StagedCount} activation change(s) plus saved overwrite choices pending Apply.";
             return HasStagedChanges
-                ? $"{StagedCount} pending {(StagedCount==1?"mod change is":"mod changes are")} ready to preview, discard, or apply."
+                ? $"{StagedCount} pending {(StagedCount==1?"mod change":"mod changes")}. Preview the plan or discard changes. Apply checks the current setup."
                 : "No pending mod changes to preview, discard, or apply.";
         }
     }

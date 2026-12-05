@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Automation;
 using System.Text.Json;
 using MhwModManager.Core;
@@ -121,22 +122,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }, UiTimeout, "support bundle contains this game's deployed file and redacted settings", ct);
         passed.Add("Create support bundle with this profile's manifest");
         Invoke(await Button("Collect Diagnostics"));
-        var captures = Path.Combine(run.ManagerHome, "diagnostics");
-        await WaitForAsync(() =>
-        {
-            if (!Directory.Exists(captures)) return false;
-            var meta = Directory.EnumerateFiles(captures, "capture.json", SearchOption.AllDirectories).SingleOrDefault();
-            if (meta is null || !File.Exists(Path.Combine(Path.GetDirectoryName(meta)!, "process.json"))) return false;
-            try
-            {
-                using var json = JsonDocument.Parse(File.ReadAllText(meta));
-                return json.RootElement.GetProperty("processId").GetInt32() == window.Current.ProcessId;
-            }
-            catch (Exception ex) when (ex is IOException or JsonException) { return false; }
-        }, UiTimeout, "packaged diagnostics script captured this Manager process", ct);
-        passed.Add("Collect diagnostics for the running Manager process");
-
-
+        var diagnosticStarted = Stopwatch.GetTimestamp();
         await SelectTab("Settings");
         var packageDirectory = Environment.GetEnvironmentVariable("MHW_WPF_E2E_PACKAGE_DIR")!;
         Assert.False(MhwModManager.Updater.UpdateClientService.CanSelfUpdate(packageDirectory));
@@ -218,6 +204,23 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }
         await ExerciseFilteredLibraryActionsAsync(run, window, passed, ct);
         await ExerciseWorkflowActionsAsync(run, window, passed, ct);
+
+        // The diagnostic subprocess can record while the remaining UI checks run.
+        // Only wait for completion within the original budget from launch.
+        var captures = Path.Combine(run.ManagerHome, "diagnostics");
+        await WaitForAsync(() =>
+        {
+            if (!Directory.Exists(captures)) return false;
+            var meta = Directory.EnumerateFiles(captures, "capture.json", SearchOption.AllDirectories).SingleOrDefault();
+            if (meta is null || !File.Exists(Path.Combine(Path.GetDirectoryName(meta)!, "process.json"))) return false;
+            try
+            {
+                using var json = JsonDocument.Parse(File.ReadAllText(meta));
+                return json.RootElement.GetProperty("processId").GetInt32() == window.Current.ProcessId;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException) { return false; }
+        }, UiTimeout - Stopwatch.GetElapsedTime(diagnosticStarted), "packaged diagnostics script captured this Manager process", ct);
+        passed.Add("Collect diagnostics for the running Manager process");
     }
 
     // Only the pre-input acquisition is retryable. Re-resolve after SetFocus
@@ -403,6 +406,21 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         Assert.False(File.Exists(alternateLive));
 
         // Marking and staging remain distinct from the only deployment action.
+        async Task CheckDashboardAsync(string applied, string pending)
+        {
+            var tab = await WaitForElementAsync(() => Find(window, element =>
+                element.Current.ControlType == ControlType.TabItem &&
+                element.Current.AutomationId == "DashboardTab"), UiTimeout, "Dashboard tab", ct);
+            ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            foreach (var expected in new[] { "Applied to game", applied, "Pending deployment", pending })
+            {
+                await WaitForElementAsync(() => Find(window, element =>
+                    element.Current.ControlType == ControlType.Text && element.Current.Name.Trim() == expected),
+                    UiTimeout, $"Dashboard text: {expected}", ct);
+            }
+            await SelectModsTabAsync(window, ct);
+        }
+
         var alternateToggle = (TogglePattern)(await WaitForElementAsync(() => Package(alternateName), UiTimeout,
             "independent activation checkbox", ct)).GetCurrentPattern(TogglePattern.Pattern);
         alternateToggle.Toggle();
@@ -413,23 +431,27 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             UiTimeout, "both packages staged on", ct);
         Assert.True(File.Exists(run.LiveModPath));
         Assert.False(File.Exists(alternateLive));
+        await CheckDashboardAsync("1 mods enabled", "1 pending • 1 turning on • 0 turning off");
         Invoke(await Button("Apply Mod Changes"));
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.Exists(alternateLive)&&!Busy()&&
             FindButton(window,"Apply Mod Changes") is { } apply && !apply.Current.IsEnabled,
             UiTimeout,"explicit Apply commits additions and clears pending state",ct);
+        await CheckDashboardAsync("2 mods enabled", "No pending activation changes");
         Invoke(await Button("Select all visible mods"));
         Invoke(await Button("Stage disable selected"));
         await WaitForAsync(() => ReadToggle(primaryName) == ToggleState.Off && ReadToggle(alternateName) == ToggleState.Off,
             UiTimeout, "both packages staged off", ct);
         Assert.True(File.Exists(run.LiveModPath) && File.Exists(alternateLive));
+        await CheckDashboardAsync("2 mods enabled", "2 pending • 0 turning on • 2 turning off");
         Invoke(await Button("Apply Mod Changes"));
         await WaitForAsync(()=>!File.Exists(run.LiveModPath)&&!File.Exists(alternateLive)&&!Busy()&&
             FindButton(window,"Apply Mod Changes") is { } apply && !apply.Current.IsEnabled,
             UiTimeout,"explicit Apply commits removals and clears pending state",ct);
+        await CheckDashboardAsync("0 mods enabled", "No pending activation changes");
         Assert.NotNull(await Button("Auto Select Mods"));
         Invoke(await Button("Undo Last Applied Change"));
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.Exists(alternateLive),UiTimeout,"Undo restored both installed mods",ct);
-        passed.Add("Stage bulk changes without deployment, explicitly apply and clear pending, then undo");
+        passed.Add("Stage bulk changes, verify separate Dashboard applied and pending states, explicitly apply, then undo");
 
         const string review = "Existing mod layouts — read-only preview";
         var inspect = await Button("Inspect nested mod package layouts without making changes");
