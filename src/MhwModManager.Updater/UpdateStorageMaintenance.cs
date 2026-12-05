@@ -149,17 +149,14 @@ public static class UpdateStorageMaintenance
                     var journalPath = Path.Combine(
                         transaction,
                         "journal.json");
-                    if (!File.Exists(journalPath))
+                    if (!HasTransactionMarker(fullRoot, journalPath))
                     {
                         var preparedLeasePath = Path.Combine(
                             transaction,
                             UpdatePreparedTransactionLeaseStore.FileName);
-                        if (!File.Exists(preparedLeasePath))
+                        if (!HasTransactionMarker(fullRoot, preparedLeasePath))
                             continue;
 
-                        UpdatePathSafety.EnsureExistingComponentsNotReparse(
-                            fullRoot,
-                            preparedLeasePath);
                         var preparedLease =
                             await UpdatePreparedTransactionLeaseStore.ReadAsync(
                                 preparedLeasePath,
@@ -201,9 +198,6 @@ public static class UpdateStorageMaintenance
                         continue;
                     }
 
-                    UpdatePathSafety.EnsureExistingComponentsNotReparse(
-                        fullRoot,
-                        journalPath);
                     var journal = JsonSerializer.Deserialize<UpdateJournal>(
                                       await File.ReadAllTextAsync(
                                           journalPath,
@@ -329,10 +323,9 @@ public static class UpdateStorageMaintenance
                     continue;
 
                 var journalPath = Path.Combine(transaction, "journal.json");
-                if (!File.Exists(journalPath))
+                if (!HasTransactionMarker(updaterRoot, journalPath))
                     continue;
 
-                UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, journalPath);
                 var journal = JsonSerializer.Deserialize<UpdateJournal>(
                                   await File.ReadAllTextAsync(journalPath, ct),
                                   UpdateProtocol.Json)
@@ -422,12 +415,9 @@ public static class UpdateStorageMaintenance
         var leasePath = Path.Combine(
             transaction,
             UpdatePreparedTransactionLeaseStore.FileName);
-        if (!File.Exists(leasePath))
+        if (!HasTransactionMarker(updaterRoot, leasePath))
             return true;
 
-        UpdatePathSafety.EnsureExistingComponentsNotReparse(
-            updaterRoot,
-            leasePath);
         var lease = await UpdatePreparedTransactionLeaseStore.ReadAsync(
             leasePath,
             ct);
@@ -437,6 +427,26 @@ public static class UpdateStorageMaintenance
         // Only a proven-exited owner permits reclaiming a terminal journal.
         return UpdatePreparedTransactionLeaseStore.GetOwnerState(lease)
             == UpdatePreparedTransactionOwnerState.Exited;
+    }
+
+    private static bool HasTransactionMarker(string updaterRoot, string markerPath)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, markerPath);
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(markerPath);
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+
+        // A directory or other obstruction at a marker is ambiguous recovery state.
+        if ((attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            throw new InvalidDataException("Updater transaction marker is not a regular file.");
+        return true;
     }
 
     public static bool DeleteConfirmedStagingBestEffort(

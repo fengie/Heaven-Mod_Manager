@@ -398,6 +398,44 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(result.DeferredEntries >= 1);
     }
 
+    [Theory]
+    [InlineData(180)]
+    [InlineData(20)]
+    public async Task Cleanup_preserves_terminal_transaction_with_obstructed_owner_lease(int minutesOld)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var modified = now.AddMinutes(-minutesOld);
+        var transaction = CreateTransaction(250, UpdateJournalPhase.Confirmed, modified, legacyName: false);
+        var obstruction = Directory.CreateDirectory(Path.Combine(transaction, UpdatePreparedTransactionLeaseStore.FileName));
+        var payload = Path.Combine(obstruction.FullName, "owner-state.txt");
+        File.WriteAllText(payload, "preserve");
+        SetTreeLastWriteUtc(transaction, modified);
+        for (var index = 0; index < 3; index++)
+            CreateTransaction(251 + index, UpdateJournalPhase.Confirmed, now.AddMinutes(-5 + index), legacyName: false);
+
+        await UpdateStorageMaintenance.CleanupRootAsync(root, now, TimeSpan.FromHours(1), log: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("preserve", File.ReadAllText(payload));
+    }
+
+    [Fact]
+    public async Task Cleanup_preserves_prepared_transaction_with_obstructed_journal()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var old = now.AddHours(-3);
+        var transaction = CreatePreparedTransaction(254, old, int.MaxValue, old);
+        var obstruction = Directory.CreateDirectory(Path.Combine(transaction, "journal.json"));
+        var payload = Path.Combine(obstruction.FullName, "recovery-state.txt");
+        File.WriteAllText(payload, "preserve");
+        SetTreeLastWriteUtc(transaction, old);
+
+        await UpdateStorageMaintenance.CleanupRootAsync(root, now, TimeSpan.FromHours(1), log: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("preserve", File.ReadAllText(payload));
+    }
+
     [Fact]
     public async Task Cleanup_generation_cap_does_not_delete_recent_terminal_with_live_owner()
     {

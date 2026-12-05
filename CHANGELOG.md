@@ -1,3 +1,7 @@
+# v8.8.158 — December 5, 2026
+
+- Preserve updater recovery files when a directory or unreadable entry obstructs the transaction journal or owner lease. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669)
+
 # v8.8.157 — December 4, 2026
 
 - The dashboard separates the mods already applied to the game from pending changes. Check staged mod activations, shared-file rules, file coverage, and outstanding choices before applying. [#1100](https://github.com/fengie/Heaven-Mod_Manager/pull/1100)
