@@ -670,6 +670,31 @@ public sealed partial class XamlBindingSafetyTests
             xaml);
     }
     [Fact]
+    public void DashboardKeepsAppliedModsSeparateFromPendingPlanAndBlockers()
+    {
+        var root = FindRepositoryRoot();
+        var xaml = File.ReadAllText(Path.Combine(root, "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var document = XDocument.Parse(xaml);
+        XElement FindSection(string title) => Assert.Single(document.Descendants(wpf + "TextBlock"),
+            label => (string?)label.Attribute("Text") == title).Parent!;
+
+        var applied = FindSection("Applied to game");
+        var pending = FindSection("Pending deployment");
+        Assert.Contains(applied.Descendants(wpf + "Run"),
+            text => (string?)text.Attribute("Text") == "{Binding EnabledCount,Mode=OneWay}");
+        Assert.DoesNotContain(pending.Descendants(wpf + "Run"),
+            text => (string?)text.Attribute("Text") == "{Binding EnabledCount,Mode=OneWay}");
+        Assert.Contains(pending.Elements(wpf + "TextBlock"),
+            text => (string?)text.Attribute("Text") == "{Binding StagedSummary}");
+        Assert.Contains(pending.Descendants(wpf + "Run"),
+            text => (string?)text.Attribute("Text") == "{Binding BlockerCount,Mode=OneWay}");
+        Assert.Contains(pending.Descendants(wpf + "DataTrigger"), trigger =>
+            (string?)trigger.Attribute("Binding") == "{Binding BlockerCount}" && (string?)trigger.Attribute("Value") == "0");
+        Assert.DoesNotContain("ready to apply", pending.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void ModLibraryPendingActionsDisableWhenNothingIsStaged()
     {
         var root = FindRepositoryRoot();
