@@ -78,12 +78,18 @@ public sealed class UxHardeningTests
         var xaml=File.ReadAllText(Path.Combine(root,"src","MhwModManager.App","MainWindow.xaml"));
 
         Assert.Contains("x:Key=\"HeroCard\"",app);
-        Assert.Contains("x:Key=\"MetricCard\"",app);
         Assert.Contains("x:Key=\"ActionTile\"",app);
         Assert.Contains("<RowDefinition Height=\"78\"/>",xaml);
-        Assert.Contains("Text=\"CURRENT SETUP\"",xaml);
-        Assert.Contains("Text=\"Quick actions\"",xaml);
-        Assert.Contains("<UniformGrid Grid.Row=\"2\" Columns=\"4\"",xaml);
+        var document=System.Xml.Linq.XDocument.Parse(xaml);
+        System.Xml.Linq.XElement Heading(string title) => Assert.Single(document.Descendants(),
+            element=>element.Name.LocalName=="TextBlock"&&(string?)element.Attribute("Text")==title);
+        var setup=Heading("CURRENT SETUP");
+        var applied=Heading("Applied to game");
+        var pending=Heading("Pending deployment");
+        var actions=Heading("Quick actions");
+        Assert.True(setup.IsBefore(applied));
+        Assert.True(applied.IsBefore(pending));
+        Assert.True(pending.IsBefore(actions));
         Assert.DoesNotContain("Text=\"System status\"",xaml);
         Assert.DoesNotContain("Text=\"Start here\"",xaml);
     }

@@ -120,7 +120,6 @@
 
                         <StackPanel>
                             <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}"/>
-                            <TextBlock Text="Your game, your mods, and the next action — without the clutter." Style="{StaticResource PageSubtitle}"/>
                         </StackPanel>
 
                         <Border Grid.Row="1" Margin="0,22,0,14" Style="{StaticResource HeroCard}">
@@ -151,36 +150,42 @@
                             </Grid>
                         </Border>
 
-                        <UniformGrid Grid.Row="2" Columns="4" Margin="-5,0,-5,14">
-                            <Border Margin="5" Style="{StaticResource MetricCard}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding EnabledCount}" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Good}"/>
-                                    <TextBlock Text="Active mods" FontWeight="SemiBold"/>
-                                    <TextBlock Margin="0,3,0,0" Text="enabled in this setup" Foreground="{StaticResource Muted}" FontSize="10"/>
+                        <Border Grid.Row="2" Margin="0,0,0,14" Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1*"/>
+                                    <ColumnDefinition Width="2*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Text="Applied to game" FontWeight="SemiBold"/>
+                                    <TextBlock Margin="0,4,0,0" Foreground="{StaticResource Good}" TextWrapping="Wrap">
+                                        <Run Text="{Binding EnabledCount,Mode=OneWay}"/><Run Text=" mods enabled"/>
+                                    </TextBlock>
                                 </StackPanel>
-                            </Border>
-                            <Border Margin="5" Style="{StaticResource MetricCard}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding FullyEffectiveCount}" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Info}"/>
-                                    <TextBlock Text="Effective in plan" FontWeight="SemiBold"/>
-                                    <TextBlock Margin="0,3,0,0" Foreground="{StaticResource Muted}" FontSize="10"><Run Text="{Binding ComposedCount,Mode=OneWay}"/><Run Text=" partly replaced"/></TextBlock>
-                                </StackPanel>
-                            </Border>
-                            <Border Margin="5" Style="{StaticResource MetricCard}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding BlockerCount}" FontSize="28" FontWeight="Bold" Foreground="{StaticResource Warn}"/>
-                                    <TextBlock Text="Needs attention" FontWeight="SemiBold"/>
-                                    <TextBlock Margin="0,3,0,0" Text="choices before apply" Foreground="{StaticResource Muted}" FontSize="10"/>
-                                </StackPanel>
-                            </Border>
-                            <Border Margin="5" Style="{StaticResource MetricCard}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding StagedCount}" FontSize="28" FontWeight="Bold" Foreground="{StaticResource AccentBright}"/>
-                                    <TextBlock Text="Pending changes" FontWeight="SemiBold"/>
-                                    <TextBlock Margin="0,3,0,0" Text="ready to apply" Foreground="{StaticResource Muted}" FontSize="10"/>
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
+                                <Border Grid.Column="1" BorderBrush="{StaticResource Border}" BorderThickness="1,0,0,0" Padding="16,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Pending deployment" FontWeight="SemiBold"/>
+                                        <TextBlock Margin="0,4,0,0" Text="{Binding StagedSummary}" TextWrapping="Wrap"/>
+                                        <TextBlock Margin="0,4,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap">
+                                            <Run Text="{Binding FullyEffectiveCount,Mode=OneWay}"/><Run Text=" fully effective in plan · "/>
+                                            <Run Text="{Binding ComposedCount,Mode=OneWay}"/><Run Text=" partly replaced"/>
+                                        </TextBlock>
+                                        <TextBlock Margin="0,4,0,0" Foreground="{StaticResource Warn}" TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding BlockerCount}" Value="0">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                            <Run Text="{Binding BlockerCount,Mode=OneWay}"/><Run Text=" unresolved before applying"/>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
 
                         <Border Grid.Row="3" Margin="0,0,0,14" Padding="14">
                             <Border.Style>

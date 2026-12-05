@@ -1,14 +1,18 @@
-# v8.8.156 — MHW Manual Mod Manager
+# v8.8.157 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 4, 2026 · 6:03:21 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 4, 2026 · 9:11:13 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.156**.
+Current product version: **8.8.157**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.157 — Applied and pending dashboard
+
+- See what is already applied to the game and what is still staged. The dashboard shows pending mod activations, shared-file rules, file coverage, and unresolved choices. [#1100](https://github.com/fengie/Heaven-Mod_Manager/pull/1100)
 
 ## v8.8.156 — Applied state and staged changes
 
@@ -18,10 +22,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Sort the full cached catalog before paging. Filter by provider and category and clear both filters without changing the search or sort. [#1088](https://github.com/fengie/Heaven-Mod_Manager/pull/1088) · [#1089](https://github.com/fengie/Heaven-Mod_Manager/pull/1089)
 - Browse results and choose the exact provider file at the minimum window width. [#1091](https://github.com/fengie/Heaven-Mod_Manager/pull/1091)
-
-## v8.8.154 — Browse Mods paging recovery
-
-- Keep the last valid Browse Mods page and retry position when a catalog provider repeats a page. Save accepted pages, continuation history, and provider rate state in one transaction. [#1034](https://github.com/fengie/Heaven-Mod_Manager/issues/1034)
 
 ## Current plans & progress
 

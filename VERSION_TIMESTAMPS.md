@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.157 | December 4, 2026 · 9:11:13 PM EST | Version metadata prepared for the applied and pending dashboard |
 | 8.8.156 | December 4, 2026 · 6:03:21 PM EST | Version metadata prepared for separate applied and staged mod states |
 | 8.8.155 | December 4, 2026 · 11:13:47 AM EST | Version metadata prepared for Browse Mods filters and layout |
 | 8.8.154 | December 4, 2026 · 6:03:24 AM EST | Version metadata prepared for Browse Mods paging recovery |
