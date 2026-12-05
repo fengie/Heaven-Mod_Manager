@@ -148,6 +148,7 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
         var state = Path.Combine(root, "Manager", "State");
         Directory.CreateDirectory(state);
         var original = await File.ReadAllBytesAsync(archive, TestToken);
+        var intake = CreateIntake();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
         var waitUpdates = 0;
         var progress = new InlineProgress<GameModIntakeProgress>(update =>
@@ -161,7 +162,7 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
             FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
         {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => CreateIntake().ImportPathsAsync([archive], progress, cancel.Token));
+                () => intake.ImportPathsAsync([archive], progress, cancel.Token));
         }
 
         Assert.Equal(1, waitUpdates);
@@ -171,9 +172,11 @@ public sealed class BulkImportFaultBoundaryTests : IDisposable
         Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(state, "ModIntakeScratch")));
         Assert.False(File.Exists(Path.Combine(state, "mod-intake-receipts.json")));
 
-        var retry = await CreateIntake().ImportPathsAsync([archive], ct: TestToken);
+        var retry = await intake.ImportPathsAsync([archive], ct: TestToken);
         Assert.Equal(1, retry.Routed);
         Assert.Equal(original, await File.ReadAllBytesAsync(Assert.Single(Directory.GetFiles(inbox, "*.zip")), TestToken));
+        var receipt = await File.ReadAllTextAsync(Path.Combine(state, "mod-intake-receipts.json"), TestToken);
+        Assert.Single(JsonSerializer.Deserialize<string[]>(receipt)!);
     }
 
     [Fact]
