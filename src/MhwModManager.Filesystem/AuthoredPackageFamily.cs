@@ -51,8 +51,11 @@ public static class AuthoredPackageFamily
             }
             return dirs.Select(dir => new AuthoredPart(Path.GetFileName(dir), dir, "Option", feature)).ToArray();
         }
-        if (!text.Contains("main file")) return [];
-        if (optional.Length > 1 && !IndependentlySelectable(text)) return [];
+        var statements = text.Split(['.', '!', '?', ';', '\n', '\r'],
+                StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(statement => statement.TrimStart('-', '*', ' ')).ToArray();
+        if (!RequiresMainFile(statements)) return [];
+        if (optional.Length > 1 && !IndependentlySelectable(text, statements)) return [];
 
         // Compare the same declared mount in every part. GameRoot is the scanner's explicit
         // game-relative layout, including for profiles without a narrower loader directory.
@@ -91,11 +94,24 @@ public static class AuthoredPackageFamily
         return reader.ReadToEnd();
     }
 
-    private static bool IndependentlySelectable(string notes)
+    private static bool RequiresMainFile(string[] statements)
     {
         using var trace = MasterDebugLog.BeginMethod();
-        var sentences = notes.Split(['.', '!', '?', '\n', '\r'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        return sentences.Any(sentence => sentence is "optional files can be combined" or
+        // Recognize explicit author instructions and leave ambiguous prose for review.
+        return statements.Any(statement => statement is
+            "install the main file first" or "install main file first" or "requires the main file" or
+            "requires main file" or "main file required" or "the main file is required" or
+            "this optional file requires the main file") &&
+            !statements.Any(statement => statement is
+                "main file not required" or "the main file is not required" or "do not install the main file" or
+                "use this option without the main file" or "use without the main file" or
+                "install without the main file" or "this optional file does not require the main file");
+    }
+
+    private static bool IndependentlySelectable(string notes, string[] statements)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return statements.Any(sentence => sentence is "optional files can be combined" or
             "the optional files can be combined" or "optional files can be used together" or
             "the optional files can be used together" or "optional files may be installed independently") &&
             !(notes.Contains("only one") || notes.Contains("choose one") || notes.Contains("incompatible") || notes.Contains("except"));
