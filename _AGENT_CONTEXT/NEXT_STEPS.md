@@ -4,7 +4,9 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify v8.8.160 through packaged folder-picker acceptance and the Windows Release Gate after integration. Check the immutable build, hosted updater confirmation and rollback, and installed mixed-folder intake on Heaven2. Keep the last verified release and rollback evidence.
+Complete the [v8.8.160 release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47572714722) for merged source `27b914060a0542c7e12094176096d23fae2cc039`. [Packaged folder-picker and lifecycle acceptance](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47568299949) passed for the matching tree. Check the immutable build, hosted updater confirmation and rollback, and installed mixed-folder intake on Heaven2.
+
+Verify the v8.8.161 updater cleanup candidate through its native gates. After integration, check the immutable release, hosted update and rollback, and physical Heaven2 adoption. Keep earlier verified release and rollback evidence.
 
 The preceding v8.8.159 [immutable build 722](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-722) matches source `84a1622ca53c99ae9e15fedeefcf23ea2825670e`. Its [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47558881904) and [hosted installed-client update and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47560216949) passed. Physical build 722 acceptance remains open.
 

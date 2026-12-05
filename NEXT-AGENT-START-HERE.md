@@ -1,6 +1,6 @@
-# v8.8.160 - release acceptance pending
+# v8.8.161 - release acceptance pending
 
-Canonical source is tracked at `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. Version 8.8.160 preserves documented families and independent mods during mixed-folder intake and awaits exact release verification.
+Canonical source is tracked at `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. Version 8.8.161 preserves updater staging and cleanup results when diagnostics fail and awaits exact release verification.
 
 Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 722 release and hosted installed-client result.
 
