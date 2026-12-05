@@ -1,6 +1,6 @@
-# v8.8.159 - release acceptance pending
+# v8.8.160 - release acceptance pending
 
-Canonical state is tracked at `fengie/Heaven-Mod_Manager@main`. Version 8.8.159 adds manual assignment of a reviewed nested archive member. Its release verification is pending. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state is tracked at `fengie/Heaven-Mod_Manager@main`. Version 8.8.160 preserves documented main and optional families beside independently imported archives. Its release verification is pending. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
