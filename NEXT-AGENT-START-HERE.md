@@ -1,4 +1,6 @@
-# v8.8.157 - immutable release verified
+# v8.8.158 - release acceptance pending
+
+Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for v8.8.158. Build 706 remains the verified published release.
 
 Canonical source: `fengie/Heaven-Mod_Manager@main` at `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`. Public immutable [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 

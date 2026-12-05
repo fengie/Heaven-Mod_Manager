@@ -1,4 +1,6 @@
-# v8.8.157 - immutable release verified
+# v8.8.158 - release acceptance pending
+
+The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). Its first Windows Release Gate failed the handoff-version check. The published release and installed-client evidence below apply to v8.8.157.
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`. Public immutable [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
