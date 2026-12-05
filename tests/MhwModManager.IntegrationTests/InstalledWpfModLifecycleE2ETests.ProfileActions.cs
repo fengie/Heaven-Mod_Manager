@@ -406,6 +406,21 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         Assert.False(File.Exists(alternateLive));
 
         // Marking and staging remain distinct from the only deployment action.
+        async Task CheckDashboardAsync(string applied, string pending)
+        {
+            var tab = await WaitForElementAsync(() => Find(window, element =>
+                element.Current.ControlType == ControlType.TabItem &&
+                element.Current.AutomationId == "DashboardTab"), UiTimeout, "Dashboard tab", ct);
+            ((SelectionItemPattern)tab.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            foreach (var expected in new[] { "Applied to game", applied, "Pending deployment", pending })
+            {
+                await WaitForElementAsync(() => Find(window, element =>
+                    element.Current.ControlType == ControlType.Text && element.Current.Name.Trim() == expected),
+                    UiTimeout, $"Dashboard text: {expected}", ct);
+            }
+            await SelectModsTabAsync(window, ct);
+        }
+
         var alternateToggle = (TogglePattern)(await WaitForElementAsync(() => Package(alternateName), UiTimeout,
             "independent activation checkbox", ct)).GetCurrentPattern(TogglePattern.Pattern);
         alternateToggle.Toggle();
@@ -416,23 +431,27 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             UiTimeout, "both packages staged on", ct);
         Assert.True(File.Exists(run.LiveModPath));
         Assert.False(File.Exists(alternateLive));
+        await CheckDashboardAsync("1 mods enabled", "1 pending • 1 turning on • 0 turning off");
         Invoke(await Button("Apply Mod Changes"));
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.Exists(alternateLive)&&!Busy()&&
             FindButton(window,"Apply Mod Changes") is { } apply && !apply.Current.IsEnabled,
             UiTimeout,"explicit Apply commits additions and clears pending state",ct);
+        await CheckDashboardAsync("2 mods enabled", "No pending activation changes");
         Invoke(await Button("Select all visible mods"));
         Invoke(await Button("Stage disable selected"));
         await WaitForAsync(() => ReadToggle(primaryName) == ToggleState.Off && ReadToggle(alternateName) == ToggleState.Off,
             UiTimeout, "both packages staged off", ct);
         Assert.True(File.Exists(run.LiveModPath) && File.Exists(alternateLive));
+        await CheckDashboardAsync("2 mods enabled", "2 pending • 0 turning on • 2 turning off");
         Invoke(await Button("Apply Mod Changes"));
         await WaitForAsync(()=>!File.Exists(run.LiveModPath)&&!File.Exists(alternateLive)&&!Busy()&&
             FindButton(window,"Apply Mod Changes") is { } apply && !apply.Current.IsEnabled,
             UiTimeout,"explicit Apply commits removals and clears pending state",ct);
+        await CheckDashboardAsync("0 mods enabled", "No pending activation changes");
         Assert.NotNull(await Button("Auto Select Mods"));
         Invoke(await Button("Undo Last Applied Change"));
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.Exists(alternateLive),UiTimeout,"Undo restored both installed mods",ct);
-        passed.Add("Stage bulk changes without deployment, explicitly apply and clear pending, then undo");
+        passed.Add("Stage bulk changes, verify separate Dashboard applied and pending states, explicitly apply, then undo");
 
         const string review = "Existing mod layouts — read-only preview";
         var inspect = await Button("Inspect nested mod package layouts without making changes");
