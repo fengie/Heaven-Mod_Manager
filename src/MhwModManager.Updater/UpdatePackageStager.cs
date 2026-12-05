@@ -9,7 +9,6 @@ namespace MhwModManager.Updater;
 public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string>? log = null)
 {
     private readonly GitHubUpdateSource updateSource = source;
-    private readonly Action<string> writeLog = log ?? (_ => { });
 
     public async Task<StagedUpdate> StageAsync(UpdateCandidate candidate, string? token, CancellationToken ct)
     {
@@ -27,7 +26,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
     {
         using var trace = MasterDebugLog.BeginMethod($"build={candidate.Manifest.BuildNumber}");
         var capacity = checkCapacity(candidate.Manifest);
-        ReportStagingStatus(
+        UpdateStorageMaintenance.ReportStatus(log,
             $"update storage preflight passed build={candidate.Manifest.BuildNumber} "
             + $"available={capacity.AvailableBytes} required={capacity.RequiredAvailableBytes}");
         var stageRoot = Path.Combine(updaterRoot, "staging",
@@ -41,7 +40,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             Path.Combine(payloadRoot, UpdateProtocol.ProductManifestFileName));
         try
         {
-            ReportStagingStatus($"update download started build={candidate.Manifest.BuildNumber}");
+            UpdateStorageMaintenance.ReportStatus(log, $"update download started build={candidate.Manifest.BuildNumber}");
             await updateSource.DownloadArtifactAsync(candidate, token, archivePath, ct);
             await ExtractSafelyAsync(archivePath, payloadRoot, ct);
             await UpdatePackageVerifier.VerifyAsync(
@@ -49,12 +48,12 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             try
             {
                 File.Delete(archivePath);
-                ReportStagingStatus($"update staging discarded verified archive build={candidate.Manifest.BuildNumber}");
+                UpdateStorageMaintenance.ReportStatus(log, $"update staging discarded verified archive build={candidate.Manifest.BuildNumber}");
             }
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException)
             {
-                ReportStagingStatus(
+                UpdateStorageMaintenance.ReportStatus(log,
                     $"update staging archive cleanup deferred build={candidate.Manifest.BuildNumber} type={ex.GetType().Name}");
             }
             var pending = Path.Combine(updaterRoot, UpdateProtocol.PendingFileName);
@@ -70,11 +69,11 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             {
                 var removed = await UpdateStorageMaintenance.RemoveFailedStagingAsync(
                     updaterRoot, payloadRoot, candidate.Manifest.BuildNumber);
-                ReportStagingStatus($"update failed staging cleanup build={candidate.Manifest.BuildNumber} removed={removed}");
+                UpdateStorageMaintenance.ReportStatus(log, $"update failed staging cleanup build={candidate.Manifest.BuildNumber} removed={removed}");
             }
             catch (Exception cleanupError)
             {
-                ReportStagingStatus($"update failed staging cleanup deferred build={candidate.Manifest.BuildNumber} "
+                UpdateStorageMaintenance.ReportStatus(log, $"update failed staging cleanup deferred build={candidate.Manifest.BuildNumber} "
                     + $"type={cleanupError.GetType().Name}");
             }
             throw;
@@ -82,18 +81,8 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
 
         // The pending pointer owns this payload now. A diagnostic failure
         // cannot turn the committed staging operation into a failed attempt.
-        ReportStagingStatus($"update staging completed build={candidate.Manifest.BuildNumber}");
+        UpdateStorageMaintenance.ReportStatus(log, $"update staging completed build={candidate.Manifest.BuildNumber}");
         return staged;
-    }
-
-    private void ReportStagingStatus(string message)
-    {
-        using var __mhwTrace = MasterDebugLog.BeginMethod();
-        try { writeLog(message); }
-        catch (Exception error)
-        {
-            MasterDebugLog.Write("UPDATER", "Could not report staging status.", error);
-        }
     }
 
     // Publish and compare-before-delete operations share this path across processes.

@@ -127,6 +127,34 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Cleanup_keeps_its_result_when_diagnostic_sink_throws(bool corruptPending)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        var first = CreateStagingAttempt(301, now.AddHours(-3), "first");
+        var second = CreateStagingAttempt(302, now.AddHours(-3), "second");
+        var expectedBytes = new FileInfo(Path.Combine(first, "app.exe")).Length
+            + new FileInfo(Path.Combine(second, "app.exe")).Length;
+        if (corruptPending)
+            await File.WriteAllTextAsync(Path.Combine(root, UpdateProtocol.PendingFileName), "invalid", ct);
+        var reported = 0;
+
+        var result = await UpdateStorageMaintenance.CleanupRootAsync(root, now, TimeSpan.FromHours(1), _ =>
+        {
+            reported++;
+            throw new IOException("Synthetic cleanup diagnostic failure.");
+        }, ct);
+
+        Assert.True(reported > 0);
+        Assert.Equal(corruptPending ? 0 : 2, result.DeletedStagingAttempts);
+        Assert.Equal(corruptPending ? 0 : expectedBytes, result.ReclaimedBytes);
+        Assert.Equal(corruptPending, Directory.Exists(first));
+        Assert.Equal(corruptPending, Directory.Exists(second));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task Cancelled_staging_reclaims_only_when_pending_state_is_readable(bool corruptPending)
     {
         var ct = TestContext.Current.CancellationToken;
