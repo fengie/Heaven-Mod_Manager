@@ -11,7 +11,7 @@ namespace MhwModManager.App;
 
 /// <summary>
 /// Results of an explicitly chosen folder/archive scan. Manual game assignment
-/// is opt-in, only for one physical, structurally independent review candidate;
+/// is opt-in, only for one structurally independent review candidate;
 /// the intake service revalidates every source before publishing to an Inbox.
 /// </summary>
 public sealed class ModIntakeReviewWindow : Window
@@ -179,8 +179,9 @@ public sealed class ModIntakeReviewWindow : Window
             gameChoices.SelectedItem is GameProfile &&
             grid.SelectedItem is GameModIntakeItem item &&
             item.Status == GameModIntakeStatus.NeedsReview &&
-            !item.SourcePath.Contains("!/", StringComparison.Ordinal) &&
-            (Directory.Exists(item.SourcePath) || File.Exists(item.SourcePath));
+            (item.ArchiveReview is { } review ? File.Exists(review.ArchivePath) :
+                !item.SourcePath.Contains("!/", StringComparison.Ordinal) &&
+                (Directory.Exists(item.SourcePath) || File.Exists(item.SourcePath)));
     }
 
     private async void AssignButton_Click(object sender, RoutedEventArgs e)
