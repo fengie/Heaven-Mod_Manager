@@ -21,9 +21,11 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Cleanup_preserves_a_live_staging_attempt_until_it_can_publish(bool hasOldPending)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Cleanup_preserves_a_live_staging_attempt_until_it_can_publish(
+        bool hasOldPending, bool failCompletionLog)
     {
         var ct = TestContext.Current.CancellationToken;
         var now = DateTimeOffset.UtcNow;
@@ -67,7 +69,11 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         var uri = new Uri("https://api.github.com/repos/fixture/disposable/releases/assets/103");
         using var handler = new PausedArtifact(artifact);
         using var http = new HttpClient(handler);
-        var stager = new UpdatePackageStager(new GitHubUpdateSource(http));
+        var stager = new UpdatePackageStager(new GitHubUpdateSource(http), message =>
+        {
+            if (failCompletionLog && message.StartsWith("update staging completed", StringComparison.Ordinal))
+                throw new InvalidOperationException("Synthetic completion log failure.");
+        });
         var stage = stager.StageInUpdaterRootAsync(new UpdateCandidate(manifest, uri, uri), null, root,
             m => UpdateStorageCapacityPolicy.EnsureCanStage(m, long.MaxValue), ct);
         string active;
@@ -107,6 +113,56 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.Equal(1, result.DeletedStagingAttempts);
         Assert.Equal(hasOldPending ? 3 : 2, result.DeferredEntries);
         Assert.Equal("untouched", await File.ReadAllTextAsync(sentinel, ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancelled_staging_reclaims_only_when_pending_state_is_readable(bool corruptPending)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        var prior = CreateStagingAttempt(201, now, "pending payload");
+        var pendingPath = Path.Combine(root, UpdateProtocol.PendingFileName);
+        var previousPending = corruptPending ? "unreadable pending state"u8.ToArray()
+            : JsonSerializer.SerializeToUtf8Bytes(
+                new StagedUpdate(Manifest(201), prior, Path.Combine(prior, UpdateProtocol.ProductManifestFileName)),
+                UpdateProtocol.Json);
+        await File.WriteAllBytesAsync(pendingPath, previousPending, ct);
+        using var handler = new PausedArtifact([]);
+        using var http = new HttpClient(handler);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var messages = new List<string>();
+        var stager = new UpdatePackageStager(new GitHubUpdateSource(http), messages.Add);
+        var uri = new Uri("https://api.github.com/repos/fixture/disposable/releases/assets/202");
+        var stage = stager.StageInUpdaterRootAsync(new UpdateCandidate(Manifest(202), uri, uri), null, root,
+            m => UpdateStorageCapacityPolicy.EnsureCanStage(m, long.MaxValue), cancel.Token);
+        try
+        {
+            var paused = handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            if (await Task.WhenAny(paused, stage) == stage)
+                await stage;
+            await paused;
+            Assert.Single(Directory.EnumerateDirectories(Path.Combine(root, "staging"), "202-*"));
+        }
+        finally
+        {
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stage);
+        }
+        var remainingAttempts = Directory.EnumerateDirectories(Path.Combine(root, "staging"), "202-*");
+        if (corruptPending)
+        {
+            Assert.Single(remainingAttempts);
+            Assert.Contains(messages, message => message.Contains("cleanup deferred", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.Empty(remainingAttempts);
+            Assert.Contains(messages, message => message.EndsWith("removed=True", StringComparison.Ordinal));
+        }
+        Assert.Equal(previousPending, await File.ReadAllBytesAsync(pendingPath, ct));
+        Assert.Equal("pending payload", await File.ReadAllTextAsync(Path.Combine(prior, "app.exe"), ct));
     }
 
     private sealed class PausedArtifact(byte[] artifact) : HttpMessageHandler

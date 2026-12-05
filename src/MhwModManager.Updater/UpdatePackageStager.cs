@@ -37,12 +37,13 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
         UpdatePathSafety.CreateDirectorySafely(updaterRoot, stageRoot);
         var archivePath = Path.Combine(stageRoot, candidate.Manifest.ArtifactName);
         var payloadRoot = Path.Combine(stageRoot, "payload");
+        var staged = new StagedUpdate(candidate.Manifest, payloadRoot,
+            Path.Combine(payloadRoot, UpdateProtocol.ProductManifestFileName));
         try
         {
             writeLog($"update download started build={candidate.Manifest.BuildNumber}");
             await updateSource.DownloadArtifactAsync(candidate, token, archivePath, ct);
             await ExtractSafelyAsync(archivePath, payloadRoot, ct);
-            var productManifestPath = Path.Combine(payloadRoot, UpdateProtocol.ProductManifestFileName);
             await UpdatePackageVerifier.VerifyAsync(
                 payloadRoot, candidate.Manifest.ProductManifestSha256, ct);
             try
@@ -56,20 +57,41 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
                 writeLog(
                     $"update staging archive cleanup deferred build={candidate.Manifest.BuildNumber} type={ex.GetType().Name}");
             }
-            var staged = new StagedUpdate(candidate.Manifest, payloadRoot, productManifestPath);
             var pending = Path.Combine(updaterRoot, UpdateProtocol.PendingFileName);
             using (AcquirePendingStateLease(pending))
             {
                 UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, pending);
                 await WriteJsonAtomicallyAsync(pending, staged, ct);
             }
-            writeLog($"update staging completed build={candidate.Manifest.BuildNumber}");
-            return staged;
         }
         catch
         {
-            try { if (Directory.Exists(stageRoot)) Directory.Delete(stageRoot, true); } catch { }
+            try
+            {
+                var removed = await UpdateStorageMaintenance.RemoveFailedStagingAsync(
+                    updaterRoot, payloadRoot, candidate.Manifest.BuildNumber);
+                ReportStagingStatus($"update failed staging cleanup build={candidate.Manifest.BuildNumber} removed={removed}");
+            }
+            catch (Exception cleanupError)
+            {
+                ReportStagingStatus($"update failed staging cleanup deferred build={candidate.Manifest.BuildNumber} "
+                    + $"type={cleanupError.GetType().Name}");
+            }
             throw;
+        }
+
+        // The pending pointer owns this payload now. A diagnostic failure
+        // cannot turn the committed staging operation into a failed attempt.
+        ReportStagingStatus($"update staging completed build={candidate.Manifest.BuildNumber}");
+        return staged;
+    }
+
+    private void ReportStagingStatus(string message)
+    {
+        try { writeLog(message); }
+        catch (Exception error)
+        {
+            MasterDebugLog.Write("UPDATER", "Could not report staging status.", error);
         }
     }
 

@@ -449,6 +449,22 @@ public static class UpdateStorageMaintenance
         return true;
     }
 
+    internal static async Task<bool> RemoveFailedStagingAsync(
+        string updaterRoot, string payloadRoot, long buildNumber)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // The caller still owns the attempt lease. Preserve it if the pending
+        // pointer landed before an error was reported, or cannot be validated.
+        var fullRoot = NormalizeDirectory(updaterRoot);
+        EnsureCleanupRootAllowed(fullRoot);
+        var attempt = GetCanonicalStagingAttemptRoot(fullRoot, payloadRoot, buildNumber);
+        if (SamePath(attempt, await ReadPendingStagingAttemptAsync(fullRoot, CancellationToken.None)))
+            return false;
+
+        DeleteSafeTree(fullRoot, attempt, CancellationToken.None);
+        return true;
+    }
+
     public static bool DeleteConfirmedStagingBestEffort(
         string stagingRoot,
         long buildNumber,
