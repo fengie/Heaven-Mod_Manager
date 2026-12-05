@@ -1,9 +1,30 @@
+using System.Runtime.CompilerServices;
+using System.Windows.Interop;
+using System.Windows.Media;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 public sealed class WpfFixtureIsolationTests
 {
+    [ModuleInitializer]
+    internal static void ConfigureRendering()
+    {
+        // In-process fixtures exercise WPF layout and dispatch. Use a renderer that
+        // works independently of the runner's interactive graphics session.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
+    }
+
+    [Fact]
+    public async Task DispatcherFixtureUsesSoftwareRendering()
+    {
+        await IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            Assert.Equal(RenderMode.SoftwareOnly, RenderOptions.ProcessRenderMode);
+            return Task.CompletedTask;
+        });
+    }
+
     [Fact]
     public async Task ConcurrentDefaultSessionsHaveDistinctGameProcessNames()
     {
