@@ -6,6 +6,14 @@ public sealed record AuthoredPart(string Label, string SourceDirectory, string R
 
 public static class AuthoredPackageFamily
 {
+    public static bool IsInstructionNote(string path)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var extension = Path.GetExtension(path);
+        return extension.Equals(".txt", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".md", StringComparison.OrdinalIgnoreCase) && ManagedCollectionNotes.IsNote(path);
+    }
+
     public static IReadOnlyList<AuthoredPart> Read(string root, GameProfile? game, CancellationToken ct)
     {
         using var trace = MasterDebugLog.BeginMethod();
@@ -26,7 +34,7 @@ public static class AuthoredPackageFamily
                 ? ParameterFamilyReader.Read(root,ct) : [];
 
         if (dirs.Concat(notes).Any(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)) return [];
-        var text = string.Join(" ",notes.Where(p=>Path.GetExtension(p).Equals(".txt",StringComparison.OrdinalIgnoreCase))
+        var text = string.Join(" ",notes.Where(IsInstructionNote)
             .Select(ReadBoundedNote)).ToLowerInvariant();
         if (alternatives)
         {

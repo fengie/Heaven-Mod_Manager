@@ -395,9 +395,11 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task Nested_main_and_optional_layout_preserves_the_family_before_routing(bool documented)
+    [InlineData("README.txt", true)]
+    [InlineData("README.md", true)]
+    [InlineData("unrelated.md", false)]
+    [InlineData(null, false)]
+    public async Task Nested_main_and_optional_layout_preserves_the_family_before_routing(string? notes, bool documented)
     {
         var input = Path.Combine(home, "collection");
         var family = Path.Combine(input, "MHW Expedition Kit");
@@ -409,8 +411,8 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, member.Item2, TestToken);
         }
-        if (documented)
-            await File.WriteAllTextAsync(Path.Combine(family, "README.txt"), "Install the main file first.", TestToken);
+        if (notes is not null)
+            await File.WriteAllTextAsync(Path.Combine(family, notes), "Install the main file first.", TestToken);
         CreateZip(Path.Combine(input, "NieR Automata Outfit.zip"), "mods/outfit.dds");
 
         var manager = Path.Combine(home, "Manager");
@@ -437,6 +439,34 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         {
             Assert.False(Directory.Exists(worldInbox));
         }
+    }
+
+    [Fact]
+    public async Task Markdown_instruction_inside_an_archive_keeps_the_verified_family_together()
+    {
+        var family = Path.Combine(home, "source");
+        const string main = "Main File/nativePC/pl/armor.tex";
+        const string optional = "Optional File - Weathered/nativePC/pl/armor.tex";
+        foreach (var member in new[] { main, optional })
+        {
+            var path = Path.Combine(family, member);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, member, TestToken);
+        }
+        await File.WriteAllTextAsync(Path.Combine(family, "README.md"), "Install the main file first.", TestToken);
+        var archive = Path.Combine(home, "MHW Expedition Kit.zip");
+        ZipFile.CreateFromDirectory(family, archive);
+
+        var manager = Path.Combine(home, "Manager");
+        var games = Games;
+        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => games);
+        var result = await service.ImportPathAsync(archive, TestToken);
+        Assert.Equal(1, result.Routed);
+        Assert.Equal(0, result.NeedsReview);
+        var inbox = Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox");
+        var package = Assert.Single(Directory.GetDirectories(inbox));
+        Assert.Equal(2, AuthoredPackageFamily.Read(package, games[0], TestToken).Count);
+        Assert.True(File.Exists(archive));
     }
 
     [Fact]
