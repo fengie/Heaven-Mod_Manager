@@ -45,6 +45,19 @@ public sealed class InstalledWpfAcceptanceContractTests
     }
 
     [Fact]
+    public void WarmLibraryBenchmarkIsManualAndKeepsTheFullAcceptanceSeparate()
+    {
+        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        Assert.Matches(@"(?ms)^      - name: Measure warm Auto Select at two library sizes\r?\n[^\n]*github\.event_name == 'workflow_dispatch' && inputs\.benchmark_warm_library", workflow);
+        Assert.Matches(@"(?ms)^      - name: Verify three package picker and saved-choice cases\r?\n[^\n]*github\.event_name != 'workflow_dispatch' \|\| !inputs\.benchmark_warm_library", workflow);
+        Assert.Contains("steps.picker.outcome == 'success'", workflow, StringComparison.Ordinal);
+        Assert.Contains("foreach ($count in @(100, 1000))", workflow, StringComparison.Ordinal);
+        Assert.Contains(nameof(InstalledWpfModLifecycleE2ETests.WarmAutoSelectPreservesAppliedUnrealPackages),
+            workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void InstalledWpfWorkflowWatchesAllProductDependencies()
     {
         var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),

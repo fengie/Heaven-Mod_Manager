@@ -24,6 +24,11 @@ on:
       - 'tests/MhwModManager.IntegrationTests/BepInExPluginLibraryTests.cs'
       - '.github/workflows/installed-wpf-mod-lifecycle-e2e.yml'
   workflow_dispatch:
+    inputs:
+      benchmark_warm_library:
+        description: Measure only warm Auto Select with 100 and 1000 packages
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -130,7 +135,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Disposable game launch probe failed to compile.' }
           "MHW_GAME_UI_EVIDENCE=$evidence" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Measure warm Auto Select at two library sizes
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmark_warm_library }}
+        timeout-minutes: 18
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $runner = '.\tests\MhwModManager.IntegrationTests\bin\Release\net10.0-windows10.0.19041.0\MhwModManager.IntegrationTests.exe'
+          $method = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests.WarmAutoSelectPreservesAppliedUnrealPackages'
+          foreach ($count in @(100, 1000)) {
+            $env:MHW_WARM_AUTOSELECT_PACKAGE_COUNT = "$count"
+            $output = @(& $runner '--filter-method' $method 2>&1)
+            $exit = $LASTEXITCODE
+            $output | Add-Content -LiteralPath (Join-Path $env:MHW_GAME_UI_EVIDENCE 'test-run.log') -Encoding UTF8
+            $output | ForEach-Object { Write-Host $_ }
+            $summary = $output -join [Environment]::NewLine
+            if ($exit -ne 0 -or $summary -notmatch 'succeeded:\s+1\b' -or $summary -notmatch 'skipped:\s+0\b') {
+              throw "The $count-package warm Auto Select fixture did not pass."
+            }
+            $suffix = if ($count -eq 100) { '' } else { "-$count" }
+            $result = Get-Content -LiteralPath (Join-Path $env:MHW_GAME_UI_EVIDENCE "auto-select-warm-distribution$suffix.json") -Raw | ConvertFrom-Json
+            if ($result.packageCount -ne $count -or $result.sampleCount -ne 20 -or $result.samples.Count -ne 20) {
+              throw "The $count-package run did not retain its 20 measured samples."
+            }
+          }
+
       - name: Verify three package picker and saved-choice cases
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.benchmark_warm_library }}
         id: picker
         timeout-minutes: 12
         shell: powershell
@@ -217,7 +248,7 @@ jobs:
           Write-Host $proofJson
 
       - name: Report completed, failed and unreached fixture profiles
-        if: ${{ always() && env.MHW_GAME_UI_EVIDENCE != '' }}
+        if: ${{ always() && env.MHW_GAME_UI_EVIDENCE != '' && (github.event_name != 'workflow_dispatch' || !inputs.benchmark_warm_library) }}
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
