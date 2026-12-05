@@ -1,8 +1,8 @@
 # v8.8.162 - release acceptance pending
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` with v8.8.161 integrated. The last verified published source is `27b914060a0542c7e12094176096d23fae2cc039`. Public immutable [updater-main-724](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-724) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`. The canonical immutable [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.162 candidate holds ambiguous authored families for review and preserves independently verified sibling imports. Verify the exact packaged folder-picker result.
+The v8.8.162 candidate keeps ambiguous authored mod families in review while routing independently verified sibling packages. Its exact packaged verification is pending.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
@@ -89,17 +89,17 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.160 source `27b914060a0542c7e12094176096d23fae2cc039` passed run `47572714722` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.160-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.161 source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7` passed run `47580941954` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.161-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-724](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-724), exact source `27b914060a0542c7e12094176096d23fae2cc039`, ZIP SHA-256 `7b0b522120dd5dc4633af786588200e4065f69b957089dbf7f651304c6445e93` and manifest SHA-256 `40cc3d3f54d522375baa73b8c5158c1e579e2df9211447401d054f8d324fe357`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725), exact source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`, ZIP SHA-256 `199ccaa4b6b1f9d8324fac0cabcedf1de7324e89e098b86c55e5443f56242517` and manifest SHA-256 `3751f68f12e4e6eff78e60d58edba9894989340d3f38951588987fc4cab9edb3`. The canonical release and tag ref independently match the built artifact.
 
-The tested source remains `27b914060a0542c7e12094176096d23fae2cc039` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 
 - [#836](https://github.com/fengie/Heaven-Mod_Manager/pull/836) is integrated at main 8ed0a73 and passed exact native checks. Its synthetic tests run in CI; replay/topology benchmark wall times are unmeasured unless separately dispatched, and physical mod corpus remains untested.
 - [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791): actual large RAR/7z and nested Sifu/Stellar Blade mod collections, WPF drag/drop/progress/cancel, unknown layouts and physically installed acceptance remain unverified.
-- [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks personal H2 installation and bounded endurance; build 647 hosted acceptance is verified, not personal health.
+- [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks personal H2 installation and bounded endurance; hosted acceptance for build 725 passed. Physical adoption remains open.
 - [#817](https://github.com/fengie/Heaven-Mod_Manager/issues/817): [PR #852](https://github.com/fengie/Heaven-Mod_Manager/pull/852) merged the deterministic source-bound release and current-next-step sync on `main@687607cf` after exact-head native Windows, ownership, product security, and AutoUpdate checks. Historical candidate prose is reconciled in the canonical documentation-only release handoff. No new product binary or version was created.
 
 Next: Verify the immutable v8.8.147 release and its packaged update and rollback. Under #793 verify the actual Heaven2 launcher, installed process and build. Under #946 verify that applying one alternate removal clears pending changes and preserves the primary and unmanaged files. Preserve the broader #946 workflow, performance and physical-game obligations.
