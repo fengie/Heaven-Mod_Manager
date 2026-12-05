@@ -27,7 +27,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
     {
         using var trace = MasterDebugLog.BeginMethod($"build={candidate.Manifest.BuildNumber}");
         var capacity = checkCapacity(candidate.Manifest);
-        writeLog(
+        ReportStagingStatus(
             $"update storage preflight passed build={candidate.Manifest.BuildNumber} "
             + $"available={capacity.AvailableBytes} required={capacity.RequiredAvailableBytes}");
         var stageRoot = Path.Combine(updaterRoot, "staging",
@@ -41,7 +41,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             Path.Combine(payloadRoot, UpdateProtocol.ProductManifestFileName));
         try
         {
-            writeLog($"update download started build={candidate.Manifest.BuildNumber}");
+            ReportStagingStatus($"update download started build={candidate.Manifest.BuildNumber}");
             await updateSource.DownloadArtifactAsync(candidate, token, archivePath, ct);
             await ExtractSafelyAsync(archivePath, payloadRoot, ct);
             await UpdatePackageVerifier.VerifyAsync(
@@ -49,12 +49,12 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
             try
             {
                 File.Delete(archivePath);
-                writeLog($"update staging discarded verified archive build={candidate.Manifest.BuildNumber}");
+                ReportStagingStatus($"update staging discarded verified archive build={candidate.Manifest.BuildNumber}");
             }
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException)
             {
-                writeLog(
+                ReportStagingStatus(
                     $"update staging archive cleanup deferred build={candidate.Manifest.BuildNumber} type={ex.GetType().Name}");
             }
             var pending = Path.Combine(updaterRoot, UpdateProtocol.PendingFileName);

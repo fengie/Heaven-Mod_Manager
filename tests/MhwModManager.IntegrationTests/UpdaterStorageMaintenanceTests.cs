@@ -21,11 +21,14 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(true, "update storage preflight passed")]
+    [InlineData(true, "update download started")]
+    [InlineData(true, "update staging discarded verified archive")]
+    [InlineData(true, "update staging completed")]
     public async Task Cleanup_preserves_a_live_staging_attempt_until_it_can_publish(
-        bool hasOldPending, bool failCompletionLog)
+        bool hasOldPending, string? failingStatusPrefix)
     {
         var ct = TestContext.Current.CancellationToken;
         var now = DateTimeOffset.UtcNow;
@@ -69,10 +72,14 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         var uri = new Uri("https://api.github.com/repos/fixture/disposable/releases/assets/103");
         using var handler = new PausedArtifact(artifact);
         using var http = new HttpClient(handler);
+        var injectedLogFailure = false;
         var stager = new UpdatePackageStager(new GitHubUpdateSource(http), message =>
         {
-            if (failCompletionLog && message.StartsWith("update staging completed", StringComparison.Ordinal))
-                throw new InvalidOperationException("Synthetic completion log failure.");
+            if (failingStatusPrefix is not null && message.StartsWith(failingStatusPrefix, StringComparison.Ordinal))
+            {
+                injectedLogFailure = true;
+                throw new InvalidOperationException("Synthetic staging log failure.");
+            }
         });
         var stage = stager.StageInUpdaterRootAsync(new UpdateCandidate(manifest, uri, uri), null, root,
             m => UpdateStorageCapacityPolicy.EnsureCanStage(m, long.MaxValue), ct);
@@ -102,8 +109,10 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(activeSurvived,
             $"Cleanup removed the in-flight attempt and the same attempt returned {stageError?.GetType().Name ?? "success"}.");
         Assert.Null(stageError);
+        Assert.Equal(failingStatusPrefix is not null, injectedLogFailure);
         Assert.NotNull(staged);
         Assert.Equal(Path.Combine(active, "payload"), staged.StagingRoot);
+        Assert.False(File.Exists(Path.Combine(active, manifest.ArtifactName)));
         Assert.Equal(app, File.ReadAllBytes(Path.Combine(staged.StagingRoot, "app.exe")));
         Assert.Equal(staged, JsonSerializer.Deserialize<StagedUpdate>(await File.ReadAllTextAsync(pendingPath, ct), UpdateProtocol.Json));
         Assert.Equal(priorPending, pendingAfterCleanup);
