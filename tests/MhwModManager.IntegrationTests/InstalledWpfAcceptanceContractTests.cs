@@ -6,6 +6,28 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class InstalledWpfAcceptanceContractTests
 {
+    private static readonly string[] PackagedAcceptanceEvents =
+        ["opened", "synchronize", "reopened", "ready_for_review", "converted_to_draft"];
+
+    [Fact]
+    public void InstalledWpfMatrixDefersDraftsAndStartsWhenTheyBecomeReady()
+    {
+        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        var trigger = Regex.Match(workflow, @"(?m)^    types: \[(?<events>[^\]]+)\]\r?$");
+        Assert.True(trigger.Success);
+        var events = trigger.Groups["events"].Value.Split(',',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(PackagedAcceptanceEvents, events);
+        Assert.Contains("    if: ${{ github.event_name != 'pull_request' || (github.event.action != 'converted_to_draft' && (github.event.action == 'ready_for_review' || !github.event.pull_request.draft)) }}",
+            workflow, StringComparison.Ordinal);
+        var concurrency = Regex.Match(workflow, @"(?ms)^concurrency:\r?\n(?<body>.*?)(?=^jobs:)");
+        Assert.True(concurrency.Success);
+        Assert.Contains("github.event.pull_request.draft && github.event.action != 'ready_for_review' && github.event.action != 'converted_to_draft' && 'draft' || 'active'",
+            concurrency.Groups["body"].Value, StringComparison.Ordinal);
+        Assert.Contains("cancel-in-progress: true", concurrency.Groups["body"].Value, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void UndoIsReachableFromVisibleModsPageWithoutSynthesizedKeyboardInput()
     {
