@@ -4,13 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify and publish v8.8.157 through the Windows Release Gate after source integration. Verify the exact updater asset digests, hosted update and rollback, and the applied and pending dashboard on an installed client.
+Current v8.8.157 Windows verification: source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`; run `47471178971` (0 failures).
 
-The [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47450384987) verified v8.8.156 source `deade93ad6747b33a3ef707da0f9a34696d84eb3`.
+Verified immutable GitHub release: [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706), exact source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`, ZIP SHA-256 `235d18b3cd990b7fe8feea91b24dc47aa1b2139e3d2f4507ddfb167924d70065` and manifest SHA-256 `8960928d65322d01547f8f5c17dd31962461a1906b1fa3452aebd0e12af974e7`. Public release and tag ref independently match the built artifact.
 
-[Immutable build 704](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-704) is the verified predecessor. Its exact source and asset digests are recorded in [CURRENT_REVISION.json](CURRENT_REVISION.json).
-
-[Hosted run 47452433434](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47452433434) confirmed the update from build 60 to 704 and restored build 60 after an injected failure. The [exact updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.156.log) records both outcomes. Physical Heaven2 adoption remains pending.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
