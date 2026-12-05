@@ -88,6 +88,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
 
     private void ReportStagingStatus(string message)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         try { writeLog(message); }
         catch (Exception error)
         {
