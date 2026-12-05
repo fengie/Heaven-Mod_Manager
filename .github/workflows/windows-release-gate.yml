@@ -350,7 +350,7 @@ jobs:
             .verification/function-status.json
             .verification/stage-status.json
             MHW-DEBUG-ALL.log
-            ${{ success() && github.event_name != 'workflow_dispatch' && '!BuildLogs/**/*.binlog' || '' }}
+            ${{ job.status == 'success' && github.event_name != 'workflow_dispatch' && '!BuildLogs/**/*.binlog' || '' }}
 
       - name: Persist promoted verification state
         if: success() && github.ref == 'refs/heads/main'

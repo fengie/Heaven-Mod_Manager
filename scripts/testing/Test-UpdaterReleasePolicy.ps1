@@ -599,7 +599,7 @@ if($classifierIndex -lt 0 -or $restoreIndex -lt 0 -or $classifierIndex -ge $rest
 
 
 # Keep the release receipts and text logs while limiting routine binary diagnostics.
-$excludePassingBinlogs = "`${{ success() && github.event_name != 'workflow_dispatch' && '!BuildLogs/**/*.binlog' || '' }}"
+$excludePassingBinlogs = "`${{ job.status == 'success' && github.event_name != 'workflow_dispatch' && '!BuildLogs/**/*.binlog' || '' }}"
 foreach ($workflowName in 'windows-release-gate.yml', 'updater-publication-pr-gate.yml') {
   $workflowText = Get-Content -LiteralPath (Join-Path $repoRoot ".github/workflows/$workflowName") -Raw
   $uploadStep = [regex]::Match($workflowText, '(?ms)^      - name: Preserve [^\r\n]+evidence\r?\n.*?(?=^      - name:|\z)').Value
