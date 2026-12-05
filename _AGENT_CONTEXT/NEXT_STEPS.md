@@ -4,13 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify and publish v8.8.156 through the Windows Release Gate after source integration. Verify the exact updater asset digests, hosted update and rollback, and the applied-state and staging columns on an installed client.
+Current v8.8.156 Windows verification: source `deade93ad6747b33a3ef707da0f9a34696d84eb3`; run `47450384987` (0 failures).
 
-Latest published Windows verification covers v8.8.155 source `602186d0b64f352bc9bc264caccb46fc4d6bb523` in run `47402824354` with zero failures.
+Verified immutable GitHub release: [updater-main-704](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-704), exact source `deade93ad6747b33a3ef707da0f9a34696d84eb3`, ZIP SHA-256 `5d9d08d2e4cf220da0c0ca304ccd33144f181564ddce264e931c858527599d33` and manifest SHA-256 `fc69542e46b876688993367cb431446ac0131518e5c490a42149f32e2adc71bd`. Public release and tag ref independently match the built artifact.
 
-Verified immutable GitHub release: [updater-main-699](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-699), exact source `602186d0b64f352bc9bc264caccb46fc4d6bb523`, ZIP SHA-256 `2f640ad93e0fc9a579a005910bcd83fdacc71dc9689ef6c71ed80192886bdd2f` and manifest SHA-256 `a148252215b249b7a4e67e95d2c948f05fc7e04586c35fff5e1b08e7771b0842`. Public release and tag ref independently match the built artifact.
-
-[Hosted run 47404976938](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47404976938) confirmed the update from build 60 to 699 and restored build 60 after an injected failure. The [exact updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.155.log) records both outcomes. Physical Heaven2 adoption remains pending. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
