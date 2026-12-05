@@ -1,6 +1,6 @@
-# v8.8.157 — Applied and pending dashboard
+# v8.8.157 - immutable release verified
 
-Canonical state belongs to `fengie/Heaven-Mod_Manager@main`. The latest verified publication is v8.8.156 [updater-main-704](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-704) from source `deade93ad6747b33a3ef707da0f9a34696d84eb3`. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`. Public immutable [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
@@ -84,13 +84,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-The [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47450384987) passed for v8.8.156 source `deade93ad6747b33a3ef707da0f9a34696d84eb3`.
+Current hosted-Windows closure: v8.8.157 source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08` passed run `47471178971` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.157-heaven-windows-closure.log`.
 
-[Immutable build 704](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-704) is the verified release. See [CURRENT_REVISION.json](CURRENT_REVISION.json) for the exact source and asset digests.
+Verified immutable GitHub release: [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706), exact source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`, ZIP SHA-256 `235d18b3cd990b7fe8feea91b24dc47aa1b2139e3d2f4507ddfb167924d70065` and manifest SHA-256 `8960928d65322d01547f8f5c17dd31962461a1906b1fa3452aebd0e12af974e7`. Public release and tag ref independently match the built artifact.
 
-The [hosted updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.156.log) confirms build 704 and a separate injected rollback to build 60. Physical Heaven2 adoption remains open.
-
-These release and updater results apply to the exact v8.8.156 source. Verify the exact versioned v8.8.157 source through its own Windows Release Gate and installed client checks.
+The tested source remains `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 

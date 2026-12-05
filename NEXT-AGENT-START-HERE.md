@@ -1,6 +1,6 @@
-# v8.8.157 — Applied and pending dashboard
+# v8.8.157 - immutable release verified
 
-The latest verified publication is v8.8.156 [updater-main-704](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-704) from source `deade93ad6747b33a3ef707da0f9a34696d84eb3`. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`. Public immutable [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
@@ -33,11 +33,11 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Windows Release Gate `47450384987` passed for v8.8.156 source `deade93ad6747b33a3ef707da0f9a34696d84eb3`.
+Windows Gate `47471178971` passed for `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.157-heaven-windows-closure.log`.
 
-Verified release `updater-main-704`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-706`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
-The [hosted updater run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47452433434) confirmed build 704 and restored build 60 after the injected failure. Physical Heaven2 adoption remains open under #793.
+[Hosted run 47472512311](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47472512311) confirmed the update from build 60 to 706 and restored build 60 after an injected failure. All four synthetic user-file hashes matched. Physical Heaven2 adoption remains open under #793.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

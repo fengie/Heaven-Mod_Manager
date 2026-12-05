@@ -4,20 +4,18 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify and publish v8.8.157 through the Windows Release Gate after source integration. Verify the exact updater asset digests, hosted update and rollback, and the applied and pending dashboard on an installed client.
+Current v8.8.157 Windows verification: source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`; run `47471178971` (0 failures).
 
-The [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47450384987) verified v8.8.156 source `deade93ad6747b33a3ef707da0f9a34696d84eb3`.
+Verified immutable GitHub release: [updater-main-706](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-706), exact source `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`, ZIP SHA-256 `235d18b3cd990b7fe8feea91b24dc47aa1b2139e3d2f4507ddfb167924d70065` and manifest SHA-256 `8960928d65322d01547f8f5c17dd31962461a1906b1fa3452aebd0e12af974e7`. Public release and tag ref independently match the built artifact.
 
-[Immutable build 704](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-704) is the verified predecessor. Its exact source and asset digests are recorded in [CURRENT_REVISION.json](CURRENT_REVISION.json).
-
-[Hosted run 47452433434](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47452433434) confirmed the update from build 60 to 704 and restored build 60 after an injected failure. The [exact updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.156.log) records both outcomes. Physical Heaven2 adoption remains pending.
+[Hosted run 47472512311](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47472512311) confirmed the update from build 60 to 706 and restored build 60 after an injected failure. All four synthetic user-file hashes matched. Physical Heaven2 adoption remains open under #793. See the [installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.157.log). Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
 1. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791): verify large real RAR/7z and mixed Sifu/Stellar Blade/MHW collections, unknown-game review, real Explorer drag/drop and bounded recovery.
 2. [#735](https://github.com/fengie/Heaven-Mod_Manager/issues/735): measure installed-WPF p50/p95 with 100–10,000 mods and correctness/memory baselines before optimizing.
 3. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669): prove safe bounded storage reclamation, crash/cancel endurance and test-owned cleanup.
-4. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks physical adoption, bounded endurance and remaining fault scenarios. The latest verified hosted receipt covers build 704.
+4. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks physical adoption, bounded endurance and remaining fault scenarios. The latest verified hosted receipt covers build 706.
 5. [#558](https://github.com/fengie/Heaven-Mod_Manager/issues/558) and the Browse UX queue: finish provider-compliant discovery and catalog-scale acceptance; preserve offline/partial-failure behavior.
 6. RECOVERY-005 and RECOVERY-007 track remaining installed Windows UI and game-discovery acceptance.
 7. [#786](https://github.com/fengie/Heaven-Mod_Manager/issues/786), [#350](https://github.com/fengie/Heaven-Mod_Manager/issues/350), [#354](https://github.com/fengie/Heaven-Mod_Manager/issues/354): renew provider compliance evidence and preserve external publisher/security prerequisites.
