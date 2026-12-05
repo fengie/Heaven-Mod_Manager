@@ -1,8 +1,8 @@
 <Project>
   <PropertyGroup>
     <LangVersion>14.0</LangVersion>
-    <Version>8.8.159</Version>
-    <InformationalVersion>8.8.159-workspace</InformationalVersion>
+    <Version>8.8.160</Version>
+    <InformationalVersion>8.8.160-workspace</InformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

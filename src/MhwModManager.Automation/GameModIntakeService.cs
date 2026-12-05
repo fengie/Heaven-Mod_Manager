@@ -585,7 +585,7 @@ public sealed class GameModIntakeService
         if (!Directory.Exists(folder)) return false;
         paths ??= SnapshotFolderFiles(folder,ct).Select(path=>Path.GetRelativePath(folder,path)).ToArray();
         if (!paths.Any(path=>Path.GetDirectoryName(path) is null or "" &&
-            Path.GetExtension(path).Equals(".txt",StringComparison.OrdinalIgnoreCase))) return false;
+            AuthoredPackageFamily.IsInstructionNote(path))) return false;
         var detection = GameModIntakeClassifier.Classify(games,context,paths,ReadFolderGameHint(folder));
         var game = games.FirstOrDefault(entry=>entry.Id==detection.GameId);
         return game is not null && detection.Kind==GameModIntakeKind.Identified &&
@@ -1091,7 +1091,8 @@ public sealed class GameModIntakeService
             // Preserve each incomplete group as a separate evidence-bearing row.
             if (discovery.Candidates.Count > 0 &&
                 discovery.Candidates.All(candidate => candidate.Kind == ModBoundaryKind.Review) &&
-                !(discovery.Candidates.Any(candidate=>candidate.RequiresSelection) && info.Entries.Any(entry=>entry.Key.EndsWith(".txt",StringComparison.OrdinalIgnoreCase))))
+                !(discovery.Candidates.Any(candidate=>candidate.RequiresSelection) &&
+                    info.Entries.Any(entry=>!entry.IsDirectory && AuthoredPackageFamily.IsInstructionNote(entry.Key))))
             {
                 foreach (var candidate in discovery.Candidates)
                 {

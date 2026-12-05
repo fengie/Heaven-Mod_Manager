@@ -4,7 +4,9 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify v8.8.159 through the Windows Release Gate after integration. Check the immutable build and hosted updater confirmation and rollback, then verify the installed archive intake on Heaven2. Keep the last verified release and rollback evidence.
+Verify v8.8.160 through packaged folder-picker acceptance and the Windows Release Gate after integration. Check the immutable build, hosted updater confirmation and rollback, and installed mixed-folder intake on Heaven2. Keep the last verified release and rollback evidence.
+
+The preceding v8.8.159 [immutable build 722](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-722) matches source `84a1622ca53c99ae9e15fedeefcf23ea2825670e`. Its [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47558881904) and [hosted installed-client update and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47560216949) passed. Physical build 722 acceptance remains open.
 
 Last closed Windows verification was v8.8.158 source `74e4c173818f72085b96c81d279b585070a4c4be`, run `47505443591` with zero failures.
 
@@ -17,7 +19,7 @@ Verified immutable GitHub release: [updater-main-711](https://github.com/fengie/
 1. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791): verify large real RAR/7z and mixed Sifu/Stellar Blade/MHW collections, unknown-game review, real Explorer drag/drop and bounded recovery.
 2. [#735](https://github.com/fengie/Heaven-Mod_Manager/issues/735): measure installed-WPF p50/p95 with 100–10,000 mods and correctness/memory baselines before optimizing.
 3. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669): prove safe bounded storage reclamation, crash/cancel endurance and test-owned cleanup.
-4. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks physical adoption, bounded endurance and remaining fault scenarios. The latest verified hosted receipt covers build 711.
+4. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks physical adoption, bounded endurance and remaining fault scenarios. The latest verified hosted receipt covers build 722.
 5. [#558](https://github.com/fengie/Heaven-Mod_Manager/issues/558) and the Browse UX queue: finish provider-compliant discovery and catalog-scale acceptance; preserve offline/partial-failure behavior.
 6. RECOVERY-005 and RECOVERY-007 track remaining installed Windows UI and game-discovery acceptance.
 7. [#786](https://github.com/fengie/Heaven-Mod_Manager/issues/786), [#350](https://github.com/fengie/Heaven-Mod_Manager/issues/350), [#354](https://github.com/fengie/Heaven-Mod_Manager/issues/354): renew provider compliance evidence and preserve external publisher/security prerequisites.
