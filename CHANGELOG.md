@@ -1,3 +1,7 @@
+# v8.8.161 — December 5, 2026
+
+- Keep verified updater payloads after pending-state publication. Before publication, failed staging attempts use the existing safe cleanup and preserve recovery data when pending state cannot be verified. Diagnostic failures no longer interrupt cleanup or hide its byte counts. [#1119](https://github.com/fengie/Heaven-Mod_Manager/pull/1119)
+
 # v8.8.160 — December 5, 2026
 
 - Import unpacked mods alongside archives in mixed folders. Authored main and optional add-ons with verified instructions and matching payload paths stay grouped, and unidentified files remain in review. [#1123](https://github.com/fengie/Heaven-Mod_Manager/pull/1123)
