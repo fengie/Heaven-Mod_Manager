@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.161 | December 5, 2026 · 4:49:33 PM EST | Version metadata prepared for updater staging cleanup |
 | 8.8.160 | December 5, 2026 · 2:37:13 PM EST | Version metadata prepared for mixed folder intake |
 | 8.8.159 | December 5, 2026 · 12:13:18 PM EST | Version metadata prepared for nested archive assignment |
 | 8.8.158 | December 5, 2026 · 2:53:04 AM EST | Version metadata prepared for updater recovery marker handling |
