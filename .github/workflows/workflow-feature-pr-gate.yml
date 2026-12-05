@@ -165,6 +165,19 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      - name: Check release handoff when the version changes
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --quiet $env:PR_BASE_SHA HEAD -- VERSION.txt
+          $versionDiff = $LASTEXITCODE
+          if ($versionDiff -gt 1) { throw 'Could not compare VERSION.txt with the pull request base.' }
+          if ($versionDiff -eq 1) {
+            .\scripts\testing\Test-AgentHandoff.ps1
+          }
+
       - name: Select writable .NET SDK install root
         shell: powershell
         run: |
