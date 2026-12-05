@@ -37,6 +37,8 @@ Windows Gate `47471178971` passed for `50ef919a3e0dd3c72d8877e61a561ffbc1b63e08`
 
 Verified release `updater-main-706`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
+[Hosted run 47472512311](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47472512311) confirmed the update from build 60 to 706 and restored build 60 after an injected failure. All four synthetic user-file hashes matched. Physical Heaven2 adoption remains open under #793.
+
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
