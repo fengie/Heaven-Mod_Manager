@@ -20,9 +20,11 @@ public static class AuthoredPackageFamily
         SafeRecursiveTraversal.EnsureRootIsNotReparse(root);
         var dirs = Directory.EnumerateDirectories(root).Take(33).ToArray();
         if (dirs.Length is < 2 or > 32) return [];
+        Array.Sort(dirs, PathRules.Comparer);
         var notes = Directory.EnumerateFiles(root).Take(17).ToArray();
         if (notes.Length is 0 or > 16 || !notes.All(path => (ManagedCollectionNotes.IsNote(path) || Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase)))) return [];
         var labels = dirs.Select(Path.GetFileName).ToArray();
+        if (labels.Distinct(PathRules.Comparer).Count() != labels.Length) return [];
         var contrast = labels.Select(UnrealPakLayout.ContrastOption).ToArray();
         var alternatives = game?.AdapterId == "unreal-paks" && dirs.Length == 2 && contrast[0] is { } a &&
             contrast[1] is { } b && a.Feature == b.Feature && a.Enabled != b.Enabled;
