@@ -1,8 +1,8 @@
-# v8.8.161 - release acceptance pending
+# v8.8.162 - release acceptance pending
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `27b914060a0542c7e12094176096d23fae2cc039`. Public immutable [updater-main-724](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-724) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` with v8.8.161 integrated. The last verified published source is `27b914060a0542c7e12094176096d23fae2cc039`. Public immutable [updater-main-724](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-724) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.161 candidate preserves updater staging and cleanup results when diagnostics fail. Verify its exact source before publishing.
+The v8.8.162 candidate holds ambiguous authored families for review and preserves independently verified sibling imports. Verify the exact packaged folder-picker result.
 
 Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 724 release and hosted installed-client result.
 

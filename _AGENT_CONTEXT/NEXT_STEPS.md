@@ -10,7 +10,9 @@ Verified immutable GitHub release: [updater-main-724](https://github.com/fengie/
 
 The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47574088629) passed update and rollback for build 724. The [physical Heaven2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47575604267/job/145848081363) observed running build 711. Verify actual adoption separately.
 
-Verify the v8.8.161 updater cleanup candidate through its native checks. After integration, check the immutable release, hosted update and rollback, and physical Heaven2 adoption. Retain the earlier verified release and rollback evidence.
+Track [v8.8.161 release verification](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47580941954) on integrated source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`. Verify immutable publication, hosted update and rollback, and physical Heaven2 adoption separately.
+
+Verify the v8.8.162 [authored-family candidate](https://github.com/fengie/Heaven-Mod_Manager/pull/1126) through the packaged folder picker. Confirm both ambiguous sources stay in review, the valid family and standalone package are registered, and original files remain byte-for-byte unchanged.
 
 ## Persistent product acceptance
 
