@@ -66,6 +66,98 @@ public sealed class ContextualPageDetailsTests
     });
 
     [Fact]
+    public Task ModInspectorKeepsWrappedComponentLabelsInsideItsDock() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XNamespace client = $"clr-namespace:MhwModManager.App;assembly={typeof(MhwModManager.App.MainWindow).Assembly.GetName().Name}";
+        var paneMarkup = new XElement(main.Descendants(w + "Border")
+            .Single(border => (string?)border.Attribute(x + "Name") == "ModDetailsPane"));
+        paneMarkup.Attribute("Visibility")!.Remove();
+
+        var palette = theme.Root!.Element(w + "Application.Resources")!.Elements()
+            .Where(item => item.Name == w + "Color" || item.Name == w + "SolidColorBrush" ||
+                (string?)item.Attribute(x + "Key") == "SectionTitle");
+        var template = main.Descendants(w + "DataTemplate")
+            .Single(element => (string?)element.Attribute(x + "Key") == "ModDetailsTemplate");
+        var dockMarkup = new XElement(w + "Grid", new XAttribute(XNamespace.Xmlns + "x", x),
+            new XAttribute(XNamespace.Xmlns + "client", client),
+            new XElement(w + "Grid.Resources", palette,
+                new XElement(client + "SafeImageSourceConverter", new XAttribute(x + "Key", "SafeImage")), template),
+            paneMarkup);
+        var dock = (Grid)XamlReader.Parse(dockMarkup.ToString());
+        var pane = (Border)dock.Children[0];
+        const string longLabel = "Weathered expedition lantern with a long package name for the optional lighting component";
+        const string shortLabel = "Base lantern";
+        var parts = new[]
+        {
+            new StagingPart(shortLabel, "Main", "Source package") { Enabled = true },
+            new StagingPart(longLabel, "Optional", "Optional lighting package")
+        };
+        pane.DataContext = new
+        {
+            SelectedLibraryItem = new
+            {
+                DisplayName = "Expedition Toolkit", HasSuggestedParents = false, CanStage = true,
+                GalleryPaths = Array.Empty<string>(), Parts = parts
+            }
+        };
+        const double height = 460;
+        foreach (var width in new[] { MhwModManager.App.WorkspaceLayout.MinimumModDetailsWidth,
+                     MhwModManager.App.WorkspaceLayout.DefaultModDetailsWidth })
+        {
+            dock.Measure(new Size(width, height));
+            dock.Arrange(new Rect(0, 0, width, height));
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            dock.UpdateLayout();
+
+            var visuals = VisualDescendants(pane).ToArray();
+            var boxes = visuals.OfType<CheckBox>().ToArray();
+            Assert.Equal(2, boxes.Length);
+            Assert.Equal(new[] { shortLabel, longLabel }, boxes.Select(box =>
+                UIElementAutomationPeer.CreatePeerForElement(box)!.GetName()));
+            Assert.All(boxes, box => Assert.True(box.Focusable && box.IsEnabled && box.ActualWidth > 0));
+            var shortText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == shortLabel);
+            var longText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == longLabel);
+            Assert.True(longText.ActualHeight > shortText.ActualHeight);
+            var firstToggle = Bounds(boxes[0]);
+            var secondToggle = Bounds(boxes[1]);
+            var shortBounds = Bounds(shortText);
+            var longBounds = Bounds(longText);
+            Assert.Equal(firstToggle.Left, secondToggle.Left, precision: 1);
+            Assert.Equal(shortBounds.Left, longBounds.Left, precision: 1);
+            Assert.True(secondToggle.Top > firstToggle.Top);
+            Assert.True(secondToggle.Right < longBounds.Left);
+            Assert.InRange(longBounds.Right, longBounds.Left + 1, width);
+            boxes[1].SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+            Assert.True(parts[1].Enabled);
+        }
+
+        Rect Bounds(FrameworkElement element) => element.TransformToAncestor(pane)
+            .TransformBounds(new Rect(element.RenderSize));
+    });
+
+    private sealed class StagingPart(string label, string role, string nexusLabel)
+    {
+        public string Label { get; } = label;
+        public string Role { get; } = role;
+        public string NexusLabel { get; } = nexusLabel;
+        public bool Enabled { get; set; }
+    }
+
+    private static IEnumerable<DependencyObject> VisualDescendants(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            yield return child;
+            foreach (var descendant in VisualDescendants(child))
+                yield return descendant;
+        }
+    }
+
+    [Fact]
     public Task NavigationExposesItsResizeHandleAndTabSelectionToAutomation() => RunStaAsync(() =>
     {
         var (theme, main) = ReadWorkspaceMarkup();
