@@ -1,3 +1,7 @@
+# v8.8.163 — December 5, 2026
+
+- Keep authored main and optional components together when the package declares its game in `mod-intake.json`. Retain the declaration as package metadata and keep unrelated root files in review. Windows directory-name collisions inside authored archive components also stay in review. [#1130](https://github.com/fengie/Heaven-Mod_Manager/pull/1130)
+
 # v8.8.162 — December 5, 2026
 
 - Keep case-colliding components and packages with filename-only relationship evidence in review. Independently verified siblings still import, and original files are preserved. [#1126](https://github.com/fengie/Heaven-Mod_Manager/pull/1126)

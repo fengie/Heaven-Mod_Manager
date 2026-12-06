@@ -10,7 +10,9 @@ Verified immutable GitHub release: [updater-main-725](https://github.com/fengie/
 
 The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47582309951) confirmed build 725 and verified restoration of build 60 after an injected failure. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.161.log). Physical Heaven2 adoption and independent public publication remain open.
 
-Verify the v8.8.162 [authored-family candidate](https://github.com/fengie/Heaven-Mod_Manager/pull/1126) through the packaged folder picker. Confirm ambiguous sources stay in review, the valid family and standalone package are registered, and original files remain byte-for-byte unchanged.
+The v8.8.162 [packaged run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47592571775) passed all 74 lifecycle and repair receipts and the mixed-folder picker case. Its [canonical release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47598447839) was running at this checkpoint.
+
+Verify the v8.8.163 [authored-family candidate](https://github.com/fengie/Heaven-Mod_Manager/pull/1130) through the packaged folder picker. Confirm the game declaration stays outside captured mod files, the family remains linked, and unresolved input stays available for review.
 
 ## Persistent product acceptance
 
