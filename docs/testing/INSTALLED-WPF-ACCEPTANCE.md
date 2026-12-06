@@ -24,7 +24,7 @@ The hosted acceptance workflow requires all configured cases to pass with zero s
 The v8.8.161 candidate recorded 37 full game lifecycle cases taking 44m 32s in
 total and 37 repair cases taking 2m 7s. The full lifecycle median was 69.5s per
 profile. Use these durations as a baseline when comparing UI Automation
-lookup changes on the disposable hosted runner. Compare the full receipt
+lookup changes on the disposable hosted runner. The installed test looks for a\ncheckbox by the complete package name inside the Mod library grid so a similarly\nnamed package or a bulk-selection control cannot satisfy the lookup. Compare the full receipt
 counts and the exercised actions alongside elapsed time. [Baseline run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47576101206)
 
 The workflow runs only on disposable GitHub-hosted windows-2025 VMs, not on a self-hosted personal machine. Both workflow and test enforce a hosted-Windows opt-in contract. Before publishing or launching, it checks the updater namespace is empty/owned. Each fixture and candidate is beneath RUNNER_TEMP; no production game directories, downloads, or existing installed app are used. Background metadata refresh and auto-updating are disabled in test-owned settings.

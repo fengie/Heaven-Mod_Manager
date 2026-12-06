@@ -779,10 +779,17 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             (node.Current.AutomationId == "1148" ||
              node.Current.Name.Contains(folder ? "Folder:" : "File name", StringComparison.OrdinalIgnoreCase)));
 
-    private static AutomationElement? FindModToggle(AutomationElement window, string name) =>
-        Find(window, element => element.Current.ControlType == ControlType.CheckBox &&
-            element.Current.Name.Contains(name, StringComparison.OrdinalIgnoreCase) &&
-            !element.Current.Name.EndsWith(" for bulk action", StringComparison.Ordinal));
+    private static AutomationElement? FindModToggle(AutomationElement root, string name)
+    {
+        var gridType = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid);
+        var gridName = new PropertyCondition(AutomationElement.NameProperty, "Mod library");
+        var checkbox = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox);
+        var exactName = new PropertyCondition(AutomationElement.NameProperty, name, PropertyConditionFlags.IgnoreCase);
+        // Let the existing waits retry transient failures. A failed query must
+        // not satisfy a caller checking that a package disappeared.
+        var grid = root.FindFirst(TreeScope.Element | TreeScope.Descendants, new AndCondition(gridType, gridName));
+        return grid?.FindFirst(TreeScope.Descendants, new AndCondition(checkbox, exactName));
+    }
 
     private static AutomationElement? FindButton(AutomationElement root, string name, bool enabled = false)
     {

@@ -336,6 +336,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         const string name = "E2E Inbox Fixture";
         var toggle = await WaitForElementAsync(() => FindModToggle(window, name), UiTimeout, "Inbox mod in Mods", ct);
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.ReadAllBytes(run.LiveModPath).SequenceEqual(run.ModBytes), UiTimeout,"Inbox data automatically installed under this game",ct);
+        Assert.Null(FindModToggle(window, "E2E Inbox"));
         passed.Add("Discover Inbox archive in Mods");
         if (game.IsMonsterHunterWorld)
             await ExerciseWorkspaceLayoutAsync(window, run, passed, ct);
@@ -346,15 +347,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty, "ModSearchBox"),
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit)));
 
-        AutomationElement? CurrentPackage()
-        {
-            var grid = window.FindFirst(TreeScope.Descendants,
-                new AndCondition(new PropertyCondition(AutomationElement.NameProperty, "Mod library"),
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid)));
-            return grid?.FindFirst(TreeScope.Descendants,
-                new AndCondition(new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox),
-                    new PropertyCondition(AutomationElement.NameProperty, name)));
-        }
+        AutomationElement? CurrentPackage() => FindModToggle(window, name);
 
         bool SearchEquals(string expected)
         {
