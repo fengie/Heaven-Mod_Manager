@@ -36,6 +36,14 @@ interrupted run's marked build directory after 24 hours and a verified restart
 of the creating Windows installation on the same hardware. The marker stores
 a digest of the installation and hardware IDs. Network volumes and markers
 without matching machine evidence are excluded from stale collection.
+For a focused check, select the suite and pass the fully qualified test class.
+The runner uses the same disposable build directory and fails if no test matches.
+
+~~~powershell
+./scripts/testing/Run-Tests.ps1 -Suite Core -FilterClass MhwModManager.Tests.ConflictEngineTests
+./scripts/testing/Run-Tests.ps1 -Suite Integration -FilterClass MhwModManager.IntegrationTests.UpdaterStorageMaintenanceTests
+~~~
+
 Direct `dotnet` commands use the SDK's ordinary output locations.
 
 For manual probes, dot-source `scripts/testing/AcceptanceScratch.ps1` and call

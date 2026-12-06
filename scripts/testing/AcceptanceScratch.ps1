@@ -15,7 +15,7 @@ function Get-MhwAcceptanceTempRoot {
     return $root
 }
 
-function Assert-MhwAcceptanceScratchTree([string]$Path, [string]$ScratchRoot = [IO.Path]::GetTempPath()) {
+function Assert-MhwAcceptanceScratchTree([string]$Path, [string]$ScratchRoot = [IO.Path]::GetTempPath(), [switch]$Measure) {
     $root = Get-MhwAcceptanceTempRoot -ScratchRoot $ScratchRoot
     if ([IO.Path]::GetFullPath($Path) -cne $Path -or
         [IO.Path]::GetDirectoryName($Path) -ine $root -or
@@ -23,6 +23,7 @@ function Assert-MhwAcceptanceScratchTree([string]$Path, [string]$ScratchRoot = [
         throw 'Unexpected acceptance scratch path.'
     }
     $pending = [Collections.Generic.Stack[string]]::new()
+    $logicalBytes = [long]0
     $pending.Push($Path)
     while ($pending.Count) {
         $item = Get-Item -LiteralPath $pending.Pop() -Force -ErrorAction Stop
@@ -33,8 +34,11 @@ function Assert-MhwAcceptanceScratchTree([string]$Path, [string]$ScratchRoot = [
             foreach ($child in Get-ChildItem -LiteralPath $item.FullName -Force -ErrorAction Stop) {
                 $pending.Push($child.FullName)
             }
+        } elseif ($Measure) {
+            $logicalBytes += $item.Length
         }
     }
+    if ($Measure) { return $logicalBytes }
 }
 
 function Get-MhwWindowsBootTime {

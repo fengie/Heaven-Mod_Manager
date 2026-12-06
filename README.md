@@ -1,8 +1,8 @@
-# v8.8.158 — MHW Manual Mod Manager
+# v8.8.161 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 5, 2026 · 2:53:04 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 5, 2026 · 4:49:33 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.158**.
+Current product version: **8.8.161**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,17 +10,17 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
-## v8.8.158 — Updater recovery files
+## v8.8.161 — Preserve updater payloads and cleanup results
 
-- Keep updater recovery files when a directory or unreadable entry obstructs a journal or owner lease. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669)
+- Preserve published update files and continue eligible cleanup when diagnostic reporting fails. [#1119](https://github.com/fengie/Heaven-Mod_Manager/pull/1119)
 
-## v8.8.157 — Applied and pending dashboard
+## v8.8.160 — Keep mixed-folder mods separate
 
-- See what is already applied to the game and what is still staged. The dashboard shows pending mod activations, shared-file rules, file coverage, and unresolved choices. [#1100](https://github.com/fengie/Heaven-Mod_Manager/pull/1100)
+- Import unpacked mods beside archives and keep documented main and optional add-ons together. Unidentified files stay in review. [#1123](https://github.com/fengie/Heaven-Mod_Manager/pull/1123)
 
-## v8.8.156 — Applied state and staged changes
+## v8.8.159 — Assign a mod from a nested archive
 
-- See the applied state beside pending enablement, disablement, and order changes in the mod library. [#1095](https://github.com/fengie/Heaven-Mod_Manager/pull/1095)
+- Choose one reviewed mod from a ZIP, RAR5 or 7z collection and assign it to a registered game's Inbox. Confirmation verifies the source archive and game registration again. [#1117](https://github.com/fengie/Heaven-Mod_Manager/pull/1117)
 
 ## Current plans & progress
 

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using MhwModManager.App;
 using MhwModManager.Automation;
 using MhwModManager.Core;
+using MhwModManager.Filesystem;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -25,11 +26,11 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
             "NieRAutomata.exe", "mods")
     ];
 
-    private GameModIntakeService CreateService()
+    private GameModIntakeService CreateService(ArchiveInspector? inspector = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var manager = Path.Combine(home, "Manager");
-        return new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games);
+        return new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games, inspector);
     }
 
     [Fact]
@@ -102,6 +103,302 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
         Assert.True(File.Exists(selected));
         var inbox = Path.Combine(home, "Manager", "Mods by Game", "nier-automata", "Inbox");
         Assert.Single(Directory.GetFiles(inbox));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Manual_assignment_rechecks_the_selected_game_after_waiting_to_publish(bool useArchive)
+    {
+        Directory.CreateDirectory(home);
+        var source = Path.Combine(home, useArchive ? "Unknown Mod.zip" : "Unknown Mod");
+        if (useArchive)
+        {
+            using var zip = ZipFile.Open(source, ZipArchiveMode.Create);
+            using var payload = zip.CreateEntry("plugin.dll").Open();
+            await payload.WriteAsync(new byte[] { 42 }, TestToken);
+        }
+        else
+        {
+            Directory.CreateDirectory(source);
+            await File.WriteAllBytesAsync(Path.Combine(source, "plugin.dll"), new byte[] { 42 }, TestToken);
+        }
+        var original = useArchive ? source : Path.Combine(source, "plugin.dll");
+        var bytes = await File.ReadAllBytesAsync(original, TestToken);
+        var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
+        Directory.CreateDirectory(state);
+        var scratch = Path.Combine(state, "ModIntakeScratch");
+        var games = Games;
+        var selected = games.Single(game => game.Id == "nier-automata");
+        var service = new GameModIntakeService(manager, state, () => Volatile.Read(ref games));
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(4));
+        Task<GameModIntakeScan> assignment;
+        await using (var heldLock = new FileStream(Path.Combine(state, "mod-intake-receipts.lock"),
+            FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+        {
+            assignment = service.AssignReviewedPackageAsync(source, selected.Id, deadline.Token);
+            try
+            {
+                while (!Directory.Exists(scratch) || !Directory.EnumerateFileSystemEntries(scratch).Any())
+                {
+                    Assert.False(assignment.IsCompleted);
+                    await Task.Delay(20, deadline.Token);
+                }
+                Volatile.Write(ref games, [games[0], selected with { GameRoot = Path.Combine(home, "Other installation") }]);
+            }
+            catch
+            {
+                await deadline.CancelAsync();
+                try { await assignment; } catch (OperationCanceledException) { }
+                throw;
+            }
+        }
+
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() => assignment);
+        Assert.Contains("registration changed", error.Message, StringComparison.Ordinal);
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(manager, "Mods by Game", selected.Id, "Inbox")));
+        Assert.Empty(Directory.GetFileSystemEntries(scratch));
+        Assert.False(File.Exists(Path.Combine(state, "mod-intake-receipts.json")));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(original, TestToken));
+        var retry = await service.AssignReviewedPackageAsync(source, selected.Id, TestToken);
+        Assert.Equal(1, retry.Routed);
+    }
+
+    [Theory]
+    [InlineData("zip")]
+    [InlineData("rar")]
+    [InlineData("7z")]
+    public async Task Nested_review_assigns_only_the_selected_archive_and_refuses_a_stale_review(string format)
+    {
+        Directory.CreateDirectory(home);
+        var outer = Path.Combine(home, $"Collection.{format}");
+        await WriteReviewCollectionAsync(outer, format);
+        var original = await File.ReadAllBytesAsync(outer, TestToken);
+        var writtenEntries = new List<string>();
+        var service = CreateService(new ArchiveInspector((point, path) =>
+        {
+            if (point == ArchiveExtractionFaultPoint.BeforePayloadWrite)
+                writtenEntries.Add(Path.GetFileName(path));
+        }));
+
+        var report = await service.ImportPathAsync(outer, TestToken);
+        Assert.Equal(2, report.NeedsReview);
+        var selected = Assert.Single(report.Items, item => item.SourcePath.EndsWith("!/First.zip", StringComparison.Ordinal));
+        var identity = Assert.IsType<ArchiveReviewIdentity>(selected.ArchiveReview);
+        Assert.Equal(outer, identity.ArchivePath);
+        Assert.Equal("First.zip", Assert.Single(identity.Members).RelativePath);
+        await IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            var window = new ModIntakeReviewWindow(report);
+            try
+            {
+                window.EnableManualAssignment(Games,
+                    (candidate, game) => service.AssignReviewedPackageAsync(candidate, game, TestToken));
+                var panel = Assert.IsType<DockPanel>(window.Content);
+                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var controls = Assert.Single(panel.Children.OfType<StackPanel>());
+                var actions = Assert.Single(controls.Children.OfType<WrapPanel>());
+                var games = Assert.Single(actions.Children.OfType<ComboBox>());
+                var assign = Assert.Single(actions.Children.OfType<Button>());
+                grid.SelectedItem = selected;
+                Assert.False(assign.IsEnabled);
+                games.SelectedIndex = 0;
+                Assert.True(assign.IsEnabled);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AssignReviewedPackageAsync(selected.SourcePath, "nier-automata", TestToken));
+        writtenEntries.Clear();
+        var assignment = await service.AssignReviewedPackageAsync(selected, "nier-automata", TestToken);
+        Assert.Equal(1, assignment.Routed);
+        Assert.Contains("First.zip", writtenEntries);
+        Assert.DoesNotContain("Second.zip", writtenEntries);
+        Assert.Equal(selected.SourcePath, Assert.Single(assignment.Items).SourcePath);
+        var inbox = Path.Combine(home, "Manager", "Mods by Game", "nier-automata", "Inbox");
+        var package = Assert.Single(Directory.GetFiles(inbox));
+        using (var zip = ZipFile.OpenRead(package))
+        using (var payload = Assert.Single(zip.Entries).Open())
+            Assert.Equal(42, payload.ReadByte());
+        Assert.Equal(original, await File.ReadAllBytesAsync(outer, TestToken));
+        Assert.Equal(1, (await service.AssignReviewedPackageAsync(selected, "nier-automata", TestToken)).AlreadyPresent);
+
+        await File.AppendAllTextAsync(outer, "changed after review", TestToken);
+        var sibling = Assert.Single(report.Items, item => item.SourcePath.EndsWith("!/Second.zip", StringComparison.Ordinal));
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AssignReviewedPackageAsync(sibling, "nier-automata", TestToken));
+        Assert.Contains("changed since review", error.Message, StringComparison.Ordinal);
+        Assert.Equal(package, Assert.Single(Directory.GetFiles(inbox)));
+    }
+
+    [Theory]
+    [InlineData("rar")]
+    [InlineData("7z")]
+    public async Task Solid_review_discards_earlier_members_but_counts_their_decoded_bytes(string format)
+    {
+        Directory.CreateDirectory(home);
+        var archive = Path.Combine(home, $"Collection.{format}");
+        await WriteReviewCollectionAsync(archive, format);
+        var inspector = new ArchiveInspector();
+        var destination = Path.Combine(home, "selected");
+
+        var decodedBytes = await inspector.ExtractReviewedMemberAsync(archive, destination, home,
+            new ArchiveExtractionLimits(4096, 4096), "Second.zip", isDirectory: false, TestToken);
+
+        var selected = Assert.Single(Directory.GetFiles(destination, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(destination, "Second.zip"), selected);
+        Assert.True(decodedBytes > new FileInfo(selected).Length);
+        using (var zip = ZipFile.OpenRead(selected))
+        using (var payload = Assert.Single(zip.Entries).Open())
+            Assert.Equal(43, payload.ReadByte());
+        var denied = Path.Combine(home, "over-budget");
+        await Assert.ThrowsAsync<InvalidDataException>(() => inspector.ExtractReviewedMemberAsync(archive, denied, home,
+            new ArchiveExtractionLimits(4096, new FileInfo(selected).Length), "Second.zip", isDirectory: false, TestToken));
+        Assert.Empty(Directory.GetFiles(denied, "*", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Nested_review_holds_when_selected_game_is_removed_or_replaced(bool replaceDuringExtraction)
+    {
+        Directory.CreateDirectory(home);
+        var outer = Path.Combine(home, "Collection.rar");
+        await WriteReviewCollectionAsync(outer, "rar");
+        var original = await File.ReadAllBytesAsync(outer, TestToken);
+        var games = Games;
+        var target = games.Single(game => game.Id == "nier-automata");
+        var manager = Path.Combine(home, "Manager");
+        var assigning = false;
+        var writes = 0;
+        var inspector = new ArchiveInspector((point, _) =>
+        {
+            if (!assigning || point != ArchiveExtractionFaultPoint.BeforePayloadWrite) return;
+            writes++;
+            if (replaceDuringExtraction)
+                games = [games[0], target with { GameRoot = Path.Combine(home, "Other NieR installation") }];
+        });
+        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => games, inspector);
+        var review = await service.ImportPathAsync(outer, TestToken);
+        var candidate = Assert.Single(review.Items, item => item.SourcePath.EndsWith("!/First.zip", StringComparison.Ordinal));
+        if (!replaceDuringExtraction) games = [games[0]];
+        assigning = true;
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            service.AssignReviewedPackageAsync(candidate, target.Id, TestToken));
+        if (replaceDuringExtraction) Assert.NotEqual(0, writes);
+        else Assert.Equal(0, writes);
+        Assert.False(Directory.Exists(Path.Combine(manager, "Mods by Game")));
+        Assert.False(Directory.Exists(target.GameRoot));
+        Assert.False(Directory.Exists(Path.Combine(home, "Other NieR installation")));
+        Assert.Equal(original, await File.ReadAllBytesAsync(outer, TestToken));
+    }
+
+    private static async Task WriteReviewCollectionAsync(string path, string format)
+    {
+        if (format == "zip")
+        {
+            using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+            WriteNestedPackage(zip, "First.zip", 42);
+            WriteNestedPackage(zip, "Second.zip", 43);
+            return;
+        }
+
+        // Solid RAR5 and 7z archives made from the same two synthetic one-byte ZIP packages.
+        // Embedded so ordinary tests need no local encoder, network or external fixture store.
+        var encoded = format switch
+        {
+            "rar" => "UmFyIRoHAQAgtvoRCgEFBgQFAQGAgACM3u1FGQIC4wAE9wAgegaxI4AbAAlGaXJzdC56aXDE/mAgRDUvdQNPefkF" +
+                     "uRvaUFQbng/qZe2oIhBGltR5a0vA3lMQ9IoiKDxLYQkNM03lm7mGV5dhlGcPBjr0aulKFk2sKz9TYiMRyuvwqtEaAYtx" +
+                     "o/hdrRGPMWwfgRlZ5WfZ+TDPbAjFGgICjgAE9wAgWFhPSMAbAApTZWNvbmQuemlwRRQL9X95Nsyikl8JXGwdd1ZRAwUEAA==",
+            "7z" => "N3q8ryccAAQxWFsrtAAAAAAAAAAgAAAAAAAAAHw2fUjgAO0AT10AKBK8YCiX1XJLQD0Yqv105IEUUNxDbRt29XGy" +
+                    "XZN2nmbJRzEsB1Ftjk1hlacDEw4Py2l5q8xC9X3ewvz+PFSE0vrQg1OSbyZJsNNuAAeMAAAAAIEzB64P0xvCvUDAkNL/" +
+                    "fWlNjxz8hmawt71Sy2qmCuwsirsgwHLtQoFwzSBpvgDUiaY1QyWbi89W8strrntGYT80a5Op2mg2pEVlFBVwUny6GEmq" +
+                    "ZoalTlofVQAXBlcBCV0ABwsBAAEjAwEBBV0AEAAADGoKAWWpF6UAAA==",
+            _ => throw new ArgumentOutOfRangeException(nameof(format))
+        };
+        await File.WriteAllBytesAsync(path, Convert.FromBase64String(encoded), TestToken);
+    }
+
+    [Fact]
+    public async Task Reviewed_folder_uses_only_its_output_budget_and_still_rejects_unsafe_siblings()
+    {
+        Directory.CreateDirectory(home);
+        var input = Path.Combine(home, "Folders.zip");
+        using (var zip = ZipFile.Open(input, ZipArchiveMode.Create))
+        {
+            using (var payload = zip.CreateEntry("Package/plugin.dll").Open())
+                payload.WriteByte(42);
+            using (var sibling = zip.CreateEntry("Package extras/large.bin").Open())
+                await sibling.WriteAsync(new byte[1024], TestToken);
+        }
+        var inspector = new ArchiveInspector();
+        var destination = Path.Combine(home, "selected");
+        await inspector.ExtractReviewedMemberAsync(input, destination, home,
+            new ArchiveExtractionLimits(2048, 1), "Package", isDirectory: true, TestToken);
+        var file = Assert.Single(Directory.GetFiles(destination, "*", SearchOption.AllDirectories));
+        Assert.Equal(Path.Combine(destination, "Package", "plugin.dll"), file);
+        Assert.Equal(new byte[] { 42 }, await File.ReadAllBytesAsync(file, TestToken));
+
+        using (var zip = ZipFile.Open(input, ZipArchiveMode.Update))
+            zip.CreateEntry("../outside.bin");
+        var refusedDestination = Path.Combine(home, "refused");
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            inspector.ExtractReviewedMemberAsync(input, refusedDestination, home,
+                new ArchiveExtractionLimits(2048, 1), "Package", isDirectory: true, TestToken));
+        Assert.False(Directory.Exists(refusedDestination));
+        Assert.False(File.Exists(Path.Combine(home, "outside.bin")));
+    }
+
+    [Fact]
+    public async Task Nested_review_labels_distinguish_literal_markers_from_archive_boundaries()
+    {
+        Directory.CreateDirectory(home);
+        var outer = Path.Combine(home, "Collection.zip");
+        using (var zip = ZipFile.Open(outer, ZipArchiveMode.Create))
+        {
+            WriteArchiveMember(zip, "A.zip", inner => WriteNestedPackage(inner, "B.zip", 42));
+            WriteNestedPackage(zip, "A.zip!/B.zip", 43);
+            WriteNestedPackage(zip, "A.zip%21/B.zip", 44);
+        }
+        var service = CreateService();
+        var report = await service.ImportPathAsync(outer, TestToken);
+
+        Assert.Equal(3, report.NeedsReview);
+        var literal = Assert.Single(report.Items, item =>
+            item.ArchiveReview?.Members.SingleOrDefault(member => member.RelativePath == "A.zip!/B.zip") is not null);
+        Assert.Equal(outer + "!/A.zip%21/B.zip", literal.SourcePath);
+        Assert.Contains(report.Items, item => item.SourcePath == outer + "!/A.zip!/B.zip" &&
+            item.ArchiveReview?.Members.Count == 2);
+        Assert.Contains(report.Items, item => item.SourcePath == outer + "!/A.zip%2521/B.zip");
+
+        Assert.Equal(1, (await service.AssignReviewedPackageAsync(literal, "nier-automata", TestToken)).Routed);
+        var inbox = Path.Combine(home, "Manager", "Mods by Game", "nier-automata", "Inbox");
+        using var assigned = ZipFile.OpenRead(Assert.Single(Directory.GetFiles(inbox)));
+        using var payload = Assert.Single(assigned.Entries).Open();
+        Assert.Equal(43, payload.ReadByte());
+    }
+
+    private static void WriteNestedPackage(ZipArchive outer, string name, byte value) =>
+        WriteArchiveMember(outer, name, inner =>
+        {
+            using var payload = inner.CreateEntry("plugin.dll").Open();
+            payload.WriteByte(value);
+        });
+
+    private static void WriteArchiveMember(ZipArchive outer, string name, Action<ZipArchive> write)
+    {
+        using var bytes = new MemoryStream();
+        using (var inner = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
+            write(inner);
+        bytes.Position = 0;
+        using var member = outer.CreateEntry(name).Open();
+        bytes.CopyTo(member);
     }
 
     [Fact]

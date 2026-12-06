@@ -17,6 +17,16 @@ public static class UpdateStorageMaintenance
     public static readonly TimeSpan DefaultMinimumAge = TimeSpan.FromHours(1);
     public const int DefaultMaxTerminalTransactions = 2;
 
+    internal static void ReportStatus(Action<string>? log, string message)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        try { log?.Invoke(message); }
+        catch (Exception error)
+        {
+            MasterDebugLog.Write("UPDATER", $"Could not report updater storage status ({error.GetType().Name}).");
+        }
+    }
+
     public static Task<UpdateStorageCleanupResult> RunAsync(
         Action<string>? log,
         CancellationToken ct)
@@ -58,7 +68,7 @@ public static class UpdateStorageMaintenance
         catch (Exception ex)
         {
             // Unreadable pending state may be the only pointer to recoverable data.
-            log?.Invoke(
+            ReportStatus(log,
                 $"update storage cleanup preserved all updater state because pending state could not be validated type={ex.GetType().Name}");
             return new UpdateStorageCleanupResult(0, 0, 1);
         }
@@ -110,7 +120,7 @@ public static class UpdateStorageMaintenance
                         reclaimedBytes += DeleteSafeTree(fullRoot, attempt, ct);
                         deferred.Remove(attempt);
                         deletedStaging++;
-                        log?.Invoke(
+                        ReportStatus(log,
                             $"update storage cleanup removed orphan staging attempt={Path.GetFileName(attempt)}");
                     }
                     catch (Exception ex) when (
@@ -119,7 +129,7 @@ public static class UpdateStorageMaintenance
                             or InvalidDataException
                             or JsonException)
                     {
-                        log?.Invoke(
+                        ReportStatus(log,
                             $"update storage cleanup deferred staging attempt={Path.GetFileName(attempt)} type={ex.GetType().Name}");
                     }
                 }
@@ -182,7 +192,7 @@ public static class UpdateStorageMaintenance
                         if (ownerState
                             is not UpdatePreparedTransactionOwnerState.Exited)
                         {
-                            log?.Invoke(
+                            ReportStatus(log,
                                 $"update storage cleanup preserved prepared transaction={Path.GetFileName(transaction)} owner={ownerState}");
                             continue;
                         }
@@ -193,7 +203,7 @@ public static class UpdateStorageMaintenance
                             ct);
                         deferred.Remove(transaction);
                         deletedTransactions++;
-                        log?.Invoke(
+                        ReportStatus(log,
                             $"update storage cleanup removed abandoned prepared transaction={Path.GetFileName(transaction)}");
                         continue;
                     }
@@ -227,7 +237,7 @@ public static class UpdateStorageMaintenance
                             transactionBuild,
                             ct))
                     {
-                        log?.Invoke(
+                        ReportStatus(log,
                             $"update storage cleanup preserved terminal transaction={Path.GetFileName(transaction)} because its owner is active or unknown");
                         continue;
                     }
@@ -235,7 +245,7 @@ public static class UpdateStorageMaintenance
                     reclaimedBytes += DeleteSafeTree(fullRoot, transaction, ct);
                     deferred.Remove(transaction);
                     deletedTransactions++;
-                    log?.Invoke(
+                    ReportStatus(log,
                         $"update storage cleanup removed terminal transaction={Path.GetFileName(transaction)} phase={journal.Phase}");
                 }
                 catch (Exception ex) when (
@@ -244,7 +254,7 @@ public static class UpdateStorageMaintenance
                         or InvalidDataException
                         or JsonException)
                 {
-                    log?.Invoke(
+                    ReportStatus(log,
                         $"update storage cleanup deferred transaction={Path.GetFileName(transaction)} type={ex.GetType().Name}");
                 }
             }
@@ -260,7 +270,7 @@ public static class UpdateStorageMaintenance
         reclaimedBytes += generationCleanup.ReclaimedBytes;
 
         if (deletedStaging > 0 || deletedTransactions > 0 || deferred.Count > 0)
-            log?.Invoke(
+            ReportStatus(log,
                 $"update storage cleanup completed staging={deletedStaging} transactions={deletedTransactions} reclaimedBytes={reclaimedBytes} deferred={deferred.Count}");
 
         return new UpdateStorageCleanupResult(
@@ -342,7 +352,7 @@ public static class UpdateStorageMaintenance
                         transactionBuild,
                         ct))
                 {
-                    log?.Invoke(
+                    ReportStatus(log,
                         $"update storage generation cap preserved terminal transaction={Path.GetFileName(transaction)} because its owner is active or unknown");
                     continue;
                 }
@@ -358,7 +368,7 @@ public static class UpdateStorageMaintenance
                     or InvalidDataException
                     or JsonException)
             {
-                log?.Invoke(
+                ReportStatus(log,
                     $"update storage generation cap preserved transaction={Path.GetFileName(transaction)} type={ex.GetType().Name}");
             }
         }
@@ -380,7 +390,7 @@ public static class UpdateStorageMaintenance
                         candidate.BuildNumber,
                         ct))
                 {
-                    log?.Invoke(
+                    ReportStatus(log,
                         $"update storage generation cap preserved terminal transaction={Path.GetFileName(candidate.Path)} because its owner is active or unknown");
                     continue;
                 }
@@ -388,7 +398,7 @@ public static class UpdateStorageMaintenance
                 reclaimedBytes += DeleteSafeTree(updaterRoot, candidate.Path, ct);
                 deferred.Remove(candidate.Path);
                 deleted++;
-                log?.Invoke(
+                ReportStatus(log,
                     $"update storage generation cap removed excess terminal transaction={Path.GetFileName(candidate.Path)}");
             }
             catch (Exception ex) when (
@@ -396,7 +406,7 @@ public static class UpdateStorageMaintenance
                     or UnauthorizedAccessException
                     or InvalidDataException)
             {
-                log?.Invoke(
+                ReportStatus(log,
                     $"update storage generation cap preserved transaction={Path.GetFileName(candidate.Path)} type={ex.GetType().Name}");
             }
         }
@@ -449,6 +459,22 @@ public static class UpdateStorageMaintenance
         return true;
     }
 
+    internal static async Task<bool> RemoveFailedStagingAsync(
+        string updaterRoot, string payloadRoot, long buildNumber)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // The caller still owns the attempt lease. Preserve it if the pending
+        // pointer landed before an error was reported, or cannot be validated.
+        var fullRoot = NormalizeDirectory(updaterRoot);
+        EnsureCleanupRootAllowed(fullRoot);
+        var attempt = GetCanonicalStagingAttemptRoot(fullRoot, payloadRoot, buildNumber);
+        if (SamePath(attempt, await ReadPendingStagingAttemptAsync(fullRoot, CancellationToken.None)))
+            return false;
+
+        DeleteSafeTree(fullRoot, attempt, CancellationToken.None);
+        return true;
+    }
+
     public static bool DeleteConfirmedStagingBestEffort(
         string stagingRoot,
         long buildNumber,
@@ -473,13 +499,13 @@ public static class UpdateStorageMaintenance
                 updaterRoot,
                 attemptRoot,
                 CancellationToken.None);
-            log?.Invoke(
+            ReportStatus(log,
                 $"update confirmed staging cleanup removed attempt={Path.GetFileName(attemptRoot)}");
             return true;
         }
         catch (Exception ex)
         {
-            log?.Invoke(
+            ReportStatus(log,
                 $"update confirmed staging cleanup deferred type={ex.GetType().Name}: {ex.Message}");
             return false;
         }

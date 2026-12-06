@@ -563,6 +563,110 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             await ExercisePackagedFamiliesAsync(run, app, window, familySources, TestToken);
     }
 
+    [Fact(Skip = "Requires the disposable hosted Windows acceptance workflow", SkipUnless = nameof(IsOptedIn))]
+    [Trait("Category", "InstalledWpf")]
+    public async Task FolderPickerKeepsDocumentedMainAndOptionalTogetherAndReviewsUnassignedFiles()
+    {
+        var game = DiscoveredGameProfiles.Load().Single(profile => profile.Id == "monster-hunter-world");
+        using var run = new DisposableWpfRun(seedInbox: false, profile: game);
+        var input = Path.Combine(Path.GetDirectoryName(run.ArchivePath)!, "Mixed MHW Collection");
+        const string familyName = "MHW Expedition Kit";
+        const string archiveName = "MHW Independent Lantern";
+        const string mainLabel = "Main File";
+        const string optionalLabel = "Optional File - Weathered";
+        const string familyAsset = "nativePC/pl/f_equip/pl001_0000/body/tex/expedition.tex";
+        const string independentAsset = "nativePC/pl/f_equip/pl001_0000/body/tex/lantern.tex";
+        var family = Path.Combine(input, familyName);
+        var loose = Path.Combine(input, "unassigned.bin");
+        var archive = Path.Combine(input, archiveName + ".zip");
+        byte[] mainBytes = [11, 22, 33];
+        byte[] optionalBytes = [44, 55, 66];
+        byte[] independentBytes = [77, 88, 99];
+        var original = new Dictionary<string, byte[]>
+        {
+            [Path.Combine(family, mainLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = mainBytes,
+            [Path.Combine(family, optionalLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = optionalBytes,
+            [Path.Combine(family, "README.md")] = "Install the main file first."u8.ToArray(),
+            [loose] = [42, 58]
+        };
+        foreach (var (path, bytes) in original)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, bytes);
+        }
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+        using (var asset = zip.CreateEntry(independentAsset).Open())
+            asset.Write(independentBytes);
+        original.Add(archive, File.ReadAllBytes(archive));
+
+        var app = run.Launch();
+        var window = await WaitForMainWindowAsync(app, TestToken);
+        const string import = "Import ZIP/RAR/7z Folder";
+        Invoke(await WaitForElementAsync(() => FindButton(window, import, enabled: true), UiTimeout, import, TestToken));
+        var picker = await WaitForElementAsync(() => FindFileDialog(app.Id, folder: true),
+            UiTimeout, "mixed MHW collection picker", TestToken);
+        var field = FindPickerField(picker, folder: true)
+            ?? throw new InvalidOperationException("Collection picker has no accessible path field.");
+        ((ValuePattern)field.GetCurrentPattern(ValuePattern.Pattern)).SetValue(input);
+        Invoke(await WaitForElementAsync(() => FindButton(picker, "Select Folder", enabled: true),
+            UiTimeout, "confirm folder", TestToken));
+
+        var review = await WaitForElementAsync(() => FindProcessDialog(app.Id, "Mod pack — candidate review"),
+            UiTimeout, "mixed MHW collection review", TestToken);
+        await WaitForElementAsync(() => Find(review, element =>
+            element.Current.Name.Contains(": 2 routed,", StringComparison.Ordinal) &&
+            element.Current.Name.Contains("1 require review,", StringComparison.Ordinal)),
+            UiTimeout, "two routed packages and one review candidate", TestToken);
+        await WaitForElementAsync(() => Find(review, row => row.Current.ControlType == ControlType.DataItem &&
+            Find(row, cell => cell.Current.Name == input) is not null &&
+            Find(row, cell => cell.Current.Name == "NeedsReview") is not null),
+            UiTimeout, "unassigned loose file held for review", TestToken);
+        Invoke(await WaitForElementAsync(() => FindButton(review, "Close review", enabled: true),
+            UiTimeout, "close mixed MHW collection review", TestToken));
+        await SelectModsTabAsync(window, TestToken);
+
+        var catalog = run.OpenCatalog();
+        await using var connection = await catalog.OpenAsync(TestToken);
+        try
+        {
+            var mods = await catalog.GetModsAsync(TestToken);
+            var files = await catalog.GetModFilesAsync(TestToken);
+            var groups = LogicalModFamilies.Build(mods, files, run.FirstGame);
+            var linked = Assert.Single(groups, group => group.DisplayName == familyName);
+            var main = Assert.Single(linked.Members, member => member.AuthoredPartLabel == mainLabel);
+            var optional = Assert.Single(linked.Members, member => member.AuthoredPartLabel == optionalLabel);
+            Assert.Equal(2, linked.Members.Count);
+            Assert.Equal("Main", main.FamilyRole);
+            Assert.Equal("Optional", optional.FamilyRole);
+            var independent = Assert.Single(Assert.Single(groups, group => group.DisplayName == archiveName).Members);
+            Assert.NotEqual(main.FamilyId, independent.FamilyId);
+            AssertAsset(main, "expedition.tex", mainBytes);
+            AssertAsset(optional, "expedition.tex", optionalBytes);
+            AssertAsset(independent, "lantern.tex", independentBytes);
+            Assert.DoesNotContain(files, file => Path.GetFileName(file.Path) == Path.GetFileName(loose));
+
+            void AssertAsset(ModDescriptor member, string assetName, byte[] bytes)
+            {
+                var file = Assert.Single(files, file => file.ModId == member.Id && Path.GetFileName(file.Path) == assetName);
+                Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)), file.BlobSha256, ignoreCase: true);
+            }
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearPool(connection);
+        }
+
+        foreach (var name in new[] { familyName, archiveName })
+            await WaitForElementAsync(() => Find(window, element =>
+                element.Current.ControlType == ControlType.CheckBox && element.Current.Name == name),
+                UiTimeout, name + " is shown in the Mods library", TestToken);
+        Assert.Equal(original.Keys.Order(StringComparer.Ordinal),
+            Directory.GetFiles(input, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal));
+        foreach (var (path, bytes) in original)
+            Assert.Equal(bytes, File.ReadAllBytes(path));
+        Assert.Equal(run.BaselineBytes, File.ReadAllBytes(run.SentinelPath));
+    }
+
     [Fact]
     public void PreflightRejectsNonDisposableOrUnapprovedRunner()
     {
