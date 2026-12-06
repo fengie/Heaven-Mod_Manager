@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
@@ -12,7 +13,8 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
 {
     private static readonly JsonSerializerOptions AnswerJson = new(JsonSerializerDefaults.Web)
     {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter<ModBoundaryKind>(allowIntegerValues: false) }
     };
     private static string? StateDirectory => Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_STATE");
     public static bool HasRealLibrary => !string.IsNullOrWhiteSpace(StateDirectory);
@@ -26,7 +28,8 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
     {
         var ct = TestContext.Current.CancellationToken;
         var state = Path.GetFullPath(StateDirectory!);
-        var game = new GameProfileRegistry(state).Load().SingleOrDefault(game => game.Id == gameId);
+        var registry = new GameProfileRegistry(state);
+        var game = registry.Load().SingleOrDefault(game => game.Id == gameId);
         Assert.True(game is not null, "The selected game is missing from the installed Manager registry.");
         var next = game.IsMonsterHunterWorld ? Path.Combine(state, "Next") :
             Path.Combine(state, "Games", gameId, "Next");
@@ -45,8 +48,18 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
             await using var stream = File.OpenRead(answerPath);
             var answers = await JsonSerializer.DeserializeAsync<PlanAnswerKey>(stream, AnswerJson, ct);
             Assert.True(answers?.GameId == gameId &&
-                (answers.Targets is { Length: > 0 } || answers.Families is { Length: > 0 }),
-                "The answer key needs the registered game ID and at least one target or family.");
+                (answers.Targets is { Length: > 0 } || answers.Families is { Length: > 0 } ||
+                 answers.Collections is { Length: > 0 }),
+                "The answer key needs the registered game ID and at least one target, family, or collection.");
+            if (answers.Collections is { Length: > 0 } collectionAnswers)
+            {
+                var home = Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_HOME");
+                Assert.False(string.IsNullOrWhiteSpace(home), "Collection checks require the installed Manager home.");
+                var intake = new GameModIntakeService(home!, state, registry.Load);
+                var verified = VerifyCollectionAnswers(game, snapshot.Mods, intake, collectionAnswers, ct);
+                output.WriteLine($"[real-library-collection-key] game={gameId} checkedCollections={collectionAnswers.Length} " +
+                    $"checkedFiles={verified.Files} checkedBoundaries={verified.Boundaries}");
+            }
             if (answers.Families is { Length: > 0 } familyAnswers)
             {
                 var families = LogicalModFamilies.Build(snapshot.Mods, snapshot.Files, game);
@@ -185,7 +198,97 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         return (checkedMembers.Count, membersById.Count - checkedMembers.Count);
     }
 
-    private sealed record PlanAnswerKey(string GameId, PlanTargetAnswer[]? Targets, FamilyAnswer[]? Families);
+    [Fact]
+    public void Collection_answer_key_rejects_wrong_boundaries_and_unlisted_files()
+    {
+        var root = Directory.CreateTempSubdirectory("manager-collection-key-");
+        try
+        {
+            var game = GameProfile.Generic("local-fixture", "Local fixture", Path.Combine(root.FullName, "game"),
+                "fixture.exe", "nativePC");
+            var source = Path.Combine(GameModStorage.Resolve(root.FullName, game).InstalledRoot, "Shelf");
+            string[] files = ["Armor/nativePC/pl/armor/first.tex", "Weapon/nativePC/pl/wp/second.tex"];
+            foreach (var path in files)
+            {
+                var file = Path.Combine(source, path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                File.WriteAllText(file, "synthetic fixture");
+            }
+            var mod = new ModDescriptor("shelf", "Shelf", "Shelf", source, false, 0);
+            var intake = new GameModIntakeService(root.FullName, Path.Combine(root.FullName, "State"), () => [game]);
+            var answers = JsonSerializer.Deserialize<PlanAnswerKey>(
+                """
+                {"gameId":"local-fixture","collections":[{
+                  "modId":"shelf","evidence":"The two fixture authors declare separate game-root packages.",
+                  "inventory":["Armor/nativePC/pl/armor/first.tex","Weapon/nativePC/pl/wp/second.tex"],
+                  "boundaries":[{"relativePath":"Armor","kind":"Folder"},{"relativePath":"Weapon","kind":"Folder"}]
+                }]}
+                """, AnswerJson)!.Collections!;
+            var ct = TestContext.Current.CancellationToken;
+            Assert.Equal((2, 2), VerifyCollectionAnswers(game, [mod], intake, answers, ct));
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => VerifyCollectionAnswers(game, [mod], intake,
+                [answers[0] with { Boundaries = [answers[0].Boundaries[0]] }], ct));
+            File.WriteAllText(Path.Combine(source, "README.md"), "unlisted file");
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => VerifyCollectionAnswers(game, [mod], intake, answers, ct));
+            Assert.False(Directory.Exists(game.GameRoot));
+            Assert.False(Directory.Exists(Path.Combine(root.FullName, "State")));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    private static (int Files, int Boundaries) VerifyCollectionAnswers(GameProfile game,
+        IReadOnlyList<ModDescriptor> mods, GameModIntakeService intake, IReadOnlyList<CollectionAnswer> answers,
+        CancellationToken ct)
+    {
+        var active = mods.Where(mod => !mod.IsSuperseded).ToDictionary(mod => mod.Id, PathRules.Comparer);
+        var checkedIds = new HashSet<string>(PathRules.Comparer);
+        var checkedFiles = 0;
+        var checkedBoundaries = 0;
+        foreach (var answer in answers)
+        {
+            Assert.True(answer is not null && !string.IsNullOrWhiteSpace(answer.ModId) &&
+                checkedIds.Add(answer.ModId) && !string.IsNullOrWhiteSpace(answer.Evidence) &&
+                answer.Inventory is { Length: > 0 } && answer.Boundaries is not null,
+                "A collection answer needs a unique mod ID, evidence, and its complete inventory and boundaries.");
+            Assert.True(active.TryGetValue(answer.ModId, out var mod), "The tracked collection is missing from the active index.");
+            ModBoundaryResult preview;
+            try
+            {
+                preview = intake.PreviewManagedCollection(mod.SourcePath, game, ct);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                throw new InvalidOperationException("The tracked collection could not be read inside its managed library.");
+            }
+            Assert.True(preview.FileInventory is { } files && files.Order(StringComparer.Ordinal)
+                .SequenceEqual(answer.Inventory.Order(StringComparer.Ordinal)),
+                "The tracked folder's complete file inventory differs from the independent answer key.");
+            Assert.All(answer.Boundaries, row => Assert.True(row is not null && !string.IsNullOrWhiteSpace(row.RelativePath),
+                "Each expected boundary requires a source-relative path."));
+            var actual = preview.Candidates.OrderBy(row => row.RelativePath, StringComparer.Ordinal).ThenBy(row => row.Kind);
+            var expected = answer.Boundaries.OrderBy(row => row.RelativePath, StringComparer.Ordinal).ThenBy(row => row.Kind);
+            Assert.True(preview.Candidates.Count == answer.Boundaries.Length &&
+                actual.Zip(expected).All(pair => pair.First.RelativePath == pair.Second.RelativePath &&
+                    pair.First.Kind == pair.Second.Kind && pair.First.RequiresSelection == pair.Second.RequiresSelection &&
+                    pair.First.SourcePrefix == pair.Second.SourcePrefix &&
+                    (pair.First.Files ?? []).Order(StringComparer.Ordinal)
+                        .SequenceEqual((pair.Second.Files ?? []).Order(StringComparer.Ordinal))),
+                "The tracked folder's package boundaries differ from the independent answer key.");
+            checkedFiles += answer.Inventory.Length;
+            checkedBoundaries += answer.Boundaries.Length;
+        }
+        return (checkedFiles, checkedBoundaries);
+    }
+
+    private sealed record PlanAnswerKey(string GameId, PlanTargetAnswer[]? Targets, FamilyAnswer[]? Families,
+        CollectionAnswer[]? Collections);
+    private sealed record CollectionAnswer(string ModId, string Evidence, string[] Inventory, CollectionBoundaryAnswer[] Boundaries);
+    private sealed record CollectionBoundaryAnswer([property: JsonRequired] string RelativePath,
+        [property: JsonRequired] ModBoundaryKind Kind,
+        string[]? Files, string? SourcePrefix, bool RequiresSelection);
     private sealed record FamilyAnswer(string[] Members, string Evidence);
     private sealed record PlanTargetAnswer(string Path, PlanProviderAnswer[] Providers, string Evidence,
         string? Winner, string? BlockingReason);
