@@ -21,8 +21,13 @@ public static class AuthoredPackageFamily
         var dirs = Directory.EnumerateDirectories(root).Take(33).ToArray();
         if (dirs.Length is < 2 or > 32) return [];
         Array.Sort(dirs, PathRules.Comparer);
-        var notes = Directory.EnumerateFiles(root).Take(17).ToArray();
-        if (notes.Length is 0 or > 16 || !notes.All(path => (ManagedCollectionNotes.IsNote(path) || Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase)))) return [];
+        // Keep Manager's root game declaration as package metadata. It neither
+        // supplies relationship evidence nor belongs to a deployable component.
+        var rootFiles = Directory.EnumerateFiles(root).Take(18).ToArray();
+        var notes = rootFiles.Where(path => !Path.GetFileName(path).Equals("mod-intake.json", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (notes.Length is 0 or > 16 || rootFiles.Length - notes.Length > 1 ||
+            !notes.All(path => ManagedCollectionNotes.IsNote(path) || Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase))) return [];
+        if (dirs.Concat(rootFiles).Any(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)) return [];
         var labels = dirs.Select(Path.GetFileName).ToArray();
         if (labels.Distinct(PathRules.Comparer).Count() != labels.Length) return [];
         var contrast = labels.Select(UnrealPakLayout.ContrastOption).ToArray();
@@ -35,7 +40,6 @@ public static class AuthoredPackageFamily
             return game?.AdapterId=="unreal-paks" && labels.Count(name=>name is {Length:>0} && char.IsAsciiDigit(name[0]))>1
                 ? ParameterFamilyReader.Read(root,ct) : [];
 
-        if (dirs.Concat(notes).Any(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)) return [];
         // A note name can identify the file to read. Relationship evidence comes from its contents.
         var text = string.Join("\n", notes.Where(IsInstructionNote)
             .Select(ReadBoundedNote)).ToLowerInvariant();

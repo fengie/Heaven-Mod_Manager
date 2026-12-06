@@ -472,10 +472,18 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task Markdown_instruction_inside_an_archive_keeps_the_verified_family_together()
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task Instructions_and_explicit_game_metadata_keep_the_verified_family_together(
+        bool archived, bool declaredGame, bool unknownRootPayload)
     {
-        var family = Path.Combine(home, "source");
+        var input = Path.Combine(home, "Downloads");
+        var packageName = declaredGame ? "Expedition Kit" : "MHW Expedition Kit";
+        var family = Path.Combine(input, packageName);
         const string main = "Main File/nativePC/pl/armor.tex";
         const string optional = "Optional File - Weathered/nativePC/pl/armor.tex";
         foreach (var member in new[] { main, optional })
@@ -485,19 +493,42 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
             await File.WriteAllTextAsync(path, member, TestToken);
         }
         await File.WriteAllTextAsync(Path.Combine(family, "README.md"), "Install the main file first.", TestToken);
-        var archive = Path.Combine(home, "MHW Expedition Kit.zip");
-        ZipFile.CreateFromDirectory(family, archive);
+        const string metadata = "{\"gameId\":\"monster-hunter-world\"}";
+        if (declaredGame)
+            await File.WriteAllTextAsync(Path.Combine(family, "mod-intake.json"), metadata, TestToken);
+        if (unknownRootPayload)
+            await File.WriteAllTextAsync(Path.Combine(family, "settings.json"), "{}", TestToken);
+        if (archived)
+        {
+            ZipFile.CreateFromDirectory(family, Path.Combine(input, packageName + ".zip"));
+            Directory.Move(family, Path.Combine(home, "original"));
+        }
+        CreateZip(Path.Combine(input, "NieR Automata Outfit.zip"), "mods/outfit.dds");
 
         var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
         var games = Games;
-        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => games);
-        var result = await service.ImportPathAsync(archive, TestToken);
-        Assert.Equal(1, result.Routed);
-        Assert.Equal(0, result.NeedsReview);
+        GameModIntakeService NewService() => new(manager, state, () => games);
+        var result = await NewService().ImportPathAsync(input, TestToken);
+        Assert.Equal(unknownRootPayload ? 1 : 2, result.Routed);
+        Assert.Equal(unknownRootPayload ? 1 : 0, result.NeedsReview);
         var inbox = Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox");
+        var replay = await NewService().ImportPathAsync(input, TestToken);
+        Assert.Equal(unknownRootPayload ? 1 : 2, replay.AlreadyPresent);
+        Assert.Equal(unknownRootPayload ? 1 : 0, replay.NeedsReview);
+        if (unknownRootPayload)
+        {
+            Assert.False(Directory.Exists(inbox));
+            Assert.Equal(Assert.Single(result.Items, item => item.Status == GameModIntakeStatus.NeedsReview),
+                Assert.Single(replay.Items, item => item.Status == GameModIntakeStatus.NeedsReview));
+            return;
+        }
         var package = Assert.Single(Directory.GetDirectories(inbox));
-        Assert.Equal(2, AuthoredPackageFamily.Read(package, games[0], TestToken).Count);
-        Assert.True(File.Exists(archive));
+        if (declaredGame)
+            Assert.Equal(metadata, await File.ReadAllTextAsync(Path.Combine(package, "mod-intake.json"), TestToken));
+        Assert.Collection(AuthoredPackageFamily.Read(package, games[0], TestToken),
+            part => Assert.Equal("Main", part.Role),
+            part => Assert.Equal("Optional", part.Role));
     }
 
     [Theory]
