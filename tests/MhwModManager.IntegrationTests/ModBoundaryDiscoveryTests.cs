@@ -312,6 +312,42 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Equal(ModBoundaryKind.Review, Assert.Single(loader.Candidates).Kind);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Case_distinct_sibling_package_roots_stay_in_review_without_holding_an_independent_mod(bool reverse)
+    {
+        Directory.CreateDirectory(home);
+        var input = Path.Combine(home, "Collection.zip");
+        string[] entries =
+        [
+            "Armor/nativePC/pl/armor/first.tex",
+            "armor/nativePC/pl/armor/second.tex",
+            "Weapon/nativePC/wp/weapon.tex"
+        ];
+        CreateZip(input, reverse ? entries.Reverse().ToArray() : entries);
+        var original = await File.ReadAllBytesAsync(input, TestToken);
+        var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
+        var service = new GameModIntakeService(manager, state, () => Games);
+
+        var report = await service.ImportPathAsync(input, TestToken);
+        Assert.Equal(1, report.Routed);
+        var review = Assert.Single(report.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+        Assert.EndsWith("!/Armor", review.SourcePath, StringComparison.Ordinal);
+        Assert.Contains("collide by case", review.Reason, StringComparison.OrdinalIgnoreCase);
+        var package = Assert.Single(Directory.GetDirectories(
+            Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox")));
+        var payload = Assert.Single(Directory.EnumerateFiles(package, "*.tex", SearchOption.AllDirectories));
+        Assert.Equal("weapon.tex", Path.GetFileName(payload));
+
+        var restarted = new GameModIntakeService(manager, state, () => Games);
+        var replay = await restarted.ImportPathAsync(input, TestToken);
+        Assert.Equal(1, replay.AlreadyPresent);
+        Assert.Equal(review, Assert.Single(replay.Items, item => item.Status == GameModIntakeStatus.NeedsReview));
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, TestToken));
+    }
+
     [Fact]
     public async Task Mixed_folder_archives_route_even_with_unrelated_loose_files_and_nested_docs()
     {
