@@ -44,9 +44,22 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
             Assert.True(File.Exists(answerPath), "The selected game is missing its independent plan answer key.");
             await using var stream = File.OpenRead(answerPath);
             var answers = await JsonSerializer.DeserializeAsync<PlanAnswerKey>(stream, AnswerJson, ct);
-            var verified = VerifyAnswerKey(gameId, snapshot, plan, answers);
-            output.WriteLine($"[real-library-answer-key] game={gameId} checked={verified.Checked} " +
-                $"uncheckedIndexedTargets={verified.Unchecked}");
+            Assert.True(answers?.GameId == gameId &&
+                (answers.Targets is { Length: > 0 } || answers.Families is { Length: > 0 }),
+                "The answer key needs the registered game ID and at least one target or family.");
+            if (answers.Families is { Length: > 0 } familyAnswers)
+            {
+                var families = LogicalModFamilies.Build(snapshot.Mods, snapshot.Files, game);
+                var coverage = VerifyFamilyAnswers(families, familyAnswers);
+                output.WriteLine($"[real-library-family-key] game={gameId} checkedFamilies={familyAnswers.Length} " +
+                    $"checkedPackages={coverage.Checked} uncheckedActivePackages={coverage.Unchecked}");
+            }
+            if (answers.Targets is { Length: > 0 } targetAnswers)
+            {
+                var verified = VerifyTargetAnswers(snapshot, plan, targetAnswers);
+                output.WriteLine($"[real-library-answer-key] game={gameId} checked={verified.Checked} " +
+                    $"uncheckedIndexedTargets={verified.Unchecked}");
+            }
         }
         output.WriteLine($"[real-library-plan] game={gameId} mods={snapshot.Mods.Count} indexedFiles={snapshot.Files.Count} " +
             $"enabled={snapshot.Mods.Count(mod => mod.Enabled)} blocked={plan.IsBlocked} " +
@@ -84,16 +97,13 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
                     {"modId":"fixture","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
                   ],"winner":"fixture","evidence":"Fixture author identifies one enabled provider for this path."}
                 ]}
-                """, AnswerJson);
+                """, AnswerJson)!.Targets!;
             var plan = VerifyStablePlan(game, snapshot);
-            Assert.Equal((1, 0), VerifyAnswerKey(game.Id, snapshot, plan, answer));
+            Assert.Equal((1, 0), VerifyTargetAnswers(snapshot, plan, answer));
             Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
-                VerifyAnswerKey(game.Id, snapshot, plan, answer! with
-                {
-                    Targets = [answer.Targets[0] with { Winner = null, BlockingReason = "independent-choice" }]
-                }));
+                VerifyTargetAnswers(snapshot, plan, [answer[0] with { Winner = null, BlockingReason = "independent-choice" }]));
             Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
-                VerifyAnswerKey(game.Id, snapshot with { Files = [] }, plan, answer));
+                VerifyTargetAnswers(snapshot with { Files = [] }, plan, answer));
         }
         finally
         {
@@ -102,16 +112,15 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         }
     }
 
-    private static (int Checked, int Unchecked) VerifyAnswerKey(
-        string gameId, PlannerSnapshot snapshot, DeploymentPlan plan, PlanAnswerKey? key)
+    private static (int Checked, int Unchecked) VerifyTargetAnswers(
+        PlannerSnapshot snapshot, DeploymentPlan plan, IReadOnlyList<PlanTargetAnswer> answers)
     {
-        Assert.True(key?.GameId == gameId && key.Targets is { Length: > 0 }, "Answer key game or target list is invalid.");
         var enabled = snapshot.Mods.Where(mod => mod.Enabled && !mod.IsSuperseded).Select(mod => mod.Id)
             .ToHashSet(PathRules.Comparer);
         var providers = snapshot.Files.Where(file => enabled.Contains(file.ModId)).ToLookup(file => file.Path, PathRules.Comparer);
         var decisions = plan.Conflicts.ToLookup(decision => decision.Path, PathRules.Comparer);
         var visited = new HashSet<string>(PathRules.Comparer);
-        foreach (var target in key.Targets)
+        foreach (var target in answers)
         {
             Assert.True(target is not null && !string.IsNullOrWhiteSpace(target.Path) && visited.Add(target.Path) &&
                 !string.IsNullOrWhiteSpace(target.Evidence) && target.Providers is { Length: > 0 } &&
@@ -134,7 +143,50 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         return (visited.Count, providers.Count - visited.Count);
     }
 
-    private sealed record PlanAnswerKey(string GameId, PlanTargetAnswer[] Targets);
+    [Fact]
+    public void Family_answer_key_requires_complete_exclusive_membership()
+    {
+        ModDescriptor main = new("main", "Fixture", "Fixture", "main", true, 0, FamilyId: "fixture");
+        ModDescriptor optional = new("overlay", "Fixture optional", "Fixture optional", "overlay", false, 0, FamilyId: "fixture");
+        ModDescriptor unrelated = new("unrelated", "Unrelated", "Unrelated", "unrelated", false, 0);
+        var answers = JsonSerializer.Deserialize<PlanAnswerKey>(
+            """
+            {"gameId":"local-fixture","families":[
+              {"members":["main","overlay"],"evidence":"The author lists the overlay as an optional download for the main package."}
+            ]}
+            """, AnswerJson)!.Families!;
+
+        Assert.Equal((2, 1), VerifyFamilyAnswers(LogicalModFamilies.Build([main, optional, unrelated]), answers));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            VerifyFamilyAnswers(LogicalModFamilies.Build([main, optional with { FamilyId = "separate" }, unrelated]), answers));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            VerifyFamilyAnswers(LogicalModFamilies.Build([main, optional, unrelated with { FamilyId = "fixture" }]), answers));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() =>
+            VerifyFamilyAnswers(LogicalModFamilies.Build([main, optional]), [answers[0], answers[0]]));
+    }
+
+    private static (int Checked, int Unchecked) VerifyFamilyAnswers(
+        IReadOnlyList<LogicalModFamily> families, IReadOnlyList<FamilyAnswer> answers)
+    {
+        var membersById = families.SelectMany(family => family.Members.Select(mod => (mod.Id, Family: family)))
+            .ToDictionary(member => member.Id, member => member.Family, PathRules.Comparer);
+        var checkedMembers = new HashSet<string>(PathRules.Comparer);
+        foreach (var answer in answers)
+        {
+            Assert.True(answer is not null && !string.IsNullOrWhiteSpace(answer.Evidence) &&
+                answer.Members is { Length: > 0 }, "A family answer requires evidence and at least one active package.");
+            Assert.All(answer.Members, member => Assert.True(!string.IsNullOrWhiteSpace(member) &&
+                checkedMembers.Add(member), "Each expected active package must occur once in the family answer key."));
+            var expected = answer.Members.ToHashSet(PathRules.Comparer);
+            Assert.True(membersById.TryGetValue(answer.Members[0], out var actual) &&
+                expected.SetEquals(actual.Members.Select(mod => mod.Id)),
+                "The logical family has missing or unexpected active packages.");
+        }
+        return (checkedMembers.Count, membersById.Count - checkedMembers.Count);
+    }
+
+    private sealed record PlanAnswerKey(string GameId, PlanTargetAnswer[]? Targets, FamilyAnswer[]? Families);
+    private sealed record FamilyAnswer(string[] Members, string Evidence);
     private sealed record PlanTargetAnswer(string Path, PlanProviderAnswer[] Providers, string Evidence,
         string? Winner, string? BlockingReason);
     private sealed record PlanProviderAnswer(string ModId, string Sha256);

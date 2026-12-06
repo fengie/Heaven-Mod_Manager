@@ -14,6 +14,8 @@ On the host that owns the library, set `MHW_REAL_LIBRARY_STATE` to the installed
 
 Set `MHW_REAL_LIBRARY_ANSWER_KEYS` to a private local directory to also check independently researched planner outcomes. Save one file per registered game ID. Each target includes the canonical Manager target path, every enabled provider's local mod ID and payload SHA-256, the independent evidence, and either a `winner` mod ID or a `blockingReason` planner code. Freeze the expected outcomes before reading the candidate result. A changed provider set or digest requires review of the source fixture. The receipt reports checked and unchecked target counts without printing the path, provider, digest or evidence. This check covers indexed planner targets. Use a separate labeled intake and family corpus for missing files and relationships.
 
+An answer key may include a `families` array alongside or in place of `targets`. Each family contains `members` with the complete set of local mod IDs and `evidence` from independent sources. Use one-member groups to check packages that should stay separate. The test runs the same logical grouping used by the Mods tab. It rejects both split families and unintended extra members and reports the number of checked and unchecked active packages. This validates grouping of already indexed packages. Use the original inputs to validate import boundaries and packages absent from the index.
+
 ## Functional tests
 
 1. Create a GUID-named temporary manager home and two synthetic registered games with harmless executable placeholders (never launched), empty game Mods folders, and preserved sentinel bytes.
