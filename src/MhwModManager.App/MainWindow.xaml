@@ -325,20 +325,22 @@
                                         </Style>
                                     </Border.Style>
                                     <StackPanel>
-                                        <TextBlock Text="Possible parent relationships" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,5"/>
+                                        <TextBlock Text="Possible parent relationships" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,5" AutomationProperties.HeadingLevel="Level3"/>
                                         <TextBlock Text="Matching game paths do not prove mod dependency. These suggestions do not install or enable anything." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
                                         <ItemsControl ItemsSource="{Binding SuggestedParents}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel Margin="0,4">
+                                                    <Border BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" BorderThickness="0,1,0,0" Padding="0,7,0,8">
+                                                        <StackPanel>
                                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                             <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap" FontSize="10" Foreground="{StaticResource Muted}" MaxWidth="640"/>
-                                                        <Button Margin="0,4,0,0" HorizontalAlignment="Left" Content="Attach as add-on"
-                                                                Command="{Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding}"
-                                                                ToolTip="Confirm a saved parent/add-on override relationship."
-                                                                AutomationProperties.Name="{Binding Title, StringFormat='Attach as add-on to {0}'}"/>
-                                                    </StackPanel>
+                                                            <Button Margin="0,4,0,0" HorizontalAlignment="Left" Content="Attach as add-on"
+                                                                    Command="{Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    ToolTip="Confirm a saved parent/add-on override relationship."
+                                                                    AutomationProperties.Name="{Binding Title, StringFormat='Attach as add-on to {0}'}"/>
+                                                        </StackPanel>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>

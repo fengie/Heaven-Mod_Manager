@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -109,9 +110,16 @@ public sealed class ContextualPageDetailsTests
             dock.UpdateLayout();
 
             var visuals = VisualDescendants(pane).ToArray();
-            var attach = Assert.Single(visuals.OfType<Button>(), button => Equals(button.Content, "Attach as add-on"));
-            Assert.Equal("Attach as add-on to Expedition Base",
-                UIElementAutomationPeer.CreatePeerForElement(attach)!.GetName());
+            var heading = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == "Possible parent relationships");
+            Assert.Equal(AutomationHeadingLevel.Level3, AutomationProperties.GetHeadingLevel(heading));
+            var attach = visuals.OfType<Button>().Where(button => Equals(button.Content, "Attach as add-on")).ToArray();
+            Assert.Collection(attach,
+                button => Assert.Equal("Attach as add-on to Expedition Base", UIElementAutomationPeer.CreatePeerForElement(button)!.GetName()),
+                button => Assert.Equal("Attach as add-on to Alternate Base", UIElementAutomationPeer.CreatePeerForElement(button)!.GetName()));
+            Assert.NotSame(attach[0].CommandParameter, attach[1].CommandParameter);
+            var secondTitle = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == "Alternate Base");
+            Assert.True(Bounds(attach[0]).Bottom < Bounds(secondTitle).Top);
+            Assert.True(Bounds(secondTitle).Bottom < Bounds(attach[1]).Top);
             var gallery = Assert.Single(visuals.OfType<Expander>());
             Assert.Equal(Visibility.Collapsed, gallery.Visibility);
             Assert.False(gallery.IsExpanded);
@@ -136,7 +144,7 @@ public sealed class ContextualPageDetailsTests
             var longText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == longLabel);
             Assert.True(longText.ActualHeight > shortText.ActualHeight);
             var firstToggle = Bounds(boxes[0]);
-            Assert.True(Bounds(attach).Bottom < firstToggle.Top);
+            Assert.True(Bounds(attach[1]).Bottom < firstToggle.Top);
             var secondToggle = Bounds(boxes[1]);
             var shortBounds = Bounds(shortText);
             var longBounds = Bounds(longText);
@@ -177,7 +185,11 @@ public sealed class ContextualPageDetailsTests
         public string DisplayName { get; } = displayName;
         public bool HasSuggestedParents { get; } = true;
         public bool CanStage { get; } = true;
-        public object SuggestedParents { get; } = new[] { new { Title = "Expedition Base", Evidence = "Matching game paths in the base package." } };
+        public object SuggestedParents { get; } = new[]
+        {
+            new { Title = "Expedition Base", Evidence = "Matching game paths in the base package." },
+            new { Title = "Alternate Base", Evidence = "Matching files in the alternate package." }
+        };
         public ObservableCollection<string> GalleryPaths { get; } = galleryPaths;
         public StagingPart[] Parts { get; } = parts;
         public bool IsPreviewGalleryExpanded { get; set; }

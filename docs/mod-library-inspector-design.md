@@ -21,6 +21,8 @@ Individual tiles would give each component a stronger visual identity while incr
 
 Each relationship action exposes both the action and its candidate parent as its accessible name. A title alone identifies the parent but leaves the announced button’s purpose unclear. The visible command stays short, and the native layout test checks that the relationship action appears above component staging at both dock widths.
 
+Each parent candidate occupies a ruled row containing its name, evidence and attach command, in that order. The relationship heading is exposed to assistive technology. Shared rules and spacing give candidates a visible boundary when evidence wraps. A compact unruled list can make one candidate’s action look like the start of the next candidate. The native fixture checks two candidates, including the gap between each candidate’s title and command, command identity and the order before staging.
+
 ## Artwork disclosure
 
 Keep the preview gallery as a single native disclosure below the component work. Show the control only when artwork exists. A permanent gallery makes artwork easy to find and expands the pane even while the user is staging parts. A separate gallery tab saves space and adds navigation. The disclosure puts inspection one action away, keeps the staging layout independent of image counts, and uses the native expand/collapse action for assistive technology. Image dimensions and the shared inline and docked template retain the existing layout rules. The chosen expansion state belongs to the current library row. Switching to a different package starts with that package’s own state, and returning to the earlier row restores its choice.
