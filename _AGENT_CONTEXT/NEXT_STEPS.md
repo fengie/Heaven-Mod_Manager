@@ -4,7 +4,9 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.163 Windows verification: source `fc023a85c6d767e6b41df9277bea3afad6337886`; run `47603972859` (0 failures).
+Verify the v8.8.164 packaged folder picker. Confirm a conflicting family inside a mixed archive stays in review and the independent package still imports.
+
+Last closed v8.8.163 Windows verification: source `fc023a85c6d767e6b41df9277bea3afad6337886`; run `47603972859` (0 failures).
 
 Verified immutable GitHub release: [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727), exact source `fc023a85c6d767e6b41df9277bea3afad6337886`, ZIP SHA-256 `b133e2324dcadcdd89f80464a1190e6c081d6bfdcf673b9e24ed9f15689f1417` and manifest SHA-256 `b6354dbcf903c2c7d4bff6aec65f62ba30fc1f24b93e0fc5cde8045652032916`. Public release and tag ref independently match the built artifact.
 
