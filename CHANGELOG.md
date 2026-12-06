@@ -1,3 +1,7 @@
+# v8.8.166 — December 6, 2026
+
+- Recognize explicit add-on requirements in author notes. Preview reports missing main packages, changed layouts, and exclusive choices in a stable order. [#1140](https://github.com/fengie/Heaven-Mod_Manager/pull/1140) [#1143](https://github.com/fengie/Heaven-Mod_Manager/pull/1143)
+
 # v8.8.165 — December 6, 2026
 
 - Limit “Needs your choice” to the mods involved, link Mods and Shared Files to the matching resolution, and make both review pages scroll. [#1138](https://github.com/fengie/Heaven-Mod_Manager/pull/1138)

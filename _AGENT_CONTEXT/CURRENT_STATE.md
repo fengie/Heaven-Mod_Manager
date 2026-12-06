@@ -1,8 +1,8 @@
-# v8.8.165 candidate and v8.8.164 verified release
+# v8.8.166 candidate and verified release evidence
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `6e2610388a6b69500aa6f49dc70780d565064926`. Public immutable [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.165 candidate updates planned effects, choice navigation, and scrolling. The [hosted updater receipt](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47614012098) confirmed build 728 and rollback. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Build 728 physical acceptance and the real library corpus remain open.
+The v8.8.166 candidate recognizes explicit authored dependencies and reports all family blockers in deterministic order. v8.8.165 merged at `98665034f3d8cd22535ff85be6c2cc82257d6667` after all 74 synthetic packaged receipts passed. Reconcile its [release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47620733009) before scheduling acceptance. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Newer physical acceptance and the real library corpus remain open.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
