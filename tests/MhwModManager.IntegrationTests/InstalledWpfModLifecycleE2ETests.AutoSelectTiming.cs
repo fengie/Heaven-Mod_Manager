@@ -105,6 +105,9 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             uiProbeStrategy = "filtered-cached-snapshot",
             invokeReturnedMs = Percentiles(samples.Select(sample => sample.InvokeReturnedMs)),
             appElapsedMs = Percentiles(samples.Select(sample => sample.AppElapsedMs)),
+            plannerWorkMs = Percentiles(samples.Select(sample => sample.Planner.ElapsedMs)),
+            plannerPasses = Percentiles(samples.Select(sample => (double)sample.Planner.Passes)),
+            plannerFastPathCandidates = Percentiles(samples.Select(sample => (double)sample.Planner.FastPathCandidates)),
             durableObservedMs = Percentiles(samples.Select(sample => sample.DurableObservedMs)),
             uiReadyObservedMs = Percentiles(samples.Select(sample => sample.UiReadyObservedMs)),
             uiProbeElapsedMs = Percentiles(samples.Select(sample => sample.UiProbeElapsedMs)),
@@ -121,6 +124,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             var button = await WaitForElementAsync(ReadyButton, UiTimeout, "ready Auto Select Mods", TestToken);
             var watermark = AutoSelectTimingWitness.ReadWatermark(connection);
+            var plannerWatermark = AutoSelectTimingWitness.ReadPlannerWatermark(connection);
             var timer = Stopwatch.StartNew();
             Invoke(button);
             var invokeReturnedMs = timer.Elapsed.TotalMilliseconds;
@@ -156,9 +160,11 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.True(completion is not null && completion.Id > watermark,
                 "No fresh SQLite mods.auto-populate completion followed the UI invocation.");
             Assert.True(uiReadyObservedMs.HasValue, "The Mods page never returned to enabled, idle Pending (0).");
+            var planner = AutoSelectTimingWitness.ReadPlannerMeasurement(connection, plannerWatermark);
+            Assert.NotNull(planner);
             VerifyPayloads();
             return new(invokeReturnedMs, durableObservedMs!.Value, uiReadyObservedMs!.Value,
-                completion!.AppElapsedMs, uiProbeElapsedMs, watermark, completion.Id);
+                completion!.AppElapsedMs, uiProbeElapsedMs, watermark, completion.Id, planner);
         }
 
         void VerifyPayloads()
@@ -181,5 +187,6 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
     }
 
     private sealed record WarmAutoSelectSample(double InvokeReturnedMs, double DurableObservedMs,
-        double UiReadyObservedMs, double AppElapsedMs, double UiProbeElapsedMs, long Watermark, long CompletionRow);
+        double UiReadyObservedMs, double AppElapsedMs, double UiProbeElapsedMs, long Watermark, long CompletionRow,
+        AutoSelectPlannerMeasurement Planner);
 }
