@@ -128,7 +128,7 @@ public static class ModBoundaryDiscovery
             directories.All(directory => IsAuthoredPartDirectory(directory) || IsSupplementaryDirectory(directory)))
         {
             // Windows extraction can combine differently cased directories even
-            // when every full entry path is unique. Check the original labels.
+            // when every full entry path is unique. Check the original hierarchy.
             if (HasCaseCollidingAuthoredParts(relative))
                 return Review(prefix, "Authored component directory names collide by case. Review the original package.");
             return Review(prefix, "Main and optional files require authored relationship verification.", requiresSelection: true);
@@ -332,14 +332,19 @@ public static class ModBoundaryDiscovery
         var observed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in relativePaths)
         {
-            var slash = path.IndexOf('/');
-            if (slash < 0) continue;
-            var directory = path[..slash];
-            if (observed.TryGetValue(directory, out var previous) &&
-                !string.Equals(previous, directory, StringComparison.Ordinal) &&
-                IsAuthoredPartDirectory(directory))
-                return true;
-            observed.TryAdd(directory, directory);
+            var firstSlash = path.IndexOf('/');
+            if (firstSlash <= 0) continue;
+            for (var slash = path.LastIndexOf('/'); slash >= firstSlash; slash = path.LastIndexOf('/', slash - 1))
+            {
+                var directory = path[..slash];
+                if (observed.TryAdd(directory, directory)) continue;
+                if (!string.Equals(observed[directory], directory, StringComparison.Ordinal) &&
+                    IsAuthoredPartDirectory(path[..firstSlash]))
+                    return true;
+                // A previously visited directory already contributed its
+                // ancestors. Do not walk them again for every leaf file.
+                break;
+            }
         }
         return false;
     }

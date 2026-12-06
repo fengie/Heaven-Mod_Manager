@@ -570,7 +570,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var game = DiscoveredGameProfiles.Load().Single(profile => profile.Id == "monster-hunter-world");
         using var run = new DisposableWpfRun(seedInbox: false, profile: game);
         var input = Path.Combine(Path.GetDirectoryName(run.ArchivePath)!, "Mixed MHW Collection");
-        const string familyName = "MHW Expedition Kit";
+        const string familyName = "Expedition Kit";
         const string archiveName = "MHW Independent Lantern";
         const string mainLabel = "Main File";
         const string optionalLabel = "Optional File - Weathered";
@@ -593,6 +593,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             [Path.Combine(family, mainLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = mainBytes,
             [Path.Combine(family, optionalLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = optionalBytes,
             [Path.Combine(family, "README.md")] = "Install the main file first."u8.ToArray(),
+            [Path.Combine(family, "mod-intake.json")] = "{\"gameId\":\"monster-hunter-world\"}"u8.ToArray(),
             [Path.Combine(undocumented, "Main File.txt")] = "Changelog for the latest version."u8.ToArray(),
             [Path.Combine(undocumented, mainLabel, undocumentedAsset.Replace('/', Path.DirectorySeparatorChar))] = [101],
             [Path.Combine(undocumented, optionalLabel, undocumentedAsset.Replace('/', Path.DirectorySeparatorChar))] = [102],
@@ -676,6 +677,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             AssertAsset(optional, "expedition.tex", optionalBytes);
             AssertAsset(independent, "lantern.tex", independentBytes);
             Assert.DoesNotContain(files, file => Path.GetFileName(file.Path) == Path.GetFileName(loose));
+            Assert.DoesNotContain(files, file => Path.GetFileName(file.Path) == "mod-intake.json");
 
             void AssertAsset(ModDescriptor member, string assetName, byte[] bytes)
             {
