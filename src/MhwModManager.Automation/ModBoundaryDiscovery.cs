@@ -319,10 +319,12 @@ public static class ModBoundaryDiscovery
         return candidates;
     }
 
-
-    private static bool IsAuthoredPartDirectory(string directory) =>
-        directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase) ||
-        directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase);
+    private static bool IsAuthoredPartDirectory(string directory)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase) ||
+            directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static bool HasCaseCollidingAuthoredParts(string[] relativePaths)
     {
@@ -333,9 +335,9 @@ public static class ModBoundaryDiscovery
             var slash = path.IndexOf('/');
             if (slash < 0) continue;
             var directory = path[..slash];
-            if (!IsAuthoredPartDirectory(directory)) continue;
             if (observed.TryGetValue(directory, out var previous) &&
-                !string.Equals(previous, directory, StringComparison.Ordinal))
+                !string.Equals(previous, directory, StringComparison.Ordinal) &&
+                IsAuthoredPartDirectory(directory))
                 return true;
             observed.TryAdd(directory, directory);
         }
