@@ -4,9 +4,9 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.164 Windows verification: source `6e2610388a6b69500aa6f49dc70780d565064926`; run `47612749043` (0 failures).
+Current v8.8.165 Windows verification: source `98665034f3d8cd22535ff85be6c2cc82257d6667`; run `47620733009` (0 failures).
 
-Verified immutable GitHub release: [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728), exact source `6e2610388a6b69500aa6f49dc70780d565064926`, ZIP SHA-256 `fba3586fd85c57910912a01475e188807e3345a2f5f41b86f811f190eb18d728` and manifest SHA-256 `65b143badc8f46242afa54a7fbfa5683d5adf1102d90daab53bf8582ec25bba0`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-729](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-729), exact source `98665034f3d8cd22535ff85be6c2cc82257d6667`, ZIP SHA-256 `c404172bef86842ad5dd4421875428b3fce89b6b9f4047cd5577755850af1cd0` and manifest SHA-256 `8d903f5676b631344e6e97ebc793d1559faa54b19b6f7debdf7acaf78ff146aa`. Public release and tag ref independently match the built artifact.
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
