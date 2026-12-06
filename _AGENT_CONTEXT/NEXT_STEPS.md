@@ -4,20 +4,18 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify the v8.8.164 packaged folder picker. Confirm a conflicting family inside a mixed archive stays in review and the independent package still imports.
+Current v8.8.164 Windows verification: source `6e2610388a6b69500aa6f49dc70780d565064926`; run `47612749043` (0 failures).
 
-Last closed v8.8.163 Windows verification: source `fc023a85c6d767e6b41df9277bea3afad6337886`; run `47603972859` (0 failures).
+Verified immutable GitHub release: [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728), exact source `6e2610388a6b69500aa6f49dc70780d565064926`, ZIP SHA-256 `fba3586fd85c57910912a01475e188807e3345a2f5f41b86f811f190eb18d728` and manifest SHA-256 `65b143badc8f46242afa54a7fbfa5683d5adf1102d90daab53bf8582ec25bba0`. Public release and tag ref independently match the built artifact.
 
-Verified immutable GitHub release: [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727), exact source `fc023a85c6d767e6b41df9277bea3afad6337886`, ZIP SHA-256 `b133e2324dcadcdd89f80464a1190e6c081d6bfdcf673b9e24ed9f15689f1417` and manifest SHA-256 `b6354dbcf903c2c7d4bff6aec65f62ba30fc1f24b93e0fc5cde8045652032916`. Public release and tag ref independently match the built artifact.
-
-The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47605259848) verified update to build 727 and restoration of build 60 after an injected failure. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.163.log). The [post-publication H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47605738113/job/145943788795) observed a closed build 725 installation at 03:56 UTC on December 6. Physical build 727 adoption and independent public publication remain open.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
 1. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791): verify large real RAR/7z and mixed Sifu/Stellar Blade/MHW collections, unknown-game review, real Explorer drag/drop and bounded recovery.
 2. [#735](https://github.com/fengie/Heaven-Mod_Manager/issues/735): measure installed-WPF p50/p95 with 100–10,000 mods and correctness/memory baselines before optimizing.
 3. [#669](https://github.com/fengie/Heaven-Mod_Manager/issues/669): prove safe bounded storage reclamation, crash/cancel endurance and test-owned cleanup.
-4. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks physical adoption, bounded endurance and remaining fault scenarios. The latest verified hosted receipt covers build 727.
+4. [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks physical adoption, bounded endurance and remaining fault scenarios. The [hosted updater receipt](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47614012098) confirmed build 728 and rollback. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Build 728 physical acceptance and the real library corpus remain open.
 5. [#558](https://github.com/fengie/Heaven-Mod_Manager/issues/558) and the Browse UX queue: finish provider-compliant discovery and catalog-scale acceptance; preserve offline/partial-failure behavior.
 6. RECOVERY-005 and RECOVERY-007 track remaining installed Windows UI and game-discovery acceptance.
 7. [#786](https://github.com/fengie/Heaven-Mod_Manager/issues/786), [#350](https://github.com/fengie/Heaven-Mod_Manager/issues/350), [#354](https://github.com/fengie/Heaven-Mod_Manager/issues/354): renew provider compliance evidence and preserve external publisher/security prerequisites.

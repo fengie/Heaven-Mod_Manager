@@ -1,10 +1,9 @@
-# v8.8.164 - release acceptance pending
+# v8.8.165 - release acceptance pending
 
-The latest verified release is [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) from source `fc023a85c6d767e6b41df9277bea3afad6337886`. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `6e2610388a6b69500aa6f49dc70780d565064926`. Public immutable [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.164 candidate keeps contradictory declarations in review and preserves independent sibling imports. Verify the installed mixed-archive folder picker on this exact candidate.
+The current candidate limits choice prompts to affected mods and links to the matching conflict. The [hosted updater receipt](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47614012098) confirmed build 728 and rollback. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Build 728 physical acceptance and the real library corpus remain open.
 
-Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 727 release and hosted installed-client result.
 
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
@@ -38,9 +37,9 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Windows Gate `47603972859` passed for `fc023a85c6d767e6b41df9277bea3afad6337886`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.163-heaven-windows-closure.log`.
+Windows Gate `47612749043` passed for `6e2610388a6b69500aa6f49dc70780d565064926`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.164-heaven-windows-closure.log`.
 
-Verified release `updater-main-727`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-728`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
