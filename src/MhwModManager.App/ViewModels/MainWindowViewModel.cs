@@ -966,8 +966,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 if(!row.Enabled){state=EffectiveModState.Disabled;reason="This mod is turned off in the pending setup.";}
                 else if(row.NeedsRevalidation){state=EffectiveModState.NeedsRevalidation;reason="The game was updated or changed, so this mod should be checked again before use.";}
                 else if(blockedLogical.Contains(row.Id)){state=EffectiveModState.NeedsChoice;reason="A pending file or family choice is unresolved. Review the exact planner evidence.";}
-                else if(plan.IsBlocked){state=EffectiveModState.NeedsChoice;reason="The overall pending deployment is blocked. No planned changes will be written.";}
                 else if(total==0){state=EffectiveModState.NeedsRevalidation;reason="No indexed target files are available to prove this mod is effective.";}
+                else if(plan.IsBlocked&&wins+shadows<total){state=EffectiveModState.PlanBlocked;reason="The deployment planner could not evaluate every file for this mod. Check the pending deployment review.";}
                 else if(total>0&&wins==0){state=EffectiveModState.FullySuperseded;reason="Another enabled mod currently provides every game file from this mod.";}
                 else if(shadows>0){state=EffectiveModState.PartiallyOverridden;reason=$"{shadows} file(s) are replaced by another enabled add-on or update; the rest are still used.";}
                 else{state=EffectiveModState.FullyEffective;reason="All files from this mod will be used in the current setup.";}
@@ -998,7 +998,11 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 OnPropertyChanged(nameof(PendingActionsHelp));
                 OnPropertyChanged(nameof(StagedSummary));
             }
+            var selected=SelectedConflict;
             Conflicts.ReplaceAll(displayRows);
+            if(selected is not null)
+                SelectedConflict=displayRows.FirstOrDefault(row=>PathRules.Comparer.Equals(row.BundleKey,selected.BundleKey)
+                    &&PathRules.Comparer.Equals(row.Path,selected.Path));
             var summaryById=analysis.summaries.ToDictionary(x=>x.LogicalModId,StringComparer.OrdinalIgnoreCase);
             foreach(var row in Mods)if(summaryById.TryGetValue(row.Id,out var summary))row.SetEffective(summary);
             RefreshLibraryFilters();
@@ -1145,6 +1149,16 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             HasPendingReview=true;
             SelectedTab=0;
         });
+    }
+
+    [RelayCommand]
+    private void ReviewModChoice(ModRowViewModel? mod)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if(mod?.EffectiveState!=EffectiveModState.NeedsChoice)return;
+        var members=mod.Members.Select(member=>member.Id).ToHashSet(PathRules.Comparer);
+        SelectedTab=3;
+        SelectedConflict=Conflicts.FirstOrDefault(conflict=>conflict.Options.Any(option=>option.MemberIds.Any(members.Contains)));
     }
 
     [RelayCommand]
