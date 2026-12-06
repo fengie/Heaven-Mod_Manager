@@ -94,7 +94,8 @@ public static class ModBoundaryDiscovery
         // the entire original inventory for each sibling would become quadratic on
         // thousands of mods and would stall the WPF import of large collections.
         var directFiles = new List<string>();
-        var children = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var children = new Dictionary<string, (string Name, List<string> Files, bool HasCaseVariants)>(
+            StringComparer.OrdinalIgnoreCase);
         foreach (var path in relative)
         {
             var slash = path.IndexOf('/');
@@ -104,9 +105,14 @@ public static class ModBoundaryDiscovery
                 continue;
             }
             var directory = path[..slash];
-            if (!children.TryGetValue(directory, out var files))
-                children.Add(directory, files = []);
-            files.Add(path[(slash + 1)..]);
+            if (!children.TryGetValue(directory, out var child))
+                children.Add(directory, child = (directory, [], false));
+            else if (!child.HasCaseVariants && !string.Equals(child.Name, directory, StringComparison.Ordinal))
+            {
+                child.HasCaseVariants = true;
+                children[directory] = child;
+            }
+            child.Files.Add(path[(slash + 1)..]);
         }
         var directories = children.Keys.Order(StringComparer.OrdinalIgnoreCase).ToArray();
 
@@ -266,7 +272,7 @@ public static class ModBoundaryDiscovery
         }
 
         var meaningfulDirectories = directories.Where(directory => !IsSupplementaryDirectory(directory)
-            || children[directory].Any(path => !IsSupplementary(path))).ToArray();
+            || children[directory].Files.Any(path => !IsSupplementary(path))).ToArray();
 
         // Alternate settings for one authored package may each contain a complete
         // container. A documented set of sibling values for the same parameter is
@@ -304,12 +310,18 @@ public static class ModBoundaryDiscovery
         foreach (var directory in meaningfulDirectories)
         {
             var child = Join(prefix, directory);
+            var inventory = children[directory];
+            if (inventory.HasCaseVariants)
+            {
+                candidates.AddRange(Review(child, "Sibling package directory names collide by case. Review the original files."));
+                continue;
+            }
             if (ambiguousVariants.Contains(directory))
             {
                 candidates.AddRange(Review(child, "Package variants share an identity with a sibling; choose the intended option.", requiresSelection: true));
                 continue;
             }
-            var found = Analyze(children[directory].ToArray(), child, depth + 1, sourceName);
+            var found = Analyze(inventory.Files.ToArray(), child, depth + 1, sourceName);
             // Preserve independent siblings when one child needs review. The review
             // candidate is reported separately and never auto-installed.
             candidates.AddRange(found);
