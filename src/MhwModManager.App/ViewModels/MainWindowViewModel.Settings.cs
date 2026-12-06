@@ -297,6 +297,7 @@ public sealed partial class MainWindowViewModel
     internal static async Task<T?> TryStorageReclaimPhaseAsync<T>(string phase,
         Func<CancellationToken, Task<T>> reclaim, List<string> incomplete, CancellationToken ct) where T : class
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         ct.ThrowIfCancellationRequested();
         try
         {
