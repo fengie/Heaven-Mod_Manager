@@ -42,6 +42,7 @@ The runner uses the same disposable build directory and fails if no test matches
 ~~~powershell
 ./scripts/testing/Run-Tests.ps1 -Suite Core -FilterClass MhwModManager.Tests.ConflictEngineTests
 ./scripts/testing/Run-Tests.ps1 -Suite Integration -FilterClass MhwModManager.IntegrationTests.UpdaterStorageMaintenanceTests
+./scripts/testing/Run-Tests.ps1 -Suite Automation -FilterClass MhwModManager.AutomationTests.AutoCategorySafeTraversalTests
 ~~~
 
 Direct `dotnet` commands use the SDK's ordinary output locations.

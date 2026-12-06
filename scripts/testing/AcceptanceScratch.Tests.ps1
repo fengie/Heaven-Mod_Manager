@@ -86,11 +86,17 @@ try {
             Assert-That (($arguments[2] -eq 'tests/MhwModManager.Tests/MhwModManager.Tests.csproj') -and
                 ($arguments[6] -eq 'Fixture.Core.Tests') -and
                 (($arguments[7..8] -join ' ') -eq '--minimum-expected-tests 1')) 'Focused Core did not forward the expected filter.'
+            & $runner -Suite Automation -FilterClass 'Fixture.Automation.Tests'
+            Assert-That ($calls.Count -eq 2) 'Focused Automation selected more than one project.'
+            $arguments = $calls[1]
+            Assert-That (($arguments[2] -eq 'tests/MhwModManager.AutomationTests/MhwModManager.AutomationTests.csproj') -and
+                ($arguments[6] -eq 'Fixture.Automation.Tests') -and
+                (($arguments[7..8] -join ' ') -eq '--minimum-expected-tests 1')) 'Focused Automation did not forward the expected filter.'
             try {
-                & $runner -Suite Core -FilterClass 'Missing.Class'
+                & $runner -Suite Automation -FilterClass 'Missing.Class'
                 throw 'Focused runner accepted an unmatched class.'
             } catch {
-                if ($_.Exception.Message -ne 'Core tests failed with exit code 8') { throw }
+                if ($_.Exception.Message -ne 'Automation tests failed with exit code 8') { throw }
             }
             foreach ($arguments in $calls) {
                 $path = $arguments[[array]::IndexOf($arguments, '--artifacts-path') + 1]
