@@ -10,6 +10,8 @@ Verified immutable GitHub release: [updater-main-725](https://github.com/fengie/
 
 The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47582309951) confirmed build 725 and verified restoration of build 60 after an injected failure. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.161.log). Physical Heaven2 adoption and independent public publication remain open.
 
+Verify the v8.8.162 [authored-family candidate](https://github.com/fengie/Heaven-Mod_Manager/pull/1126) through the packaged folder picker. Confirm ambiguous sources stay in review, the valid family and standalone package are registered, and original files remain byte-for-byte unchanged.
+
 ## Persistent product acceptance
 
 1. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791): verify large real RAR/7z and mixed Sifu/Stellar Blade/MHW collections, unknown-game review, real Explorer drag/drop and bounded recovery.

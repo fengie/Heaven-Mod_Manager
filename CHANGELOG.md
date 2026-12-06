@@ -1,3 +1,7 @@
+# v8.8.162 — December 5, 2026
+
+- Keep case-colliding components and packages with filename-only relationship evidence in review. Independently verified siblings still import, and original files are preserved. [#1126](https://github.com/fengie/Heaven-Mod_Manager/pull/1126)
+
 # v8.8.161 — December 5, 2026
 
 - Keep verified updater payloads after pending-state publication. Before publication, failed staging attempts use the existing safe cleanup and preserve recovery data when pending state cannot be verified. Diagnostic failures no longer interrupt cleanup or hide its byte counts. [#1119](https://github.com/fengie/Heaven-Mod_Manager/pull/1119)
