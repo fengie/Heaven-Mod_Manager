@@ -38,3 +38,7 @@ Windows checkbox guidance supports making independent selections and committing 
 
 - [Windows checkbox guidance](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/checkbox)
 - [VS Code staging and commit workflow](https://code.visualstudio.com/docs/sourcecontrol/overview)
+
+The component rail uses the existing app focus color when its checkbox receives keyboard focus. Only the rail color changes, so labels, checkboxes and their click targets stay in place. The native WPF fixture verifies that each checkbox is an enabled tab stop at both dock widths, and the XAML contract checks that the focus trigger changes only the brush. Use the same layout rule when extending the inspector and confirm the complete tab sequence in the installed app.
+
+- [Microsoft WPF focus overview](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/focus-overview)

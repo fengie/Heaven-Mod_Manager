@@ -139,7 +139,8 @@ public sealed class ContextualPageDetailsTests
             Assert.Equal(2, boxes.Length);
             Assert.Equal(new[] { shortLabel, longLabel }, boxes.Select(box =>
                 UIElementAutomationPeer.CreatePeerForElement(box)!.GetName()));
-            Assert.All(boxes, box => Assert.True(box.Focusable && box.IsEnabled && box.ActualWidth >= 32 && box.ActualHeight >= 32));
+            Assert.All(boxes, box => Assert.True(box.Focusable && box.IsTabStop && box.IsEnabled &&
+                box.ActualWidth >= 32 && box.ActualHeight >= 32));
             var shortText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == shortLabel);
             var longText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == longLabel);
             Assert.True(longText.ActualHeight > shortText.ActualHeight);

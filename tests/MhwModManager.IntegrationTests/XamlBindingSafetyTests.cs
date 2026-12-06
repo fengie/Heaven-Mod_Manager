@@ -61,6 +61,12 @@ public sealed partial class XamlBindingSafetyTests
         var rail = stagingControl.Parent!;
         var row = rail.Parent!;
         Assert.Equal("0,0,1,0", (string?)rail.Attribute("BorderThickness"));
+        var focus = Assert.Single(rail.Descendants(wpf + "Trigger"),
+            trigger => (string?)trigger.Attribute("Property") == "IsKeyboardFocusWithin");
+        Assert.Equal("True", (string?)focus.Attribute("Value"));
+        var focusSetter = Assert.Single(focus.Elements(wpf + "Setter"));
+        Assert.Equal("BorderBrush", (string?)focusSetter.Attribute("Property"));
+        Assert.Equal("{StaticResource FocusRing}", (string?)focusSetter.Attribute("Value"));
         Assert.Equal("32", (string?)stagingControl.Attribute("MinHeight"));
         Assert.Equal("{Binding Enabled}", (string?)componentLabel.Descendants(wpf + "DataTrigger").Single().Attribute("Binding"));
         Assert.Equal("{Binding Label}", (string?)stagingControl.Attribute("AutomationProperties.Name"));
