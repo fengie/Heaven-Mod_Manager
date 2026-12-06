@@ -8,7 +8,7 @@ Current v8.8.163 Windows verification: source `fc023a85c6d767e6b41df9277bea3afad
 
 Verified immutable GitHub release: [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727), exact source `fc023a85c6d767e6b41df9277bea3afad6337886`, ZIP SHA-256 `b133e2324dcadcdd89f80464a1190e6c081d6bfdcf673b9e24ed9f15689f1417` and manifest SHA-256 `b6354dbcf903c2c7d4bff6aec65f62ba30fc1f24b93e0fc5cde8045652032916`. Public release and tag ref independently match the built artifact.
 
-The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47605259848) verified update to build 727 and restoration of build 60 after an injected failure. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.163.log). The last [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47604246811/job/145939128543) observed a closed build 725 installation before publication. Physical build 727 adoption and independent public publication remain open.
+The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47605259848) verified update to build 727 and restoration of build 60 after an injected failure. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.163.log). The [post-publication H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47605738113/job/145943788795) observed a closed build 725 installation at 03:56 UTC on December 6. Physical build 727 adoption and independent public publication remain open.
 
 ## Persistent product acceptance
 
