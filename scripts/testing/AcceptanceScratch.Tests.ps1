@@ -117,9 +117,11 @@ try {
             Assert-That ($LiteralPath -eq 'HKLM:\SOFTWARE\Microsoft\Cryptography' -and $Name -eq 'MachineGuid') 'Unexpected installation ID lookup.'
             'fee909bf-26ea-45e1-a7f1-094a124b7af2'
         }
+        $identityQueries = [Collections.Generic.List[string]]::new()
         function Get-CimInstance {
             [CmdletBinding()]
             param($ClassName, $Property)
+            $identityQueries.Add($ClassName)
             if ($ClassName -eq 'Win32_ComputerSystemProduct' -and $Property -eq 'UUID') {
                 return [pscustomobject]@{ UUID = $hardwareUuid }
             }
@@ -131,6 +133,10 @@ try {
         $fixtureArtifacts = Join-Path $fixtureRepo 'artifacts'
         New-Item -ItemType Directory -Force -Path $fixtureScripts, $fixtureArtifacts | Out-Null
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Clear-StaleTestScratch.ps1'), (Join-Path $PSScriptRoot 'AcceptanceScratch.ps1') -Destination $fixtureScripts
+        $beforeEmptyPreview = $identityQueries.Count
+        $emptyPreview = & (Join-Path $fixtureScripts 'Clear-StaleTestScratch.ps1') -IncludeStandaloneBuildScratch -Preview
+        Assert-That ($emptyPreview.standaloneBuildRootScanned -and $emptyPreview.eligible -eq 0) 'Empty build root was not inspected.'
+        Assert-That ($identityQueries.Count -eq $beforeEmptyPreview) 'Empty build root queried boot or hardware identity.'
         $prior = New-MhwAcceptanceScratch -ScratchRoot $fixtureArtifacts -StandaloneBuild
         $live = New-MhwAcceptanceScratch -ScratchRoot $fixtureArtifacts -StandaloneBuild
         $legacy = New-MhwAcceptanceScratch -ScratchRoot $fixtureArtifacts -StandaloneBuild

@@ -36,6 +36,8 @@ interrupted run's marked build directory after 24 hours and a verified restart
 of the creating Windows installation on the same hardware. The marker stores
 a digest of the installation and hardware IDs. Network volumes and markers
 without matching machine evidence are excluded from stale collection.
+The collector reads boot and machine identity once per scan when it finds an
+old standalone build with a compatible ownership marker.
 For a focused check, select the suite and pass the fully qualified test class.
 The runner uses the same disposable build directory and fails if no test matches.
 
