@@ -1,8 +1,8 @@
-# v8.8.161 - immutable release verified
+# v8.8.162 - release acceptance pending
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`. The canonical immutable [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.161 candidate preserves updater staging and cleanup results when diagnostics fail. It awaits exact release verification.
+The v8.8.162 candidate keeps ambiguous authored mod families in review while routing independently verified sibling packages. Its exact packaged verification is pending.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 

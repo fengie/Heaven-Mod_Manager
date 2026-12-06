@@ -20,9 +20,11 @@ public static class AuthoredPackageFamily
         SafeRecursiveTraversal.EnsureRootIsNotReparse(root);
         var dirs = Directory.EnumerateDirectories(root).Take(33).ToArray();
         if (dirs.Length is < 2 or > 32) return [];
+        Array.Sort(dirs, PathRules.Comparer);
         var notes = Directory.EnumerateFiles(root).Take(17).ToArray();
         if (notes.Length is 0 or > 16 || !notes.All(path => (ManagedCollectionNotes.IsNote(path) || Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase)))) return [];
         var labels = dirs.Select(Path.GetFileName).ToArray();
+        if (labels.Distinct(PathRules.Comparer).Count() != labels.Length) return [];
         var contrast = labels.Select(UnrealPakLayout.ContrastOption).ToArray();
         var alternatives = game?.AdapterId == "unreal-paks" && dirs.Length == 2 && contrast[0] is { } a &&
             contrast[1] is { } b && a.Feature == b.Feature && a.Enabled != b.Enabled;
@@ -34,7 +36,8 @@ public static class AuthoredPackageFamily
                 ? ParameterFamilyReader.Read(root,ct) : [];
 
         if (dirs.Concat(notes).Any(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)) return [];
-        var text = string.Join(" ",notes.Where(IsInstructionNote)
+        // A note name can identify the file to read. Relationship evidence comes from its contents.
+        var text = string.Join("\n", notes.Where(IsInstructionNote)
             .Select(ReadBoundedNote)).ToLowerInvariant();
         if (alternatives)
         {
@@ -48,8 +51,11 @@ public static class AuthoredPackageFamily
             }
             return dirs.Select(dir => new AuthoredPart(Path.GetFileName(dir), dir, "Option", feature)).ToArray();
         }
-        if (!text.Contains("main file")) return [];
-        if (optional.Length > 1 && !IndependentlySelectable(text)) return [];
+        var statements = text.Split(['.', '!', '?', ';', '\n', '\r'],
+                StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(statement => statement.TrimStart('-', '*', ' ')).ToArray();
+        if (!RequiresMainFile(statements)) return [];
+        if (optional.Length > 1 && !IndependentlySelectable(text, statements)) return [];
 
         // Compare the same declared mount in every part. GameRoot is the scanner's explicit
         // game-relative layout, including for profiles without a narrower loader directory.
@@ -85,14 +91,27 @@ public static class AuthoredPackageFamily
         stream.ReadExactly(bytes);
         using var memory = new MemoryStream(bytes);
         using var reader = new StreamReader(memory,detectEncodingFromByteOrderMarks:true);
-        return Path.GetFileName(path) + "\n" + reader.ReadToEnd();
+        return reader.ReadToEnd();
     }
 
-    private static bool IndependentlySelectable(string notes)
+    private static bool RequiresMainFile(string[] statements)
     {
         using var trace = MasterDebugLog.BeginMethod();
-        var sentences = notes.Split(['.', '!', '?', '\n', '\r'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        return sentences.Any(sentence => sentence is "optional files can be combined" or
+        // Recognize explicit author instructions and leave ambiguous prose for review.
+        return statements.Any(statement => statement is
+            "install the main file first" or "install main file first" or "requires the main file" or
+            "requires main file" or "main file required" or "the main file is required" or
+            "this optional file requires the main file") &&
+            !statements.Any(statement => statement is
+                "main file not required" or "the main file is not required" or "do not install the main file" or
+                "use this option without the main file" or "use without the main file" or
+                "install without the main file" or "this optional file does not require the main file");
+    }
+
+    private static bool IndependentlySelectable(string notes, string[] statements)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return statements.Any(sentence => sentence is "optional files can be combined" or
             "the optional files can be combined" or "optional files can be used together" or
             "the optional files can be used together" or "optional files may be installed independently") &&
             !(notes.Contains("only one") || notes.Contains("choose one") || notes.Contains("incompatible") || notes.Contains("except"));

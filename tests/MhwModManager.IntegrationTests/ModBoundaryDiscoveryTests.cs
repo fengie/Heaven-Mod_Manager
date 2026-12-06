@@ -400,8 +400,17 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     [InlineData("README.md", true, true)]
     [InlineData("unrelated.md", false, false)]
     [InlineData(null, false, false)]
+    [InlineData("Main File.txt", false, false, "Changelog for the latest version.")]
+    [InlineData("README.md", false, false, "The main file changed in this release.")]
+    [InlineData("README.md", false, false, "Use this option without the main file.")]
+    [InlineData("README.md", false, false, "Install the main file first. The main file is not required.")]
+    [InlineData("README.md", true, false, "- Requires the main file.")]
+    [InlineData("Main File.txt", false, false, "")]
+    [InlineData("Main File.txt", true, false, "Install the main file first.")]
+    [InlineData("Installation Instructions.txt", true, false, "Install the main file first.")]
     public async Task Nested_main_and_optional_layout_preserves_the_family_before_routing(
-        string? notes, bool documented, bool sameGameArchiveWithLoosePayload)
+        string? notes, bool documented, bool sameGameArchiveWithLoosePayload,
+        string instructions = "Install the main file first.")
     {
         var input = Path.Combine(home, "collection");
         var family = Path.Combine(input, "MHW Expedition Kit");
@@ -414,7 +423,7 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
             await File.WriteAllTextAsync(path, member.Item2, TestToken);
         }
         if (notes is not null)
-            await File.WriteAllTextAsync(Path.Combine(family, notes), "Install the main file first.", TestToken);
+            await File.WriteAllTextAsync(Path.Combine(family, notes), instructions, TestToken);
         var loose = Path.Combine(input, "unassigned.bin");
         if (sameGameArchiveWithLoosePayload)
         {
@@ -456,6 +465,10 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         else
         {
             Assert.False(Directory.Exists(worldInbox));
+            var held = Assert.Single(result.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+            Assert.Equal(family, held.SourcePath);
+            if (notes is not null)
+                Assert.Equal(instructions, await File.ReadAllTextAsync(Path.Combine(family, notes), TestToken));
         }
     }
 
@@ -485,6 +498,48 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         var package = Assert.Single(Directory.GetDirectories(inbox));
         Assert.Equal(2, AuthoredPackageFamily.Read(package, games[0], TestToken).Count);
         Assert.True(File.Exists(archive));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Case_colliding_authored_parts_stay_in_review_beside_an_independent_mod(bool reverseArchiveOrder)
+    {
+        var input = Path.Combine(home, "collection");
+        Directory.CreateDirectory(input);
+        var archive = Path.Combine(input, "MHW Ambiguous Kit.zip");
+        (string Path, string Text)[] files =
+        [
+            ("README.md", "Install the main file first. Optional files can be combined."),
+            ("Main File/nativePC/pl/first.tex", "base first"),
+            ("Main File/nativePC/pl/second.tex", "base second"),
+            ("Optional File Effect/nativePC/pl/first.tex", "optional first"),
+            ("OPTIONAL FILE EFFECT/nativePC/pl/second.tex", "optional second")
+        ];
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+            foreach (var member in reverseArchiveOrder ? files.Reverse() : files)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(member.Path).Open());
+                await writer.WriteAsync(member.Text.AsMemory(), TestToken);
+            }
+        var archiveBytes = await File.ReadAllBytesAsync(archive, TestToken);
+        CreateZip(Path.Combine(input, "NieR Automata Outfit.zip"), "mods/outfit.dds");
+        var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
+        var games = Games;
+        GameModIntakeService NewService() => new(manager, state, () => games);
+
+        var result = await NewService().ImportPathAsync(input, TestToken);
+        var held = Assert.Single(result.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+        Assert.Equal(archive, held.SourcePath);
+        Assert.Contains("case", held.Reason, StringComparison.OrdinalIgnoreCase);
+        var routed = Assert.Single(result.Items, item => item.Status == GameModIntakeStatus.Routed);
+        Assert.Equal("nier-automata", routed.GameId);
+        var replay = await NewService().ImportPathAsync(input, TestToken);
+        Assert.Equal(1, replay.AlreadyPresent);
+        Assert.Equal(held, Assert.Single(replay.Items, item => item.Status == GameModIntakeStatus.NeedsReview));
+        Assert.False(Directory.Exists(Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox")));
+        Assert.Equal(archiveBytes, await File.ReadAllBytesAsync(archive, TestToken));
     }
 
     [Fact]

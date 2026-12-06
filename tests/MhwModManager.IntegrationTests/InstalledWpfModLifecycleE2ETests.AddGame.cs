@@ -33,18 +33,34 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             const string packageName = "E2E Inbox Fixture";
             await SelectModsTabAsync(window, ct);
-            var search = await WaitForElementAsync(() => Find(window, element =>
-                element.Current.ControlType == ControlType.Edit && element.Current.AutomationId == "ModSearchBox"),
+            AutomationElement? CurrentSearch() => window.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+                new PropertyCondition(AutomationElement.AutomationIdProperty, "ModSearchBox")));
+            var search = await WaitForElementAsync(CurrentSearch,
                 UiTimeout, "Mods search before adding game", ct);
-            // Submit the real search after the prior discovery filter. Enter refreshes
-            // the view immediately and selects the result in the virtualized grid.
-            await TypeNativePathAsync(search, packageName, pid, ct);
+            ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue(packageName);
+            bool SearchIsCurrent() => CurrentSearch() is { } current &&
+                current.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) &&
+                pattern is ValuePattern value && value.Current.Value == packageName;
+            await WaitForAsync(SearchIsCurrent, UiTimeout, "current Mods search contains the managed package name", ct);
             var box = await WaitForElementAsync(() =>
             {
-                var grid = Find(window, element => element.Current.ControlType == ControlType.DataGrid &&
-                    element.Current.Name == "Mod library");
-                var toggle = grid is null ? null : FindModToggle(grid, packageName);
-                return toggle is not null && toggle.Current.IsEnabled && !toggle.Current.IsOffscreen ? toggle : null;
+                if (!SearchIsCurrent()) return null;
+                var grid = window.FindFirst(TreeScope.Descendants, new AndCondition(
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid),
+                    new PropertyCondition(AutomationElement.NameProperty, "Mod library")));
+                if (grid is null) return null;
+                var toggle = grid.FindFirst(TreeScope.Descendants, new AndCondition(
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox),
+                    new PropertyCondition(AutomationElement.NameProperty, packageName)));
+                if (toggle is not null && toggle.Current.IsEnabled && !toggle.Current.IsOffscreen) return toggle;
+                // The prior discovery view can leave a different scroll position
+                // even when this search should now show the managed fixture.
+                if (grid.TryGetCurrentPattern(ScrollPattern.Pattern, out var scrolling) &&
+                    scrolling is ScrollPattern scroll && scroll.Current.VerticallyScrollable &&
+                    scroll.Current.VerticalScrollPercent > 0)
+                    scroll.SetScrollPercent(ScrollPattern.NoScroll, 0);
+                return null;
             },
                 UiTimeout, "managed package before adding game", ct);
             return (TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern);

@@ -579,6 +579,12 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var family = Path.Combine(input, familyName);
         var loose = Path.Combine(input, "unassigned.bin");
         var archive = Path.Combine(input, archiveName + ".zip");
+        const string undocumentedName = "MHW Undocumented Kit";
+        const string collidingName = "MHW Ambiguous Kit";
+        var undocumented = Path.Combine(input, undocumentedName);
+        var colliding = Path.Combine(input, collidingName + ".zip");
+        const string undocumentedAsset = "nativePC/pl/f_equip/pl001_0000/body/tex/undocumented.tex";
+        const string collidingAssetRoot = "nativePC/pl/f_equip/pl001_0000/body/tex";
         byte[] mainBytes = [11, 22, 33];
         byte[] optionalBytes = [44, 55, 66];
         byte[] independentBytes = [77, 88, 99];
@@ -587,6 +593,9 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             [Path.Combine(family, mainLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = mainBytes,
             [Path.Combine(family, optionalLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = optionalBytes,
             [Path.Combine(family, "README.md")] = "Install the main file first."u8.ToArray(),
+            [Path.Combine(undocumented, "Main File.txt")] = "Changelog for the latest version."u8.ToArray(),
+            [Path.Combine(undocumented, mainLabel, undocumentedAsset.Replace('/', Path.DirectorySeparatorChar))] = [101],
+            [Path.Combine(undocumented, optionalLabel, undocumentedAsset.Replace('/', Path.DirectorySeparatorChar))] = [102],
             [loose] = [42, 58]
         };
         foreach (var (path, bytes) in original)
@@ -598,6 +607,24 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         using (var asset = zip.CreateEntry(independentAsset).Open())
             asset.Write(independentBytes);
         original.Add(archive, File.ReadAllBytes(archive));
+
+        using (var zip = ZipFile.Open(colliding, ZipArchiveMode.Create))
+        {
+            using (var note = zip.CreateEntry("README.md").Open())
+                note.Write("Install the main file first. Optional files can be combined."u8);
+            foreach (var (part, file, value) in new (string Part, string File, byte Value)[]
+            {
+                (mainLabel, "first.tex", 103),
+                (mainLabel, "second.tex", 104),
+                ("OPTIONAL FILE EFFECT", "second.tex", 105),
+                ("Optional File Effect", "first.tex", 106)
+            })
+            {
+                using var member = zip.CreateEntry($"{part}/{collidingAssetRoot}/{file}").Open();
+                member.WriteByte(value);
+            }
+        }
+        original.Add(colliding, File.ReadAllBytes(colliding));
 
         var app = run.Launch();
         var window = await WaitForMainWindowAsync(app, TestToken);
@@ -615,12 +642,15 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             UiTimeout, "mixed MHW collection review", TestToken);
         await WaitForElementAsync(() => Find(review, element =>
             element.Current.Name.Contains(": 2 routed,", StringComparison.Ordinal) &&
-            element.Current.Name.Contains("1 require review,", StringComparison.Ordinal)),
-            UiTimeout, "two routed packages and one review candidate", TestToken);
-        await WaitForElementAsync(() => Find(review, row => row.Current.ControlType == ControlType.DataItem &&
-            Find(row, cell => cell.Current.Name == input) is not null &&
-            Find(row, cell => cell.Current.Name == "NeedsReview") is not null),
-            UiTimeout, "unassigned loose file held for review", TestToken);
+            element.Current.Name.Contains("3 require review,", StringComparison.Ordinal)),
+            UiTimeout, "two routed packages and three review candidates", TestToken);
+        foreach (var unresolved in new[] { input, undocumented, colliding })
+        {
+            await WaitForElementAsync(() => Find(review, row => row.Current.ControlType == ControlType.DataItem &&
+                Find(row, cell => cell.Current.Name == unresolved) is not null &&
+                Find(row, cell => cell.Current.Name == "NeedsReview") is not null),
+                UiTimeout, unresolved + " held for review", TestToken);
+        }
         Invoke(await WaitForElementAsync(() => FindButton(review, "Close review", enabled: true),
             UiTimeout, "close mixed MHW collection review", TestToken));
         await SelectModsTabAsync(window, TestToken);
@@ -632,6 +662,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             var mods = await catalog.GetModsAsync(TestToken);
             var files = await catalog.GetModFilesAsync(TestToken);
             var groups = LogicalModFamilies.Build(mods, files, run.FirstGame);
+            Assert.Equal(new[] { familyName, archiveName }.Order(StringComparer.Ordinal),
+                groups.Select(group => group.DisplayName).Order(StringComparer.Ordinal));
             var linked = Assert.Single(groups, group => group.DisplayName == familyName);
             var main = Assert.Single(linked.Members, member => member.AuthoredPartLabel == mainLabel);
             var optional = Assert.Single(linked.Members, member => member.AuthoredPartLabel == optionalLabel);
