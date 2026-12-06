@@ -4,15 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.161 Windows verification: source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`; run `47580941954` (0 failures).
+Current v8.8.163 Windows verification: source `fc023a85c6d767e6b41df9277bea3afad6337886`; run `47603972859` (0 failures).
 
-Verified immutable GitHub release: [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725), exact source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`, ZIP SHA-256 `199ccaa4b6b1f9d8324fac0cabcedf1de7324e89e098b86c55e5443f56242517` and manifest SHA-256 `3751f68f12e4e6eff78e60d58edba9894989340d3f38951588987fc4cab9edb3`. The canonical release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727), exact source `fc023a85c6d767e6b41df9277bea3afad6337886`, ZIP SHA-256 `b133e2324dcadcdd89f80464a1190e6c081d6bfdcf673b9e24ed9f15689f1417` and manifest SHA-256 `b6354dbcf903c2c7d4bff6aec65f62ba30fc1f24b93e0fc5cde8045652032916`. Public release and tag ref independently match the built artifact.
 
-The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47582309951) confirmed build 725 and verified restoration of build 60 after an injected failure. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.161.log). Physical Heaven2 adoption and independent public publication remain open.
-
-The v8.8.162 [packaged run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47592571775) passed all 74 lifecycle and repair receipts and the mixed-folder picker case. Its [canonical release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47598447839) was running at this checkpoint.
-
-Verify the v8.8.163 [authored-family candidate](https://github.com/fengie/Heaven-Mod_Manager/pull/1130) through the packaged folder picker. Confirm the game declaration stays outside captured mod files, the family remains linked, and unresolved input stays available for review.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 

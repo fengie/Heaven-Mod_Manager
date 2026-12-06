@@ -1,4 +1,6 @@
-# v8.8.163 - release acceptance pending
+# v8.8.163 - immutable release verified
+
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `fc023a85c6d767e6b41df9277bea3afad6337886`. Public immutable [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 The v8.8.162 source merged at `6b2b16248362a47cfec29f1d233c910d8b43f911` after all 74 packaged lifecycle and repair receipts passed. The latest verified immutable release at this checkpoint was [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725). Bootstrap `fengie/heaven-toolbox@main` before other work.
 
@@ -89,11 +91,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.161 source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7` passed run `47580941954` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.161-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.163 source `fc023a85c6d767e6b41df9277bea3afad6337886` passed run `47603972859` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.163-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725), exact source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`, ZIP SHA-256 `199ccaa4b6b1f9d8324fac0cabcedf1de7324e89e098b86c55e5443f56242517` and manifest SHA-256 `3751f68f12e4e6eff78e60d58edba9894989340d3f38951588987fc4cab9edb3`. The canonical release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727), exact source `fc023a85c6d767e6b41df9277bea3afad6337886`, ZIP SHA-256 `b133e2324dcadcdd89f80464a1190e6c081d6bfdcf673b9e24ed9f15689f1417` and manifest SHA-256 `b6354dbcf903c2c7d4bff6aec65f62ba30fc1f24b93e0fc5cde8045652032916`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `fc023a85c6d767e6b41df9277bea3afad6337886` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 
