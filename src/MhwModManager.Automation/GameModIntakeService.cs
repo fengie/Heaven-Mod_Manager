@@ -657,7 +657,8 @@ public sealed class GameModIntakeService
                     watchedRootsForCleanup.All(watch => !ContainsPath(entry, watch));
                 var stamp = eligible ? ReadSourceStamp(entry, isDirectory, ct) : null;
                 await ClassifyAndRouteAsync(root, entry, isDirectory, games, output, receipts, ct,
-                    0, collectionBudget, gameContextHint: hint, skipArchivedSources: watchedScan).ConfigureAwait(false);
+                    0, collectionBudget, gameContextHint: hint, skipArchivedSources: watchedScan,
+                    reviewArchive: isDirectory ? null : new ArchiveReviewContext(entry)).ConfigureAwait(false);
                 if (stamp is not null && output.Count > firstItem &&
                     output.Skip(firstItem).All(item => item.Status is GameModIntakeStatus.Routed or GameModIntakeStatus.AlreadyPresent))
                     ArchiveRoutedSource(root, entry, isDirectory, stamp, output, firstItem, ct);
