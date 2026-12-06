@@ -77,6 +77,12 @@ continue to stage packages only. The hosted WPF check includes a regression
 requiring that two selected archives appear as disabled mods without a separate Inbox
 action; it also verifies original archive hashes and fake live game sentinels.
 
+## Single-profile diagnostics
+
+For a failure isolated to one game, manually dispatch **Installed WPF Mod Lifecycle Acceptance** with `diagnostic_profile` set to the exact ID from `tests/fixtures/discovered-games/games.json`, for example `risk-of-rain-2`. The disposable Windows runner packages the requested revision and runs both the installed lifecycle and moved-executable repair for the selected fixture. The separate diagnostic artifact records both receipts and the test log, even if either scenario fails. Leave the warm-library benchmark input off.
+
+Use the ordinary full matrix for PR and release acceptance. The single-profile job writes `diagnostic-profile.json` and has no path to produce `proof.json`. It measures one synthetic profile and supplies no evidence for other profiles or full package acceptance.
+
 ## Not yet established
 
 The publish-from-source fixture is not signed/immutable release installation. Solid RAR/7z, real large Sifu/Stellar Blade mod sets, 500-mod performance, folder picker drag/drop, third-party game loading and injected crash/power-loss recovery remain distinct acceptance tasks (#791, #735, #793). No results may be claimed until exact-head hosted UIA job succeeds and all checks have terminal status.
