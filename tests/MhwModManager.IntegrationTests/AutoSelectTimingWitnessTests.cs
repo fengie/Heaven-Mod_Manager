@@ -53,13 +53,20 @@ internal static class AutoSelectTimingWitness
     {
         using var command = connection.CreateCommand();
         command.CommandText = """
+            WITH planner_events AS (
+              SELECT rowid, CASE WHEN json_valid(data_json) THEN data_json END AS valid_json
+              FROM automation_events
+              WHERE rowid > $watermark AND kind = 'mods.auto-populate'
+              ORDER BY rowid LIMIT 2
+            )
             SELECT rowid,
-              CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.plannerMilliseconds') END,
-              CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.plannerPasses') END,
-              CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.plannerFastPathCandidates') END
-            FROM automation_events
-            WHERE rowid > $watermark AND kind = 'mods.auto-populate'
-            ORDER BY rowid LIMIT 2
+              CASE WHEN json_type(valid_json, '$.plannerMilliseconds') IN ('integer', 'real')
+                THEN json_extract(valid_json, '$.plannerMilliseconds') END,
+              CASE WHEN json_type(valid_json, '$.plannerPasses') = 'integer'
+                THEN json_extract(valid_json, '$.plannerPasses') END,
+              CASE WHEN json_type(valid_json, '$.plannerFastPathCandidates') = 'integer'
+                THEN json_extract(valid_json, '$.plannerFastPathCandidates') END
+            FROM planner_events ORDER BY rowid
             """;
         command.Parameters.AddWithValue("$watermark", watermark);
         using var row = command.ExecuteReader();
@@ -119,6 +126,18 @@ public sealed class AutoSelectTimingWitnessTests
             var beforeInvalid = AutoSelectTimingWitness.ReadPlannerWatermark(observer);
             await Add("mods.auto-populate", """{"plannerMilliseconds":-1,"plannerPasses":2,"plannerFastPathCandidates":75}""");
             Assert.Throws<InvalidDataException>(() => AutoSelectTimingWitness.ReadPlannerMeasurement(observer, beforeInvalid));
+            foreach (var invalid in new[]
+            {
+                """{"plannerMilliseconds":true,"plannerPasses":2,"plannerFastPathCandidates":75}""",
+                """{"plannerMilliseconds":12.5,"plannerPasses":true,"plannerFastPathCandidates":75}""",
+                """{"plannerMilliseconds":12.5,"plannerPasses":2,"plannerFastPathCandidates":false}""",
+                "{"
+            })
+            {
+                var beforeMalformed = AutoSelectTimingWitness.ReadPlannerWatermark(observer);
+                await Add("mods.auto-populate", invalid);
+                Assert.Throws<InvalidDataException>(() => AutoSelectTimingWitness.ReadPlannerMeasurement(observer, beforeMalformed));
+            }
 
             Task Add(string kind, string json) => database.ExecuteAsync(
                 "INSERT INTO automation_events(id,time,kind,severity,message,data_json) VALUES($id,'fixture',$kind,'Info','fixture',$json)",
