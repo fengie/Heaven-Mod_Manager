@@ -1157,19 +1157,19 @@ public sealed class GameModIntakeService
                         var childGameContextHint = discovery.Candidates.Count == 1
                             && candidate.Kind == ModBoundaryKind.Folder
                             ? gameContextHint ?? Path.GetFileName(source) : gameContextHint;
-                        if (candidate.Kind == ModBoundaryKind.Review)
-                        {
-                            var hint = (gameContextHint ?? Path.GetFileName(source)) + " " + candidate.RelativePath;
-                            if (candidate.RequiresSelection && VerifiedFamily(child,hint,games,ct))
-                            {
-                                await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
-                                continue;
-                            }
-                            output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
-                            continue;
-                        }
                         try
                         {
+                            if (candidate.Kind == ModBoundaryKind.Review)
+                            {
+                                var hint = (gameContextHint ?? Path.GetFileName(source)) + " " + candidate.RelativePath;
+                                if (candidate.RequiresSelection && VerifiedFamily(child,hint,games,ct))
+                                {
+                                    await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
+                                    continue;
+                                }
+                                output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
+                                continue;
+                            }
                             if (candidate.Kind == ModBoundaryKind.FileSet)
                                 await RouteFileSetAsync(extracted, candidate, games, output, receipts,
                                     nestedDepth + 1, budget, childProvenance, ct, childGameContextHint).ConfigureAwait(false);
