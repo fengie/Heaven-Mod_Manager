@@ -1,8 +1,8 @@
-# v8.8.161 — MHW Manual Mod Manager
+# v8.8.163 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 5, 2026 · 4:49:33 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 5, 2026 · 9:32:48 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.161**.
+Current product version: **8.8.163**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,17 +10,17 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
+## v8.8.163 — Preserve authored families with explicit game metadata
+
+- Keep documented main and optional components together when a game declaration is present. Packages with nested directory names that collide on Windows stay in review. [#1130](https://github.com/fengie/Heaven-Mod_Manager/pull/1130)
+
+## v8.8.162 — Require actual instructions for authored mod families
+
+- Keep case-colliding components and packages with filename-only relationship evidence in review. Independently verified siblings still import, and original files are preserved. [#1126](https://github.com/fengie/Heaven-Mod_Manager/pull/1126)
+
 ## v8.8.161 — Preserve updater payloads and cleanup results
 
 - Preserve published update files and continue eligible cleanup when diagnostic reporting fails. [#1119](https://github.com/fengie/Heaven-Mod_Manager/pull/1119)
-
-## v8.8.160 — Keep mixed-folder mods separate
-
-- Import unpacked mods beside archives and keep documented main and optional add-ons together. Unidentified files stay in review. [#1123](https://github.com/fengie/Heaven-Mod_Manager/pull/1123)
-
-## v8.8.159 — Assign a mod from a nested archive
-
-- Choose one reviewed mod from a ZIP, RAR5 or 7z collection and assign it to a registered game's Inbox. Confirmation verifies the source archive and game registration again. [#1117](https://github.com/fengie/Heaven-Mod_Manager/pull/1117)
 
 ## Current plans & progress
 
