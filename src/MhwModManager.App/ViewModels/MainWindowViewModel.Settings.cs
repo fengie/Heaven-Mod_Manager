@@ -253,30 +253,28 @@ public sealed partial class MainWindowViewModel
                 UpdateStorageCleanupResult? updaterResult = null;
                 CatalogDownloadCleanupResult? catalogResult = null;
                 ImportWorkspaceCleanupResult? importResult = null;
+                var incomplete = new List<string>(3);
                 var phase = "updater cleanup";
                 StorageStatusText = "Reclaiming disposable storage…";
                 try
                 {
-                    updaterResult = await UpdateStorageMaintenance.RunAsync(
-                        message => MasterDebugLog.Write("STORAGE-UI", message),
-                        ct);
+                    updaterResult = await TryStorageReclaimPhaseAsync(phase, token => UpdateStorageMaintenance.RunAsync(
+                        message => MasterDebugLog.Write("STORAGE-UI", message), token), incomplete, ct);
                     phase = "catalog download cleanup";
-                    catalogResult = await CatalogDownloadMaintenance.RunAsync(
+                    catalogResult = await TryStorageReclaimPhaseAsync(phase, token => CatalogDownloadMaintenance.RunAsync(
                         catalogDownloadRoot,
-                        message => MasterDebugLog.Write("STORAGE-UI", message),
-                        ct);
+                        message => MasterDebugLog.Write("STORAGE-UI", message), token), incomplete, ct);
                     phase = "import workspace cleanup";
-                    importResult = await Task.Run(() => ImportWorkspaceMaintenance.Run(
+                    importResult = await TryStorageReclaimPhaseAsync(phase, token => Task.Run(() => ImportWorkspaceMaintenance.Run(
                         s.Paths.ModsRoot,
-                        message => MasterDebugLog.Write("STORAGE-UI", message),
-                        ct), ct);
+                        message => MasterDebugLog.Write("STORAGE-UI", message), token), token), incomplete, ct);
                     phase = "storage usage refresh";
                     await RefreshStorageUsageCoreAsync(ct);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
                 {
                     StorageStatusText = $"Cancelled during {phase}. " +
-                        FormatStorageReclaimReceipt(updaterResult, catalogResult, importResult);
+                        FormatStorageReclaimReceipt(updaterResult, catalogResult, importResult, incomplete);
                     throw;
                 }
                 catch (Exception ex) when (
@@ -285,19 +283,36 @@ public sealed partial class MainWindowViewModel
                         or InvalidDataException)
                 {
                     StorageStatusText = $"Stopped during {phase}. {ex.Message} " +
-                        FormatStorageReclaimReceipt(updaterResult, catalogResult, importResult);
+                        FormatStorageReclaimReceipt(updaterResult, catalogResult, importResult, incomplete);
                     throw;
                 }
 
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
-                    StorageStatusText = FormatStorageReclaimReceipt(updaterResult, catalogResult, importResult);
+                    StorageStatusText = FormatStorageReclaimReceipt(updaterResult, catalogResult, importResult, incomplete);
                 });
             });
     }
 
+    internal static async Task<T?> TryStorageReclaimPhaseAsync<T>(string phase,
+        Func<CancellationToken, Task<T>> reclaim, List<string> incomplete, CancellationToken ct) where T : class
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            return await reclaim(ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            incomplete.Add(phase);
+            MasterDebugLog.Write("STORAGE-UI", $"Storage reclaim did not complete {phase}.", ex);
+            return null;
+        }
+    }
+
     internal static string FormatStorageReclaimReceipt(UpdateStorageCleanupResult? updater,
-        CatalogDownloadCleanupResult? catalog, ImportWorkspaceCleanupResult? import)
+        CatalogDownloadCleanupResult? catalog, ImportWorkspaceCleanupResult? import,
+        IReadOnlyList<string>? incomplete = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var completed = new List<string>(3);
@@ -310,11 +325,14 @@ public sealed partial class MainWindowViewModel
         if (import is not null)
             completed.Add($"{FormatStorageBytes(import.ReclaimedBytes)} in import workspaces " +
                 $"({import.DeletedWorkspaces} workspaces, {import.DeletedLeases} lease files)");
-        if (completed.Count == 0) return "No cleanup phase reported a result.";
+        var incompleteText = incomplete is { Count: > 0 }
+            ? $"Could not complete {string.Join(", ", incomplete)}. Details are in the diagnostic log. "
+            : "";
+        if (completed.Count == 0) return incompleteText + "No cleanup phase reported a result.";
 
         var deferred = (updater?.DeferredEntries ?? 0) + (catalog?.DeferredEntries ?? 0) +
             (import?.DeferredEntries ?? 0);
-        return $"File sizes from completed cleanup. {string.Join(". ", completed)}. " +
+        return incompleteText + $"File sizes from completed cleanup. {string.Join(". ", completed)}. " +
             $"{deferred} entries preserved or deferred in those phases.";
     }
 
