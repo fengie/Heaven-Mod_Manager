@@ -2,9 +2,9 @@
 
 Canonical source: `fengie/Heaven-Mod_Manager@main` at `6b2b16248362a47cfec29f1d233c910d8b43f911`. Public immutable [updater-main-726](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-726) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.162 candidate holds ambiguous authored families for review and preserves verified sibling imports. Verify its exact packaged folder-picker result before publication.
+v8.8.162 holds ambiguous authored families for review and preserves verified sibling imports. The canonical release is published.
 
-Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 725 release and hosted installed-client result.
+Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 726 release and hosted installed-client result.
 
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
