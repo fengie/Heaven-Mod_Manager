@@ -4,7 +4,7 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fc023a85c6d767e6b41df9277b
 
 The v8.8.162 source merged at `6b2b16248362a47cfec29f1d233c910d8b43f911` after all 74 packaged lifecycle and repair receipts passed. The latest verified immutable release at this checkpoint was [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725). Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.163 candidate keeps documented families with explicit game metadata together and holds nested directory collisions for review. Its exact packaged verification is pending.
+v8.8.163 keeps documented families with explicit game metadata together and holds nested directory collisions for review. The exact packaged Windows gate passed.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
@@ -101,7 +101,7 @@ The tested source remains `fc023a85c6d767e6b41df9277bea3afad6337886` even though
 
 - [#836](https://github.com/fengie/Heaven-Mod_Manager/pull/836) is integrated at main 8ed0a73 and passed exact native checks. Its synthetic tests run in CI; replay/topology benchmark wall times are unmeasured unless separately dispatched, and physical mod corpus remains untested.
 - [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791): actual large RAR/7z and nested Sifu/Stellar Blade mod collections, WPF drag/drop/progress/cancel, unknown layouts and physically installed acceptance remain unverified.
-- [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks personal H2 installation and bounded endurance; hosted acceptance for build 725 passed. Physical adoption remains open.
+- [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks personal H2 installation and bounded endurance; the [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47605259848) verified the update to build 727 and rollback to build 60. Physical adoption remains open.
 - [#817](https://github.com/fengie/Heaven-Mod_Manager/issues/817): [PR #852](https://github.com/fengie/Heaven-Mod_Manager/pull/852) merged the deterministic source-bound release and current-next-step sync on `main@687607cf` after exact-head native Windows, ownership, product security, and AutoUpdate checks. Historical candidate prose is reconciled in the canonical documentation-only release handoff. No new product binary or version was created.
 
 Next: Verify the immutable v8.8.147 release and its packaged update and rollback. Under #793 verify the actual Heaven2 launcher, installed process and build. Under #946 verify that applying one alternate removal clears pending changes and preserves the primary and unmanaged files. Preserve the broader #946 workflow, performance and physical-game obligations.
