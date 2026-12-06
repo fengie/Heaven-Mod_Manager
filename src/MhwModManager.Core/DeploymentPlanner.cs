@@ -13,25 +13,36 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 [new ConflictDecision("<game>", ConflictKind.Incompatible, true, null,
                     admission.Code, admission.Reason, Confidence.Explicit)], []);
         var enabled = snapshot.Mods.Where(m => m.Enabled && !m.IsSuperseded).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
-        foreach (var family in snapshot.Mods.Where(mod=>mod.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)
-            .GroupBy(mod=>mod.FamilyId!))
+        var familyBlockers = new List<ConflictDecision>();
+        var authoredFamilies = snapshot.Mods
+            .Where(mod => mod.FamilyId?.StartsWith("authored:", StringComparison.Ordinal) == true)
+            .GroupBy(mod => mod.FamilyId!, StringComparer.Ordinal)
+            .OrderBy(family => family.Key, StringComparer.Ordinal);
+        foreach (var family in authoredFamilies)
         {
-            var main = family.FirstOrDefault(mod=>mod.FamilyRole=="Main");
-            if (main is not null && !enabled.ContainsKey(main.Id) && family.Any(mod=>mod.FamilyRole=="Optional" && enabled.ContainsKey(mod.Id)))
-                return new(Guid.NewGuid().ToString("N"),DateTimeOffset.UtcNow,[],[new ConflictDecision("<family>",
-                    ConflictKind.Incompatible,true,null,"required-package-base",$"Enable the main package '{main.DisplayName}' with its optional overlay.",Confidence.Explicit)],[]);
-            if (family.Any(mod=>mod.RequiresLayoutReview && enabled.ContainsKey(mod.Id)))
-                return new(Guid.NewGuid().ToString("N"),DateTimeOffset.UtcNow,[],[new ConflictDecision("<family>",
-                    ConflictKind.Incompatible,true,null,"changed-package-layout","Review the changed authored package before deployment.",Confidence.Explicit)],[]);
+            var main = family.Where(mod => mod.FamilyRole == "Main" && !mod.IsSuperseded)
+                .OrderBy(mod => mod.Id, StringComparer.Ordinal).FirstOrDefault();
+            if (main is not null && !enabled.ContainsKey(main.Id) &&
+                family.Any(mod => mod.FamilyRole == "Optional" && enabled.ContainsKey(mod.Id)))
+                familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null,
+                    "required-package-base", $"Enable the main package '{main.DisplayName}' with its optional overlay.", Confidence.Explicit));
+
+            var changedPackages = family.Where(mod => mod.RequiresLayoutReview && enabled.ContainsKey(mod.Id))
+                .Select(mod => mod.DisplayName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            if (changedPackages.Length > 0)
+                familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null, "changed-package-layout",
+                    $"Review the changed authored package before deployment: {string.Join(", ", changedPackages)}.", Confidence.Explicit));
         }
         var conflictingChoices = enabled.Values.Where(mod => !string.IsNullOrWhiteSpace(mod.FamilyId) &&
                 !string.IsNullOrWhiteSpace(mod.ChoiceGroup)).GroupBy(mod => (mod.FamilyId, mod.ChoiceGroup))
-            .Where(group => group.Count() > 1).Select(group => new ConflictDecision("<family>",
+            .Where(group => group.Count() > 1).OrderBy(group => group.Key.FamilyId, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.ChoiceGroup, StringComparer.Ordinal).Select(group => new ConflictDecision("<family>",
                 ConflictKind.Incompatible, true, null, "exclusive-family-choice",
-                $"Choose one option in '{group.Key.ChoiceGroup}': {string.Join(", ", group.Select(mod => mod.DisplayName))}.",
-                Confidence.Explicit)).ToArray();
-        if (conflictingChoices.Length != 0)
-            return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], conflictingChoices, []);
+                $"Choose one option in '{group.Key.ChoiceGroup}': {string.Join(", ", group.Select(mod => mod.DisplayName).Order(StringComparer.Ordinal))}.",
+                Confidence.Explicit));
+        familyBlockers.AddRange(conflictingChoices);
+        if (familyBlockers.Count > 0)
+            return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], familyBlockers, []);
         if (snapshot.ArmorOutfitChoices.Count > 0 && GameAdapters.Resolve(game).SupportsMhwConflictSemantics)
         {
             // Pick one source's complete structural piece. Keep stock fallbacks for files that
