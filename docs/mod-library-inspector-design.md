@@ -29,3 +29,12 @@ Keep the preview gallery as a single native disclosure below the component work.
 
 - [NN/g on progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/)
 - [Windows guidance on expanders](https://learn.microsoft.com/en-us/windows/apps/design/controls/expander)
+
+## Staged choice within each row
+
+The toggle fills the control rail and has a minimum height of 32 DIPs. A staged label gains weight next to its native checked state. The same rows, order and commands persist as a player stages and unstages parts. Grouping staged rows above the rest would make the selected set easier to scan but would move the next control during keyboard use. A status pill would take space away from the component name. The native template check toggles through UI Automation and verifies the binding, weight and geometry at both dock widths.
+
+Windows checkbox guidance supports making independent selections and committing them separately. VS Code source control illustrates the benefit of separating staging from a commit, with separate staged and unstaged groups. The inspector keeps the package's existing component sequence so players can compare nearby variants through repeated changes.
+
+- [Windows checkbox guidance](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/checkbox)
+- [VS Code staging and commit workflow](https://code.visualstudio.com/docs/sourcecontrol/overview)

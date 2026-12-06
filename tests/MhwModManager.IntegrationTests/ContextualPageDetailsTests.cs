@@ -139,7 +139,7 @@ public sealed class ContextualPageDetailsTests
             Assert.Equal(2, boxes.Length);
             Assert.Equal(new[] { shortLabel, longLabel }, boxes.Select(box =>
                 UIElementAutomationPeer.CreatePeerForElement(box)!.GetName()));
-            Assert.All(boxes, box => Assert.True(box.Focusable && box.IsEnabled && box.ActualWidth > 0));
+            Assert.All(boxes, box => Assert.True(box.Focusable && box.IsEnabled && box.ActualWidth >= 32 && box.ActualHeight >= 32));
             var shortText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == shortLabel);
             var longText = Assert.Single(visuals.OfType<TextBlock>(), text => text.Text == longLabel);
             Assert.True(longText.ActualHeight > shortText.ActualHeight);
@@ -153,8 +153,18 @@ public sealed class ContextualPageDetailsTests
             Assert.True(secondToggle.Top > firstToggle.Top);
             Assert.True(secondToggle.Right < longBounds.Left);
             Assert.InRange(longBounds.Right, longBounds.Left + 1, width);
-            boxes[1].SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+            Assert.Equal(FontWeights.SemiBold, shortText.FontWeight);
+            Assert.Equal(FontWeights.Normal, longText.FontWeight);
+            var toggle = Assert.IsAssignableFrom<System.Windows.Automation.Provider.IToggleProvider>(
+                UIElementAutomationPeer.CreatePeerForElement(boxes[1])!.GetPattern(PatternInterface.Toggle));
+            toggle.Toggle();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             Assert.True(parts[1].Enabled);
+            Assert.Equal(FontWeights.SemiBold, longText.FontWeight);
+            toggle.Toggle();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.False(parts[1].Enabled);
+            Assert.Equal(FontWeights.Normal, longText.FontWeight);
             galleryPaths.Clear();
             Assert.Equal(Visibility.Collapsed, gallery.Visibility);
         }
@@ -195,12 +205,23 @@ public sealed class ContextualPageDetailsTests
         public bool IsPreviewGalleryExpanded { get; set; }
     }
 
-    private sealed class StagingPart(string label, string role, string nexusLabel)
+    private sealed class StagingPart(string label, string role, string nexusLabel) : System.ComponentModel.INotifyPropertyChanged
     {
         public string Label { get; } = label;
         public string Role { get; } = role;
         public string NexusLabel { get; } = nexusLabel;
-        public bool Enabled { get; set; }
+        private bool _enabled;
+        public bool Enabled
+        {
+            get => _enabled;
+            set
+            {
+                _enabled = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Enabled)));
+            }
+        }
+
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     }
 
     private static IEnumerable<DependencyObject> VisualDescendants(DependencyObject parent)
