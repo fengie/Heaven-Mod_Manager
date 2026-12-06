@@ -501,20 +501,27 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Case_colliding_authored_parts_stay_in_review_beside_an_independent_mod(bool reverseArchiveOrder)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Case_colliding_authored_parts_stay_in_review_beside_an_independent_mod(
+        bool reverseArchiveOrder, bool collisionInsideComponent)
     {
         var input = Path.Combine(home, "collection");
         Directory.CreateDirectory(input);
         var archive = Path.Combine(input, "MHW Ambiguous Kit.zip");
+        var folder = collisionInsideComponent ? "nativePC/pl/Effects" : "nativePC/pl";
+        var secondOptionalPath = collisionInsideComponent
+            ? "Optional File Effect/nativePC/pl/effects"
+            : "OPTIONAL FILE EFFECT/nativePC/pl";
         (string Path, string Text)[] files =
         [
             ("README.md", "Install the main file first. Optional files can be combined."),
-            ("Main File/nativePC/pl/first.tex", "base first"),
-            ("Main File/nativePC/pl/second.tex", "base second"),
-            ("Optional File Effect/nativePC/pl/first.tex", "optional first"),
-            ("OPTIONAL FILE EFFECT/nativePC/pl/second.tex", "optional second")
+            ($"Main File/{folder}/first.tex", "base first"),
+            ($"Main File/{folder}/second.tex", "base second"),
+            ($"Optional File Effect/{folder}/first.tex", "optional first"),
+            ($"{secondOptionalPath}/second.tex", "optional second")
         ];
         using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
             foreach (var member in reverseArchiveOrder ? files.Reverse() : files)
