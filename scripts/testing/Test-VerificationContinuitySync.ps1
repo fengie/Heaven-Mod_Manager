@@ -51,6 +51,8 @@ Canonical pre-release source: v9.9.9 not yet published.
 
 The latest verified publication is v9.9.8 [updater-main-998](https://example.invalid/998).
 
+The latest verified release is [updater-main-998](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-998) from source `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
+
 Verify and publish v9.9.9 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
 **Mandatory recursive continuity:** The successor must preserve and propagate the protocol to the next agent.
@@ -62,6 +64,7 @@ Predecessor evidence only.
 ## Unresolved risks and next work
 
 - Historical release v9.9.8 remains available for rollback.
+- The latest verified release is [updater-main-998](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-998) in this historical record.
 '@ | Set-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Encoding utf8
     @'
 # Current engineering next steps
@@ -97,7 +100,7 @@ Overall: **PASS** - 26 passed / 0 failed
         $text=Get-Content -LiteralPath (Join-Path $fixture $relative) -Raw -Encoding UTF8
         if(-not $text.Contains($source) -or -not $text.Contains($run)){throw "Sync regression: $relative does not carry exact source/run."}
         if($text -match '(?i)predecessor evidence only'){throw "Sync regression: $relative retained stale verification prose."}
-        if($text -match '(?m)^(?:Canonical state belongs to|The latest verified publication is v9\.9\.8)'){
+        if($text -match '(?m)^(?:Canonical state belongs to|The latest verified publication is v9\.9\.8|The latest verified release is \[updater-main-998\])'){
             throw "Sync regression: $relative retained a legacy current-release claim."
         }
     }
@@ -106,6 +109,9 @@ Overall: **PASS** - 26 passed / 0 failed
     $stepsPrepub=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md') -Raw -Encoding UTF8
     if(-not $handoffPrepub.Contains('Historical release v9.9.8 remains available for rollback.')){
         throw 'Sync regression: historical release text was removed from outside the preamble.'
+    }
+    if(-not $handoffPrepub.Contains('- The latest verified release is [updater-main-998]')){
+        throw 'Sync regression: predecessor release link was removed from outside the preamble.'
     }
     if($handoffPrepub -match '(?m)^Verify and publish v9\.9\.9 through the normal updater\.'){
         throw 'Sync regression: stale preamble action competes with the canonical release acceptance section.'

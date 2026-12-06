@@ -38,9 +38,10 @@ function Set-CurrentReleasePreamble([string]$Relative,[string]$Title,[string]$Ca
     $headline=[regex]::Match($preamble,"(?m)\A# v$([regex]::Escape($version))[^\r\n]*")
     if(-not $headline.Success){throw "$Relative is missing its current-version release heading."}
 
-    # Keep the current release identity in the preamble and release actions in NEXT_STEPS.
+    # Replace predecessor summaries in the preamble. Historical links below it
+    # remain available for rollback and evidence review.
     $tail=[regex]::Replace($preamble.Substring($headline.Length),
-        '(?m)^(?:Canonical (?:pre-release )?(?:source|state):|Canonical state belongs to |The latest verified publication is v[0-9]+\.[0-9]+\.[0-9]+\b|Verify and publish v[0-9]+\.[0-9]+\.[0-9]+ through the normal updater\.)[^\r\n]*(?:\r?\n)?','')
+        '(?m)^(?:Canonical (?:pre-release )?(?:source|state):|Canonical state belongs to |The latest verified publication is v[0-9]+\.[0-9]+\.[0-9]+\b|The latest verified release is \[updater-main-[0-9]+\]\(|Verify and publish v[0-9]+\.[0-9]+\.[0-9]+ through the normal updater\.)[^\r\n]*(?:\r?\n)?','')
     $tail=$tail.TrimStart([char[]]@([char]13,[char]10))
     $updated=$Title+"`n`n"+$CanonicalLine+"`n`n"+$tail+$text.Substring($firstSection.Index)
     Write-Utf8NoBom $path $updated
