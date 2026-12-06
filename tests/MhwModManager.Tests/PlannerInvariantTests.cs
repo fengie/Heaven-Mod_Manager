@@ -7,6 +7,41 @@ namespace MhwModManager.Tests;
 public sealed class PlannerInvariantTests
 {
     [Fact]
+    public void Family_blockers_cover_all_current_choices_in_stable_order()
+    {
+        ModDescriptor Mod(string id, string family, bool enabled = true, string? role = null, string? choice = null) =>
+            new(id, id, id, id, enabled, 0, FamilyId: family, FamilyRole: role) { ChoiceGroup = choice };
+
+        ModDescriptor[] mods =
+        [
+            Mod("Zulu overlay", "authored:zulu", role: "Optional") with { RequiresLayoutReview = true },
+            Mod("Zulu base", "authored:zulu", enabled: false, role: "Main"),
+            Mod("Archived Zulu base", "authored:zulu", enabled: false, role: "Main") with { IsSuperseded = true },
+            Mod("Alpha overlay", "authored:alpha", role: "Optional"),
+            Mod("Alpha base", "authored:alpha", enabled: false, role: "Main"),
+            Mod("Wide", "variant", choice: "Width"),
+            Mod("Narrow", "variant", choice: "Width"),
+            Mod("Unused", "variant", enabled: false, choice: "Width")
+        ];
+        var snapshot = new PlannerSnapshot(mods, [], [], new Dictionary<string, string>(),
+            new Dictionary<string, string>(), new Dictionary<string, DeploymentManifestEntry>(),
+            new Dictionary<string, string?>());
+        var planner = new DeploymentPlanner(new ConflictEngine());
+
+        var forward = planner.Build(snapshot);
+        var reversed = planner.Build(snapshot with { Mods = mods.Reverse().ToArray() });
+
+        Assert.True(forward.IsBlocked);
+        Assert.Empty(forward.Changes);
+        Assert.Equal(forward.Conflicts, reversed.Conflicts);
+        Assert.Collection(forward.Conflicts,
+            conflict => Assert.Equal("Enable the main package 'Alpha base' with its optional overlay.", conflict.Explanation),
+            conflict => Assert.Equal("Enable the main package 'Zulu base' with its optional overlay.", conflict.Explanation),
+            conflict => Assert.Equal("Review the changed authored package before deployment: Zulu overlay.", conflict.Explanation),
+            conflict => Assert.Equal("Choose one option in 'Width': Narrow, Wide.", conflict.Explanation));
+    }
+
+    [Fact]
     public void Randomized_ambiguous_family_texture_graphs_are_deterministic_and_never_guess_winners()
     {
         var random = new Random(0x51A7);
