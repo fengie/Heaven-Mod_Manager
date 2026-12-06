@@ -310,21 +310,12 @@
                 <AutomationProperties.AutomationId>ModsTab</AutomationProperties.AutomationId>
                 <TabItem.Resources>
                     <DataTemplate x:Key="ModDetailsTemplate">
-                        <Border Margin="0,2,0,10" Padding="14" Background="#0D1217" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8">
+                        <Border Margin="0,2,0,10" Padding="12,10,10,10" Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="2,1,0,1">
                             <StackPanel>
-                                <TextBlock Text="Mod preview" FontWeight="SemiBold"/>
-                                <TextBlock Margin="0,3,0,8" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Text="Cached Nexus artwork and screenshots found inside the source packages. Select a mod to load its gallery."/>
-                                <ItemsControl ItemsSource="{Binding GalleryPaths}" Margin="0,0,0,14">
-                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="156" Height="102" Margin="0,0,8,8" CornerRadius="6" Background="#090D12" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
-                                                <Image Source="{Binding Converter={StaticResource SafeImage},ConverterParameter=320}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=ItemsControl},StringFormat='Preview image for {0}'}"/>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Border Margin="0,0,0,12" Padding="10" Background="#111923" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6">
+                                <TextBlock Text="{Binding DisplayName}" Style="{StaticResource SectionTitle}"
+                                           TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.HeadingLevel="Level2"/>
+                                <Border Margin="0,0,0,12" Padding="10,6" Background="{StaticResource Panel2}"
+                                        BorderBrush="{StaticResource Warn}" BorderThickness="2,0,0,0">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Visibility" Value="Collapsed"/>
@@ -334,43 +325,98 @@
                                         </Style>
                                     </Border.Style>
                                     <StackPanel>
-                                        <TextBlock Text="Possible parent relationships — review before linking" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                        <TextBlock Text="Possible parent relationships" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,5" AutomationProperties.HeadingLevel="Level3"/>
                                         <TextBlock Text="Matching game paths do not prove mod dependency. These suggestions do not install or enable anything." TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,8"/>
                                         <ItemsControl ItemsSource="{Binding SuggestedParents}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Grid Margin="0,4">
-                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                                    <Border BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" BorderThickness="0,1,0,0" Padding="0,7,0,8">
                                                         <StackPanel>
                                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                             <TextBlock Text="{Binding Evidence}" TextWrapping="Wrap" FontSize="10" Foreground="{StaticResource Muted}" MaxWidth="640"/>
+                                                            <Button Margin="0,4,0,0" HorizontalAlignment="Left" Content="Attach as add-on"
+                                                                    Command="{Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}"
+                                                                    ToolTip="Confirm a saved parent/add-on override relationship."
+                                                                    AutomationProperties.Name="{Binding Title, StringFormat='Attach as add-on to {0}'}"/>
                                                         </StackPanel>
-                                                        <Button Grid.Column="1" Margin="10,0,0,0" Content="Attach as add-on"
-                                                                Command="{Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                CommandParameter="{Binding}"
-                                                                ToolTip="Confirm a saved parent/add-on override relationship."
-                                                                AutomationProperties.Name="{Binding Title}"/>
-                                                    </Grid>
+                                                    </Border>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </StackPanel>
                                  </Border>
-                                 <TextBlock Text="Advanced mod options" FontWeight="SemiBold"/>
-                                <TextBlock Margin="0,3,0,10" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Text="The main toggle stages the whole mod. Use these options to stage individual add-ons or components, then Apply Mod Changes."/>
+                                 <TextBlock Text="Components and add-ons" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level3"/>
+                                <TextBlock Margin="0,3,0,10" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Text="Stage individual components here. Apply Mod Changes commits the staged choices."/>
                                 <ItemsControl ItemsSource="{Binding Parts}" IsEnabled="{Binding CanStage}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,3">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="2*"/><ColumnDefinition Width="110"/><ColumnDefinition Width="1.5*"/></Grid.ColumnDefinitions>
-                                                <CheckBox IsChecked="{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}"/>
-                                                <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center"/>
-                                                <Border Grid.Column="2" Padding="7,2" CornerRadius="9" BorderBrush="#303844" BorderThickness="1" HorizontalAlignment="Left"><TextBlock Text="{Binding Role}" FontSize="10" Foreground="{StaticResource AccentBright}"/></Border>
-                                                <TextBlock Grid.Column="3" Text="{Binding NexusLabel}" Foreground="{StaticResource Muted}" FontSize="10" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                            </Grid>
+                                            <Border BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" BorderThickness="0,0,0,1">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="36"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border BorderThickness="0,0,1,0">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}"/>
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                                        <Setter Property="BorderBrush" Value="{StaticResource FocusRing}"/>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <CheckBox IsChecked="{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}"
+                                                                  MinHeight="32" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                                                  AutomationProperties.Name="{Binding Label}"/>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" Margin="10,5,0,5">
+                                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Enabled}" Value="True">
+                                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <TextBlock FontSize="11" Foreground="{StaticResource Muted}" TextWrapping="Wrap">
+                                                            <Run Text="{Binding Role,Mode=OneWay}" Foreground="{StaticResource AccentBright}"/><Run Text=" · "/><Run Text="{Binding NexusLabel,Mode=OneWay}"/>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <Expander Header="Preview gallery" Margin="0,12,0,0" AutomationProperties.Name="Preview gallery"
+                                          IsExpanded="{Binding IsPreviewGalleryExpanded,Mode=TwoWay}">
+                                    <Expander.Style>
+                                        <Style TargetType="Expander">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding GalleryPaths.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Expander.Style>
+                                    <ItemsControl ItemsSource="{Binding GalleryPaths}"
+                                                  AutomationProperties.Name="Mod preview gallery">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Width="156" Height="102" Margin="0,0,8,8" Background="{StaticResource Bg}"
+                                                        BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
+                                                    <Image Source="{Binding Converter={StaticResource SafeImage},ConverterParameter=320}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DataContext.DisplayName,RelativeSource={RelativeSource AncestorType=ItemsControl},StringFormat='Preview image for {0}'}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
                             </StackPanel>
                         </Border>
                     </DataTemplate>
@@ -704,8 +750,6 @@
                                 Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1"
                                 Visibility="Collapsed">
                             <DockPanel Margin="8">
-                                <TextBlock DockPanel.Dock="Top" Margin="6,4,6,3" FontWeight="SemiBold"
-                                           Text="{Binding SelectedLibraryItem.DisplayName}" TextTrimming="CharacterEllipsis"/>
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                               AutomationProperties.Name="Docked mod details">
                                     <ContentControl x:Name="DockedModDetails" Content="{Binding SelectedLibraryItem}"
