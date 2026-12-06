@@ -1,10 +1,8 @@
-# v8.8.163 - immutable release verified
+# v8.8.164 - release acceptance pending
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `fc023a85c6d767e6b41df9277bea3afad6337886`. Public immutable [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+The latest verified release is [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) from source `fc023a85c6d767e6b41df9277bea3afad6337886`. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.162 authored-family change merged at `6b2b16248362a47cfec29f1d233c910d8b43f911`. Its packaged run passed all 74 lifecycle and repair receipts. The latest verified immutable release at this checkpoint was [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725). Bootstrap `fengie/heaven-toolbox@main` before other work.
-
-v8.8.163 preserves documented families with explicit game metadata and keeps nested directory collisions in review. The canonical release is published.
+The v8.8.164 candidate keeps contradictory declarations in review and preserves independent sibling imports. Verify the installed mixed-archive folder picker on this exact candidate.
 
 Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 727 release and hosted installed-client result.
 

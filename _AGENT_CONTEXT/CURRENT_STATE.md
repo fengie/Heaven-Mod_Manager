@@ -1,10 +1,8 @@
-# v8.8.163 - immutable release verified
+# v8.8.164 - release acceptance pending
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` at `fc023a85c6d767e6b41df9277bea3afad6337886`. Public immutable [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+The latest verified release is [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) from source `fc023a85c6d767e6b41df9277bea3afad6337886`. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.162 source merged at `6b2b16248362a47cfec29f1d233c910d8b43f911` after all 74 packaged lifecycle and repair receipts passed. The latest verified immutable release at this checkpoint was [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725). Bootstrap `fengie/heaven-toolbox@main` before other work.
-
-v8.8.163 keeps documented families with explicit game metadata together and holds nested directory collisions for review. The exact packaged Windows gate passed.
+The v8.8.164 candidate keeps contradictory declarations in review and preserves independent sibling imports. Verify the installed mixed-archive folder picker on this exact candidate.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 

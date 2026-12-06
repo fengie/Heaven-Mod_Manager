@@ -404,6 +404,9 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     [InlineData("README.md", false, false, "The main file changed in this release.")]
     [InlineData("README.md", false, false, "Use this option without the main file.")]
     [InlineData("README.md", false, false, "Install the main file first. The main file is not required.")]
+    [InlineData("README.md", false, false, "Install the main file first. The optional file does not require the main file.")]
+    [InlineData("README.md", false, false, "Install the main file first. Optional files do not require the main file.")]
+    [InlineData("README.md", false, false, "Install the main file first. Do not use with the main file.")]
     [InlineData("README.md", true, false, "- Requires the main file.")]
     [InlineData("Main File.txt", false, false, "")]
     [InlineData("Main File.txt", true, false, "Install the main file first.")]
@@ -529,6 +532,47 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Collection(AuthoredPackageFamily.Read(package, games[0], TestToken),
             part => Assert.Equal("Main", part.Role),
             part => Assert.Equal("Optional", part.Role));
+    }
+
+    [Theory]
+    [InlineData("A Expedition Kit")]
+    [InlineData("Z Expedition Kit")]
+    public async Task Invalid_authored_member_does_not_block_independent_archive_sibling(string family)
+    {
+        Directory.CreateDirectory(home);
+        var source = Path.Combine(home, "Game Collection.zip");
+        (string Path, string Text)[] files =
+        [
+            ($"{family}/README.md", "Install the main file first."),
+            ($"{family}/mod-intake.json", "{\"gameId\":\"monster-hunter-world\",\"gameId\":\"nier-automata\"}"),
+            ($"{family}/Main File/nativePC/pl/armor.tex", "base"),
+            ($"{family}/Optional File Weathered/nativePC/pl/armor.tex", "overlay"),
+            ("NieR Automata Outfit/mods/outfit.dds", "outfit")
+        ];
+        using (var zip = ZipFile.Open(source, ZipArchiveMode.Create))
+            foreach (var member in files.Reverse())
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(member.Path).Open());
+                await writer.WriteAsync(member.Text.AsMemory(), TestToken);
+            }
+        var original = await File.ReadAllBytesAsync(source, TestToken);
+        var manager = Path.Combine(home, "Manager");
+        var games = Games;
+        GameModIntakeService Service() => new(manager, Path.Combine(manager, "State"), () => games);
+
+        var report = await Service().ImportPathAsync(source, TestToken);
+        Assert.Equal(1, report.Routed);
+        Assert.Equal(1, report.NeedsReview);
+        var review = Assert.Single(report.Items, row => row.Status == GameModIntakeStatus.NeedsReview);
+        Assert.Contains(family, review.SourcePath, StringComparison.Ordinal);
+        Assert.Contains("conflicting target games", review.Reason, StringComparison.OrdinalIgnoreCase);
+        var inbox = Path.Combine(manager, "Mods by Game", "nier-automata", "Inbox");
+        var package = Assert.Single(Directory.GetDirectories(inbox));
+        Assert.Equal("outfit", await File.ReadAllTextAsync(Path.Combine(package, "mods", "outfit.dds"), TestToken));
+        var replay = await Service().ImportPathAsync(source, TestToken);
+        Assert.Equal(1, replay.AlreadyPresent);
+        Assert.Equal(1, replay.NeedsReview);
+        Assert.Equal(original, await File.ReadAllBytesAsync(source, TestToken));
     }
 
     [Theory]
