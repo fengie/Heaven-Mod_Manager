@@ -21,6 +21,12 @@ The hosted acceptance workflow requires all configured cases to pass with zero s
 
 ## Isolation and evidence
 
+The v8.8.161 candidate recorded 37 full game lifecycle cases taking 44m 32s in
+total and 37 repair cases taking 2m 7s. The full lifecycle median was 69.5s per
+profile. Use these durations as a baseline when comparing UI Automation
+lookup changes on the disposable hosted runner. The installed test looks for a\ncheckbox by the complete package name inside the Mod library grid so a similarly\nnamed package or a bulk-selection control cannot satisfy the lookup. Compare the full receipt
+counts and the exercised actions alongside elapsed time. [Baseline run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47576101206)
+
 The workflow runs only on disposable GitHub-hosted windows-2025 VMs, not on a self-hosted personal machine. Both workflow and test enforce a hosted-Windows opt-in contract. Before publishing or launching, it checks the updater namespace is empty/owned. Each fixture and candidate is beneath RUNNER_TEMP; no production game directories, downloads, or existing installed app are used. Background metadata refresh and auto-updating are disabled in test-owned settings.
 
 The harness stops only the process it launched and deletes only a marker-verified GUID-named scratch root. The workflow outputs source SHA, published candidate executable SHA-256 and test result counts. It never shares raw user game paths or credentials. If the hosted UI cannot expose a native dialog or controls, the test fails rather than silently converting to an in-process unit test.
@@ -70,6 +76,12 @@ game database is opened by this active-session change. Background folder-watch s
 continue to stage packages only. The hosted WPF check includes a regression
 requiring that two selected archives appear as disabled mods without a separate Inbox
 action; it also verifies original archive hashes and fake live game sentinels.
+
+## Single-profile diagnostics
+
+For a failure isolated to one game, manually dispatch **Installed WPF Mod Lifecycle Acceptance** with `diagnostic_profile` set to the exact ID from `tests/fixtures/discovered-games/games.json`, for example `risk-of-rain-2`. The disposable Windows runner packages the requested revision and runs both the installed lifecycle and moved-executable repair for the selected fixture. The separate diagnostic artifact records both receipts and the test log, even if either scenario fails. Leave the warm-library benchmark input off.
+
+Use the ordinary full matrix for PR and release acceptance. The single-profile job writes `diagnostic-profile.json` and has no path to produce `proof.json`. It measures one synthetic profile and supplies no evidence for other profiles or full package acceptance.
 
 ## Not yet established
 

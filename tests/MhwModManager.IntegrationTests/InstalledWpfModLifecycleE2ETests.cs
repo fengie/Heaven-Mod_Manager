@@ -792,14 +792,37 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             (node.Current.AutomationId == "1148" ||
              node.Current.Name.Contains(folder ? "Folder:" : "File name", StringComparison.OrdinalIgnoreCase)));
 
-    private static AutomationElement? FindModToggle(AutomationElement window, string name) =>
-        Find(window, element => element.Current.ControlType == ControlType.CheckBox &&
-            element.Current.Name.Contains(name, StringComparison.OrdinalIgnoreCase) &&
-            !element.Current.Name.EndsWith(" for bulk action", StringComparison.Ordinal));
+    private static AutomationElement? FindModToggle(AutomationElement root, string name)
+    {
+        var gridType = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid);
+        var gridName = new PropertyCondition(AutomationElement.NameProperty, "Mod library");
+        var checkbox = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox);
+        var exactName = new PropertyCondition(AutomationElement.NameProperty, name, PropertyConditionFlags.IgnoreCase);
+        // Let the existing waits retry transient failures. A failed query must
+        // not satisfy a caller checking that a package disappeared.
+        var grid = root.FindFirst(TreeScope.Element | TreeScope.Descendants, new AndCondition(gridType, gridName));
+        return grid?.FindFirst(TreeScope.Descendants, new AndCondition(checkbox, exactName));
+    }
 
-    private static AutomationElement? FindButton(AutomationElement root, string name, bool enabled = false) =>
-        Find(root, element => element.Current.ControlType == ControlType.Button &&
+    private static AutomationElement? FindButton(AutomationElement root, string name, bool enabled = false)
+    {
+        var button = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
+        var exactName = new PropertyCondition(AutomationElement.NameProperty, name);
+        var condition = enabled
+            ? new AndCondition(button, exactName, new PropertyCondition(AutomationElement.IsEnabledProperty, true))
+            : new AndCondition(button, exactName);
+        try
+        {
+            // Let UI Automation search within the application or dialog instead
+            // of querying each raw tree element across the process boundary.
+            var match = root.FindFirst(TreeScope.Element | TreeScope.Descendants, condition);
+            if (match is not null) return match;
+        }
+        catch (Exception ex) when (IsTransientAutomationQueryFailure(ex)) { }
+
+        return Find(root, element => element.Current.ControlType == ControlType.Button &&
             element.Current.Name == name && (!enabled || element.Current.IsEnabled));
+    }
 
     /// <summary>
     /// UI Automation can briefly lose a child element while WPF rebuilds a tab,
