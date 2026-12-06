@@ -8,6 +8,10 @@ From the repository root on Windows, run `dotnet test --project tests/MhwModMana
 
 The November 20 H2 snapshot contained 37 registrations. The read-only host census found 32 available executables, five missing executables, seven retained sibling roots, ten unmatched Steam folders, 945 registered Workshop entries, and 30 Workshop entries for an unregistered app. The tests exercise both available and missing installations and external ownership with disposable fixtures for every accepted profile. Online provider responses, account actions, and actual third-party game behavior need separate evidence. [Host inventory](https://github.com/fengie/Heaven-Mod_Manager/issues/939#issuecomment-7052456441)
 
+## Planning with the actual registered library
+
+On the host that owns the library, set `MHW_REAL_LIBRARY_STATE` to the installed Manager's `State` directory and run `dotnet test --project tests/MhwModManager.IntegrationTests -c Release --filter-class MhwModManager.IntegrationTests.RealLibraryPlannerTests --output Detailed`. The four opt-in cases require existing registered databases for WUCHANG, Sifu, Stellar Blade and Monster Hunter World. Each reads the database through SQLite read-only mode, snapshots it into disposable local storage, and compares the same deployment plan with both inventory orders. The receipt includes game IDs and aggregate counts. Verify expected winners and family membership against a labeled real corpus, and verify import, UI navigation, deployment, and restore with disposable copies on the owning host.
+
 ## Functional tests
 
 1. Create a GUID-named temporary manager home and two synthetic registered games with harmless executable placeholders (never launched), empty game Mods folders, and preserved sentinel bytes.
