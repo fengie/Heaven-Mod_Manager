@@ -58,6 +58,51 @@ function Reject-ForbiddenRoot {
     }finally{if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue}}
 }
 
+function Verify-HistoricalReceiptScope {
+    $repoPath = Join-Path $fixture 'receipt-scope'
+    $evidence = Join-Path $repoPath '_AGENT_CONTEXT/EVIDENCE'
+    $detector = Join-Path $Root 'scripts/testing/Test-HistoricalReceiptOnly.ps1'
+    New-Item -ItemType Directory -Path $evidence -Force | Out-Null
+    function Invoke-ReceiptGit($arguments) {
+        $result = & git -C $repoPath -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false @arguments
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to create the historical receipt Git fixture.' }
+        return $result
+    }
+    function Commit-ReceiptFixture {
+        Invoke-ReceiptGit @('add', '--all')
+        Invoke-ReceiptGit @('commit', '-qm', 'Receipt fixture')
+        return (Invoke-ReceiptGit @('rev-parse', 'HEAD'))
+    }
+    function Assert-ReceiptScope($base, $head, $expected, $label) {
+        $actual = & $detector -Root $repoPath -BaseSha $base -HeadSha $head
+        if ($actual -ne $expected) { throw "Historical receipt scope incorrectly classified $label." }
+    }
+    Invoke-ReceiptGit @('init', '-q')
+    Set-Content -LiteralPath (Join-Path $repoPath 'VERSION.txt') -Value '9.0.0'
+    $older = Join-Path $evidence 'v8.8.149-heaven-windows-closure.log'
+    Set-Content -LiteralPath $older -Value 'Existing receipt'
+    $base = Commit-ReceiptFixture
+    Set-Content -LiteralPath (Join-Path $evidence 'v8.8.156-heaven-windows-closure.log') -Value 'Historical Windows receipt'
+    Set-Content -LiteralPath (Join-Path $evidence 'updater-installed-client-e2e-v8.8.156.log') -Value 'Historical updater receipt'
+    $hist = Commit-ReceiptFixture
+    Assert-ReceiptScope $base $hist $true 'historical receipt additions'
+    Set-Content -LiteralPath $older -Value 'Replacing an existing receipt'
+    $modified = Commit-ReceiptFixture
+    Assert-ReceiptScope $hist $modified $false 'existing receipt changes'
+    Set-Content -LiteralPath (Join-Path $evidence 'v9.0.0-heaven-windows-closure.log') -Value 'Current release receipt'
+    $current = Commit-ReceiptFixture
+    Assert-ReceiptScope $modified $current $false 'current release receipt'
+    Set-Content -LiteralPath (Join-Path $repoPath 'code.cs') -Value '// Product input'
+    Set-Content -LiteralPath (Join-Path $evidence 'v8.8.155-heaven-windows-closure.log') -Value 'Historical receipt'
+    $mixed = Commit-ReceiptFixture
+    Assert-ReceiptScope $current $mixed $false 'mixed source and receipts'
+    Invoke-ReceiptGit @('update-index', '--add', '--cacheinfo', "160000,$base,_AGENT_CONTEXT/EVIDENCE/v8.8.154-heaven-windows-closure.log")
+    Invoke-ReceiptGit @('commit', '-qm', 'Non-file receipt fixture')
+    $gitlink = Invoke-ReceiptGit @('rev-parse', 'HEAD')
+    Assert-ReceiptScope $mixed $gitlink $false 'non-file receipt'
+    Write-Host 'PASS: historical receipt scope permits only regular historical receipt additions.' -ForegroundColor Green
+}
+
 try{
     New-Item -ItemType Directory -Force -Path $fixture | Out-Null
     $files=@(
@@ -76,6 +121,7 @@ try{
     & (Join-Path $fixture 'scripts\testing\Test-AgentHandoff.ps1') @validationArgs *> $null
     Write-Host 'PASS: baseline MHW project-governance fixture accepted.' -ForegroundColor Green
     Accept-FeatureCandidateReleaseDrift
+    Verify-HistoricalReceiptScope
 
 
     Reject 'AGENTS loses Heaven Toolbox authority' 'AGENTS.md' {param($x) $x -replace 'fengie/heaven-toolbox@main','fengie/toolbox-missing@main'}

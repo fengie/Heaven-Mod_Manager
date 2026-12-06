@@ -21,9 +21,14 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Cleanup_preserves_a_live_staging_attempt_until_it_can_publish(bool hasOldPending)
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(true, "update storage preflight passed")]
+    [InlineData(true, "update download started")]
+    [InlineData(true, "update staging discarded verified archive")]
+    [InlineData(true, "update staging completed")]
+    public async Task Cleanup_preserves_a_live_staging_attempt_until_it_can_publish(
+        bool hasOldPending, string? failingStatusPrefix)
     {
         var ct = TestContext.Current.CancellationToken;
         var now = DateTimeOffset.UtcNow;
@@ -67,7 +72,15 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         var uri = new Uri("https://api.github.com/repos/fixture/disposable/releases/assets/103");
         using var handler = new PausedArtifact(artifact);
         using var http = new HttpClient(handler);
-        var stager = new UpdatePackageStager(new GitHubUpdateSource(http));
+        var injectedLogFailure = false;
+        var stager = new UpdatePackageStager(new GitHubUpdateSource(http), message =>
+        {
+            if (failingStatusPrefix is not null && message.StartsWith(failingStatusPrefix, StringComparison.Ordinal))
+            {
+                injectedLogFailure = true;
+                throw new InvalidOperationException("Synthetic staging log failure.");
+            }
+        });
         var stage = stager.StageInUpdaterRootAsync(new UpdateCandidate(manifest, uri, uri), null, root,
             m => UpdateStorageCapacityPolicy.EnsureCanStage(m, long.MaxValue), ct);
         string active;
@@ -96,8 +109,10 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(activeSurvived,
             $"Cleanup removed the in-flight attempt and the same attempt returned {stageError?.GetType().Name ?? "success"}.");
         Assert.Null(stageError);
+        Assert.Equal(failingStatusPrefix is not null, injectedLogFailure);
         Assert.NotNull(staged);
         Assert.Equal(Path.Combine(active, "payload"), staged.StagingRoot);
+        Assert.False(File.Exists(Path.Combine(active, manifest.ArtifactName)));
         Assert.Equal(app, File.ReadAllBytes(Path.Combine(staged.StagingRoot, "app.exe")));
         Assert.Equal(staged, JsonSerializer.Deserialize<StagedUpdate>(await File.ReadAllTextAsync(pendingPath, ct), UpdateProtocol.Json));
         Assert.Equal(priorPending, pendingAfterCleanup);
@@ -107,6 +122,84 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.Equal(1, result.DeletedStagingAttempts);
         Assert.Equal(hasOldPending ? 3 : 2, result.DeferredEntries);
         Assert.Equal("untouched", await File.ReadAllTextAsync(sentinel, ct));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cleanup_keeps_its_result_when_diagnostic_sink_throws(bool corruptPending)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        var first = CreateStagingAttempt(301, now.AddHours(-3), "first");
+        var second = CreateStagingAttempt(302, now.AddHours(-3), "second");
+        var expectedBytes = new FileInfo(Path.Combine(first, "app.exe")).Length
+            + new FileInfo(Path.Combine(second, "app.exe")).Length;
+        if (corruptPending)
+            await File.WriteAllTextAsync(Path.Combine(root, UpdateProtocol.PendingFileName), "invalid", ct);
+        var reported = 0;
+
+        var result = await UpdateStorageMaintenance.CleanupRootAsync(root, now, TimeSpan.FromHours(1), _ =>
+        {
+            reported++;
+            throw new IOException("Synthetic cleanup diagnostic failure.");
+        }, ct);
+
+        Assert.True(reported > 0);
+        Assert.Equal(corruptPending ? 0 : 2, result.DeletedStagingAttempts);
+        Assert.Equal(corruptPending ? 0 : expectedBytes, result.ReclaimedBytes);
+        Assert.Equal(corruptPending, Directory.Exists(first));
+        Assert.Equal(corruptPending, Directory.Exists(second));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancelled_staging_reclaims_only_when_pending_state_is_readable(bool corruptPending)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        var prior = CreateStagingAttempt(201, now, "pending payload");
+        var pendingPath = Path.Combine(root, UpdateProtocol.PendingFileName);
+        var previousPending = corruptPending ? "unreadable pending state"u8.ToArray()
+            : JsonSerializer.SerializeToUtf8Bytes(
+                new StagedUpdate(Manifest(201), prior, Path.Combine(prior, UpdateProtocol.ProductManifestFileName)),
+                UpdateProtocol.Json);
+        await File.WriteAllBytesAsync(pendingPath, previousPending, ct);
+        using var handler = new PausedArtifact([]);
+        using var http = new HttpClient(handler);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var messages = new List<string>();
+        var stager = new UpdatePackageStager(new GitHubUpdateSource(http), messages.Add);
+        var uri = new Uri("https://api.github.com/repos/fixture/disposable/releases/assets/202");
+        var stage = stager.StageInUpdaterRootAsync(new UpdateCandidate(Manifest(202), uri, uri), null, root,
+            m => UpdateStorageCapacityPolicy.EnsureCanStage(m, long.MaxValue), cancel.Token);
+        try
+        {
+            var paused = handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            if (await Task.WhenAny(paused, stage) == stage)
+                await stage;
+            await paused;
+            Assert.Single(Directory.EnumerateDirectories(Path.Combine(root, "staging"), "202-*"));
+        }
+        finally
+        {
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stage);
+        }
+        var remainingAttempts = Directory.EnumerateDirectories(Path.Combine(root, "staging"), "202-*");
+        if (corruptPending)
+        {
+            Assert.Single(remainingAttempts);
+            Assert.Contains(messages, message => message.Contains("cleanup deferred", StringComparison.Ordinal));
+        }
+        else
+        {
+            Assert.Empty(remainingAttempts);
+            Assert.Contains(messages, message => message.EndsWith("removed=True", StringComparison.Ordinal));
+        }
+        Assert.Equal(previousPending, await File.ReadAllBytesAsync(pendingPath, ct));
+        Assert.Equal("pending payload", await File.ReadAllTextAsync(Path.Combine(prior, "app.exe"), ct));
     }
 
     private sealed class PausedArtifact(byte[] artifact) : HttpMessageHandler
@@ -396,6 +489,44 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(Directory.Exists(transaction));
         Assert.Equal(0, result.DeletedTransactions);
         Assert.True(result.DeferredEntries >= 1);
+    }
+
+    [Theory]
+    [InlineData(180)]
+    [InlineData(20)]
+    public async Task Cleanup_preserves_terminal_transaction_with_obstructed_owner_lease(int minutesOld)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var modified = now.AddMinutes(-minutesOld);
+        var transaction = CreateTransaction(250, UpdateJournalPhase.Confirmed, modified, legacyName: false);
+        var obstruction = Directory.CreateDirectory(Path.Combine(transaction, UpdatePreparedTransactionLeaseStore.FileName));
+        var payload = Path.Combine(obstruction.FullName, "owner-state.txt");
+        File.WriteAllText(payload, "preserve");
+        SetTreeLastWriteUtc(transaction, modified);
+        for (var index = 0; index < 3; index++)
+            CreateTransaction(251 + index, UpdateJournalPhase.Confirmed, now.AddMinutes(-5 + index), legacyName: false);
+
+        await UpdateStorageMaintenance.CleanupRootAsync(root, now, TimeSpan.FromHours(1), log: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("preserve", File.ReadAllText(payload));
+    }
+
+    [Fact]
+    public async Task Cleanup_preserves_prepared_transaction_with_obstructed_journal()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var old = now.AddHours(-3);
+        var transaction = CreatePreparedTransaction(254, old, int.MaxValue, old);
+        var obstruction = Directory.CreateDirectory(Path.Combine(transaction, "journal.json"));
+        var payload = Path.Combine(obstruction.FullName, "recovery-state.txt");
+        File.WriteAllText(payload, "preserve");
+        SetTreeLastWriteUtc(transaction, old);
+
+        await UpdateStorageMaintenance.CleanupRootAsync(root, now, TimeSpan.FromHours(1), log: null,
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal("preserve", File.ReadAllText(payload));
     }
 
     [Fact]

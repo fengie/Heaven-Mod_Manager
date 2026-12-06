@@ -239,9 +239,9 @@ public sealed partial class XamlBindingSafetyTests
 
         Assert.Contains("Source=\"{Binding ThumbnailUri}\"", xaml);
         Assert.Contains("SelectedCatalogItem.ThumbnailUri", xaml);
-        Assert.Contains("Binding=\"{Binding Version}\"", xaml);
-        Assert.Contains("Binding=\"{Binding Updated}\"", xaml);
-        Assert.Contains("Text=\"{Binding Downloads}\"", xaml);
+        Assert.Contains("Text=\"{Binding Version}\"", xaml);
+        Assert.Contains("Text=\"{Binding Updated}\"", xaml);
+        Assert.Contains("Text=\"{Binding Downloads,Mode=OneWay}\"", xaml);
         Assert.Contains("EnableRowVirtualization=\"True\"", xaml);
         Assert.Contains("VirtualizingPanel.VirtualizationMode=\"Recycling\"", xaml);
         Assert.Contains("private const int CatalogProviderRefreshLimit = 100;", source);
@@ -657,11 +657,43 @@ public sealed partial class XamlBindingSafetyTests
 
         Assert.Contains("IsChecked=\"{Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}\"", xaml);
         Assert.Contains("AutomationProperties.HelpText=", xaml);
-        Assert.Contains("PendingStateLabel", xaml);
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var columns = XDocument.Parse(xaml).Descendants(wpf + "DataGridTemplateColumn").ToArray();
+        var applied = Assert.Single(columns, column => (string?)column.Attribute("AutomationProperties.AutomationId") == "LibraryStatus");
+        var staged = Assert.Single(columns, column => (string?)column.Attribute("AutomationProperties.AutomationId") == "LibraryStaged");
+        Assert.Equal("APPLIED STATE", (string?)applied.Attribute("Header"));
+        Assert.Contains(applied.Descendants(wpf + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding StateLabel}");
+        Assert.DoesNotContain(applied.Descendants(wpf + "DataTrigger"), trigger => (string?)trigger.Attribute("Binding") == "{Binding HasStagedChanges}");
+        Assert.Contains(staged.Descendants(wpf + "TextBlock"), text => (string?)text.Attribute("Text") == "{Binding PendingStateLabel}");
         Assert.Contains(
             "<CheckBox IsChecked=\"{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}\" VerticalAlignment=\"Center\" AutomationProperties.Name=\"{Binding Label}\"",
             xaml);
     }
+    [Fact]
+    public void DashboardKeepsAppliedModsSeparateFromPendingPlanAndBlockers()
+    {
+        var root = FindRepositoryRoot();
+        var xaml = File.ReadAllText(Path.Combine(root, "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        var document = XDocument.Parse(xaml);
+        XElement FindSection(string title) => Assert.Single(document.Descendants(wpf + "TextBlock"),
+            label => (string?)label.Attribute("Text") == title).Parent!;
+
+        var applied = FindSection("Applied to game");
+        var pending = FindSection("Pending deployment");
+        Assert.Contains(applied.Descendants(wpf + "Run"),
+            text => (string?)text.Attribute("Text") == "{Binding EnabledCount,Mode=OneWay}");
+        Assert.DoesNotContain(pending.Descendants(wpf + "Run"),
+            text => (string?)text.Attribute("Text") == "{Binding EnabledCount,Mode=OneWay}");
+        Assert.Contains(pending.Elements(wpf + "TextBlock"),
+            text => (string?)text.Attribute("Text") == "{Binding StagedSummary}");
+        Assert.Contains(pending.Descendants(wpf + "Run"),
+            text => (string?)text.Attribute("Text") == "{Binding BlockerCount,Mode=OneWay}");
+        Assert.Contains(pending.Descendants(wpf + "DataTrigger"), trigger =>
+            (string?)trigger.Attribute("Binding") == "{Binding BlockerCount}" && (string?)trigger.Attribute("Value") == "0");
+        Assert.DoesNotContain("ready to apply", pending.ToString(), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void ModLibraryPendingActionsDisableWhenNothingIsStaged()
     {

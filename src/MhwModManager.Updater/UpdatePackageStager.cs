@@ -9,7 +9,6 @@ namespace MhwModManager.Updater;
 public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string>? log = null)
 {
     private readonly GitHubUpdateSource updateSource = source;
-    private readonly Action<string> writeLog = log ?? (_ => { });
 
     public async Task<StagedUpdate> StageAsync(UpdateCandidate candidate, string? token, CancellationToken ct)
     {
@@ -27,7 +26,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
     {
         using var trace = MasterDebugLog.BeginMethod($"build={candidate.Manifest.BuildNumber}");
         var capacity = checkCapacity(candidate.Manifest);
-        writeLog(
+        UpdateStorageMaintenance.ReportStatus(log,
             $"update storage preflight passed build={candidate.Manifest.BuildNumber} "
             + $"available={capacity.AvailableBytes} required={capacity.RequiredAvailableBytes}");
         var stageRoot = Path.Combine(updaterRoot, "staging",
@@ -37,40 +36,53 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
         UpdatePathSafety.CreateDirectorySafely(updaterRoot, stageRoot);
         var archivePath = Path.Combine(stageRoot, candidate.Manifest.ArtifactName);
         var payloadRoot = Path.Combine(stageRoot, "payload");
+        var staged = new StagedUpdate(candidate.Manifest, payloadRoot,
+            Path.Combine(payloadRoot, UpdateProtocol.ProductManifestFileName));
         try
         {
-            writeLog($"update download started build={candidate.Manifest.BuildNumber}");
+            UpdateStorageMaintenance.ReportStatus(log, $"update download started build={candidate.Manifest.BuildNumber}");
             await updateSource.DownloadArtifactAsync(candidate, token, archivePath, ct);
             await ExtractSafelyAsync(archivePath, payloadRoot, ct);
-            var productManifestPath = Path.Combine(payloadRoot, UpdateProtocol.ProductManifestFileName);
             await UpdatePackageVerifier.VerifyAsync(
                 payloadRoot, candidate.Manifest.ProductManifestSha256, ct);
             try
             {
                 File.Delete(archivePath);
-                writeLog($"update staging discarded verified archive build={candidate.Manifest.BuildNumber}");
+                UpdateStorageMaintenance.ReportStatus(log, $"update staging discarded verified archive build={candidate.Manifest.BuildNumber}");
             }
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException)
             {
-                writeLog(
+                UpdateStorageMaintenance.ReportStatus(log,
                     $"update staging archive cleanup deferred build={candidate.Manifest.BuildNumber} type={ex.GetType().Name}");
             }
-            var staged = new StagedUpdate(candidate.Manifest, payloadRoot, productManifestPath);
             var pending = Path.Combine(updaterRoot, UpdateProtocol.PendingFileName);
             using (AcquirePendingStateLease(pending))
             {
                 UpdatePathSafety.EnsureExistingComponentsNotReparse(updaterRoot, pending);
                 await WriteJsonAtomicallyAsync(pending, staged, ct);
             }
-            writeLog($"update staging completed build={candidate.Manifest.BuildNumber}");
-            return staged;
         }
         catch
         {
-            try { if (Directory.Exists(stageRoot)) Directory.Delete(stageRoot, true); } catch { }
+            try
+            {
+                var removed = await UpdateStorageMaintenance.RemoveFailedStagingAsync(
+                    updaterRoot, payloadRoot, candidate.Manifest.BuildNumber);
+                UpdateStorageMaintenance.ReportStatus(log, $"update failed staging cleanup build={candidate.Manifest.BuildNumber} removed={removed}");
+            }
+            catch (Exception cleanupError)
+            {
+                UpdateStorageMaintenance.ReportStatus(log, $"update failed staging cleanup deferred build={candidate.Manifest.BuildNumber} "
+                    + $"type={cleanupError.GetType().Name}");
+            }
             throw;
         }
+
+        // The pending pointer owns this payload now. A diagnostic failure
+        // cannot turn the committed staging operation into a failed attempt.
+        UpdateStorageMaintenance.ReportStatus(log, $"update staging completed build={candidate.Manifest.BuildNumber}");
+        return staged;
     }
 
     // Publish and compare-before-delete operations share this path across processes.

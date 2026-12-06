@@ -121,6 +121,14 @@ public static class ModBoundaryDiscovery
             && IsFomodConfiguration(path)))
             return Review(prefix, "Installer options must be selected; never split FOMOD variants.");
 
+        // Leave an authored main/optional layout intact until intake can
+        // validate its instructions and actual file relationships.
+        if (directories.Any(directory => directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase)) &&
+            directories.Any(directory => directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase)) &&
+            directories.All(directory => directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase) ||
+                directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase) || IsSupplementaryDirectory(directory)))
+            return Review(prefix, "Main and optional files require authored relationship verification.", requiresSelection: true);
+
         var opposites = directories.Select(directory => (directory, option: UnrealPakLayout.ContrastOption(directory)))
             .Where(pair => pair.option.HasValue)
             .GroupBy(pair => pair.option!.Value.Feature, StringComparer.OrdinalIgnoreCase)
@@ -223,7 +231,10 @@ public static class ModBoundaryDiscovery
             UnrealPakLayout.HasBundledEditorProject(relative))
             return [new(Display(prefix), ModBoundaryKind.Folder, "One finished Unreal package with its editor project.")];
 
-        var reviewUnattributedFiles = otherFiles.Length > 0 && directories.Length > 0 && independentRoots;
+        // A direct archive is itself an independent package. One proven child
+        // root beside it must count toward the same collection boundary.
+        var reviewUnattributedFiles = otherFiles.Length > 0 && directories.Length > 0
+            && (independentRoots || (archived.Length > 0 && hasPackageRootEvidence));
         if (otherFiles.Length > 0 && !reviewUnattributedFiles)
         {
             if (directories.Length == 0 && archived.Length == 0 && otherFiles.Any(UnrealPakLayout.IsMember))

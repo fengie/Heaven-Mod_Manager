@@ -1,10 +1,15 @@
-# v8.8.153 — adjustable workspace and storage reporting
+# v8.8.161 - immutable release verified
 
-Canonical pre-release source: complete the [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for v8.8.153 before claiming publication.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`. The canonical immutable [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+
+v8.8.161 preserves updater staging and cleanup results when diagnostics fail. The canonical release is published.
+
+Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 725 release and hosted installed-client result.
+
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
-Immutable [build 685](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-685) was published from `077422e9bf8740503d2e72f50903f38f6948cae7`. [Hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47075689112) passed.
+The [verification boundary](#verification-boundary) records the current hosted updater result and remaining physical acceptance.
 
 Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resuming-release-work) to verify the intended build before scheduling acceptance. Bootstrap fengie/heaven-toolbox@main and preserve recursive continuity.
 
@@ -33,11 +38,9 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Windows Gate `47105395901` passed for `1595c046df236a671bb2c18ad01c24ffdf268aad`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.152-heaven-windows-closure.log`.
+Windows Gate `47580941954` passed for `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.161-heaven-windows-closure.log`.
 
-Verified release `updater-main-687`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
-
-Build 687 passed [hosted confirmation and rollback](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47107562217/attempts/2) and [Heaven2 Apply acceptance](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7378727827).
+Verified release `updater-main-725`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

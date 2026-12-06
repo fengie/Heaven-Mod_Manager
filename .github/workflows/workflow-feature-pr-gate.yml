@@ -54,6 +54,7 @@ on:
       - 'scripts/release/Sync-VerificationContinuity.ps1'
       - 'scripts/testing/Test-AgentHandoff.ps1'
       - 'scripts/testing/Test-AgentHandoff-NegativeFixtures.ps1'
+      - 'scripts/testing/Test-HistoricalReceiptOnly.ps1'
       - 'scripts/testing/Test-VerificationContinuitySync.ps1'
       - '.github/workflows/windows-release-gate.yml'
       - '.github/workflows/workflow-feature-pr-gate.yml'
@@ -165,7 +166,35 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
+      - name: Check release handoff when the version changes
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $versionFiles = git diff --name-only $env:PR_BASE_SHA HEAD -- VERSION.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Could not compare VERSION.txt with the pull request base.' }
+          if ($versionFiles -contains 'VERSION.txt') {
+            .\scripts\testing\Test-AgentHandoff.ps1
+          }
+
+      - name: Verify append-only historical receipts
+        id: receipt_scope
+        if: github.event_name == 'pull_request'
+        shell: powershell
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $historicalOnly = .\scripts\testing\Test-HistoricalReceiptOnly.ps1 -BaseSha $env:PR_BASE_SHA -HeadSha $env:PR_HEAD_SHA
+          if ($historicalOnly) {
+            .\scripts\testing\Test-AgentHandoff.ps1
+            .\scripts\testing\Test-UpdaterReleasePolicy.ps1
+            'historical_only=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
+
       - name: Select writable .NET SDK install root
+        if: steps.receipt_scope.outputs.historical_only != 'true'
         shell: powershell
         run: |
           $jobToken=([string]$env:GITHUB_JOB -replace '[^A-Za-z0-9._-]','-')
@@ -176,22 +205,27 @@ jobs:
           New-Item -ItemType Directory -Force -Path $installRoot | Out-Null
           "DOTNET_INSTALL_DIR=$installRoot" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Provision repository .NET SDK
+        if: steps.receipt_scope.outputs.historical_only != 'true'
         uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           global-json-file: global.json
 
       - name: Verify repository .NET SDK
+        if: steps.receipt_scope.outputs.historical_only != 'true'
         shell: powershell
         run: .\scripts\ci\Assert-PinnedDotNetSdk.ps1
 
       - name: Run exact repository verification gate
         id: repository_verify
+        if: steps.receipt_scope.outputs.historical_only != 'true'
         shell: cmd
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\\scripts\\release\\Verify-Release.ps1" -FeatureCandidate
 
-      - name: Restore workflow projects
+      # A successful exact-source verification has already restored and built the solution.
+      # Keep the fallback build only for diagnostics after an unrelated verifier failure.
+      - name: Restore workflow projects for fallback diagnostics
         id: restore
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.repository_verify.outcome == 'failure' }}
         shell: powershell
         run: |
           dotnet restore .\src\MhwModManager.App\MhwModManager.App.csproj
@@ -214,35 +248,35 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run focused UX and XAML regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~UxHardeningTests|FullyQualifiedName~XamlBindingSafetyTests|FullyQualifiedName~SupportBundlePrivacyTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run legacy migration regression
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~LegacyMigrationTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run deployment concurrency regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~DeploymentTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run catalog sync regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~CatalogSyncServiceTests|FullyQualifiedName~CatalogDiscoveryServiceTests"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run focused workflow regressions
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && (steps.repository_verify.outcome == 'success' || steps.build.outcome == 'success') }}
         shell: powershell
         run: |
           dotnet test .\tests\MhwModManager.AutomationTests\MhwModManager.AutomationTests.csproj -c Release --no-build --no-restore --filter "FullyQualifiedName~WorkflowTests|FullyQualifiedName~AutomationServiceTests|FullyQualifiedName~StartupMaintenanceScaleTests"

@@ -6,6 +6,28 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class InstalledWpfAcceptanceContractTests
 {
+    private static readonly string[] PackagedAcceptanceEvents =
+        ["opened", "synchronize", "reopened", "ready_for_review", "converted_to_draft"];
+
+    [Fact]
+    public void InstalledWpfMatrixDefersDraftsAndStartsWhenTheyBecomeReady()
+    {
+        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        var trigger = Regex.Match(workflow, @"(?m)^    types: \[(?<events>[^\]]+)\]\r?$");
+        Assert.True(trigger.Success);
+        var events = trigger.Groups["events"].Value.Split(',',
+            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(PackagedAcceptanceEvents, events);
+        Assert.Contains("    if: ${{ github.event_name != 'pull_request' || (github.event.action != 'converted_to_draft' && (github.event.action == 'ready_for_review' || !github.event.pull_request.draft)) }}",
+            workflow, StringComparison.Ordinal);
+        var concurrency = Regex.Match(workflow, @"(?ms)^concurrency:\r?\n(?<body>.*?)(?=^jobs:)");
+        Assert.True(concurrency.Success);
+        Assert.Contains("github.event.pull_request.draft && github.event.action != 'ready_for_review' && github.event.action != 'converted_to_draft' && 'draft' || 'active'",
+            concurrency.Groups["body"].Value, StringComparison.Ordinal);
+        Assert.Contains("cancel-in-progress: true", concurrency.Groups["body"].Value, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void UndoIsReachableFromVisibleModsPageWithoutSynthesizedKeyboardInput()
     {
@@ -45,6 +67,34 @@ public sealed class InstalledWpfAcceptanceContractTests
     }
 
     [Fact]
+    public void WarmLibraryBenchmarkIsManualAndKeepsTheFullAcceptanceSeparate()
+    {
+        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        Assert.Matches(@"(?ms)^      - name: Measure warm Auto Select at two library sizes\r?\n[^\n]*github\.event_name == 'workflow_dispatch' && inputs\.benchmark_warm_library", workflow);
+        Assert.Matches(@"(?ms)^      - name: Verify three package picker and saved-choice cases\r?\n[^\n]*github\.event_name != 'workflow_dispatch' \|\| !inputs\.benchmark_warm_library", workflow);
+        Assert.Contains("steps.picker.outcome == 'success'", workflow, StringComparison.Ordinal);
+        Assert.Contains("foreach ($count in @(100, 1000))", workflow, StringComparison.Ordinal);
+        Assert.Contains(nameof(InstalledWpfModLifecycleE2ETests.WarmAutoSelectPreservesAppliedUnrealPackages),
+            workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WarmLibraryFixtureKeepsDistinctPayloadsAcrossTheByteBoundary()
+    {
+        Assert.Equal(new byte[] { 31, 99, 90 },
+            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(99, 100));
+        Assert.Equal(new byte[] { 31, 0, 255, 90 },
+            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(255, 1000));
+        Assert.Equal(new byte[] { 31, 1, 0, 90 },
+            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(256, 1000));
+        Assert.Equal(1000, Enumerable.Range(0, 1000)
+            .Select(index => Convert.ToHexString(InstalledWpfModLifecycleE2ETests.WarmPackagePayload(index, 1000)))
+            .Distinct(StringComparer.Ordinal)
+            .Count());
+    }
+
+    [Fact]
     public void InstalledWpfWorkflowWatchesAllProductDependencies()
     {
         var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
@@ -65,6 +115,42 @@ public sealed class InstalledWpfAcceptanceContractTests
         ];
         foreach (var path in paths)
             Assert.Matches($@"(?m)^      - '{Regex.Escape(path)}'\r?$", trigger.Groups["body"].Value);
+    }
+
+    [Fact]
+    public void InstalledWpfWorkflowRequiresExactDependencyNoticeEvidenceBeforePublishing()
+    {
+        var root = FindRepositoryRoot();
+        var workflow = File.ReadAllText(Path.Combine(root,
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        var ordered = Regex.Match(workflow,
+            @"(?ms)^      - name: Build strict Windows integration runner\r?\n.*?^      - name: Verify dependency notices before packaging\r?\n(?<gate>.*?)^      - name: Publish candidate app to disposable runner\r?\n");
+        Assert.True(ordered.Success);
+        var gate = ordered.Groups["gate"].Value;
+        Assert.Contains("id: dependency_notice", gate, StringComparison.Ordinal);
+        Assert.Contains("github.event.pull_request.head.sha || github.sha", gate, StringComparison.Ordinal);
+        Assert.Contains("Assert-PackagedDependencyNotices.ps1", gate, StringComparison.Ordinal);
+        Assert.DoesNotContain("continue-on-error", gate, StringComparison.Ordinal);
+        var publish = workflow[(ordered.Index + ordered.Length)..];
+        Assert.StartsWith("        if: ${{ steps.dependency_notice.outcome == 'success' }}", publish, StringComparison.Ordinal);
+        var runner = File.ReadAllText(Path.Combine(root, "scripts", "testing", "Assert-PackagedDependencyNotices.ps1"));
+        Assert.Matches(@"(?ms)^Push-Location -LiteralPath \$repo\r?\ntry \{\r?\n    & \$runner .*?^\} finally \{\r?\n    Pop-Location\r?$", runner);
+    }
+
+    [Fact]
+    public void PreviouslyFailingLifecycleProfilesRunFirstAndEveryProfileRunsExactlyOnce()
+    {
+        var profiles = DiscoveredGameProfiles.Load();
+        var lifecycle = InstalledWpfModLifecycleE2ETests.OrderAcceptanceProfiles(profiles, lifecycle: true);
+        Assert.Collection(lifecycle.Take(2).Select(game => game.Id).Order(),
+            id => Assert.Equal("bright-memory-infinite", id),
+            id => Assert.Equal("sword-and-fairy-7", id));
+        var expected = profiles.Select(game => game.Id).Order();
+        Assert.Equal(expected, lifecycle.Select(game => game.Id).Order());
+
+        var repair = InstalledWpfModLifecycleE2ETests.OrderAcceptanceProfiles(profiles, lifecycle: false);
+        Assert.Equal(expected, repair.Select(game => game.Id).Order());
+        Assert.Equal(repair[0].Id, profiles[0].Id);
     }
 
     [Fact]

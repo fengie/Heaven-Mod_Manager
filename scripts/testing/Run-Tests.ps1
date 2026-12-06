@@ -1,6 +1,30 @@
-param([switch]$KeepBuildOutputs)
+[CmdletBinding()]
+param(
+    [switch]$KeepBuildOutputs,
+    [ValidateSet('All','Core','Integration')][string]$Suite = 'All',
+    [ValidateNotNullOrEmpty()][string]$FilterClass
+)
 
 $ErrorActionPreference='Stop'
+$isWindowsHost = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
+if ($FilterClass -and $Suite -eq 'All') {
+    throw 'Select Core or Integration when filtering tests by class.'
+}
+if ($Suite -eq 'Integration' -and !$isWindowsHost) {
+    throw 'Integration tests require Windows.'
+}
+
+$projects = [ordered]@{}
+if ($Suite -ne 'Integration') {
+    $projects.Core = 'tests/MhwModManager.Tests/MhwModManager.Tests.csproj'
+}
+if ($Suite -ne 'Core' -and $isWindowsHost) {
+    $projects.Integration = 'tests/MhwModManager.IntegrationTests/MhwModManager.IntegrationTests.csproj'
+}
+$filterArguments = @()
+if ($FilterClass) {
+    $filterArguments = @('--filter-class', $FilterClass, '--minimum-expected-tests', '1')
+}
 $Root=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 & (Join-Path $PSScriptRoot 'Clear-StaleTestScratch.ps1') -MinimumAgeHours 24 -IncludeStandaloneBuildScratch:(!$KeepBuildOutputs)
 . (Join-Path $PSScriptRoot 'AcceptanceScratch.ps1')
@@ -20,13 +44,16 @@ try{
         $scratch = New-MhwAcceptanceScratch -ScratchRoot $scratchRoot -StandaloneBuild
         $buildArguments = @('--artifacts-path', $scratch.Path)
     }
-    Write-MhwMasterDebug -Root $Root -Area 'RUN-TESTS' -Message 'Starting Core tests.'
-    dotnet test --project .\tests\MhwModManager.Tests\MhwModManager.Tests.csproj -c Release @buildArguments 2>&1 | ForEach-Object{$line=$_.ToString();Write-Host $line;Write-MhwMasterDebug -Root $Root -Area 'DOTNET' -Message ('[Core tests] '+$line)}
-    if($LASTEXITCODE){throw "Core tests failed with exit code $LASTEXITCODE"}
-    if([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT){
-        Write-MhwMasterDebug -Root $Root -Area 'RUN-TESTS' -Message 'Starting Integration tests.'
-        dotnet test --project .\tests\MhwModManager.IntegrationTests\MhwModManager.IntegrationTests.csproj -c Release @buildArguments 2>&1 | ForEach-Object{$line=$_.ToString();Write-Host $line;Write-MhwMasterDebug -Root $Root -Area 'DOTNET' -Message ('[Integration tests] '+$line)}
-        if($LASTEXITCODE){throw "Integration tests failed with exit code $LASTEXITCODE"}
+    foreach ($project in $projects.GetEnumerator()) {
+        $name = $project.Key
+        Write-MhwMasterDebug -Root $Root -Area 'RUN-TESTS' -Message "Starting $name tests."
+        dotnet test --project $project.Value -c Release @filterArguments @buildArguments 2>&1 |
+            ForEach-Object {
+                $line = $_.ToString()
+                Write-Host $line
+                Write-MhwMasterDebug -Root $Root -Area 'DOTNET' -Message "[$name tests] $line"
+            }
+        if ($LASTEXITCODE) { throw "$name tests failed with exit code $LASTEXITCODE" }
     }
     $ok=$true
 }catch{
