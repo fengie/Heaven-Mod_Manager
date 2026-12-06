@@ -4,13 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.161 Windows verification: source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`; run `47580941954` (0 failures).
+Current v8.8.162 Windows verification: source `6b2b16248362a47cfec29f1d233c910d8b43f911`; run `47598447839` (0 failures).
 
-Verified immutable GitHub release: [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725), exact source `37f6cb1665a3bd733e343ea7ebb8dfec224d31a7`, ZIP SHA-256 `199ccaa4b6b1f9d8324fac0cabcedf1de7324e89e098b86c55e5443f56242517` and manifest SHA-256 `3751f68f12e4e6eff78e60d58edba9894989340d3f38951588987fc4cab9edb3`. The canonical release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-726](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-726), exact source `6b2b16248362a47cfec29f1d233c910d8b43f911`, ZIP SHA-256 `edafcd66053946d7d834d9b881a35f38e27fd4a3e5bb10ed0ac7573e41b3b2ec` and manifest SHA-256 `57997bad3ec19b75f4d63857fc46e983581df48b38f702f96e6cd7274b8e131f`. Public release and tag ref independently match the built artifact.
 
-The [hosted installed-client run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47582309951) confirmed build 725 and verified restoration of build 60 after an injected failure. See the [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.161.log). Physical Heaven2 adoption and independent public publication remain open.
-
-Verify the v8.8.162 [authored-family candidate](https://github.com/fengie/Heaven-Mod_Manager/pull/1126) through the packaged folder picker. Confirm ambiguous sources stay in review, the valid family and standalone package are registered, and original files remain byte-for-byte unchanged.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
