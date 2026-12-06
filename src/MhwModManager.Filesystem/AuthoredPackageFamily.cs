@@ -109,7 +109,9 @@ public static class AuthoredPackageFamily
             !statements.Any(statement => statement is
                 "main file not required" or "the main file is not required" or "do not install the main file" or
                 "use this option without the main file" or "use without the main file" or
-                "install without the main file" or "this optional file does not require the main file");
+                "install without the main file" or "do not use with the main file" or
+                "this optional file does not require the main file" or "the optional file does not require the main file" or
+                "optional files do not require the main file" or "the optional files do not require the main file");
     }
 
     private static bool IndependentlySelectable(string notes, string[] statements)

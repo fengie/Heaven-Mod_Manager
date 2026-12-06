@@ -62,18 +62,10 @@ public static class GameModIntakeClassifier
         // registered game; an unknown declaration must not silently fall through to a guess.
         if (!string.IsNullOrWhiteSpace(declaredGame))
         {
-            var key = GameProfile.NormalizeId(declaredGame);
-            var explicitMatches = games.Where(game =>
-                game.Id.Equals(key, StringComparison.OrdinalIgnoreCase)
-                || (!string.IsNullOrWhiteSpace(game.NexusGameDomain)
-                    && GameProfile.NormalizeId(game.NexusGameDomain).Equals(key, StringComparison.OrdinalIgnoreCase))
-                || (!string.IsNullOrWhiteSpace(game.SteamAppId)
-                    && game.SteamAppId.Equals(declaredGame, StringComparison.OrdinalIgnoreCase)))
-                .ToArray();
-            if (explicitMatches.Length != 1)
+            var declared = ResolveDeclaredGame(games, declaredGame);
+            if (declared is null)
                 return new(GameModIntakeKind.Unknown, null, "Package game metadata is not unique among registered games.", []);
 
-            var declared = explicitMatches[0];
             if (mounts.Length > 0 && !hasStellarBladeSignature && !mountedGames.Contains(declared))
                 return new(GameModIntakeKind.Ambiguous, null,
                     "Declared game conflicts with the project Paks layout.", [declared.Id]);
@@ -165,6 +157,21 @@ public static class GameModIntakeClassifier
     /// game. It never positively identifies a game or authorizes installation.
     /// Scan all paths once; ignore documentation trees and non-directory names.
     /// </summary>
+    internal static GameProfile? ResolveDeclaredGame(IReadOnlyList<GameProfile> games, string declaration)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var key = GameProfile.NormalizeId(declaration);
+        var matches = games.Where(game => GameProfile.IsCanonicalId(game.Id))
+            .DistinctBy(game => game.Id, StringComparer.OrdinalIgnoreCase)
+            .Where(game => game.Id.Equals(key, StringComparison.OrdinalIgnoreCase)
+                || (!string.IsNullOrWhiteSpace(game.NexusGameDomain)
+                    && GameProfile.NormalizeId(game.NexusGameDomain).Equals(key, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(game.SteamAppId)
+                    && game.SteamAppId.Equals(declaration, StringComparison.OrdinalIgnoreCase)))
+            .Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
+
     private static string[] FindContradictoryGameScopes(
         GameProfile[] games, GameProfile declared, IReadOnlyList<string> relativePaths)
     {

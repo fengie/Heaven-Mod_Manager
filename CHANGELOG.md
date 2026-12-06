@@ -1,3 +1,7 @@
+# v8.8.164 — December 5, 2026
+
+- Keep contradictory manifest fields and family instructions in review. A bad package inside an archive no longer blocks recognition of an independent sibling. [#1133](https://github.com/fengie/Heaven-Mod_Manager/pull/1133)
+
 # v8.8.163 — December 5, 2026
 
 - Keep authored main and optional components together when the package declares its game in `mod-intake.json`. Retain the declaration as package metadata and keep unrelated root files in review. Windows directory-name collisions inside authored archive components also stay in review. [#1130](https://github.com/fengie/Heaven-Mod_Manager/pull/1130)

@@ -586,7 +586,7 @@ public sealed class GameModIntakeService
         paths ??= SnapshotFolderFiles(folder,ct).Select(path=>Path.GetRelativePath(folder,path)).ToArray();
         if (!paths.Any(path=>Path.GetDirectoryName(path) is null or "" &&
             AuthoredPackageFamily.IsInstructionNote(path))) return false;
-        var detection = GameModIntakeClassifier.Classify(games,context,paths,ReadFolderGameHint(folder));
+        var detection = GameModIntakeClassifier.Classify(games,context,paths,ReadFolderGameHint(folder,games));
         var game = games.FirstOrDefault(entry=>entry.Id==detection.GameId);
         return game is not null && detection.Kind==GameModIntakeKind.Identified &&
             AuthoredPackageFamily.Read(folder,game,ct).Count>1;
@@ -1157,19 +1157,19 @@ public sealed class GameModIntakeService
                         var childGameContextHint = discovery.Candidates.Count == 1
                             && candidate.Kind == ModBoundaryKind.Folder
                             ? gameContextHint ?? Path.GetFileName(source) : gameContextHint;
-                        if (candidate.Kind == ModBoundaryKind.Review)
-                        {
-                            var hint = (gameContextHint ?? Path.GetFileName(source)) + " " + candidate.RelativePath;
-                            if (candidate.RequiresSelection && VerifiedFamily(child,hint,games,ct))
-                            {
-                                await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
-                                continue;
-                            }
-                            output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
-                            continue;
-                        }
                         try
                         {
+                            if (candidate.Kind == ModBoundaryKind.Review)
+                            {
+                                var hint = (gameContextHint ?? Path.GetFileName(source)) + " " + candidate.RelativePath;
+                                if (candidate.RequiresSelection && VerifiedFamily(child,hint,games,ct))
+                                {
+                                    await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
+                                    continue;
+                                }
+                                output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
+                                continue;
+                            }
                             if (candidate.Kind == ModBoundaryKind.FileSet)
                                 await RouteFileSetAsync(extracted, candidate, games, output, receipts,
                                     nestedDepth + 1, budget, childProvenance, ct, childGameContextHint).ConfigureAwait(false);
@@ -1207,7 +1207,7 @@ public sealed class GameModIntakeService
             paths = info.Entries.Take(MaxFolderFiles).Select(entry => entry.Key).ToArray();
         }
 
-        var declared = isDirectory ? ReadFolderGameHint(source) : ReadArchiveGameHint(source);
+        var declared = isDirectory ? ReadFolderGameHint(source,games) : ReadArchiveGameHint(source,games);
         var context = Path.GetRelativePath(sourceRoot, source);
         if (Path.IsPathRooted(context) || context.StartsWith(".." + Path.DirectorySeparatorChar,
                 StringComparison.Ordinal))
@@ -1514,7 +1514,7 @@ public sealed class GameModIntakeService
         return Path.Combine(root, "intake-" + Guid.NewGuid().ToString("N"));
     }
 
-    private static string? ReadFolderGameHint(string folder)
+    private static string? ReadFolderGameHint(string folder, IReadOnlyList<GameProfile> games)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         string? declared = null;
@@ -1533,7 +1533,7 @@ public sealed class GameModIntakeService
                     ? "App-owned game manifest exceeds the 16 KiB metadata budget; manual review required."
                     : "Third-party game metadata exceeds the bounded 256 KiB inspection limit; manual review required.");
             using var input = File.OpenRead(path);
-            var hint = ReadBoundedManifestGame(input, maxBytes, inspectV3Json: true);
+            var hint = ReadBoundedManifestGame(input, maxBytes, games, inspectV3Json: true);
             if (string.IsNullOrWhiteSpace(hint)) continue;
             if (declared is not null &&
                 !GameProfile.NormalizeId(hint).Equals(GameProfile.NormalizeId(declared),
@@ -1553,7 +1553,7 @@ public sealed class GameModIntakeService
             if (new FileInfo(fieldPath).Length > MaxThirdPartyManifestBytes)
                 throw new InvalidDataException("Field-JSON manifest exceeds the 256 KiB inspection budget.");
             using var fieldInput = File.OpenRead(fieldPath);
-            var hint = ReadBoundedManifestGame(fieldInput, MaxThirdPartyManifestBytes, isFieldJson: true);
+            var hint = ReadBoundedManifestGame(fieldInput, MaxThirdPartyManifestBytes, games, isFieldJson: true);
             if (string.IsNullOrWhiteSpace(hint))
                 throw new InvalidDataException("Field-JSON did not identify a supported game; manual review required.");
             if (declared is not null && !GameProfile.NormalizeId(hint).Equals(
@@ -1577,7 +1577,7 @@ public sealed class GameModIntakeService
             if (new FileInfo(jsonPath).Length > MaxThirdPartyManifestBytes)
                 throw new InvalidDataException("JSON source exceeds the bounded 256 KiB manifest budget.");
             using var jsonInput = File.OpenRead(jsonPath);
-            var hint = ReadBoundedManifestGame(jsonInput, MaxThirdPartyManifestBytes,
+            var hint = ReadBoundedManifestGame(jsonInput, MaxThirdPartyManifestBytes, games,
                 inspectV3Json: true, allowMetadataGameHint: false);
             if (string.IsNullOrWhiteSpace(hint)) continue;
             if (declared is not null && !GameProfile.NormalizeId(hint).Equals(
@@ -1588,7 +1588,7 @@ public sealed class GameModIntakeService
         return declared;
     }
 
-    private static string? ReadArchiveGameHint(string archive)
+    private static string? ReadArchiveGameHint(string archive, IReadOnlyList<GameProfile> games)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!Path.GetExtension(archive).Equals(".zip", StringComparison.OrdinalIgnoreCase)) return null;
@@ -1627,7 +1627,7 @@ public sealed class GameModIntakeService
             using var input = entry.Open();
             var recognizedManifest = new[] { "mod-intake.json", "mod.json", "manifest.json", "meta.json" }
                 .Contains(filename, StringComparer.OrdinalIgnoreCase);
-            var hint = ReadBoundedManifestGame(input, maxBytes, isFieldJson,
+            var hint = ReadBoundedManifestGame(input, maxBytes, games, isFieldJson,
                 inspectV3Json: !isFieldJson, allowMetadataGameHint: recognizedManifest);
             if (string.IsNullOrWhiteSpace(hint)) continue;
             if (declared is not null &&
@@ -1639,7 +1639,7 @@ public sealed class GameModIntakeService
         return declared;
     }
 
-    private static string? ReadBoundedManifestGame(Stream input, int maxBytes,
+    private static string? ReadBoundedManifestGame(Stream input, int maxBytes, IReadOnlyList<GameProfile> games,
         bool isFieldJson = false, bool inspectV3Json = false, bool allowMetadataGameHint = true)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -1692,22 +1692,30 @@ public sealed class GameModIntakeService
         // Only the established recognized game-manifest filenames may provide
         // arbitrary gameId/game fields. Settings.json and unrelated payload
         // configs are not authoritative for cross-game staging.
-        return allowMetadataGameHint ? TryReadJsonGame(text) : null;
+        return allowMetadataGameHint ? TryReadJsonGame(text,games) : null;
     }
 
-    private static string? TryReadJsonGame(string text)
+    private static string? TryReadJsonGame(string text, IReadOnlyList<GameProfile> games)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         try
         {
             using var doc = JsonDocument.Parse(text);
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return null;
+            string? declared = null;
             foreach (var property in doc.RootElement.EnumerateObject())
             {
                 if (!new[] { "gameId", "nexusGameDomain", "gameDomain", "game" }
-                    .Contains(property.Name, StringComparer.OrdinalIgnoreCase)) continue;
-                if (property.Value.ValueKind == JsonValueKind.String) return property.Value.GetString();
+                    .Contains(property.Name, StringComparer.OrdinalIgnoreCase) ||
+                    property.Value.ValueKind != JsonValueKind.String ||
+                    property.Value.GetString() is not { } hint || string.IsNullOrWhiteSpace(hint)) continue;
+                var candidate = GameModIntakeClassifier.ResolveDeclaredGame(games, hint)?.Id ?? hint;
+                if (declared is not null && !GameProfile.NormalizeId(candidate).Equals(
+                        GameProfile.NormalizeId(declared), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Manifest declares conflicting target games; manual review required.");
+                declared = candidate;
             }
+            return declared;
         }
         catch (JsonException) { }
         return null;
