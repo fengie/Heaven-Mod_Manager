@@ -143,6 +143,78 @@ public sealed class CnsSourcePackageTests
         }
     }
 
+    [Theory]
+    [InlineData(false, true, false, false, true, "cns-record-identity-collision")]
+    [InlineData(false, false, false, false, true, "")]
+    [InlineData(true, true, false, false, true, "")]
+    [InlineData(false, true, true, false, true, "")]
+    [InlineData(false, true, false, true, true, "cns-content-evidence-unavailable")]
+    [InlineData(false, true, false, false, false, "cns-content-evidence-unavailable")]
+    public async Task Planner_checks_actual_effective_CNS_records_not_just_target_paths(
+        bool sameTarget, bool secondEnabled, bool distinctIdentity, bool corrupt, bool provideReader,
+        string expectedBlocker)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-cns-plan-");
+        ManagerDatabase? db = null;
+        try
+        {
+            var game = CreateGame(home.FullName);
+            db = new ManagerDatabase(Path.Combine(home.FullName, "state", "manager.db"));
+            await db.InitializeAsync(ct);
+            var blobs = new BlobStore(Path.Combine(home.FullName, "state", "blobs"), db);
+            var scanner = new ModScanner(db, blobs, new HashingService(), game);
+            var mods = new List<ModDescriptor>();
+            var files = new List<ModFileDescriptor>();
+            for (var index = 0; index < 2; index++)
+            {
+                var id = index == 0 ? "a" : "b";
+                var source = Directory.CreateDirectory(Path.Combine(home.FullName, id)).FullName;
+                var folder = sameTarget ? "Common" : id;
+                var content = index == 1 && distinctIdentity
+                    ? ValidOutfit.Replace("Fixture_Outfit", "Other_Outfit", StringComparison.Ordinal)
+                    : ValidOutfit;
+                await WriteAsync(source, Cosmetics + folder + "/definition.dekcns.json", content, ct);
+                var mod = new ModDescriptor(id, id, id, source, index == 0 || secondEnabled, index);
+                await db.UpsertModAsync(mod, ct);
+                mods.Add(mod);
+                files.AddRange(await scanner.CaptureAsync(mod, ct));
+            }
+
+            if (corrupt)
+                File.Delete(blobs.PathFor(files[0].BlobSha256));
+
+            Func<ModFileDescriptor, IReadOnlyList<string>>? reader = provideReader
+                ? new CnsCapturedContentReader(blobs).ReadIdentities : null;
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game, reader);
+            var snapshot = new PlannerSnapshot(mods, files, [],
+                new Dictionary<string, string>(), new Dictionary<string, string>(),
+                new Dictionary<string, DeploymentManifestEntry>(), new Dictionary<string, string?>());
+            var plan = planner.Build(snapshot);
+            Assert.Equal(expectedBlocker.Length > 0, plan.IsBlocked);
+            if (expectedBlocker.Length > 0)
+            {
+                Assert.Contains(plan.Conflicts, decision => decision.Blocking &&
+                    decision.ReasonCode == expectedBlocker);
+                Assert.Empty(plan.Changes);
+            }
+            else
+            {
+                Assert.Equal(secondEnabled && !sameTarget ? 2 : 1, plan.Changes.Count);
+            }
+            var reversed = planner.Build(snapshot with { Mods = mods.AsEnumerable().Reverse().ToArray(),
+                Files = files.AsEnumerable().Reverse().ToArray() });
+            Assert.Equal(plan.Conflicts.Where(d => d.Blocking).Select(d => d.Explanation),
+                reversed.Conflicts.Where(d => d.Blocking).Select(d => d.Explanation));
+            Assert.Empty(Directory.GetFiles(Path.Combine(game.GameRoot, Mount), "*", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            db?.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
     private static GameProfile CreateGame(string home)
     {
         var gameRoot = Path.Combine(home, "game");
