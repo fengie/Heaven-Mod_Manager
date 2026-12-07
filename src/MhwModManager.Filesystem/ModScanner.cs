@@ -118,7 +118,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             {
                 var mount = "root" + Path.DirectorySeparatorChar + game.ModRootRelativePath.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 var mounted = candidates.Where(item => item.Key.StartsWith(mount, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (mounted.Length > 0 && !UnrealPakLayout.Complete(mounted.Select(item => item.Key)))
+                if (mounted.Length > 0 && !CompleteMountedPayload(mounted, game))
                     throw new InvalidDataException("The loader folder contains incomplete or unrelated Unreal payloads.");
             }
         }
@@ -148,6 +148,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
         var ordered = output.OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         if (ordered.Length == 0) throw new InvalidDataException($"No deployable files were found in '{mod.SourcePath}'.");
+        ValidateCapturedCnsData(ordered, ct);
         await db.ReplaceModFilesAsync(mod.Id, ordered, ct);
         return ordered;
     }
@@ -243,7 +244,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var mount = "root\\" + pakMount.Replace('/', '\\') + "\\";
         var members = result.Where(item => item.Key.StartsWith(mount, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (members.Length > 0 && !UnrealPakLayout.Complete(members.Select(item => item.Key)))
+        if (members.Length > 0 && !CompleteMountedPayload(members, profile))
             throw new InvalidDataException("Incomplete or unrecognized Unreal Paks content. Review the package before applying.");
         var mirrored = Directory.Exists(Path.Combine(sourceFolder, profile.ModRootRelativePath));
         foreach (var item in result)
@@ -261,6 +262,30 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         }
         if (result.Select(item => item.Key).Distinct(PathRules.Comparer).Count() != result.Count)
             throw new InvalidDataException("Multiple package files map to the same destination. Review the package before applying.");
+    }
+
+    private static bool CompleteMountedPayload(IReadOnlyList<ScanCandidate> members, GameProfile profile)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var containers = members.Where(item => !CnsPackageLayout.IsSidecarTarget(profile, item.Key))
+            .Select(item => item.Key).ToArray();
+        return containers.Length == 0 ? members.Count > 0 : UnrealPakLayout.Complete(containers);
+    }
+
+    private void ValidateCapturedCnsData(IReadOnlyList<ModFileDescriptor> files, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (game is null) return;
+        var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!CnsPackageLayout.IsSidecarTarget(game, file.Path)) continue;
+            var animation = file.Path.EndsWith(".dekani.json", StringComparison.OrdinalIgnoreCase);
+            foreach (var identity in CnsManifestInspector.ReadIdentities(blobs.PathFor(file.BlobSha256), animation, ct))
+                if (!identities.Add(identity))
+                    throw new InvalidDataException("Duplicate CNS record identities within one captured package require review.");
+        }
     }
 
     private async Task<Dictionary<string, ModFileDescriptor>> LoadCacheAsync(string modId, CancellationToken ct)

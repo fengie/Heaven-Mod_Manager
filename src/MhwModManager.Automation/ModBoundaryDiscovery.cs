@@ -149,6 +149,9 @@ public static class ModBoundaryDiscovery
         // A project-qualified shared Paks folder can contain several complete
         // pak/utoc/ucas bundles. Carry the exact members as virtual package boundaries.
         // Never apply this split inside a named mod's own deployment layout.
+        var cnsPackages = DiscoverCnsPackages(relative, prefix, sourceName);
+        if (cnsPackages is not null) return cnsPackages;
+
         var pakGroups = DiscoverSharedPakGroups(relative, prefix, sourceName);
         if (pakGroups is not null) return pakGroups;
 
@@ -419,6 +422,73 @@ public static class ModBoundaryDiscovery
     /// its own named folder is not decomposed, and non-triplet/variant packages
     /// remain under review rather than publishing incomplete pieces.
     /// </summary>
+    /// <summary>Recognize documented CNS data and its own container set together.
+    /// Explicit collections can split independently named children, never infer
+    /// an unbound association from a common category or container filename.</summary>
+    private static IReadOnlyList<ModBoundaryCandidate>? DiscoverCnsPackages(
+        string[] relativePaths, string prefix, string? sourceName)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (relativePaths.Any(IsPackageManifest)) return null;
+        var payload = relativePaths.Where(path => !IsSupplementary(path) ||
+            UnrealPakLayout.IsMember(path) || CnsPackageLayout.IsSidecarPath(path)).ToArray();
+        if (!payload.Any(CnsPackageLayout.IsSidecarPath) ||
+            payload.Any(path => CnsPackageLayout.CategoryRoot(path) is null)) return null;
+
+        var collection = prefix.Length == 0
+            ? sourceName is null || IsCollectionWrapper(sourceName)
+            : IsCollectionWrapper(prefix);
+        if (!collection)
+            return CompleteCnsGroup(payload, singleStem: false)
+                ? [new(Display(prefix), ModBoundaryKind.Folder, "One authored CNS data and asset package; validate its contents during capture.")]
+                : Review(prefix, "CNS package includes incomplete or unsupported companions.");
+
+        var groups = payload.Select(path =>
+        {
+            var category = CnsPackageLayout.CategoryRoot(path)!;
+            var remainder = path[category.Length..];
+            var slash = remainder.IndexOf('/');
+            return (Path: path, Root: slash > 0 ? category + remainder[..slash] : category.TrimEnd('/'),
+                Named: slash > 0);
+        }).GroupBy(item => item.Root, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+        var names = groups.Select(group => group.Key[(group.Key.LastIndexOf('/') + 1)..]).ToArray();
+        var dependent = names.Where(LooksLikeDependentOrVariant).Select(PakFamily)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var choices = names.Select(name => (Name: name, Option: UnrealPakLayout.ContrastOption(name)))
+            .Where(item => item.Option.HasValue)
+            .GroupBy(item => item.Option!.Value.Feature, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(item => item.Option!.Value.Enabled).Distinct().Count() > 1)
+            .SelectMany(group => group.Select(item => item.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var result = new List<ModBoundaryCandidate>();
+        foreach (var group in groups)
+        {
+            var files = group.Select(item => item.Path).ToArray();
+            var name = group.Key[(group.Key.LastIndexOf('/') + 1)..];
+            var independent = group.All(item => item.Named && item.Root.Equals(group.Key, StringComparison.Ordinal)) &&
+                !dependent.Contains(PakFamily(name)) && !choices.Contains(name) &&
+                CompleteCnsGroup(files, singleStem: true);
+            result.Add(new(Join(prefix, group.Key),
+                independent ? ModBoundaryKind.FileSet : ModBoundaryKind.Review,
+                independent ? "Named CNS child with attributable data and complete companions; validate actual data during capture."
+                    : "Unbound, incomplete, related or unsupported CNS collection member needs review.",
+                files.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        }
+        return result;
+    }
+
+    private static bool CompleteCnsGroup(string[] files, bool singleStem)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!files.Any(CnsPackageLayout.IsSidecarPath) ||
+            files.Any(path => !CnsPackageLayout.IsSidecarPath(path) && !UnrealPakLayout.IsMember(path)))
+            return false;
+        var containers = files.Where(UnrealPakLayout.IsMember).ToArray();
+        return containers.Length == 0 || UnrealPakLayout.Complete(containers, singleStem);
+    }
+
     private static IReadOnlyList<ModBoundaryCandidate>? DiscoverSharedPakGroups(
         string[] relativePaths, string prefix, string? sourceName)
     {
