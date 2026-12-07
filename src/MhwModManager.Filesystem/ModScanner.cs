@@ -194,7 +194,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             (game.ModRootRelativePath.Equals(@"Content\Paks", StringComparison.OrdinalIgnoreCase) ||
              game.ModRootRelativePath.Equals(@"Content\Paks\~mods", StringComparison.OrdinalIgnoreCase)))
             pakMount = @"Content\Paks";
-        foreach (var (diskRoot, prefix) in ResolveRoots(mod.SourcePath, game, ct, boundPath))
+        foreach (var (diskRoot, prefix) in ResolveRoots(mod.SourcePath, game, boundPath, ct))
         {
             var snapshot = SafeRecursiveTraversal.Snapshot(diskRoot, ct).Files
                 .Where(file => !PathRules.Comparer.Equals(file, boundPath)).ToArray();
@@ -307,7 +307,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     }
 
     private static List<(string root, string prefix)> ResolveRoots(
-        string folder, GameProfile? gameProfile, CancellationToken ct, string? boundSource)
+        string folder, GameProfile? gameProfile, string? boundSource, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!Directory.Exists(folder)) throw new DirectoryNotFoundException($"Mod source folder is missing: {folder}");
