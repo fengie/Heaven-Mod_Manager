@@ -38,10 +38,8 @@ public static partial class SourceModInspector
                 entry.Key.Replace('\\', '/'), entry.IsDirectory ? 0 : entry.Size, entry.IsDirectory))
                 .OrderBy(entry => entry.RelativePath, StringComparer.Ordinal)
                 .ThenBy(entry => entry.IsDirectory).ThenBy(entry => entry.Length).ToArray();
-            var collisions = archiveEntries.Where(entry => !entry.IsDirectory)
-                .GroupBy(entry => entry.RelativePath, StringComparer.OrdinalIgnoreCase)
-                .Any(group => group.Count() > 1);
-            return new("archive", archiveEntries, inspection.HasSuspiciousPaths || collisions);
+            return new("archive", archiveEntries,
+                inspection.HasSuspiciousPaths || HasUnsafeArchiveTopology(archiveEntries, ct));
         }
 
         var snapshot = SafeRecursiveTraversal.Snapshot(source, ArchiveInspector.MaxEntries, ct);
@@ -79,9 +77,8 @@ public static partial class SourceModInspector
         ValidateRange(offset, count);
         var source = ValidateSource(sourcePath, ct);
         var relative = NormalizeMember(relativePath);
-        return await WithMemberAsync(source, relative, MaxArchiveDecodeBytes,
-            Directory.Exists(source) ? source : null,
-            (path, _, token) => ReadFileAsync(path, relative, offset, count, token), ct).ConfigureAwait(false);
+        return await ReadSelectedRangeAsync(source, relative, offset, count, MaxArchiveDecodeBytes,
+            Directory.Exists(source) ? source : null, ct).ConfigureAwait(false);
     }
 
     /// <summary>Follow exact, explicitly selected archive member identities.
@@ -109,8 +106,8 @@ public static partial class SourceModInspector
         var relative = NormalizeMember(relativePath);
         var protectedRoot = Directory.Exists(source) ? source : null;
         var result = await WithNestedSourceAsync(source, chain, 0, MaxArchiveDecodeBytes, protectedRoot,
-            (path, remaining, token) => WithMemberAsync(path, relative, remaining, protectedRoot,
-                (file, _, readToken) => ReadFileAsync(file, relative, offset, count, readToken), token),
+            (path, remaining, token) => ReadSelectedRangeAsync(path, relative, offset, count,
+                remaining, protectedRoot, token),
             ct).ConfigureAwait(false);
         return result with { ArchiveChain = Array.AsReadOnly(chain) };
     }
