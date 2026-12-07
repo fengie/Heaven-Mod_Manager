@@ -51,8 +51,9 @@ public sealed class PlannedEffectNavigationTests
     public Task GlobalRuleBlockerShowsItsReasonAndOpensReadOnlyReviewWithoutLosingSelections() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
-            foreach (var (name, file) in new[] { ("Rule Alpha", "alpha.bin"), ("Rule Beta", "beta.bin"),
-                         ("Independent", "independent.bin") })
+            var packages = new[] { ("Rule Alpha", "alpha.bin"), ("Rule Beta", "beta.bin"),
+                         ("Independent", "independent.bin") };
+            foreach (var (name, file) in packages)
             {
                 var folder = Path.Combine(services.Paths.ModsRoot, name, services.Paths.Game.ModRootRelativePath);
                 Directory.CreateDirectory(folder);
@@ -87,7 +88,7 @@ public sealed class PlannedEffectNavigationTests
             Assert.Equal("explicit-incompatible", Assert.Single(vm.PendingReviewRows).ReasonCode);
             Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
             Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
-            foreach (var file in new[] { "alpha.bin", "beta.bin", "independent.bin" })
+            foreach (var (_, file) in packages)
                 Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, file)));
 
             var disabled = Assert.Single(vm.Mods, row => row.DisplayName == "Rule Beta");
