@@ -129,23 +129,30 @@ public static partial class SourceModInspector
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var directories = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries)
         {
             ct.ThrowIfCancellationRequested();
             var path = entry.IsDirectory ? entry.RelativePath.TrimEnd('/') : entry.RelativePath;
             if (!PathRules.IsSafeArchiveRelativePath(path) || path.Split('/').Any(string.IsNullOrEmpty))
                 return true;
-            if (entry.IsDirectory) directories.Add(path);
-            else if (!files.Add(path)) return true;
+            if (!entry.IsDirectory && !files.Add(path)) return true;
+
+            // An implicit directory has identity too. Different original
+            // spellings of the same Windows prefix must not be collapsed,
+            // even when all individual filenames differ.
+            for (var end = entry.IsDirectory ? path.Length : path.LastIndexOf('/');
+                end > 0; end = path.LastIndexOf('/', end - 1))
+            {
+                ct.ThrowIfCancellationRequested();
+                var prefix = path[..end];
+                if (directories.TryGetValue(prefix, out var existing))
+                {
+                    if (!existing.Equals(prefix, StringComparison.Ordinal)) return true;
+                }
+                else directories.Add(prefix, prefix);
+            }
         }
-        if (files.Overlaps(directories)) return true;
-        foreach (var path in files.Concat(directories))
-        {
-            ct.ThrowIfCancellationRequested();
-            for (var slash = path.LastIndexOf('/'); slash > 0; slash = path.LastIndexOf('/', slash - 1))
-                if (files.Contains(path[..slash])) return true;
-        }
-        return false;
+        return files.Overlaps(directories.Keys);
     }
 }

@@ -136,6 +136,7 @@ public static partial class SourceModInspector
             var path = Path.GetFullPath(Path.Combine(source, relative.Replace('/', Path.DirectorySeparatorChar)));
             if (!path.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Source member escaped its directory.");
+            path = ResolveExactLooseMember(source, relative, ct);
             EnsureOrdinaryPath(path, ct);
             using var selected = File.OpenRead(path);
             return await inspect(path, remaining, ct).ConfigureAwait(false);
@@ -185,6 +186,39 @@ public static partial class SourceModInspector
             SafeRecursiveTraversal.EnsureNoReparsePoints(scratch.FullName, CancellationToken.None);
             scratch.Delete(recursive: true);
         }
+    }
+
+    // A Windows path can open successfully under a different spelling. Use
+    // actual enumerated names at each component so that the evidence identifies
+    // the original member, not a case-insensitive alias or ambiguous sibling.
+    private static string ResolveExactLooseMember(string source, string relative, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var current = source;
+        var options = new EnumerationOptions
+        {
+            MatchType = MatchType.Simple,
+            MatchCasing = MatchCasing.CaseInsensitive,
+            AttributesToSkip = 0,
+            IgnoreInaccessible = false
+        };
+        foreach (var component in relative.Split('/'))
+        {
+            ct.ThrowIfCancellationRequested();
+            EnsureOrdinaryPath(current, ct);
+            string? exact = null;
+            foreach (var candidate in Directory.EnumerateFileSystemEntries(current, component, options))
+            {
+                ct.ThrowIfCancellationRequested();
+                var spelling = Path.GetFileName(candidate);
+                if (!spelling.Equals(component, StringComparison.OrdinalIgnoreCase)) continue;
+                if (exact is not null || !spelling.Equals(component, StringComparison.Ordinal))
+                    throw new InvalidDataException("Loose source member spelling is ambiguous or differs from the original.");
+                exact = candidate;
+            }
+            current = exact ?? throw new InvalidDataException("The exact loose source member was not found.");
+        }
+        return current;
     }
 
     private static async Task<SourceModRead> ReadFileAsync(string path, string relative,
