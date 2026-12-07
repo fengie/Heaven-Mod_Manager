@@ -1,8 +1,8 @@
-# v8.8.166 - release acceptance pending
+# v8.8.167 - release acceptance pending
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `6e2610388a6b69500aa6f49dc70780d565064926`. Public immutable [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. The recorded Windows verification and immutable release snapshot for v8.8.164 at `6e2610388a6b69500aa6f49dc70780d565064926` ([updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728)) is historical evidence, not the current source identity.
 
-The current candidate recognizes explicit authored dependencies and reports all family blockers in stable order. Verify the [v8.8.165 release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47620733009) before scheduling newer install acceptance. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Newer physical acceptance and the real library corpus remain open.
+v8.8.167 combines exact planner/capture blocker diagnostics, original-source and nested archive inspection, UE4SS routing and CNS record validation, plus explicitly bound INI composition and UE4SS registration composition. All installed behavior, actual source corpus, config enrollment, and ordinary release acceptance remain subject to exact-source verification. The latest observed immutable [build 730](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-730) targets `48b00d37ae818309c279654e11e8c0fb1d9a193f` (v8.8.166); retain historical closure receipts below and reconcile the canonical release workflow before claiming new release or H2 adoption.
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 

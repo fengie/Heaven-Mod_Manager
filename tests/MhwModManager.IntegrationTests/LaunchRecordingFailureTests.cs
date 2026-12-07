@@ -61,6 +61,24 @@ public sealed class LaunchRecordingFailureTests
         }
     }
 
+    // GetProcessById alone can keep only a PID. Acquire and retain the
+    // Windows process handle while the fixture is alive, before signaling
+    // its exit, so ExitCode remains queryable after the process disappears.
+    private static Process OpenObservedProbe(int processId)
+    {
+        var process = Process.GetProcessById(processId);
+        try
+        {
+            _ = process.SafeHandle;
+            return process;
+        }
+        catch
+        {
+            process.Dispose();
+            throw;
+        }
+    }
+
     private static Task VerifyLaunchRecordingAsync(bool exitsDuringStartup, RecordingFault fault, bool throughUi = false) =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
@@ -167,7 +185,7 @@ public sealed class LaunchRecordingFailureTests
                 }
                 else
                 {
-                    probe = Process.GetProcessById(int.Parse(receipt[2], CultureInfo.InvariantCulture));
+                    probe = OpenObservedProbe(int.Parse(receipt[2], CultureInfo.InvariantCulture));
                     Assert.False(probe.HasExited);
                 }
 
@@ -280,7 +298,7 @@ public sealed class LaunchRecordingFailureTests
                     var receipt = await WaitForLaunchReceiptAsync(receiptPath, ct);
                     Assert.Equal(game.ExecutablePath, receipt[0], ignoreCase: true);
                     Assert.Equal(game.GameRoot, receipt[1], ignoreCase: true);
-                    probe = Process.GetProcessById(int.Parse(receipt[2], CultureInfo.InvariantCulture));
+                    probe = OpenObservedProbe(int.Parse(receipt[2], CultureInfo.InvariantCulture));
                     Assert.False(probe.HasExited);
                     Assert.Equal(game.ExecutablePath, probe.MainModule?.FileName, ignoreCase: true);
                     Assert.True(elapsed.Elapsed < startupWindow);
