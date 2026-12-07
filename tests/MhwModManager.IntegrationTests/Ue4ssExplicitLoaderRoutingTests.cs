@@ -53,6 +53,7 @@ public sealed class Ue4ssExplicitLoaderRoutingTests
     {
         var ct = TestContext.Current.CancellationToken;
         var home = Directory.CreateTempSubdirectory("manager-ue4ss-route-");
+        ManagerDatabase? db = null;
         try
         {
             var gameRoot = Directory.CreateDirectory(Path.Combine(home.FullName, "game")).FullName;
@@ -77,7 +78,7 @@ public sealed class Ue4ssExplicitLoaderRoutingTests
                 await WriteAsync(source, Path.Combine(modsRoot, "mods.txt"), ct);
             var profile = GameProfile.Generic("ue-game", project, gameRoot,
                 Path.Combine(exeRoot, "Game.exe"), pakRoot, "unreal-paks");
-            var db = new ManagerDatabase(Path.Combine(home.FullName, "state", "manager.db"));
+            db = new ManagerDatabase(Path.Combine(home.FullName, "state", "manager.db"));
             await db.InitializeAsync(ct);
             var mod = new ModDescriptor("mod", "Example", "Example", source, false, 0);
             await db.UpsertModAsync(mod, ct);
@@ -91,6 +92,7 @@ public sealed class Ue4ssExplicitLoaderRoutingTests
         }
         finally
         {
+            db?.ClearConnectionPool();
             home.Delete(recursive: true);
         }
     }
