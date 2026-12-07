@@ -129,6 +129,29 @@ public sealed class ManagedIniDeploymentTests
     }
 
     [Fact]
+    public async Task Stale_configuration_ownership_blocks_even_when_live_bytes_are_unchanged()
+    {
+        await WithFixtureAsync(true, async (game, target, db, blobs, executor, snapshots) =>
+        {
+            var staged = await SeedAsync(game, target, db, blobs);
+            var service = new ManagedIniDeploymentService(target, new DeploymentPlanner(new ConflictEngine(game), game), blobs);
+            var both = await service.BuildAsync(WorkflowAnalysis.WithState(await snapshots.LoadAsync(Ct), staged),
+                UnrealIniProfile.WuchangBlueprintLoader, Ct);
+            Assert.True((await executor.ApplyAsync(both, "Apply", staged, ct: Ct)).Success);
+            var previous = await File.ReadAllTextAsync(target.FullPath, Ct);
+            staged["a"] = (false, 1);
+            var plan = await service.BuildAsync(WorkflowAnalysis.WithState(await snapshots.LoadAsync(Ct), staged),
+                UnrealIniProfile.WuchangBlueprintLoader, Ct);
+            Assert.False(plan.IsBlocked);
+            await db.ExecuteAsync("UPDATE deployment_manifest SET provider_mod_id = 'b' WHERE path = $path",
+                new Dictionary<string, object?> { ["$path"] = target.Key }, Ct);
+            Assert.False((await executor.ApplyAsync(plan, "Stale ownership", staged, ct: Ct)).Success);
+            Assert.Equal(previous, await File.ReadAllTextAsync(target.FullPath, Ct));
+            Assert.True(File.Exists(Path.Combine(game.LiveModRoot, "a.bin")));
+        });
+    }
+
+    [Fact]
     public async Task A_crash_after_composed_config_write_recovers_the_whole_before_state()
     {
         await WithFixtureAsync(true, async (game, target, db, blobs, executor, snapshots) =>
