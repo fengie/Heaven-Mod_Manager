@@ -41,6 +41,10 @@ public sealed class ManagedIniTarget
             approvedFile.Split(['\\', '/'], StringSplitOptions.RemoveEmptyEntries).Any(part => part is "." or ".."))
             throw new ArgumentException("Only a canonical, explicitly approved Engine.ini file is supported.", nameof(approvedFile));
         var gameRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(game.GameRoot));
+        var gamePrefix = Path.EndsInDirectorySeparator(gameRoot) ? gameRoot : gameRoot + Path.DirectorySeparatorChar;
+        if (full.Equals(gameRoot, StringComparison.OrdinalIgnoreCase) ||
+            full.StartsWith(gamePrefix, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("An external INI binding cannot alias the game-root namespace.", nameof(approvedFile));
         var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             game.StorageKey + "\n" + full.ToUpperInvariant()))).ToLowerInvariant();
         return new(gameRoot, full, @"config\" + identity + @"\Engine.ini");

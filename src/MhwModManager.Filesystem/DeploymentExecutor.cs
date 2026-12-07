@@ -503,9 +503,12 @@ public sealed class DeploymentExecutor(
             {
                 jo.Value=operationId;js.Value=ch.Sequence;jp.Value=ch.Path;jk.Value=ch.Kind.ToString();jb.Value=(object?)ch.BeforeBlobSha256??DBNull.Value;ja.Value=(object?)ch.AfterBlobSha256??DBNull.Value;jpb.Value=(object?)ch.ProviderBefore??DBNull.Value;jpa.Value=(object?)ch.ProviderAfter??DBNull.Value;
                 await journal.ExecuteNonQueryAsync(token);
-                if(ch.ProviderBefore is null&&ch.ProviderAfter is not null&&ch.BeforeBlobSha256 is not null)
+                if(ch.ProviderBefore is null&&ch.ProviderAfter is not null&&
+                    (ch.BeforeBlobSha256 is not null || ManagedIniTarget.IsManagedKey(ch.Path)))
                 {
-                    opath.Value=ch.Path;oblob.Value=ch.BeforeBlobSha256;ou.Value=now;
+                    // A missing original is explicit evidence for a composed INI,
+                    // not indistinguishable from a lost original-files record.
+                    opath.Value=ch.Path;oblob.Value=(object?)ch.BeforeBlobSha256??DBNull.Value;ou.Value=now;
                     await original.ExecuteNonQueryAsync(token);
                 }
             }
@@ -584,7 +587,7 @@ public sealed class DeploymentExecutor(
                 else if(row.BeforeSha256 is not null)
                 {
                     await ExecuteTxAsync(c,tx,"INSERT OR REPLACE INTO deployment_manifest(path,provider_mod_id,blob_sha256,expected_live_sha256,rule_id,deployed_at) VALUES($p,$m,$b,$b,NULL,$u)",new Dictionary<string,object?>{{"$p",row.Path},{"$m",row.ProviderBefore},{"$b",row.BeforeSha256},{"$u",DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)}},token);
-                    if(row.ProviderAfter is null&&row.AfterSha256 is not null)
+                    if(row.ProviderAfter is null&&(row.AfterSha256 is not null || ManagedIniTarget.IsManagedKey(row.Path)))
                         await ExecuteTxAsync(c,tx,"INSERT OR REPLACE INTO original_files(path,blob_sha256,captured_at) VALUES($p,$b,$u)",new Dictionary<string,object?>{{"$p",row.Path},{"$b",row.AfterSha256},{"$u",DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)}},token);
                 }
             }

@@ -67,6 +67,8 @@ public sealed class ManagedIniDeploymentService(
             }
             else
             {
+                if (!hasOriginal)
+                    return Block("managed-ini-baseline-missing", "The owned configuration has no explicit original baseline record; review recovery state.");
                 if (current.ProviderModId is null || current.BlobSha256 is null ||
                     !PathRules.Comparer.Equals(liveDigest, current.ExpectedLiveSha256 ?? current.BlobSha256) ||
                     !PathRules.Comparer.Equals(liveDigest, current.BlobSha256))
@@ -146,9 +148,12 @@ public sealed class ManagedIniDeploymentService(
             SafeRecursiveTraversal.EnsureRootIsNotReparse(directory);
         if (Directory.Exists(target.FullPath))
             throw new IOException("Configuration target is a directory.");
-        if (File.Exists(target.FullPath) &&
-            (File.GetAttributes(target.FullPath) & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("Configuration target is redirected.");
+        try
+        {
+            if ((File.GetAttributes(target.FullPath) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Configuration target is redirected.");
+        }
+        catch (FileNotFoundException) { }
     }
 
     private async Task<byte[]> ReadBlobAsync(string digest, long? expectedLength, int maxBytes, CancellationToken ct)

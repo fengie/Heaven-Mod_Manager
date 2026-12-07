@@ -28,6 +28,9 @@ public sealed class ManagedIniDeploymentTests
             Assert.Equal(existing, File.Exists(target.FullPath));
             if (existing) Assert.Equal(Base, await File.ReadAllTextAsync(target.FullPath, Ct));
             Assert.True((await executor.ApplyAsync(both, "Apply fixture contributions", staged, ct: Ct)).Success);
+            var recorded = await snapshots.LoadAsync(Ct);
+            Assert.True(recorded.Originals.TryGetValue(target.Key, out var originalDigest));
+            Assert.Equal(existing, originalDigest is not null);
             var applied = await File.ReadAllTextAsync(target.FullPath, Ct);
             Assert.Contains("Mods=Alpha\r\nMods=Beta\r\n", applied, StringComparison.Ordinal);
             if (existing) Assert.StartsWith(Base, applied, StringComparison.Ordinal);
@@ -78,6 +81,7 @@ public sealed class ManagedIniDeploymentTests
             Assert.Throws<InvalidDataException>(() => executor.Destination(other.Key));
             Assert.Throws<ArgumentException>(() => ManagedIniTarget.Create(game, Path.Combine(
                 Path.GetDirectoryName(target.FullPath)!, "Other.ini")));
+            Assert.Throws<ArgumentException>(() => ManagedIniTarget.Create(game, Path.Combine(game.GameRoot, "Engine.ini")));
             Assert.Equal(Base, await File.ReadAllTextAsync(target.FullPath, Ct));
         });
     }
@@ -95,8 +99,32 @@ public sealed class ManagedIniDeploymentTests
             await File.WriteAllTextAsync(target.FullPath, "external edit", Ct);
             Assert.False((await executor.ApplyAsync(plan, "Stale preview", staged, ct: Ct)).Success);
             Assert.Equal("external edit", await File.ReadAllTextAsync(target.FullPath, Ct));
-            Assert.Empty(Directory.GetFiles(game.LiveModRoot));
+            Assert.False(Directory.Exists(game.LiveModRoot) && Directory.EnumerateFiles(game.LiveModRoot).Any());
             Assert.Empty((await snapshots.LoadAsync(Ct)).CurrentManifest);
+        });
+    }
+
+    [Fact]
+    public async Task Missing_original_baseline_is_not_treated_as_an_absent_original()
+    {
+        await WithFixtureAsync(true, async (game, target, db, blobs, executor, snapshots) =>
+        {
+            var staged = await SeedAsync(game, target, db, blobs);
+            var service = new ManagedIniDeploymentService(target, new DeploymentPlanner(new ConflictEngine(game), game), blobs);
+            var plan = await service.BuildAsync(WorkflowAnalysis.WithState(await snapshots.LoadAsync(Ct), staged),
+                UnrealIniProfile.WuchangBlueprintLoader, Ct);
+            Assert.True((await executor.ApplyAsync(plan, "Apply", staged, ct: Ct)).Success);
+            var current = await File.ReadAllTextAsync(target.FullPath, Ct);
+            var snapshot = await snapshots.LoadAsync(Ct);
+            var damaged = snapshot with { Originals = new Dictionary<string, string?>() };
+            staged["a"] = (false, 1);
+            staged["b"] = (false, 2);
+            var refused = await service.BuildAsync(WorkflowAnalysis.WithState(damaged, staged),
+                UnrealIniProfile.WuchangBlueprintLoader, Ct);
+            Assert.True(refused.IsBlocked);
+            Assert.Contains(refused.Conflicts, decision => decision.ReasonCode == "managed-ini-baseline-missing");
+            Assert.Empty(refused.Changes);
+            Assert.Equal(current, await File.ReadAllTextAsync(target.FullPath, Ct));
         });
     }
 
@@ -120,7 +148,7 @@ public sealed class ManagedIniDeploymentTests
                 crashing.ApplyAsync(plan, "Crash fixture", staged, ct: Ct));
             await executor.RecoverIncompleteAsync(Ct);
             Assert.Equal(Base, await File.ReadAllTextAsync(target.FullPath, Ct));
-            Assert.Empty(Directory.GetFiles(game.LiveModRoot));
+            Assert.False(Directory.Exists(game.LiveModRoot) && Directory.EnumerateFiles(game.LiveModRoot).Any());
             Assert.Empty((await snapshots.LoadAsync(Ct)).CurrentManifest);
         });
     }
