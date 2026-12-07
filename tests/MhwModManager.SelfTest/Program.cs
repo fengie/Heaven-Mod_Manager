@@ -16,6 +16,8 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length > 0 && args[0].Equals("--compose-unreal-ini", StringComparison.Ordinal))
+            return await UnrealIniPreviewCommand.RunAsync(args);
         var reportRoot=args.Length>0?Path.GetFullPath(args[0]):Path.Combine(Environment.CurrentDirectory,"BuildLogs");Directory.CreateDirectory(reportRoot);
         var stamp=DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture);
         var temp=Path.Combine(Path.GetTempPath(),"MhwManagerSelfTest-"+Guid.NewGuid().ToString("N"));
