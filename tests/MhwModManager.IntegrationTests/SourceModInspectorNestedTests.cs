@@ -26,10 +26,12 @@ public sealed class SourceModInspectorNestedTests : IDisposable
         var inventory = await SourceModInspector.InspectNestedAsync(outer, chain, Ct);
         var entry = Assert.Single(inventory.Entries);
         Assert.Equal(member, entry.RelativePath);
+        Assert.Equal(chain, inventory.ArchiveChain);
         Assert.Equal(expected.LongLength, entry.Length);
 
         var read = await SourceModInspector.ReadNestedRangeAsync(outer, chain, member, 0, 1024, Ct);
         Assert.True(read.Complete);
+        Assert.Equal(chain, read.ArchiveChain);
         Assert.Equal(expected, read.Bytes);
         Assert.Equal(Convert.ToHexString(SHA256.HashData(expected)), read.Sha256);
         Assert.Equal(before, await File.ReadAllBytesAsync(outer, Ct));
@@ -75,7 +77,7 @@ public sealed class SourceModInspectorNestedTests : IDisposable
         Assert.False(read.Complete);
         Assert.Null(read.Sha256);
         Assert.Equal(bytes.LongLength, read.FileLength);
-        Assert.Equal(SourceModInspector.MaxReadBytes, read.Offset);
+        Assert.Equal((long)SourceModInspector.MaxReadBytes, read.Offset);
         Assert.Equal(bytes[^8..], read.Bytes);
     }
 

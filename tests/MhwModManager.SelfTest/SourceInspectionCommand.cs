@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using MhwModManager.Filesystem;
 
@@ -14,9 +15,14 @@ internal static class SourceInspectionCommand
 
     internal static async Task<int> RunAsync(string[] args)
     {
-        if (!(args.Length == 4 && args[1] == "list") && !(args.Length == 5 && args[1] == "read"))
+        var command = args.Length >= 2 ? args[1] : "";
+        if (!((command == "list" && args.Length == 4) ||
+              (command == "read" && args.Length == 5) ||
+              (command == "read-range" && args.Length == 7) ||
+              (command == "list-nested" && args.Length >= 5) ||
+              (command == "read-nested-range" && args.Length >= 8)))
         {
-            Console.Error.WriteLine("Usage: --inspect-mod-source list <source> <private-report.json> | read <source> <member> <private-report.json>");
+            Console.Error.WriteLine("Usage: --inspect-mod-source list|read|read-range|list-nested|read-nested-range <source> [archive members...] [member] [offset count] <private-report.json>");
             return 2;
         }
 
@@ -36,9 +42,24 @@ internal static class SourceInspectionCommand
             for (string? parent = Path.GetDirectoryName(output); parent is not null; parent = Path.GetDirectoryName(parent))
                 SafeRecursiveTraversal.EnsureRootIsNotReparse(parent);
 
-            object report = args[1] == "list"
-                ? SourceModInspector.Inspect(source, cancellation.Token)
-                : await SourceModInspector.ReadAsync(source, args[3], cancellation.Token).ConfigureAwait(false);
+            var token = cancellation.Token;
+            object report;
+            if (command == "list")
+                report = SourceModInspector.Inspect(source, token);
+            else if (command == "read")
+                report = await SourceModInspector.ReadAsync(source, args[3], token).ConfigureAwait(false);
+            else if (command == "list-nested")
+                report = await SourceModInspector.InspectNestedAsync(source, args[3..^1], token).ConfigureAwait(false);
+            else
+            {
+                if (!long.TryParse(args[^3], NumberStyles.None, CultureInfo.InvariantCulture, out var offset) ||
+                    !int.TryParse(args[^2], NumberStyles.None, CultureInfo.InvariantCulture, out var count))
+                    throw new InvalidDataException("Invalid source byte-range arguments.");
+                report = command == "read-range"
+                    ? await SourceModInspector.ReadRangeAsync(source, args[3], offset, count, token).ConfigureAwait(false)
+                    : await SourceModInspector.ReadNestedRangeAsync(source, args[3..^4],
+                        args[^4], offset, count, token).ConfigureAwait(false);
+            }
             await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 64 * 1024, FileOptions.Asynchronous);
             await JsonSerializer.SerializeAsync(stream, report, ReportOptions, cancellation.Token).ConfigureAwait(false);

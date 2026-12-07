@@ -4,8 +4,15 @@ using MhwModManager.Core;
 namespace MhwModManager.Filesystem;
 
 public sealed record SourceModEntry(string RelativePath, long Length, bool IsDirectory);
-public sealed record SourceModInventory(string Kind, IReadOnlyList<SourceModEntry> Entries, bool HasSuspiciousPaths);
-public sealed record SourceModRead(string RelativePath, long FileLength, byte[] Bytes, bool Complete, string? Sha256);
+public sealed record SourceModInventory(string Kind, IReadOnlyList<SourceModEntry> Entries, bool HasSuspiciousPaths)
+{
+    public IReadOnlyList<string> ArchiveChain { get; init; } = [];
+}
+public sealed record SourceModRead(string RelativePath, long FileLength, byte[] Bytes, bool Complete, string? Sha256)
+{
+    public long Offset { get; init; }
+    public IReadOnlyList<string> ArchiveChain { get; init; } = [];
+}
 
 /// <summary>
 /// Owner-local inspection of original mod sources. Does not consult Manager state,
@@ -16,6 +23,7 @@ public sealed record SourceModRead(string RelativePath, long FileLength, byte[] 
 public static class SourceModInspector
 {
     public const int MaxReadBytes = 1024 * 1024;
+    public const int MaxNestedArchives = 4;
     public const long MaxArchiveDecodeBytes = 64L * 1024 * 1024;
 
     public static SourceModInventory Inspect(string sourcePath, CancellationToken ct = default)
@@ -55,37 +63,92 @@ public static class SourceModInspector
         return new("directory", ordered, ordered.Any(entry => !PathRules.IsSafeArchiveRelativePath(entry.RelativePath)));
     }
 
-    public static async Task<SourceModRead> ReadAsync(string sourcePath, string relativePath,
+    public static Task<SourceModRead> ReadAsync(string sourcePath, string relativePath,
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var source = ValidateSource(sourcePath, ct);
-        if (!PathRules.IsSafeArchiveRelativePath(relativePath))
-            throw new InvalidDataException("Unsafe source member path.");
-        var relative = relativePath.Replace('\\', '/');
-        if (relative.Split('/').Any(string.IsNullOrEmpty))
-            throw new InvalidDataException("Source member path must identify one canonical relative file.");
-
-        if (!Directory.Exists(source))
-        {
-            EnsureArchiveExtension(source);
-            return await ReadArchiveAsync(source, relative, ct).ConfigureAwait(false);
-        }
-
-        var path = Path.GetFullPath(Path.Combine(source, relative.Replace('/', Path.DirectorySeparatorChar)));
-        if (!path.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Source member escaped its directory.");
-        EnsureOrdinaryPath(path, ct);
-        return await ReadFileAsync(path, relative, ct).ConfigureAwait(false);
+        return ReadRangeAsync(sourcePath, relativePath, 0, MaxReadBytes, ct);
     }
 
-    private static async Task<SourceModRead> ReadArchiveAsync(string archive, string relative, CancellationToken ct)
+    /// <summary>Inspect a bounded byte range of an original loose file or archive
+    /// member. Only a whole-file read reports a whole-file SHA-256.</summary>
+    public static async Task<SourceModRead> ReadRangeAsync(string sourcePath, string relativePath,
+        long offset, int count, CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        // Retain a read-share handle while inspecting and extracting. The normal
-        // local Windows writer cannot replace or edit the source in this interval.
-        using var source = File.OpenRead(archive);
-        var inventory = Inspect(archive, ct);
+        ValidateRange(offset, count);
+        var source = ValidateSource(sourcePath, ct);
+        var relative = NormalizeMember(relativePath);
+        return await WithMemberAsync(source, relative, MaxArchiveDecodeBytes,
+            Directory.Exists(source) ? source : null,
+            (path, _, token) => ReadFileAsync(path, relative, offset, count, token), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Follow exact, explicitly selected archive member identities.
+    /// Every extraction shares one cumulative decoded-byte budget.</summary>
+    public static async Task<SourceModInventory> InspectNestedAsync(string sourcePath,
+        IReadOnlyList<string> archiveMembers, CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var chain = NormalizeChain(archiveMembers);
+        var source = ValidateSource(sourcePath, ct);
+        var result = await WithNestedSourceAsync(source, chain, 0, MaxArchiveDecodeBytes,
+            Directory.Exists(source) ? source : null,
+            (path, _, token) => Task.FromResult(Inspect(path, token)), ct).ConfigureAwait(false);
+        return result with { ArchiveChain = Array.AsReadOnly(chain) };
+    }
+
+    public static async Task<SourceModRead> ReadNestedRangeAsync(string sourcePath,
+        IReadOnlyList<string> archiveMembers, string relativePath, long offset, int count,
+        CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ValidateRange(offset, count);
+        var chain = NormalizeChain(archiveMembers);
+        var source = ValidateSource(sourcePath, ct);
+        var relative = NormalizeMember(relativePath);
+        var protectedRoot = Directory.Exists(source) ? source : null;
+        var result = await WithNestedSourceAsync(source, chain, 0, MaxArchiveDecodeBytes, protectedRoot,
+            (path, remaining, token) => WithMemberAsync(path, relative, remaining, protectedRoot,
+                (file, _, readToken) => ReadFileAsync(file, relative, offset, count, readToken), token),
+            ct).ConfigureAwait(false);
+        return result with { ArchiveChain = Array.AsReadOnly(chain) };
+    }
+
+    private static async Task<T> WithNestedSourceAsync<T>(string source, string[] chain, int index,
+        long remaining, string? protectedRoot, Func<string, long, CancellationToken, Task<T>> inspect,
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ct.ThrowIfCancellationRequested();
+        if (index == chain.Length)
+            return await inspect(source, remaining, ct).ConfigureAwait(false);
+        return await WithMemberAsync(source, chain[index], remaining, protectedRoot,
+            (path, nextBudget, token) => WithNestedSourceAsync(path, chain, index + 1,
+                nextBudget, protectedRoot, inspect, token), ct).ConfigureAwait(false);
+    }
+
+    private static async Task<T> WithMemberAsync<T>(string source, string relative, long remaining,
+        string? protectedRoot, Func<string, long, CancellationToken, Task<T>> inspect,
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ct.ThrowIfCancellationRequested();
+        if (Directory.Exists(source))
+        {
+            var path = Path.GetFullPath(Path.Combine(source, relative.Replace('/', Path.DirectorySeparatorChar)));
+            if (!path.StartsWith(source + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Source member escaped its directory.");
+            EnsureOrdinaryPath(path, ct);
+            using var selected = File.OpenRead(path);
+            return await inspect(path, remaining, ct).ConfigureAwait(false);
+        }
+
+        EnsureArchiveExtension(source);
+        // Keep a read-share handle across the manifest and selected extraction,
+        // including every recursive child inspection.
+        using var sourceLock = File.OpenRead(source);
+        var inventory = Inspect(source, ct);
         if (inventory.HasSuspiciousPaths)
             throw new InvalidDataException("Archive paths require review before reading a member.");
         var matches = inventory.Entries.Where(entry => !entry.IsDirectory &&
@@ -93,50 +156,88 @@ public static class SourceModInspector
         if (matches.Length != 1)
             throw new InvalidDataException("Source archive member is missing or ambiguous.");
         var member = matches[0];
-        if (member.Length < 0 || member.Length > MaxReadBytes)
-            throw new InvalidDataException("Archive member exceeds the bounded inspection read limit.");
+        if (remaining <= 0 || member.Length < 0 || member.Length > remaining)
+            throw new InvalidDataException("Source archive member exceeds the cumulative decoded-byte budget.");
 
-        // Reuse the same whole-manifest validation, selected-member extraction,
-        // solid decoder and actual expansion limits as the normal archive reader.
-        // Scratch is newly owned and never lies within a source or game folder.
+        // Never materialize unrelated files or create scratch inside the source tree.
+        var tempRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
+        if (protectedRoot is not null &&
+            (tempRoot.Equals(protectedRoot, StringComparison.OrdinalIgnoreCase) ||
+             tempRoot.StartsWith(protectedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("The source inspection scratch directory must be outside the source tree.");
+        EnsureOrdinaryPath(tempRoot, ct);
         var scratch = Directory.CreateTempSubdirectory("manager-source-inspection-");
         try
         {
             EnsureOrdinaryPath(scratch.FullName, ct);
-            await new ArchiveInspector().ExtractReviewedMemberAsync(archive, scratch.FullName, scratch.FullName,
-                new ArchiveExtractionLimits(ArchiveInspector.MaxExpandedBytes, MaxArchiveDecodeBytes),
+            var decoded = await new ArchiveInspector().ExtractReviewedMemberAsync(source,
+                scratch.FullName, scratch.FullName,
+                new ArchiveExtractionLimits(ArchiveInspector.MaxExpandedBytes, remaining),
                 member.RelativePath, false, ct).ConfigureAwait(false);
+            if (decoded < member.Length || decoded > remaining)
+                throw new InvalidDataException("Decoded archive bytes did not match the inspection budget.");
             var path = Path.Combine(scratch.FullName, member.RelativePath.Replace('/', Path.DirectorySeparatorChar));
             EnsureOrdinaryPath(path, ct);
             if (new FileInfo(path).Length != member.Length)
                 throw new InvalidDataException("Extracted member did not match the inspected source length.");
-            var result = await ReadFileAsync(path, member.RelativePath, ct).ConfigureAwait(false);
-            if (!result.Complete || result.FileLength != member.Length)
-                throw new InvalidDataException("Source archive member changed during inspection.");
-            return result;
+            return await inspect(path, remaining - decoded, ct).ConfigureAwait(false);
         }
         finally
         {
-            // Do not follow an unexpected junction during cleanup. A failed
-            // cleanup is an error, not permission to remove unrelated content.
             EnsureOrdinaryPath(scratch.FullName, CancellationToken.None);
             SafeRecursiveTraversal.EnsureNoReparsePoints(scratch.FullName, CancellationToken.None);
             scratch.Delete(recursive: true);
         }
     }
 
-    private static async Task<SourceModRead> ReadFileAsync(string path, string relative, CancellationToken ct)
+    private static async Task<SourceModRead> ReadFileAsync(string path, string relative,
+        long offset, int count, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            64 * 1024, FileOptions.Asynchronous | FileOptions.RandomAccess);
         var length = stream.Length;
-        var bytes = new byte[(int)Math.Min(length, MaxReadBytes)];
+        if (offset > length)
+            throw new InvalidDataException("The requested offset exceeds the source member length.");
+        stream.Position = offset;
+        var bytes = new byte[(int)Math.Min(length - offset, count)];
         await stream.ReadExactlyAsync(bytes, ct).ConfigureAwait(false);
         if (stream.Length != length)
             throw new IOException("Source member changed length during inspection.");
-        var complete = bytes.LongLength == length;
-        return new(relative, length, bytes, complete, complete ? Convert.ToHexString(SHA256.HashData(bytes)) : null);
+        var complete = offset == 0 && bytes.LongLength == length;
+        return new(relative, length, bytes, complete, complete ? Convert.ToHexString(SHA256.HashData(bytes)) : null)
+            { Offset = offset };
+    }
+
+    private static void ValidateRange(long offset, int count)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, MaxReadBytes);
+    }
+
+    private static string NormalizeMember(string path)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!PathRules.IsSafeArchiveRelativePath(path))
+            throw new InvalidDataException("Unsafe source member path.");
+        var relative = path.Replace('\\', '/');
+        if (relative.Split('/').Any(string.IsNullOrEmpty))
+            throw new InvalidDataException("Source member path must identify one canonical relative file.");
+        return relative;
+    }
+
+    private static string[] NormalizeChain(IReadOnlyList<string> members)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentNullException.ThrowIfNull(members);
+        if (members.Count == 0 || members.Count > MaxNestedArchives)
+            throw new InvalidDataException("The explicit source archive chain exceeds the supported nesting limit.");
+        var chain = members.Select(NormalizeMember).ToArray();
+        foreach (var member in chain)
+            EnsureArchiveExtension(member);
+        return chain;
     }
 
     private static string ValidateSource(string sourcePath, CancellationToken ct)
