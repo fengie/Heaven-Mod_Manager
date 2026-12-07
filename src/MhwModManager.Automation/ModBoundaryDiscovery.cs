@@ -125,9 +125,14 @@ public static class ModBoundaryDiscovery
         // validate its instructions and actual file relationships.
         if (directories.Any(directory => directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase)) &&
             directories.Any(directory => directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase)) &&
-            directories.All(directory => directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase) ||
-                directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase) || IsSupplementaryDirectory(directory)))
+            directories.All(directory => IsAuthoredPartDirectory(directory) || IsSupplementaryDirectory(directory)))
+        {
+            // Windows extraction can combine differently cased directories even
+            // when every full entry path is unique. Check the original hierarchy.
+            if (HasCaseCollidingAuthoredParts(relative))
+                return Review(prefix, "Authored component directory names collide by case. Review the original package.");
             return Review(prefix, "Main and optional files require authored relationship verification.", requiresSelection: true);
+        }
 
         var opposites = directories.Select(directory => (directory, option: UnrealPakLayout.ContrastOption(directory)))
             .Where(pair => pair.option.HasValue)
@@ -314,6 +319,35 @@ public static class ModBoundaryDiscovery
         return candidates;
     }
 
+    private static bool IsAuthoredPartDirectory(string directory)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return directory.StartsWith("Main File", StringComparison.OrdinalIgnoreCase) ||
+            directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasCaseCollidingAuthoredParts(string[] relativePaths)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var observed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in relativePaths)
+        {
+            var firstSlash = path.IndexOf('/');
+            if (firstSlash <= 0) continue;
+            for (var slash = path.LastIndexOf('/'); slash >= firstSlash; slash = path.LastIndexOf('/', slash - 1))
+            {
+                var directory = path[..slash];
+                if (observed.TryAdd(directory, directory)) continue;
+                if (!string.Equals(observed[directory], directory, StringComparison.Ordinal) &&
+                    IsAuthoredPartDirectory(path[..firstSlash]))
+                    return true;
+                // A previously visited directory already contributed its
+                // ancestors. Do not walk them again for every leaf file.
+                break;
+            }
+        }
+        return false;
+    }
 
     private static bool HasStellarBladeLayout(string[] relativePaths)
     {

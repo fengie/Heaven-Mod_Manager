@@ -113,7 +113,8 @@ public enum EffectiveModState
     PartiallyOverridden,
     FullySuperseded,
     NeedsChoice,
-    NeedsRevalidation
+    NeedsRevalidation,
+    PlanBlocked
 }
 
 public sealed record ModDescriptor(

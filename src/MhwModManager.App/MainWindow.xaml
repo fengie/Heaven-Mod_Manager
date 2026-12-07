@@ -680,7 +680,32 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel ToolTip="{Binding EffectiveReason}">
-                                                <TextBlock Text="{Binding EffectLabel}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding EffectLabel}" FontWeight="SemiBold">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EffectiveState}" Value="NeedsChoice">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <Button Content="{Binding EffectLabel}" HorizontalAlignment="Left" Padding="4,1"
+                                                        Command="{Binding DataContext.ReviewModChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding DisplayName,StringFormat='Review choices for {0}'}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding EffectiveState}" Value="NeedsChoice">
+                                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
                                                 <TextBlock Foreground="{StaticResource Muted}" FontSize="10"><Run Text="{Binding WinningFiles,Mode=OneWay}"/><Run Text=" winning • "/><Run Text="{Binding ShadowedFiles,Mode=OneWay}"/><Run Text=" shadowed"/></TextBlock>
                                             </StackPanel>
                                         </DataTemplate>
@@ -893,8 +918,9 @@
                         </StackPanel>
                     </DataTemplate>
                 </TabItem.Tag>
+                <ScrollViewer x:Name="AttentionScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                 <Grid Margin="28,26,32,28">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
@@ -946,7 +972,7 @@
                         </StackPanel>
                     </Border>
 
-                    <Grid Grid.Row="2" Margin="0,0,0,14">
+                    <Grid Grid.Row="2" Margin="0,0,0,14" MinHeight="120" MaxHeight="275">
                     <DataGrid ItemsSource="{Binding Conflicts}" SelectedItem="{Binding SelectedConflict}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Unresolved conflicts">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ISSUE" Binding="{Binding Kind}" Width="145"/>
@@ -1020,6 +1046,7 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                </ScrollViewer>
             </TabItem>
 
             <TabItem Header="Profiles">
@@ -1152,11 +1179,12 @@
                         </StackPanel>
                     </DataTemplate>
                 </TabItem.Tag>
+                <ScrollViewer x:Name="SharedFilesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                 <Grid Margin="28,26,32,28">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid>
@@ -1183,12 +1211,35 @@
                                    Text="Sharing a file is not always a problem. Select a row to see which mod is being used and why; unresolved choices appear in Needs Attention instead of being guessed."/>
                     </Border>
 
-                    <Grid Grid.Row="2">
+                    <Grid Grid.Row="2" MinHeight="120" MaxHeight="320">
                         <DataGrid ItemsSource="{Binding OverlapRows}" SelectedItem="{Binding SelectedOverlap,Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Asset overlaps">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="GAME FILE" Binding="{Binding DisplayName}" Width="2*"/>
                                 <DataGridTextColumn Header="MODS" Binding="{Binding ProviderCount}" Width="90"/>
-                                <DataGridTextColumn Header="RESULT" Binding="{Binding Resolution}" Width="140"/>
+                                <DataGridTemplateColumn Header="RESULT" Width="140">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <TextBlock Text="{Binding Resolution}">
+                                                    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Resolution}" Value="Needs choice"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                    </Style.Triggers></Style></TextBlock.Style>
+                                                </TextBlock>
+                                                <Button Content="Review choice" HorizontalAlignment="Left" Padding="4,1"
+                                                        Command="{Binding DataContext.ReviewSharedFileChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding DisplayName,StringFormat='Review choice for {0}'}">
+                                                    <Button.Style><Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Resolution}" Value="Needs choice"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style></Button.Style>
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="MODS" Binding="{Binding Providers}" Width="3*"/>
                                 <DataGridTextColumn Header="DETAILS" Binding="{Binding Detail}" Width="3*"/>
                             </DataGrid.Columns>
@@ -1276,6 +1327,7 @@
                         </Grid>
                     </Border>
                 </Grid>
+                </ScrollViewer>
             </TabItem>
 
             <TabItem Header="Settings">

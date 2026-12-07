@@ -10,6 +10,60 @@ namespace MhwModManager.IntegrationTests;
 public sealed class AuthoredFamilyCatalogTests
 {
     [Theory]
+    [InlineData(false, "Use this add-on together with the main files.", true)]
+    [InlineData(true, "Use this add-on together with the main files to activate it.", true)]
+    [InlineData(false, "Use this add-on together with the main files. Do not use this add-on together with the main files.", false)]
+    [InlineData(true, "The add-on and main files were updated together.", false)]
+    public async Task ExplicitAuthorDependenciesKeepOneMainAndOneOptionalTogether(
+        bool zip, string instructions, bool expectedFamily)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var temp = Directory.CreateTempSubdirectory("family-documented-dependency-");
+        try
+        {
+            // The author note supplies the relationship. All paths and payload bytes are synthetic.
+            var game = DiscoveredGameProfiles.Isolate(DiscoveredGameProfiles.Load().Single(
+                profile => profile.Id == "wuchang-fallen-feathers"), temp.FullName);
+            var collection = Directory.CreateDirectory(Path.Combine(temp.FullName, "Collection")).FullName;
+            var family = Directory.CreateDirectory(Path.Combine(collection, "Fixture outfit")).FullName;
+            const string main = "Main File/GameRoot/outfit.pak";
+            const string optional = "Optional File - Trim/GameRoot/outfit.pak";
+            foreach (var relative in new[] { main, optional })
+            {
+                var file = Path.Combine(family, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                await File.WriteAllTextAsync(file, relative, ct);
+            }
+            await File.WriteAllTextAsync(Path.Combine(family, "README.txt"), instructions, ct);
+            await File.WriteAllTextAsync(Path.Combine(family, "mod-intake.json"),
+                """{"gameId":"wuchang-fallen-feathers"}""", ct);
+
+            var input = collection;
+            if (zip)
+            {
+                input = Path.Combine(collection, "Fixture outfit.zip");
+                System.IO.Compression.ZipFile.CreateFromDirectory(family, input);
+            }
+            var manager = Path.Combine(temp.FullName, "Manager");
+            var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => [game]);
+            var report = await service.ImportPathAsync(input, ct);
+            Assert.Equal(expectedFamily ? 1 : 0, report.Routed);
+            Assert.Equal(expectedFamily ? 0 : 1, report.NeedsReview);
+            Assert.Equal(main, await File.ReadAllTextAsync(Path.Combine(family, main), ct));
+            Assert.Equal(optional, await File.ReadAllTextAsync(Path.Combine(family, optional), ct));
+            if (expectedFamily)
+            {
+                var published = Assert.Single(Directory.GetDirectories(GameModStorage.Resolve(manager, game).InboxRoot));
+                var parts = AuthoredPackageFamily.Read(published, game, ct);
+                Assert.Collection(parts,
+                    part => Assert.Equal(("Main File", "Main"), (part.Label, part.Role)),
+                    part => Assert.Equal(("Optional File - Trim", "Optional"), (part.Label, part.Role)));
+            }
+        }
+        finally { temp.Delete(true); }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task NormalPickerKeepsBothDocumentedAlternativesTogetherForTheIdentifiedGame(bool zip)

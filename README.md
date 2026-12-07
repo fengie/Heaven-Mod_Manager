@@ -1,8 +1,8 @@
-# v8.8.161 — MHW Manual Mod Manager
+# v8.8.166 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 5, 2026 · 4:49:33 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 6, 2026 · 2:10:22 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.161**.
+Current product version: **8.8.166**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,17 +10,17 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
-## v8.8.161 — Preserve updater payloads and cleanup results
+## v8.8.166 — Recognize mod dependencies and report all family blockers
 
-- Preserve published update files and continue eligible cleanup when diagnostic reporting fails. [#1119](https://github.com/fengie/Heaven-Mod_Manager/pull/1119)
+- Recognize explicit add-on requirements in author notes. Preview reports missing main packages, changed layouts, and exclusive choices in a stable order. [#1140](https://github.com/fengie/Heaven-Mod_Manager/pull/1140)
 
-## v8.8.160 — Keep mixed-folder mods separate
+## v8.8.165 — Clarify planned effects and open the matching choice
 
-- Import unpacked mods beside archives and keep documented main and optional add-ons together. Unidentified files stay in review. [#1123](https://github.com/fengie/Heaven-Mod_Manager/pull/1123)
+- Limit “Needs your choice” to the mods involved, link Mods and Shared Files to the matching resolution, and make both review pages scroll. [#1138](https://github.com/fengie/Heaven-Mod_Manager/pull/1138)
 
-## v8.8.159 — Assign a mod from a nested archive
+## v8.8.164 — Resolve package declarations consistently
 
-- Choose one reviewed mod from a ZIP, RAR5 or 7z collection and assign it to a registered game's Inbox. Confirmation verifies the source archive and game registration again. [#1117](https://github.com/fengie/Heaven-Mod_Manager/pull/1117)
+- Keep contradictory manifest fields and family instructions in review. A bad package inside an archive no longer blocks recognition of an independent sibling. [#1133](https://github.com/fengie/Heaven-Mod_Manager/pull/1133)
 
 ## Current plans & progress
 
