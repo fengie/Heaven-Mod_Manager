@@ -17,12 +17,13 @@ internal static class SourceInspectionCommand
     {
         var command = args.Length >= 2 ? args[1] : "";
         if (!((command == "list" && args.Length == 4) ||
+              (command == "census" && args.Length == 4) ||
               (command == "read" && args.Length == 5) ||
               (command == "read-range" && args.Length == 7) ||
               (command == "list-nested" && args.Length >= 5) ||
               (command == "read-nested-range" && args.Length >= 8)))
         {
-            Console.Error.WriteLine("Usage: --inspect-mod-source list|read|read-range|list-nested|read-nested-range <source> [archive members...] [member] [offset count] <private-report.json>");
+            Console.Error.WriteLine("Usage: --inspect-mod-source list|census|read|read-range|list-nested|read-nested-range <source> [archive members...] [member] [offset count] <private-report.json>");
             return 2;
         }
 
@@ -46,6 +47,8 @@ internal static class SourceInspectionCommand
             object report;
             if (command == "list")
                 report = SourceModInspector.Inspect(source, token);
+            else if (command == "census")
+                report = await SourceModInspector.CensusAsync(source, token).ConfigureAwait(false);
             else if (command == "read")
                 report = await SourceModInspector.ReadAsync(source, args[3], token).ConfigureAwait(false);
             else if (command == "list-nested")
@@ -63,6 +66,11 @@ internal static class SourceInspectionCommand
             await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 64 * 1024, FileOptions.Asynchronous);
             await JsonSerializer.SerializeAsync(stream, report, ReportOptions, cancellation.Token).ConfigureAwait(false);
+            if (report is SourceCorpusInventory { InventoryComplete: false })
+            {
+                Console.WriteLine("SOURCE CENSUS: partial inventory; review explicit scope statuses in the private report.");
+                return 3;
+            }
             Console.WriteLine("SOURCE INSPECTION: completed private report.");
             return 0;
         }

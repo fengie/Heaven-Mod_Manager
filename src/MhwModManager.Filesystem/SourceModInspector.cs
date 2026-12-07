@@ -20,7 +20,7 @@ public sealed record SourceModRead(string RelativePath, long FileLength, byte[] 
 /// Results contain private paths and bytes; callers must keep them local or use
 /// an explicitly authorized private evidence route.
 /// </summary>
-public static class SourceModInspector
+public static partial class SourceModInspector
 {
     public const int MaxReadBytes = 1024 * 1024;
     public const int MaxNestedArchives = 4;
