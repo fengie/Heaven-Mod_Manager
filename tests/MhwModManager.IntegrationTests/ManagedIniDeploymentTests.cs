@@ -176,6 +176,98 @@ public sealed class ManagedIniDeploymentTests
         });
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Explicit_original_ini_binding_is_captured_with_assets_or_as_a_config_only_mod(bool withAsset)
+    {
+        await WithFixtureAsync(true, async (game, target, db, blobs, executor, snapshots) =>
+        {
+            var source = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(game.GameRoot)!, "source")).FullName;
+            var config = Directory.CreateDirectory(Path.Combine(source, "Config")).FullName;
+            var original = Path.Combine(config, "Engine.ini");
+            var fragment = $"[{Registry}]\nMods=Original\n";
+            await File.WriteAllTextAsync(original, fragment, Ct);
+            if (withAsset) await File.WriteAllTextAsync(Path.Combine(source, "asset.pak"), "asset", Ct);
+            var mod = new ModDescriptor("source", "Source", "Source", source, false, 1);
+            await db.UpsertModAsync(mod, Ct);
+            var hashing = new HashingService();
+            var ordinary = new ModScanner(db, blobs, hashing, game);
+            await Assert.ThrowsAsync<InvalidDataException>(() => ordinary.CaptureAsync(mod, Ct));
+
+            var bindings = new ManagedIniSourceBindings(target, [new(mod.Id, source, "Config/Engine.ini")]);
+            var scanner = new ModScanner(db, blobs, hashing, game, bindings);
+            var files = await scanner.CaptureAsync(mod, Ct);
+            Assert.Equal(withAsset ? 2 : 1, files.Count);
+            var entry = Assert.Single(files, file => file.Path == target.Key);
+            Assert.Equal(FileClass.GameData, entry.FileClass);
+            Assert.Equal(fragment, await File.ReadAllTextAsync(blobs.PathFor(entry.BlobSha256), Ct));
+            Assert.DoesNotContain(files, file => file.Path != target.Key && file.Path.EndsWith("Engine.ini", StringComparison.OrdinalIgnoreCase));
+
+            // A missing binding must not silently discard the captured fragment.
+            await Assert.ThrowsAsync<InvalidDataException>(() => ordinary.CaptureAsync(mod, Ct));
+            var staged = new Dictionary<string, (bool enabled, int priority)> { [mod.Id] = (true, 1) };
+            var snapshot = WorkflowAnalysis.WithState(await snapshots.LoadAsync(Ct), staged);
+            Assert.Contains(snapshot.Files, file => file.Path == target.Key && file.BlobSha256 == entry.BlobSha256);
+            var service = new ManagedIniDeploymentService(target, new DeploymentPlanner(new ConflictEngine(game), game), blobs);
+            var plan = await service.BuildAsync(snapshot, UnrealIniProfile.WuchangBlueprintLoader, Ct);
+            Assert.False(plan.IsBlocked);
+            Assert.Equal(Base, await File.ReadAllTextAsync(target.FullPath, Ct));
+            Assert.True((await executor.ApplyAsync(plan, "Apply captured original fragment", staged, ct: Ct)).Success);
+            Assert.Contains("Mods=Original", await File.ReadAllTextAsync(target.FullPath, Ct), StringComparison.Ordinal);
+            Assert.True((await executor.UndoLastAsync(Ct)).Success);
+            Assert.Equal(Base, await File.ReadAllTextAsync(target.FullPath, Ct));
+            Assert.Equal(fragment, await File.ReadAllTextAsync(original, Ct));
+        });
+    }
+
+    [Fact]
+    public async Task Original_fragment_binding_refuses_stale_source_spelling_and_wrong_profile()
+    {
+        await WithFixtureAsync(true, async (game, target, db, blobs, executor, snapshots) =>
+        {
+            var source = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(game.GameRoot)!, "source")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(source, "Engine.ini"), "[User]\nValue=1\n", Ct);
+            var mod = new ModDescriptor("source", "Source", "Source", source, false, 1);
+            await db.UpsertModAsync(mod, Ct);
+            var hashing = new HashingService();
+            var binding = new ManagedIniSourceBindings(target, [new(mod.Id, source, "Engine.ini")]);
+            var scanner = new ModScanner(db, blobs, hashing, game, binding);
+            var first = Assert.Single(await scanner.CaptureAsync(mod, Ct));
+            var wrongCase = new ManagedIniSourceBindings(target, [new(mod.Id, source, "engine.ini")]);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                new ModScanner(db, blobs, hashing, game, wrongCase).CaptureAsync(mod, Ct));
+            var otherProfile = game with { Id = "another-profile" };
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                new ModScanner(db, blobs, hashing, otherProfile, binding).CaptureAsync(mod, Ct));
+            var moved = Directory.CreateDirectory(Path.Combine(source, "replacement")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(moved, "Engine.ini"), "[User]\nValue=2\n", Ct);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                scanner.CaptureAsync(mod with { SourcePath = moved }, Ct));
+            File.Delete(Path.Combine(source, "Engine.ini"));
+            await Assert.ThrowsAsync<InvalidDataException>(() => scanner.CaptureAsync(mod, Ct));
+            var recorded = Assert.Single((await snapshots.LoadAsync(Ct)).Files);
+            Assert.Equal(first.BlobSha256, recorded.BlobSha256);
+            Assert.Equal(Base, await File.ReadAllTextAsync(target.FullPath, Ct));
+        });
+    }
+
+    [Fact]
+    public void Binding_cannot_grant_a_live_target_inside_its_original_source()
+    {
+        var home = Directory.CreateTempSubdirectory("manager-config-source-binding-");
+        try
+        {
+            var game = GameProfile.Generic("fixture", "Fixture", Path.Combine(home.FullName, "game"),
+                "Game.exe", "Content/Paks/~mods", "unreal-paks");
+            var source = Path.Combine(home.FullName, "source");
+            var target = ManagedIniTarget.Create(game, Path.Combine(source, "Engine.ini"));
+            Assert.Throws<ArgumentException>(() =>
+                new ManagedIniSourceBindings(target, [new("a", source, "Engine.ini")]));
+        }
+        finally { home.Delete(recursive: true); }
+    }
+
     private static async Task<Dictionary<string, (bool enabled, int priority)>> SeedAsync(
         GameProfile game, ManagedIniTarget target, ManagerDatabase db, BlobStore blobs)
     {
