@@ -246,12 +246,13 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         if (members.Length > 0 && !UnrealPakLayout.Complete(members.Select(item => item.Key)))
             throw new InvalidDataException("Incomplete or unrecognized Unreal Paks content. Review the package before applying.");
         var mirrored = Directory.Exists(Path.Combine(sourceFolder, profile.ModRootRelativePath));
+        var additionalLoaderRoots = KnownAdditionalLoaderRoots.Concat(Ue4ssModRoots(profile)).ToArray();
         foreach (var item in result)
         {
             var rel = Path.GetRelativePath(sourceFolder, item.File).Replace('\\', '/');
             if (!item.Key.StartsWith(mount, StringComparison.OrdinalIgnoreCase))
             {
-                if (!KnownAdditionalLoaderRoots.Any(loader => item.Key.StartsWith(
+                if (!additionalLoaderRoots.Any(loader => item.Key.StartsWith(
                     "root\\" + loader + "\\", StringComparison.OrdinalIgnoreCase) &&
                     Directory.Exists(Path.Combine(profile.GameRoot, loader))))
                     throw new InvalidDataException($"'{rel}' is outside the configured loader. Review the package before applying.");
@@ -319,7 +320,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         // Only use another loader root if that same directory is installed in
         // this game's own root. Otherwise refuse the package instead of quietly
         // nesting its payload under an unrelated loader path.
-        var additional = KnownAdditionalLoaderRoots
+        var ue4ssRoots = Ue4ssModRoots(gameProfile);
+        var additional = KnownAdditionalLoaderRoots.Concat(ue4ssRoots)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(relative => !relative.Equals(target, StringComparison.OrdinalIgnoreCase) &&
                 // Never scan both a configured nested target and its ancestor
                 // (e.g. Content\\Paks and Content\\Paks\\~mods) as separate providers.
@@ -330,6 +333,10 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             .ToArray();
         if (additional.Length > 0)
         {
+            var scriptRoots = additional.Where(relative =>
+                ue4ssRoots.Contains(relative, StringComparer.OrdinalIgnoreCase)).ToArray();
+            if (scriptRoots.Length > 1)
+                throw new InvalidDataException("Multiple UE4SS working roots in one package require review.");
             var mappedRoots = new List<string>(additional);
             if (targetIsMirrored) mappedRoots.Add(target);
 
@@ -343,15 +350,21 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             // Never silently discard a second required payload or deploy an
             // unrecognized companion at game root. The bounded safe traversal
             // validates all components (including reparse points) first.
+            var sourceFiles = new List<string>();
             foreach (var file in SafeRecursiveTraversal.Snapshot(folder, ct).Files)
             {
+                ct.ThrowIfCancellationRequested();
                 if (IsIgnored(new FileInfo(file))) continue;
                 var relativeFile = Path.GetRelativePath(folder, file).Replace('/', '\\');
                 if (!mappedRoots.Any(relative => relativeFile.StartsWith(
                         relative + "\\", StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidDataException(
                         $"Package contains '{relativeFile}' outside recognized installed loader targets. Review the package layout before deployment.");
+                sourceFiles.Add(relativeFile);
             }
+
+            foreach (var scriptRoot in scriptRoots)
+                ValidateExplicitUe4ssPackage(gameProfile, scriptRoot, sourceFiles, ct);
 
             foreach (var relative in mappedRoots)
                 list.Add((Path.Combine(folder, relative),
@@ -369,6 +382,62 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
         list.Add((folder,"root\\"+GameProfile.NormalizeRelative(target,true)+"\\"));
         return list;
+    }
+
+    /// <summary>
+    /// Recognize explicitly mirrored executable-relative UE4SS layouts, not a
+    /// bare Mods directory of unknown origin. This is target mapping only:
+    /// custom working roots, registration, runtime compatibility and loading
+    /// require separate evidence. Never install or replace the framework here.
+    /// </summary>
+    private static string[] Ue4ssModRoots(GameProfile profile)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!profile.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase))
+            return [];
+        var executable = GameProfile.NormalizeRelative(profile.ExecutableRelativePath, false);
+        var directory = Path.GetDirectoryName(executable) ?? string.Empty;
+        return [Path.Combine(directory, "ue4ss", "Mods"), Path.Combine(directory, "Mods")];
+    }
+
+    private static void ValidateExplicitUe4ssPackage(GameProfile profile, string scriptRoot,
+        IReadOnlyList<string> sourceFiles, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var installedMods = Path.Combine(profile.GameRoot, scriptRoot);
+        var workingRoot = Path.GetDirectoryName(installedMods)!;
+        SafeRecursiveTraversal.EnsureRootIsNotReparse(installedMods);
+        SafeRecursiveTraversal.EnsureRootIsNotReparse(workingRoot);
+        if (!File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) ||
+            !File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini")))
+            throw new InvalidDataException("The explicitly targeted UE4SS directory has no verified framework file layout.");
+
+        // A mod may provide its own enabled.txt, scripts, config and DLLs.
+        // A shared Mods/mods.txt (or other loose loader-level file) is not an
+        // individual package and cannot be copied over unmanaged registrations.
+        var prefix = scriptRoot + "\\";
+        var identities = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var entrypoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in sourceFiles)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!file.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var relative = file[prefix.Length..];
+            var separator = relative.IndexOf('\\');
+            if (separator <= 0)
+                throw new InvalidDataException("A shared UE4SS registration or loader-level file requires semantic review.");
+            var mod = relative[..separator];
+            if (!identities.TryAdd(mod, mod) && !identities[mod].Equals(mod, StringComparison.Ordinal))
+                throw new InvalidDataException("Case-colliding UE4SS mod identities require review.");
+            var member = relative[(separator + 1)..];
+            if (member.Equals(@"Scripts\main.lua", StringComparison.OrdinalIgnoreCase) ||
+                member.Equals(@"dlls\main.dll", StringComparison.OrdinalIgnoreCase) ||
+                member.Equals(@"dlls\" + mod + ".dll", StringComparison.OrdinalIgnoreCase))
+                entrypoints.Add(mod);
+        }
+
+        if (identities.Count == 0 || identities.Keys.Any(mod => !entrypoints.Contains(mod)))
+            throw new InvalidDataException("A UE4SS package has no recognizable entrypoint for one or more mod directories.");
     }
 
     private static bool IsIgnored(FileInfo f) =>
