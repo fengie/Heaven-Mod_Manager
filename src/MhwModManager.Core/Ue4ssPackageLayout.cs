@@ -7,8 +7,7 @@ public static class Ue4ssPackageLayout
     public static string? ProjectModRoot(string path)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!PathRules.IsSafeArchiveRelativePath(path)) return null;
-        var parts = path.Replace('\\', '/').Split('/');
+        var parts = path.Replace('\\', '/').Split('/', 7);
         if (parts.Length < 5 || parts.Any(string.IsNullOrEmpty) ||
             !parts[1].Equals("Binaries", StringComparison.OrdinalIgnoreCase) ||
             !parts[2].Equals("Win64", StringComparison.OrdinalIgnoreCase))
@@ -16,7 +15,7 @@ public static class Ue4ssPackageLayout
         var count = parts[3].Equals("Mods", StringComparison.OrdinalIgnoreCase) ? 4 :
             parts.Length >= 6 && parts[3].Equals("ue4ss", StringComparison.OrdinalIgnoreCase) &&
             parts[4].Equals("Mods", StringComparison.OrdinalIgnoreCase) ? 5 : 0;
-        return count == 0 ? null : string.Join('/', parts.Take(count));
+        return count == 0 || !PathRules.IsSafeArchiveRelativePath(path) ? null : string.Join('/', parts.Take(count));
     }
 
     public static string[] ModRoots(GameProfile profile)
@@ -28,7 +27,18 @@ public static class Ue4ssPackageLayout
         var path = profile.ExecutableRelativePath.Replace('\\', '/');
         var separator = path.LastIndexOf('/');
         var directory = separator < 0 ? "" : path[..(separator + 1)];
-        return [directory + "ue4ss/Mods", directory + "Mods"];
+        var roots = new List<string> { directory + "ue4ss/Mods", directory + "Mods" };
+        // A registered launcher can live at the game root even though the
+        // actual Unreal project is nested. Derive this candidate only from
+        // the already configured project mount, never from a source title.
+        if (UnrealPakLayout.ProjectMount(profile.ModRootRelativePath) is { } mount &&
+            PathRules.IsSafeArchiveRelativePath(mount))
+        {
+            var project = mount[..mount.IndexOf('/')];
+            roots.Add(project + "/Binaries/Win64/ue4ss/Mods");
+            roots.Add(project + "/Binaries/Win64/Mods");
+        }
+        return roots.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
     public static bool IsEntrypoint(string modName, string modRelativePath)

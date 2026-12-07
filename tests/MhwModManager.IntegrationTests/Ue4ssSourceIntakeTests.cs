@@ -32,6 +32,17 @@ public sealed class Ue4ssSourceIntakeTests
     }
 
     [Fact]
+    public void Registered_project_mount_is_evidence_even_when_the_profile_uses_a_root_launcher()
+    {
+        var owner = GameProfile.Generic("quartz", "Quartz", Path.GetTempPath(),
+            "Quartz.exe", "QuartzProject/Content/Paks", "unreal-paks");
+        string[] paths = ["QuartzProject/Binaries/Win64/ue4ss/Mods/Example/Scripts/main.lua"];
+        Assert.Equal("quartz", GameModIntakeClassifier.Classify([owner], "download", paths).GameId);
+        Assert.Equal(GameModIntakeKind.Unknown, GameModIntakeClassifier.Classify([owner], "Quartz",
+            ["Unrelated/Binaries/Win64/ue4ss/Mods/Example/Scripts/main.lua"]).Kind);
+    }
+
+    [Fact]
     public void Authored_script_and_asset_package_keeps_the_full_project_layout()
     {
         const string project = "Project_Plague";
