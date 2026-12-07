@@ -21,7 +21,7 @@ public static partial class SourceModInspector
             using var sourceLock = File.OpenRead(source);
             var signature = new byte[4];
             var read = await sourceLock.ReadAtLeastAsync(signature, signature.Length,
-                throwIfEndOfStream: false, cancellationToken: ct).ConfigureAwait(false);
+                false, ct).ConfigureAwait(false);
             if (read == signature.Length && signature[0] == 'P' && signature[1] == 'K' &&
                 ((signature[2] == 3 && signature[3] == 4) || (signature[2] == 5 && signature[3] == 6)))
             {
