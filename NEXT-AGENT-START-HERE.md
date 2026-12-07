@@ -1,6 +1,6 @@
-# v8.8.166 - release acceptance pending
+# v8.8.166 - immutable release verified
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `6e2610388a6b69500aa6f49dc70780d565064926`. Public immutable [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `48b00d37ae818309c279654e11e8c0fb1d9a193f`. Public immutable [updater-main-730](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-730) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 The current candidate recognizes explicit authored dependencies and reports all family blockers in stable order. Verify the [v8.8.165 release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47620733009) before scheduling newer install acceptance. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Newer physical acceptance and the real library corpus remain open.
 
@@ -35,9 +35,9 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 
 ## Verification boundary
 
-Windows Gate `47612749043` passed for `6e2610388a6b69500aa6f49dc70780d565064926`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.164-heaven-windows-closure.log`.
+Windows Gate `47879754934` passed for `48b00d37ae818309c279654e11e8c0fb1d9a193f`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.166-heaven-windows-closure.log`.
 
-Verified release `updater-main-728`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-730`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
