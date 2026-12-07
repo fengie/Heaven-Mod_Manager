@@ -45,7 +45,7 @@ internal static class SourceInspectionCommand
             Console.WriteLine("SOURCE INSPECTION: completed private report.");
             return 0;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or
             NotSupportedException or OperationCanceledException)
         {
             // No raw mod names, paths or contents in shared console/job logs.

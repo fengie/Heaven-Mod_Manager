@@ -83,6 +83,24 @@ public sealed class SourceModInspectorTests : IDisposable
     }
 
     [Fact]
+    public async Task Rejects_case_colliding_archive_members_without_guessing_a_provider()
+    {
+        var archivePath = Path.Combine(home.FullName, "collision.zip");
+        using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("CNS/Mod.dekcns.json");
+            zip.CreateEntry("CNS/mod.dekcns.json");
+        }
+        var before = await File.ReadAllBytesAsync(archivePath, TestToken);
+        var inventory = SourceModInspector.Inspect(archivePath, TestToken);
+        Assert.True(inventory.HasSuspiciousPaths);
+        Assert.Equal(2, inventory.Entries.Count(item => !item.IsDirectory));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            SourceModInspector.ReadAsync(archivePath, "CNS/Mod.dekcns.json", TestToken));
+        Assert.Equal(before, await File.ReadAllBytesAsync(archivePath, TestToken));
+    }
+
+    [Fact]
     public async Task Large_loose_binary_reads_are_bounded_and_do_not_claim_a_whole_file_hash()
     {
         var path = Path.Combine(home.FullName, "example.pak");
