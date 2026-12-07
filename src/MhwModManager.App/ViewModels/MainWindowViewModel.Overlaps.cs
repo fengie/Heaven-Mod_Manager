@@ -10,15 +10,18 @@ public sealed partial class MainWindowViewModel
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var heatmap=await s.Inspector.HeatmapAsync(CaptureStage(),ct);
+        var choicePaths=Conflicts.SelectMany(conflict=>conflict.Paths).ToHashSet(PathRules.Comparer);
         var rows=heatmap.Select(item=>
         {
             var blocking=item.NeedsChoice;
             var providers=string.Join("  •  ",item.Providers);
-            var resolution=blocking?"Needs choice":"Resolved in plan";
-            var detail=blocking
-                ?"The pending resolver found an unresolved choice or global blocker. Inspect the exact file decision."
-                :"The pending resolver has a winner. This does not mean the file is already deployed.";
             var primaryPath=item.Paths is { Count: > 0 } ? item.Paths[0] : item.AssetKey;
+            var hasChoice=choicePaths.Contains(primaryPath);
+            var resolution=hasChoice?"Needs choice":blocking?"Plan blocked":"Resolved in plan";
+            var detail=hasChoice
+                ?"Review the competing mods in Needs attention."
+                :blocking?"Check the pending deployment review for the blocker."
+                :"The pending resolver has a winner. This does not mean the file is already deployed.";
             return new AssetOverlapRow(item.AssetKey,item.DisplayName,item.ProviderCount,providers,resolution,detail,primaryPath);
         }).OrderByDescending(x=>StringComparer.OrdinalIgnoreCase.Equals(x.Resolution,"Needs choice"))
           .ThenByDescending(x=>x.ProviderCount)
@@ -30,6 +33,21 @@ public sealed partial class MainWindowViewModel
             OverlapRows.ReplaceAll(rows);
             OnPropertyChanged(nameof(OverlapCount));
         });
+    }
+
+    private ConflictRow? FindSharedFileChoice(string path)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return Conflicts.FirstOrDefault(conflict=>conflict.Paths.Contains(path,PathRules.Comparer));
+    }
+
+    [RelayCommand]
+    private void ReviewSharedFileChoice(AssetOverlapRow? overlap)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if(overlap is null||FindSharedFileChoice(overlap.PrimaryPath) is not { } choice)return;
+        SelectedTab=3;
+        SelectedConflict=choice;
     }
 
     [RelayCommand]
@@ -57,7 +75,9 @@ public sealed partial class MainWindowViewModel
             ExplainWhyStatus=explanation is null
                 ?"No enabled mod currently supplies this file."
                 :explanation.Blocking
-                    ?"The manager stopped because this file needs your choice."
+                    ?FindSharedFileChoice(explanation.Path) is not null
+                        ?"Review the competing mods in Needs attention."
+                        :"Check the pending deployment review for the blocker."
                     :explanation.AppliedMatchesPlan
                         ?"Recorded applied provider and digest match the pending plan."
                         :"Your pending setup differs from the files currently installed. Check Needs attention for any unresolved choices.";

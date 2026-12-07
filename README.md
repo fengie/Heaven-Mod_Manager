@@ -1,8 +1,8 @@
-# v8.8.164 — MHW Manual Mod Manager
+# v8.8.166 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 5, 2026 · 11:13:30 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 6, 2026 · 2:10:22 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.164**.
+Current product version: **8.8.166**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,17 +10,17 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
+## v8.8.166 — Recognize mod dependencies and report all family blockers
+
+- Recognize explicit add-on requirements in author notes. Preview reports missing main packages, changed layouts, and exclusive choices in a stable order. [#1140](https://github.com/fengie/Heaven-Mod_Manager/pull/1140)
+
+## v8.8.165 — Clarify planned effects and open the matching choice
+
+- Limit “Needs your choice” to the mods involved, link Mods and Shared Files to the matching resolution, and make both review pages scroll. [#1138](https://github.com/fengie/Heaven-Mod_Manager/pull/1138)
+
 ## v8.8.164 — Resolve package declarations consistently
 
 - Keep contradictory manifest fields and family instructions in review. A bad package inside an archive no longer blocks recognition of an independent sibling. [#1133](https://github.com/fengie/Heaven-Mod_Manager/pull/1133)
-
-## v8.8.163 — Preserve authored families with explicit game metadata
-
-- Keep documented main and optional components together when a game declaration is present. Packages with nested directory names that collide on Windows stay in review. [#1130](https://github.com/fengie/Heaven-Mod_Manager/pull/1130)
-
-## v8.8.162 — Require actual instructions for authored mod families
-
-- Keep case-colliding components and packages with filename-only relationship evidence in review. Independently verified siblings still import, and original files are preserved. [#1126](https://github.com/fengie/Heaven-Mod_Manager/pull/1126)
 
 ## Current plans & progress
 

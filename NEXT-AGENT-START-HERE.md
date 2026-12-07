@@ -1,13 +1,8 @@
-# v8.8.164 - immutable release verified
+# v8.8.166 - release acceptance pending
 
 Canonical source: `fengie/Heaven-Mod_Manager@main` at `6e2610388a6b69500aa6f49dc70780d565064926`. Public immutable [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The latest verified release is [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) from source `fc023a85c6d767e6b41df9277bea3afad6337886`. Bootstrap `fengie/heaven-toolbox@main` before other work.
-
-The v8.8.164 candidate keeps contradictory declarations in review and preserves independent sibling imports. Verify the installed mixed-archive folder picker on this exact candidate.
-
-Use [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) for the verified build 727 release and hosted installed-client result.
-
+The current candidate recognizes explicit authored dependencies and reports all family blockers in stable order. Verify the [v8.8.165 release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47620733009) before scheduling newer install acceptance. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Newer physical acceptance and the real library corpus remain open.
 
 See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
 
