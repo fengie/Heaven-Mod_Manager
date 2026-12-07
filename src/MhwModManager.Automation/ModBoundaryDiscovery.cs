@@ -449,12 +449,17 @@ public static class ModBoundaryDiscovery
 
         var nonSupplementary = relativePaths.Where(path => !IsSupplementary(path)).ToArray();
 
+        // An explicit collection can preserve project-qualified named children
+        // without stripping the loader mount or treating every container as a mod.
+        if (pakPaths.Any(path => path[sharedRoot.Length..].Contains('/')))
+            return DiscoverNestedSharedPakGroups(relativePaths, prefix, sourceName, sharedRoot);
+
         var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in pakPaths)
         {
             var leaf = path[sharedRoot.Length..];
-            if (leaf.Length == 0 || leaf.Contains('/'))
-                return Review(prefix, "Nested Unreal PAK layouts require package-boundary review.");
+            if (leaf.Length == 0)
+                return Review(prefix, "Empty Unreal PAK member name requires review.");
             if (!UnrealPakLayout.IsMember(leaf))
                 return Review(prefix, "Non-container payload is mixed with the Unreal bundle.");
             var stem = Path.GetFileNameWithoutExtension(leaf);
@@ -503,6 +508,79 @@ public static class ModBoundaryDiscovery
                         .Order(StringComparer.OrdinalIgnoreCase).ToArray(),
                     prefix.Length == 0 ? null : prefix);
             }).ToArray();
+    }
+
+    /// <summary>
+    /// Explicit project-qualified collections can hold named children whose exact
+    /// same-stem container sets remain atomic. Unknown sidecars, multiple stems,
+    /// conflicting casing and variants remain reviewable without hiding siblings.
+    /// No inference from these boundaries authorizes runtime compatibility.
+    /// </summary>
+    private static IReadOnlyList<ModBoundaryCandidate> DiscoverNestedSharedPakGroups(
+        string[] relativePaths, string prefix, string? sourceName, string sharedRoot)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var isExplicitCollection = prefix.Length == 0
+            ? sourceName is null || IsCollectionWrapper(sourceName)
+            : IsCollectionWrapper(prefix);
+        if (!isExplicitCollection)
+            return Review(prefix, "Nested containers in a named mod require authored package-boundary review.");
+
+        var payload = relativePaths.Where(path => UnrealPakLayout.IsMember(path) || !IsSupplementary(path)).ToArray();
+        if (payload.Any(path => !path.StartsWith(sharedRoot, StringComparison.OrdinalIgnoreCase)))
+            return Review(prefix, "Shared mod collection includes files outside its Unreal mount.");
+        if (payload.Any(path => !path[sharedRoot.Length..].Contains('/') && !UnrealPakLayout.IsMember(path)))
+            return Review(prefix, "Unattributed collection-level payload may be required by the nested mods.");
+
+        var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in payload)
+        {
+            var member = path[sharedRoot.Length..];
+            var slash = member.IndexOf('/');
+            var key = slash >= 0 ? member[..slash] : Path.GetFileNameWithoutExtension(member);
+            if (!groups.TryGetValue(key, out var files))
+                groups.Add(key, files = []);
+            files.Add(path);
+        }
+        // Both a folder identity and a container identity can express a variant
+        // or an authored dependency. Hold potentially related groups together.
+        var identities = groups.Keys.Concat(payload.Where(UnrealPakLayout.IsMember)
+            .Select(path => Path.GetFileNameWithoutExtension(path)));
+        var reviewFamilies = identities.Where(LooksLikeDependentOrVariant)
+            .Select(PakFamily).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var oppositeChoices = groups.Keys.Select(name => (name, option: UnrealPakLayout.ContrastOption(name)))
+            .Where(pair => pair.option.HasValue)
+            .GroupBy(pair => pair.option!.Value.Feature, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(pair => pair.option!.Value.Enabled).Distinct().Count() == 2)
+            .SelectMany(group => group.Select(pair => pair.name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var candidates = new List<ModBoundaryCandidate>();
+        foreach (var (name, files) in groups.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var nested = files.All(path => path[sharedRoot.Length..].Contains('/'));
+            var flat = files.All(path => !path[sharedRoot.Length..].Contains('/'));
+            var stems = files.Where(UnrealPakLayout.IsMember)
+                .Select(path => path[..^Path.GetExtension(path).Length]).Distinct(StringComparer.Ordinal).ToArray();
+            var complete = (nested || flat) && stems.Length == 1 && UnrealPakLayout.Complete(files, singleStem: true);
+            // Flat names alone are still insufficient evidence for standalone
+            // PAKs in a shared folder; retain the existing IoStore requirement.
+            var independentlyBounded = complete && (nested ||
+                files.Any(path => path.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)));
+            var dependent = oppositeChoices.Contains(name) || reviewFamilies.Contains(PakFamily(name)) ||
+                files.Where(UnrealPakLayout.IsMember).Any(path =>
+                    reviewFamilies.Contains(PakFamily(Path.GetFileNameWithoutExtension(path)))) ||
+                files.Any(path => path[sharedRoot.Length..].Split('/').SkipLast(1)
+                    .Any(segment => LooksLikeDependentOrVariant(segment) || UnrealPakLayout.ContrastOption(segment).HasValue));
+            var kind = independentlyBounded && !dependent ? ModBoundaryKind.FileSet : ModBoundaryKind.Review;
+            var evidence = kind == ModBoundaryKind.FileSet
+                ? "Complete container group with an independent collection boundary."
+                : dependent ? "Potentially related main, add-on or alternative container group needs review."
+                : "Incomplete, ambiguous, case-colliding or unsupported nested container group needs review.";
+            candidates.Add(new(Join(prefix, sharedRoot + name), kind, evidence,
+                files.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        }
+        return candidates;
     }
 
     private static bool IsCollectionWrapper(string prefix)
