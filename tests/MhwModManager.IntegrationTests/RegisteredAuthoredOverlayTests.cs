@@ -24,6 +24,8 @@ public sealed class RegisteredAuthoredOverlayTests
             var family = Directory.CreateDirectory(Path.Combine(installed, "Expedition kit")).FullName;
             var notes = Path.Combine(family, "README.txt");
             await File.WriteAllTextAsync(notes, "Install the main file first. The optional files can be used together.", ct);
+            var metadataPath = Path.Combine(family, "mod-intake.json");
+            await File.WriteAllTextAsync(metadataPath, System.Text.Json.JsonSerializer.Serialize(new { gameId = id }), ct);
             var targetRoot = game.ModRootRelativePath;
             if (game.AdapterId == "unreal-paks") targetRoot = Path.Combine(targetRoot, "~mods");
             if (string.IsNullOrWhiteSpace(targetRoot)) targetRoot = "Data";
@@ -60,6 +62,7 @@ public sealed class RegisteredAuthoredOverlayTests
 
             var snapshot = await new PlannerSnapshotRepository(db).LoadAsync(ct);
             Assert.Equal(4, snapshot.Files.Count);
+            Assert.DoesNotContain(snapshot.Files, row => Path.GetFileName(row.Path) == "mod-intake.json");
             var planner = new DeploymentPlanner(new ConflictEngine(game), game);
             var all = snapshot with { Mods = snapshot.Mods.Select(mod => mod with { Enabled = true }).ToArray() };
             var plan = planner.Build(all);

@@ -30,6 +30,10 @@ on:
         description: Measure only warm Auto Select with 100 and 1000 packages
         type: boolean
         default: false
+      diagnostic_profile:
+        description: Run lifecycle and move repair for one exact synthetic profile ID
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -52,8 +56,14 @@ jobs:
     steps:
       - name: Require disposable hosted Windows namespace
         shell: powershell
+        env:
+          MHW_DIAGNOSTIC_PROFILE: ${{ inputs.diagnostic_profile }}
+          MHW_BENCHMARK_REQUESTED: ${{ inputs.benchmark_warm_library }}
         run: |
           $ErrorActionPreference = 'Stop'
+          if ($env:MHW_DIAGNOSTIC_PROFILE -and $env:MHW_BENCHMARK_REQUESTED -eq 'true') {
+            throw 'Select either a single-profile diagnostic or a warm-library benchmark.'
+          }
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
             throw 'Refusing to exercise installed WPF UI on persistent or personal machine.'
           }
@@ -164,8 +174,53 @@ jobs:
             }
           }
 
+      - name: Diagnose one registered game and its move repair
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_profile != '' }}
+        timeout-minutes: 10
+        shell: powershell
+        env:
+          MHW_DIAGNOSTIC_PROFILE: ${{ inputs.diagnostic_profile }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $profileId = $env:MHW_DIAGNOSTIC_PROFILE
+          $registered = ConvertFrom-Json -InputObject (Get-Content -LiteralPath tests/fixtures/discovered-games/games.json -Raw -Encoding UTF8)
+          $selected = @(foreach ($profile in $registered) {
+            if ([string]::Equals($profile.id, $profileId, [StringComparison]::Ordinal)) { $profile }
+          })
+          if ($selected.Count -ne 1) { throw 'Expected one exact match in the synthetic fixture inventory.' }
+          $registry = Join-Path $env:RUNNER_TEMP "mhw-wpf-profile-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Path $registry | Out-Null
+          $inventory = Join-Path $registry 'games.json'
+          [IO.File]::WriteAllText($inventory, (ConvertTo-Json -InputObject $selected -Depth 20), [Text.UTF8Encoding]::new($false))
+          $env:MHW_DISCOVERED_GAME_REGISTRY = $registry
+          $runner = '.\tests\MhwModManager.IntegrationTests\bin\Release\net10.0-windows10.0.19041.0\MhwModManager.IntegrationTests.exe'
+          $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
+          $evidence = $env:MHW_GAME_UI_EVIDENCE
+          $failedMethods = @()
+          foreach ($method in @('EveryDiscoveredGameRunsItsOwnInstalledModLifecycle', 'EveryDiscoveredGameCanRelinkItsMovedExecutable')) {
+            $output = @(& $runner '--filter-method' "$class.$method" 2>&1)
+            $exit = $LASTEXITCODE
+            $output | Add-Content -LiteralPath (Join-Path $evidence 'test-run.log') -Encoding UTF8
+            $output | ForEach-Object { Write-Host $_ }
+            $summary = $output -join [Environment]::NewLine
+            if ($exit -ne 0 -or $summary -notmatch 'succeeded:\s+1\b' -or $summary -notmatch 'skipped:\s+0\b') {
+              $failedMethods += $method
+            }
+          }
+          $receipts = & .\scripts\testing\Get-InstalledWpfReceiptSummary.ps1 -InventoryPath $inventory -EvidenceDirectory $evidence
+          [ordered]@{
+            diagnosticOnly = $true
+            sourceSha = (& git rev-parse HEAD).Trim()
+            profileId = $profileId
+            failedMethods = $failedMethods
+            receipts = $receipts
+          } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $evidence 'diagnostic-profile.json') -Encoding UTF8
+          if ($failedMethods.Count -or $receipts.expectedCount -ne 2 -or !$receipts.complete) {
+            throw 'Single-profile diagnostic did not produce both passing receipts.'
+          }
+
       - name: Verify three package picker and saved-choice cases
-        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.benchmark_warm_library }}
+        if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.benchmark_warm_library && inputs.diagnostic_profile == '') }}
         id: picker
         timeout-minutes: 12
         shell: powershell
@@ -252,7 +307,7 @@ jobs:
           Write-Host $proofJson
 
       - name: Report completed, failed and unreached fixture profiles
-        if: ${{ always() && env.MHW_GAME_UI_EVIDENCE != '' && (github.event_name != 'workflow_dispatch' || !inputs.benchmark_warm_library) }}
+        if: ${{ always() && env.MHW_GAME_UI_EVIDENCE != '' && (github.event_name != 'workflow_dispatch' || (!inputs.benchmark_warm_library && inputs.diagnostic_profile == '')) }}
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -279,7 +334,7 @@ jobs:
         continue-on-error: true
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4
         with:
-          name: installed-wpf-mod-e2e-${{ github.sha }}-${{ github.run_id }}
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_profile != '' && 'installed-wpf-profile-diagnostic' || 'installed-wpf-mod-e2e' }}-${{ github.sha }}-${{ github.run_id }}
           path: BuildLogs/installed-wpf-acceptance/*
           if-no-files-found: warn
           retention-days: 3

@@ -1,3 +1,23 @@
+# v8.8.166 — December 6, 2026
+
+- Recognize explicit add-on requirements in author notes. Preview reports missing main packages, changed layouts, and exclusive choices in a stable order. [#1140](https://github.com/fengie/Heaven-Mod_Manager/pull/1140) [#1143](https://github.com/fengie/Heaven-Mod_Manager/pull/1143)
+
+# v8.8.165 — December 6, 2026
+
+- Limit “Needs your choice” to the mods involved, link Mods and Shared Files to the matching resolution, and make both review pages scroll. [#1138](https://github.com/fengie/Heaven-Mod_Manager/pull/1138)
+
+# v8.8.164 — December 5, 2026
+
+- Keep contradictory manifest fields and family instructions in review. A bad package inside an archive no longer blocks recognition of an independent sibling. [#1133](https://github.com/fengie/Heaven-Mod_Manager/pull/1133)
+
+# v8.8.163 — December 5, 2026
+
+- Keep authored main and optional components together when the package declares its game in `mod-intake.json`. Retain the declaration as package metadata and keep unrelated root files in review. Windows directory-name collisions inside authored archive components also stay in review. [#1130](https://github.com/fengie/Heaven-Mod_Manager/pull/1130)
+
+# v8.8.162 — December 5, 2026
+
+- Keep case-colliding components and packages with filename-only relationship evidence in review. Independently verified siblings still import, and original files are preserved. [#1126](https://github.com/fengie/Heaven-Mod_Manager/pull/1126)
+
 # v8.8.161 — December 5, 2026
 
 - Keep verified updater payloads after pending-state publication. Before publication, failed staging attempts use the existing safe cleanup and preserve recovery data when pending state cannot be verified. Diagnostic failures no longer interrupt cleanup or hide its byte counts. [#1119](https://github.com/fengie/Heaven-Mod_Manager/pull/1119)

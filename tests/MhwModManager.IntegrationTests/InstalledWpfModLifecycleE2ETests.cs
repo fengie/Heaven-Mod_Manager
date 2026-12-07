@@ -570,7 +570,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var game = DiscoveredGameProfiles.Load().Single(profile => profile.Id == "monster-hunter-world");
         using var run = new DisposableWpfRun(seedInbox: false, profile: game);
         var input = Path.Combine(Path.GetDirectoryName(run.ArchivePath)!, "Mixed MHW Collection");
-        const string familyName = "MHW Expedition Kit";
+        const string familyName = "Expedition Kit";
         const string archiveName = "MHW Independent Lantern";
         const string mainLabel = "Main File";
         const string optionalLabel = "Optional File - Weathered";
@@ -578,7 +578,14 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         const string independentAsset = "nativePC/pl/f_equip/pl001_0000/body/tex/lantern.tex";
         var family = Path.Combine(input, familyName);
         var loose = Path.Combine(input, "unassigned.bin");
-        var archive = Path.Combine(input, archiveName + ".zip");
+        var archive = Path.Combine(input, "MHW Mixed Archive.zip");
+        const string conflictingMember = "A Conflicting Expedition Kit";
+        const string undocumentedName = "MHW Undocumented Kit";
+        const string collidingName = "MHW Ambiguous Kit";
+        var undocumented = Path.Combine(input, undocumentedName);
+        var colliding = Path.Combine(input, collidingName + ".zip");
+        const string undocumentedAsset = "nativePC/pl/f_equip/pl001_0000/body/tex/undocumented.tex";
+        const string collidingAssetRoot = "nativePC/pl/f_equip/pl001_0000/body/tex";
         byte[] mainBytes = [11, 22, 33];
         byte[] optionalBytes = [44, 55, 66];
         byte[] independentBytes = [77, 88, 99];
@@ -587,6 +594,10 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             [Path.Combine(family, mainLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = mainBytes,
             [Path.Combine(family, optionalLabel, familyAsset.Replace('/', Path.DirectorySeparatorChar))] = optionalBytes,
             [Path.Combine(family, "README.md")] = "Install the main file first."u8.ToArray(),
+            [Path.Combine(family, "mod-intake.json")] = "{\"gameId\":\"monster-hunter-world\"}"u8.ToArray(),
+            [Path.Combine(undocumented, "Main File.txt")] = "Changelog for the latest version."u8.ToArray(),
+            [Path.Combine(undocumented, mainLabel, undocumentedAsset.Replace('/', Path.DirectorySeparatorChar))] = [101],
+            [Path.Combine(undocumented, optionalLabel, undocumentedAsset.Replace('/', Path.DirectorySeparatorChar))] = [102],
             [loose] = [42, 58]
         };
         foreach (var (path, bytes) in original)
@@ -595,9 +606,37 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             File.WriteAllBytes(path, bytes);
         }
         using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
-        using (var asset = zip.CreateEntry(independentAsset).Open())
-            asset.Write(independentBytes);
+        {
+            using (var note = zip.CreateEntry($"{conflictingMember}/README.md").Open())
+                note.Write("Install the main file first."u8);
+            using (var manifest = zip.CreateEntry($"{conflictingMember}/mod-intake.json").Open())
+                manifest.Write("{\"gameId\":\"monster-hunter-world\",\"gameId\":\"nier-automata\"}"u8);
+            using (var payload = zip.CreateEntry($"{conflictingMember}/{mainLabel}/{familyAsset}").Open())
+                payload.Write(mainBytes);
+            using (var payload = zip.CreateEntry($"{conflictingMember}/{optionalLabel}/{familyAsset}").Open())
+                payload.Write(optionalBytes);
+            using (var asset = zip.CreateEntry($"{archiveName}/{independentAsset}").Open())
+                asset.Write(independentBytes);
+        }
         original.Add(archive, File.ReadAllBytes(archive));
+
+        using (var zip = ZipFile.Open(colliding, ZipArchiveMode.Create))
+        {
+            using (var note = zip.CreateEntry("README.md").Open())
+                note.Write("Install the main file first. Optional files can be combined."u8);
+            foreach (var (part, file, value) in new (string Part, string File, byte Value)[]
+            {
+                (mainLabel, "first.tex", 103),
+                (mainLabel, "second.tex", 104),
+                ("OPTIONAL FILE EFFECT", "second.tex", 105),
+                ("Optional File Effect", "first.tex", 106)
+            })
+            {
+                using var member = zip.CreateEntry($"{part}/{collidingAssetRoot}/{file}").Open();
+                member.WriteByte(value);
+            }
+        }
+        original.Add(colliding, File.ReadAllBytes(colliding));
 
         var app = run.Launch();
         var window = await WaitForMainWindowAsync(app, TestToken);
@@ -615,12 +654,15 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             UiTimeout, "mixed MHW collection review", TestToken);
         await WaitForElementAsync(() => Find(review, element =>
             element.Current.Name.Contains(": 2 routed,", StringComparison.Ordinal) &&
-            element.Current.Name.Contains("1 require review,", StringComparison.Ordinal)),
-            UiTimeout, "two routed packages and one review candidate", TestToken);
-        await WaitForElementAsync(() => Find(review, row => row.Current.ControlType == ControlType.DataItem &&
-            Find(row, cell => cell.Current.Name == input) is not null &&
-            Find(row, cell => cell.Current.Name == "NeedsReview") is not null),
-            UiTimeout, "unassigned loose file held for review", TestToken);
+            element.Current.Name.Contains("4 require review,", StringComparison.Ordinal)),
+            UiTimeout, "two routed packages and four review candidates", TestToken);
+        foreach (var unresolved in new[] { input, undocumented, colliding, $"{archive}!/{conflictingMember}" })
+        {
+            await WaitForElementAsync(() => Find(review, row => row.Current.ControlType == ControlType.DataItem &&
+                Find(row, cell => cell.Current.Name == unresolved) is not null &&
+                Find(row, cell => cell.Current.Name == "NeedsReview") is not null),
+                UiTimeout, unresolved + " held for review", TestToken);
+        }
         Invoke(await WaitForElementAsync(() => FindButton(review, "Close review", enabled: true),
             UiTimeout, "close mixed MHW collection review", TestToken));
         await SelectModsTabAsync(window, TestToken);
@@ -632,6 +674,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             var mods = await catalog.GetModsAsync(TestToken);
             var files = await catalog.GetModFilesAsync(TestToken);
             var groups = LogicalModFamilies.Build(mods, files, run.FirstGame);
+            Assert.Equal(new[] { familyName, archiveName }.Order(StringComparer.Ordinal),
+                groups.Select(group => group.DisplayName).Order(StringComparer.Ordinal));
             var linked = Assert.Single(groups, group => group.DisplayName == familyName);
             var main = Assert.Single(linked.Members, member => member.AuthoredPartLabel == mainLabel);
             var optional = Assert.Single(linked.Members, member => member.AuthoredPartLabel == optionalLabel);
@@ -644,6 +688,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             AssertAsset(optional, "expedition.tex", optionalBytes);
             AssertAsset(independent, "lantern.tex", independentBytes);
             Assert.DoesNotContain(files, file => Path.GetFileName(file.Path) == Path.GetFileName(loose));
+            Assert.DoesNotContain(files, file => Path.GetFileName(file.Path) == "mod-intake.json");
 
             void AssertAsset(ModDescriptor member, string assetName, byte[] bytes)
             {
@@ -747,14 +792,37 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             (node.Current.AutomationId == "1148" ||
              node.Current.Name.Contains(folder ? "Folder:" : "File name", StringComparison.OrdinalIgnoreCase)));
 
-    private static AutomationElement? FindModToggle(AutomationElement window, string name) =>
-        Find(window, element => element.Current.ControlType == ControlType.CheckBox &&
-            element.Current.Name.Contains(name, StringComparison.OrdinalIgnoreCase) &&
-            !element.Current.Name.EndsWith(" for bulk action", StringComparison.Ordinal));
+    private static AutomationElement? FindModToggle(AutomationElement root, string name)
+    {
+        var gridType = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid);
+        var gridName = new PropertyCondition(AutomationElement.NameProperty, "Mod library");
+        var checkbox = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox);
+        var exactName = new PropertyCondition(AutomationElement.NameProperty, name, PropertyConditionFlags.IgnoreCase);
+        // Let the existing waits retry transient failures. A failed query must
+        // not satisfy a caller checking that a package disappeared.
+        var grid = root.FindFirst(TreeScope.Element | TreeScope.Descendants, new AndCondition(gridType, gridName));
+        return grid?.FindFirst(TreeScope.Descendants, new AndCondition(checkbox, exactName));
+    }
 
-    private static AutomationElement? FindButton(AutomationElement root, string name, bool enabled = false) =>
-        Find(root, element => element.Current.ControlType == ControlType.Button &&
+    private static AutomationElement? FindButton(AutomationElement root, string name, bool enabled = false)
+    {
+        var button = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
+        var exactName = new PropertyCondition(AutomationElement.NameProperty, name);
+        var condition = enabled
+            ? new AndCondition(button, exactName, new PropertyCondition(AutomationElement.IsEnabledProperty, true))
+            : new AndCondition(button, exactName);
+        try
+        {
+            // Let UI Automation search within the application or dialog instead
+            // of querying each raw tree element across the process boundary.
+            var match = root.FindFirst(TreeScope.Element | TreeScope.Descendants, condition);
+            if (match is not null) return match;
+        }
+        catch (Exception ex) when (IsTransientAutomationQueryFailure(ex)) { }
+
+        return Find(root, element => element.Current.ControlType == ControlType.Button &&
             element.Current.Name == name && (!enabled || element.Current.IsEnabled));
+    }
 
     /// <summary>
     /// UI Automation can briefly lose a child element while WPF rebuilds a tab,
