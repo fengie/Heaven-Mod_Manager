@@ -103,6 +103,64 @@ public sealed class PlannedEffectNavigationTests
         });
 
     [Fact]
+    public Task CaptureFailuresIdentifyEachPackageAndPreservePendingSelectionUntilRepaired() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var packages = new[] { (Name: "Empty source", File: "empty.bin"),
+                (Name: "Missing source", File: "missing.bin"), (Name: "Valid source", File: "valid.bin") };
+            foreach (var package in packages)
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, package.Name,
+                    services.Paths.Game.ModRootRelativePath));
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, package.File), package.Name, ct);
+            }
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var mods = await services.Database.GetModsAsync(ct);
+            Assert.Equal(3, mods.Count);
+            var empty = Assert.Single(mods, mod => mod.DisplayName == "Empty source");
+            var missing = Assert.Single(mods, mod => mod.DisplayName == "Missing source");
+            var valid = Assert.Single(mods, mod => mod.DisplayName == "Valid source");
+            foreach (var file in Directory.GetFiles(empty.SourcePath, "*", SearchOption.AllDirectories))
+                File.Delete(file);
+            // Retain the recorded package identities while making one source empty and one absent.
+            foreach (var directory in Directory.GetDirectories(empty.SourcePath))
+                Directory.Delete(directory, recursive: true);
+            Directory.Delete(missing.SourcePath, recursive: true);
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false, ConfirmBeforeApply = false };
+            foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+
+            await vm.PreviewApplyCommand.ExecuteAsync(null);
+            Assert.True(vm.HasPendingReview);
+            Assert.Equal(0, vm.SelectedTab);
+            Assert.Equal(2, vm.PendingReviewRows.Count);
+            Assert.Contains(vm.PendingReviewRows, row => row.Path == empty.DisplayName &&
+                row.ReasonCode == "capture-empty-source");
+            Assert.Contains(vm.PendingReviewRows, row => row.Path == missing.DisplayName &&
+                row.ReasonCode == "capture-source-missing");
+            Assert.Contains(await services.Database.GetModFilesAsync(ct), file => file.ModId == valid.Id);
+            Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
+
+            await vm.ApplyCommand.ExecuteAsync(null);
+            Assert.True(vm.HasPendingReview);
+            Assert.Equal(2, vm.PendingReviewRows.Count);
+            Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
+            Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+            Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, "valid.bin")));
+
+            foreach (var row in vm.Mods.Where(row => row.Members.Any(member => member.Id == empty.Id ||
+                member.Id == missing.Id)))
+                row.StagedEnabled = false;
+            await vm.PreviewApplyCommand.ExecuteAsync(null);
+            Assert.True(vm.HasPendingReview);
+            Assert.DoesNotContain(vm.PendingReviewRows, row => row.ReasonCode.StartsWith("capture-", StringComparison.Ordinal));
+            await vm.ApplyCommand.ExecuteAsync(null);
+            Assert.Equal("Valid source", await File.ReadAllTextAsync(Path.Combine(
+                services.Paths.Game.LiveModRoot, "valid.bin"), ct));
+            Assert.True(Assert.Single(await services.Database.GetModsAsync(ct), mod => mod.Id == valid.Id).Enabled);
+        });
+
+    [Fact]
     public void ChoicePagesKeepTheResolutionControlsInsideScrollViewports()
     {
         var checkout = new DirectoryInfo(AppContext.BaseDirectory);
