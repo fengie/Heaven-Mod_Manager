@@ -416,12 +416,6 @@ public static class ModBoundaryDiscovery
         return false;
     }
 
-    /// <summary>
-    /// Only distinct complete IoStore sets immediately inside a project-qualified
-    /// shared ~mods directory are individually staged. One mod wrapped in
-    /// its own named folder is not decomposed, and non-triplet/variant packages
-    /// remain under review rather than publishing incomplete pieces.
-    /// </summary>
     /// <summary>Recognize documented CNS data and its own container set together.
     /// Explicit collections can split independently named children, never infer
     /// an unbound association from a common category or container filename.</summary>
@@ -489,6 +483,12 @@ public static class ModBoundaryDiscovery
         return containers.Length == 0 || UnrealPakLayout.Complete(containers, singleStem);
     }
 
+    /// <summary>
+    /// Only distinct complete IoStore sets immediately inside a project-qualified
+    /// shared ~mods directory are individually staged. One mod wrapped in
+    /// its own named folder is not decomposed, and non-triplet/variant packages
+    /// remain under review rather than publishing incomplete pieces.
+    /// </summary>
     private static IReadOnlyList<ModBoundaryCandidate>? DiscoverSharedPakGroups(
         string[] relativePaths, string prefix, string? sourceName)
     {

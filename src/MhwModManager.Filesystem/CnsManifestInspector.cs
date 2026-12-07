@@ -21,7 +21,7 @@ internal static class CnsManifestInspector
         stream.ReadExactly(bytes);
         if (stream.Length != length)
             throw new InvalidDataException("CNS data file changed while it was being inspected.");
-        var offset = bytes.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }) ? 3 : 0;
+        var offset = (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf) ? 3 : 0;
         try
         {
             using var document = JsonDocument.Parse(bytes.AsMemory(offset), new JsonDocumentOptions { MaxDepth = 64 });
