@@ -36,7 +36,7 @@ public static class SourceModInspector
             return new("archive", archiveEntries, inspection.HasSuspiciousPaths || collisions);
         }
 
-        var snapshot = SafeRecursiveTraversal.Snapshot(source, ct, ArchiveInspector.MaxEntries);
+        var snapshot = SafeRecursiveTraversal.Snapshot(source, ArchiveInspector.MaxEntries, ct);
         var entries = new List<SourceModEntry>(snapshot.Directories.Count + snapshot.Files.Count);
         foreach (var directory in snapshot.Directories)
         {
@@ -120,7 +120,7 @@ public static class SourceModInspector
             // Do not follow an unexpected junction during cleanup. A failed
             // cleanup is an error, not permission to remove unrelated content.
             EnsureOrdinaryPath(scratch.FullName, CancellationToken.None);
-            SafeRecursiveTraversal.EnsureNoReparsePoints(scratch.FullName);
+            SafeRecursiveTraversal.EnsureNoReparsePoints(scratch.FullName, CancellationToken.None);
             scratch.Delete(recursive: true);
         }
     }

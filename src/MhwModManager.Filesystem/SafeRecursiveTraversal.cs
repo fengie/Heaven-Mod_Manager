@@ -9,11 +9,11 @@ public static class SafeRecursiveTraversal
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"root={root}");
-        return Snapshot(root, ct, int.MaxValue);
+        return Snapshot(root, int.MaxValue, ct);
     }
 
     public static (IReadOnlyList<string> Directories, IReadOnlyList<string> Files) Snapshot(
-        string root, CancellationToken ct, int maxEntries)
+        string root, int maxEntries, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxEntries);

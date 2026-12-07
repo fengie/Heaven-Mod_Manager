@@ -123,7 +123,7 @@ public sealed class SourceModInspectorTests : IDisposable
         Directory.CreateDirectory(Path.Combine(home.FullName, "first"));
         Directory.CreateDirectory(Path.Combine(home.FullName, "second"));
         Assert.Throws<InvalidDataException>(() =>
-            SafeRecursiveTraversal.Snapshot(home.FullName, TestToken, 1));
+            SafeRecursiveTraversal.Snapshot(home.FullName, 1, TestToken));
     }
 
     public void Dispose()
