@@ -1,14 +1,18 @@
-# v8.8.165 — MHW Manual Mod Manager
+# v8.8.166 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 6, 2026 · 1:07:42 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 6, 2026 · 2:10:22 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.165**.
+Current product version: **8.8.166**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.166 — Recognize mod dependencies and report all family blockers
+
+- Recognize explicit add-on requirements in author notes. Preview reports missing main packages, changed layouts, and exclusive choices in a stable order. [#1140](https://github.com/fengie/Heaven-Mod_Manager/pull/1140)
 
 ## v8.8.165 — Clarify planned effects and open the matching choice
 
@@ -17,10 +21,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.164 — Resolve package declarations consistently
 
 - Keep contradictory manifest fields and family instructions in review. A bad package inside an archive no longer blocks recognition of an independent sibling. [#1133](https://github.com/fengie/Heaven-Mod_Manager/pull/1133)
-
-## v8.8.163 — Preserve authored families with explicit game metadata
-
-- Keep documented main and optional components together when a game declaration is present. Packages with nested directory names that collide on Windows stay in review. [#1130](https://github.com/fengie/Heaven-Mod_Manager/pull/1130)
 
 ## Current plans & progress
 

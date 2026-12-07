@@ -105,13 +105,17 @@ public static class AuthoredPackageFamily
         return statements.Any(statement => statement is
             "install the main file first" or "install main file first" or "requires the main file" or
             "requires main file" or "main file required" or "the main file is required" or
-            "this optional file requires the main file") &&
+            "this optional file requires the main file" or
+            "use this add-on together with the main files" or
+            "use this add-on together with the main files to activate it") &&
             !statements.Any(statement => statement is
                 "main file not required" or "the main file is not required" or "do not install the main file" or
                 "use this option without the main file" or "use without the main file" or
                 "install without the main file" or "do not use with the main file" or
                 "this optional file does not require the main file" or "the optional file does not require the main file" or
-                "optional files do not require the main file" or "the optional files do not require the main file");
+                "optional files do not require the main file" or "the optional files do not require the main file" or
+                "the main files are not required" or "do not use this add-on together with the main files" or
+                "use this add-on without the main files" or "this add-on does not require the main files");
     }
 
     private static bool IndependentlySelectable(string notes, string[] statements)
