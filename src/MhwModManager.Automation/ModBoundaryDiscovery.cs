@@ -533,7 +533,7 @@ public static class ModBoundaryDiscovery
         // Both a folder identity and a container identity can express a variant
         // or an authored dependency. Hold potentially related groups together.
         var identities = groups.Keys.Concat(payload.Where(UnrealPakLayout.IsMember)
-            .Select(Path.GetFileNameWithoutExtension));
+            .Select(path => Path.GetFileNameWithoutExtension(path)));
         var reviewFamilies = identities.Where(LooksLikeDependentOrVariant)
             .Select(PakFamily).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var oppositeChoices = groups.Keys.Select(name => (name, option: UnrealPakLayout.ContrastOption(name)))

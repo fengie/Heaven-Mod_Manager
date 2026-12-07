@@ -1,4 +1,8 @@
+using System.IO.Compression;
 using MhwModManager.Automation;
+using MhwModManager.Core;
+using MhwModManager.Filesystem;
+using MhwModManager.Storage;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -82,4 +86,72 @@ public sealed class NestedProjectCollectionTests
             Assert.StartsWith(wrapper + mount, Assert.Single(candidate.Files!), StringComparison.Ordinal);
         });
     }
+    [Theory]
+    [InlineData("stellar-blade", "SB", false)]
+    [InlineData("wuchang-fallen-feathers", "Project_Plague", true)]
+    public async Task Normal_import_and_capture_retain_exact_original_nested_targets(string id, string project, bool zip)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var temp = Directory.CreateTempSubdirectory("nested-project-intake-");
+        try
+        {
+            var gameRoot = Path.Combine(temp.FullName, "game");
+            var mount = project + "/Content/Paks/~mods";
+            Directory.CreateDirectory(Path.Combine(gameRoot, mount));
+            await File.WriteAllTextAsync(Path.Combine(gameRoot, "Game.exe"), "fixture", ct);
+            var game = GameProfile.Generic(id, id, gameRoot, "Game.exe", mount, "unreal-paks");
+            var manager = Path.Combine(temp.FullName, "Manager");
+            var source = Directory.CreateDirectory(Path.Combine(temp.FullName, "Collection")).FullName;
+            string[] members =
+            [
+                mount + "/Cloak/cloth.pak",
+                mount + "/Cloak/cloth.sig",
+                mount + "/Mask/inner/mask.pak",
+                mount + "/Mask/inner/mask.utoc",
+                mount + "/Mask/inner/mask.ucas"
+            ];
+            foreach (var relative in members)
+            {
+                var file = Path.Combine(source, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                await File.WriteAllTextAsync(file, relative, ct);
+            }
+            var input = source;
+            if (zip)
+            {
+                input = Path.Combine(temp.FullName, "Collection.zip");
+                ZipFile.CreateFromDirectory(source, input);
+            }
+            var intake = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => [game]);
+            var imported = await intake.ImportPathAsync(input, ct);
+            Assert.Equal(2, imported.Routed);
+            Assert.Equal(0, imported.NeedsReview);
+
+            var inbox = GameModStorage.Resolve(manager, game).InboxRoot;
+            var packages = Directory.GetDirectories(inbox);
+            Assert.Equal(2, packages.Length);
+            var db = new ManagerDatabase(Path.Combine(temp.FullName, "capture-state", "manager.db"));
+            await db.InitializeAsync(ct);
+            var blobs = new BlobStore(Path.Combine(temp.FullName, "capture-state", "blobs"), db);
+            var scanner = new ModScanner(db, blobs, new HashingService(), game);
+            var captured = new List<string>();
+            foreach (var package in packages)
+            {
+                var name = Path.GetFileName(package);
+                var mod = new ModDescriptor(name, name, name, package, false, 0);
+                await db.UpsertModAsync(mod, ct);
+                captured.AddRange((await scanner.CaptureAsync(mod, ct)).Select(file => file.Path));
+            }
+            Assert.Equal(members.Select(relative => @"root\" + relative.Replace('/', '\\')).Order(StringComparer.OrdinalIgnoreCase),
+                captured.Order(StringComparer.OrdinalIgnoreCase));
+            foreach (var relative in members)
+                Assert.Equal(relative, await File.ReadAllTextAsync(Path.Combine(source, relative), ct));
+            Assert.Empty(Directory.GetFiles(gameRoot, "*.pak", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            temp.Delete(recursive: true);
+        }
+    }
+
 }
