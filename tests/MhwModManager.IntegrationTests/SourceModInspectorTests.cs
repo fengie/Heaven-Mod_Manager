@@ -100,6 +100,42 @@ public sealed class SourceModInspectorTests : IDisposable
         Assert.Equal(before, await File.ReadAllBytesAsync(archivePath, TestToken));
     }
 
+    [Theory]
+    [InlineData("package/Engine.ini")]
+    [InlineData("Package/engine.ini")]
+    public async Task Loose_member_reads_require_original_case_in_each_path_component(string alias)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(home.FullName, "Package")).FullName;
+        var original = Path.Combine(folder, "Engine.ini");
+        var bytes = Encoding.UTF8.GetBytes("[Settings]\nKey=Value");
+        await File.WriteAllBytesAsync(original, bytes, TestToken);
+        var exact = await SourceModInspector.ReadAsync(home.FullName, "Package/Engine.ini", TestToken);
+        Assert.Equal(bytes, exact.Bytes);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            SourceModInspector.ReadAsync(home.FullName, alias, TestToken));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(original, TestToken));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Archive_implicit_directory_case_collisions_require_review_in_either_order(bool reversed)
+    {
+        var archivePath = Path.Combine(home.FullName, "directory-collision.zip");
+        var paths = new[] { "Collection/first.lua", "collection/second.lua", "Independent.txt" };
+        if (reversed) Array.Reverse(paths);
+        using (var zip = ZipFile.Open(archivePath, ZipArchiveMode.Create))
+            foreach (var path in paths) zip.CreateEntry(path);
+
+        var before = await File.ReadAllBytesAsync(archivePath, TestToken);
+        var inventory = SourceModInspector.Inspect(archivePath, TestToken);
+        Assert.True(inventory.HasSuspiciousPaths);
+        Assert.Equal(3, inventory.Entries.Count);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            SourceModInspector.ReadAsync(archivePath, "Independent.txt", TestToken));
+        Assert.Equal(before, await File.ReadAllBytesAsync(archivePath, TestToken));
+    }
+
     [Fact]
     public async Task Large_loose_binary_reads_are_bounded_and_do_not_claim_a_whole_file_hash()
     {
