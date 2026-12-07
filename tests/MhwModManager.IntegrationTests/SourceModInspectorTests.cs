@@ -23,7 +23,7 @@ public sealed class SourceModInspectorTests : IDisposable
         var inventory = SourceModInspector.Inspect(source, TestToken);
         Assert.Equal("directory", inventory.Kind);
         Assert.False(inventory.HasSuspiciousPaths);
-        var member = Assert.Single(inventory.Entries.Where(item => !item.IsDirectory));
+        var member = Assert.Single(inventory.Entries, item => !item.IsDirectory);
         Assert.Equal(relative, member.RelativePath);
         Assert.Equal(bytes.LongLength, member.Length);
 
