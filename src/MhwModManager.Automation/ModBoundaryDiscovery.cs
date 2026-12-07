@@ -149,6 +149,9 @@ public static class ModBoundaryDiscovery
         // A project-qualified shared Paks folder can contain several complete
         // pak/utoc/ucas bundles. Carry the exact members as virtual package boundaries.
         // Never apply this split inside a named mod's own deployment layout.
+        var scriptPackages = DiscoverProjectUe4ssPackages(relative, prefix, sourceName);
+        if (scriptPackages is not null) return scriptPackages;
+
         var pakGroups = DiscoverSharedPakGroups(relative, prefix, sourceName);
         if (pakGroups is not null) return pakGroups;
 
@@ -491,6 +494,100 @@ public static class ModBoundaryDiscovery
                         .Order(StringComparer.OrdinalIgnoreCase).ToArray(),
                     prefix.Length == 0 ? null : prefix);
             }).ToArray();
+    }
+
+    /// <summary>Keep the executable-relative loader mount, rather than treating
+    /// its nested Mods directory as a transport wrapper. Only explicit collections
+    /// of independent named script groups are separated.</summary>
+    private static IReadOnlyList<ModBoundaryCandidate>? DiscoverProjectUe4ssPackages(
+        string[] relativePaths, string prefix, string? sourceName)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var payload = relativePaths.Where(path => !IsSupplementary(path) ||
+            UnrealPakLayout.IsMember(path) || Ue4ssPackageLayout.ProjectModRoot(path) is not null).ToArray();
+        var roots = payload.Select(Ue4ssPackageLayout.ProjectModRoot).OfType<string>()
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (roots.Length == 0) return null;
+        if (roots.Length != 1)
+            return Review(prefix, "Multiple or case-colliding UE4SS working roots require review.");
+
+        var root = roots[0];
+        var rootPrefix = root + "/";
+        var project = root[..root.IndexOf('/')];
+        var scriptFiles = payload.Where(path => path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var other = payload.Where(path => !path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) &&
+            !IsPackageManifest(path)).ToArray();
+        if (other.Length > 0 &&
+            (!other.All(path => path.StartsWith(project + "/Content/Paks/", StringComparison.OrdinalIgnoreCase) &&
+                UnrealPakLayout.IsMember(path)) || !UnrealPakLayout.Complete(other)))
+            return Review(prefix, "Project UE4SS layout has unrelated or incomplete required payload.");
+
+        var named = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var loose = new List<string>();
+        foreach (var path in scriptFiles)
+        {
+            var member = path[rootPrefix.Length..];
+            var separator = member.IndexOf('/');
+            if (separator <= 0)
+            {
+                loose.Add(path);
+                continue;
+            }
+            var identity = member[..separator];
+            if (!named.TryGetValue(identity, out var files))
+                named.Add(identity, files = []);
+            files.Add(path);
+        }
+
+        var valid = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (identity, files) in named)
+        {
+            var groupRoot = rootPrefix + identity + "/";
+            var sameCase = files.All(path => path.StartsWith(groupRoot, StringComparison.Ordinal));
+            var entrypoint = files.Any(path => Ue4ssPackageLayout.IsEntrypoint(identity,
+                path[groupRoot.Length..]));
+            valid.Add(identity, sameCase && entrypoint &&
+                files.All(path => !IsArchive(path) && !IsFomodConfiguration(path)));
+        }
+
+        var collection = prefix.Length == 0
+            ? sourceName is not null && IsCollectionWrapper(sourceName)
+            : IsCollectionWrapper(prefix);
+        // A mixed authored asset/script package must stay atomic. A manifest
+        // or shared registration is not proof that separate children are independent.
+        if (!collection || other.Length > 0 || relativePaths.Any(IsPackageManifest))
+            return named.Count > 0 && valid.Values.All(value => value) && loose.Count == 0
+                ? [new(Display(prefix), ModBoundaryKind.Folder, "One project-qualified UE4SS package; preserve the loader mount and authored members.")]
+                : Review(prefix, "UE4SS package has a shared registration, unproven entrypoint, or ambiguous loader member.");
+
+        var dependent = named.Keys.Where(LooksLikeDependentOrVariant).Select(PakFamily)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var choices = named.Keys.Select(name => (Name: name, Option: UnrealPakLayout.ContrastOption(name)))
+            .Where(item => item.Option.HasValue)
+            .GroupBy(item => item.Option!.Value.Feature, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(item => item.Option!.Value.Enabled).Distinct().Count() > 1)
+            .SelectMany(group => group.Select(item => item.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var candidates = new List<ModBoundaryCandidate>();
+        foreach (var (name, files) in named.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var independent = valid[name] && !dependent.Contains(PakFamily(name)) && !choices.Contains(name);
+            candidates.Add(new(Join(prefix, rootPrefix + name),
+                independent ? ModBoundaryKind.FileSet : ModBoundaryKind.Review,
+                independent ? "Named UE4SS mod with an attributable entrypoint; preserve its exact loader-relative files."
+                    : "Incomplete, related or case-colliding UE4SS mod needs review.",
+                files.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        }
+        // Collection-level notes and registry files are retained in the source
+        // inventory and explicit review, never silently copied into a mod.
+        loose.AddRange(relativePaths.Where(path =>
+            !path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)));
+        if (loose.Count > 0)
+            candidates.Add(new(Join(prefix, root), ModBoundaryKind.Review,
+                "Shared UE4SS registration or unassigned collection documentation requires review.",
+                loose.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        return candidates;
     }
 
     private static bool IsCollectionWrapper(string prefix)

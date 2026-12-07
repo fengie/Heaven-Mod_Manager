@@ -393,11 +393,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     private static string[] Ue4ssModRoots(GameProfile profile)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!profile.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase))
-            return [];
-        var executable = GameProfile.NormalizeRelative(profile.ExecutableRelativePath, false);
-        var directory = Path.GetDirectoryName(executable) ?? string.Empty;
-        return [Path.Combine(directory, "ue4ss", "Mods"), Path.Combine(directory, "Mods")];
+        return Ue4ssPackageLayout.ModRoots(profile).Select(root => root.Replace('/', '\\')).ToArray();
     }
 
     private static void ValidateExplicitUe4ssPackage(GameProfile profile, string scriptRoot,
@@ -430,9 +426,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             if (!identities.TryAdd(mod, mod) && !identities[mod].Equals(mod, StringComparison.Ordinal))
                 throw new InvalidDataException("Case-colliding UE4SS mod identities require review.");
             var member = relative[(separator + 1)..];
-            if (member.Equals(@"Scripts\main.lua", StringComparison.OrdinalIgnoreCase) ||
-                member.Equals(@"dlls\main.dll", StringComparison.OrdinalIgnoreCase) ||
-                member.Equals(@"dlls\" + mod + ".dll", StringComparison.OrdinalIgnoreCase))
+            if (Ue4ssPackageLayout.IsEntrypoint(mod, member))
                 entrypoints.Add(mod);
         }
 
