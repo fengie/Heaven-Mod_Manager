@@ -16,7 +16,8 @@ public sealed class DeploymentExecutor(
     BlobStore blobs,
     HashingService hashing,
     string gameRoot,
-    Action<string, int>? faultInjector = null)
+    Action<string, int>? faultInjector = null,
+    ManagedIniTarget? managedIniTarget = null)
 {
     private const int PreflightParallelism = 4;
     private long committedFileRevision;
@@ -33,6 +34,14 @@ public sealed class DeploymentExecutor(
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var p=PathRules.Normalize(key);
+        if (ManagedIniTarget.IsManagedKey(p))
+        {
+            if (managedIniTarget is null || !PathRules.Comparer.Equals(managedIniTarget.Key, p) ||
+                !PathRules.Comparer.Equals(managedIniTarget.GameRoot,
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameRoot))))
+                throw new InvalidDataException("No matching approved Engine.ini binding for this deployment target.");
+            return managedIniTarget.FullPath;
+        }
         return p.StartsWith("root\\",StringComparison.OrdinalIgnoreCase)
             ? Path.Combine(gameRoot,p[5..])
             : Path.Combine(gameRoot,"nativePC",p[9..]);
@@ -59,6 +68,15 @@ public sealed class DeploymentExecutor(
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"planId={plan.Id}; changes={plan.Changes.Count}; description={description}");
         if(plan.IsBlocked)return new(false,"Deployment is blocked by unresolved conflicts.",plan.Id,null,FailureCategory.UserActionRequired);
+        foreach (var change in plan.Changes.Where(change => ManagedIniTarget.IsManagedKey(change.Path)))
+        {
+            _ = Destination(change.Path);
+            if (change.RuleId != ManagedIniTarget.CompositionRuleId ||
+                (change.BeforeBlobSha256 is null ? !change.RequireAbsent :
+                    !HashEquals(change.BeforeBlobSha256, change.ExpectedLiveSha256)))
+                return new(false, "External configuration requires an exact composed baseline and target binding.",
+                    plan.Id, null, FailureCategory.UserActionRequired);
+        }
 
         await using var deploymentLease=await AcquireDeploymentLeaseAsync(ct);
         await RecoverIncompleteCoreAsync(ct);
@@ -272,28 +290,62 @@ public sealed class DeploymentExecutor(
         }
     }
 
-    private async Task<FileStream> AcquireDeploymentLeaseAsync(CancellationToken ct)
+    private async Task<DeploymentLease> AcquireDeploymentLeaseAsync(CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var lockRoot=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if(string.IsNullOrWhiteSpace(lockRoot))lockRoot=Path.GetTempPath();
         var lockDirectory=Path.Combine(lockRoot,"MhwModManager","DeploymentLocks");
         Directory.CreateDirectory(lockDirectory);
-        var canonicalRoot=Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameRoot)).ToUpperInvariant();
-        var key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(canonicalRoot)));
-        var lockPath=Path.Combine(lockDirectory,$"deployment-{key}.lock");
-
-        while(true)
+        var roots = new List<string> { Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameRoot)) };
+        if (managedIniTarget is not null)
         {
-            ct.ThrowIfCancellationRequested();
-            try
+            _ = Destination(managedIniTarget.Key);
+            // Configs shared by separate profiles must serialize on the same
+            // physical target directory as well as the ordinary game-root lease.
+            roots.Add(Path.GetDirectoryName(managedIniTarget.FullPath)!);
+        }
+
+        var handles = new List<FileStream>();
+        try
+        {
+            foreach (var root in roots.Select(path => path.ToUpperInvariant())
+                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
             {
-                return new FileStream(lockPath,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.Asynchronous);
+                var key=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                    System.Text.Encoding.UTF8.GetBytes(root)));
+                var lockPath=Path.Combine(lockDirectory,$"deployment-{key}.lock");
+                while (true)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        handles.Add(new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                            FileShare.None, 1, FileOptions.Asynchronous));
+                        break;
+                    }
+                    catch (IOException)
+                    {
+                        await Task.Delay(50,ct);
+                    }
+                }
             }
-            catch(IOException)
-            {
-                await Task.Delay(50,ct);
-            }
+
+            return new DeploymentLease(handles);
+        }
+        catch
+        {
+            foreach (var handle in handles) await handle.DisposeAsync();
+            throw;
+        }
+    }
+
+    private sealed class DeploymentLease(List<FileStream> handles) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            using var __mhwTrace = MasterDebugLog.BeginMethod();
+            foreach (var handle in handles) await handle.DisposeAsync();
         }
     }
 
@@ -592,6 +644,12 @@ public sealed class DeploymentExecutor(
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameRoot));
         var full=Path.GetFullPath(destination);
+        if (managedIniTarget is not null && PathRules.Comparer.Equals(full, managedIniTarget.FullPath))
+        {
+            _ = Destination(managedIniTarget.Key);
+            ManagedIniDeploymentService.VerifyOrdinaryTarget(managedIniTarget);
+            return;
+        }
         var prefix=root.EndsWith(Path.DirectorySeparatorChar)?root:root+Path.DirectorySeparatorChar;
         if(!PathRules.Comparer.Equals(full,root)&&!full.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
             throw new IOException($"Physical containment failed: deployment target escaped the configured game root: {destination}");
@@ -617,7 +675,10 @@ public sealed class DeploymentExecutor(
     private string StopRootFor(string key)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        return PathRules.Normalize(key).StartsWith("root\\",StringComparison.OrdinalIgnoreCase)?gameRoot:Path.Combine(gameRoot,"nativePC");
+        var normalized = PathRules.Normalize(key);
+        if (ManagedIniTarget.IsManagedKey(normalized))
+            return Path.GetDirectoryName(Destination(normalized))!;
+        return normalized.StartsWith("root\\",StringComparison.OrdinalIgnoreCase)?gameRoot:Path.Combine(gameRoot,"nativePC");
     }
     private static bool HashEquals(string? left,string? right)
     {

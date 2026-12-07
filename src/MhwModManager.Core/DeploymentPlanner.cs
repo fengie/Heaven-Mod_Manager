@@ -13,6 +13,14 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 [new ConflictDecision("<game>", ConflictKind.Incompatible, true, null,
                     admission.Code, admission.Reason, Confidence.Explicit)], []);
         var enabled = snapshot.Mods.Where(m => m.Enabled && !m.IsSuperseded).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+        if (snapshot.Files.Any(file => enabled.ContainsKey(file.ModId) && ManagedIniTarget.IsManagedKey(file.Path)) ||
+            snapshot.CurrentManifest.Keys.Any(ManagedIniTarget.IsManagedKey) ||
+            snapshot.Originals.Keys.Any(ManagedIniTarget.IsManagedKey))
+            return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [],
+                [new ConflictDecision("<configuration>", ConflictKind.HardGameData, true, null,
+                    "managed-ini-composition-required",
+                    "Shared configuration requires the bound INI composition planner, not a whole-file winner.",
+                    Confidence.Explicit)], []);
         var familyBlockers = new List<ConflictDecision>();
         var authoredFamilies = snapshot.Mods
             .Where(mod => mod.FamilyId?.StartsWith("authored:", StringComparison.Ordinal) == true)

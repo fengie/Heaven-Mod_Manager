@@ -24,6 +24,13 @@ public static partial class PathRules
             throw new ArgumentException($"Unsafe relative path: {path}", nameof(path));
 
         p = string.Join('\\', segments);
+        if (ManagedIniTarget.IsManagedKey(p))
+        {
+            if (segments.Length != 3 || segments[1].Length != 64 || !segments[1].All(Uri.IsHexDigit) ||
+                !segments[2].Equals("Engine.ini", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Invalid managed INI target identity.", nameof(path));
+            return "config\\" + segments[1].ToLowerInvariant() + "\\Engine.ini";
+        }
         if (!p.StartsWith("nativePC\\", StringComparison.OrdinalIgnoreCase) &&
             !p.StartsWith("root\\", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException($"Path must begin with nativePC\\ or root\\: {path}", nameof(path));

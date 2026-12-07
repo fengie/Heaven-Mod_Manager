@@ -50,3 +50,9 @@ registrations with verified source packages; use the existing durable CAS,
 planner, journal, baseline/drift detection, explicit Apply and rollback
 contract for any live config writes. No generic filesystem access or
 automatic activation permission is introduced by this pure composer.
+
+## Explicit target transaction contract
+
+The managed INI transaction service prepares composed CAS bytes, exact before-image/absence conditions, and a normal journal change alongside the ordinary asset plan. It binds only an explicitly approved absolute local Engine.ini path to the registered Unreal game identity. Its virtual key does not expose or grant arbitrary external paths. The executor rejects unbound or uncomposed configuration writes, retains the existing Apply/Undo/recovery journal, serializes the physical configuration directory alongside the game root and never prunes the external configuration directory. The ordinary planner refuses these keys unless the shared composition service is used. Initial baseline and selected inputs are verified before plan construction; subsequent changes recompose from the immutable baseline. The tests exercise both existing and absent baselines, independent disable, Undo, stale live edits and crash recovery in disposable profiles.
+
+This is an explicit capability for a future approved profile/adapter caller. It is not automatically enabled in the application, does not discover or grant a real external target, and does not claim normal UI/source binding or installed WUCHANG activation. The caller must preserve profile binding, source identities, composition decisions and all existing dependency/process gates. Whole-file provider metadata still represents a deterministic anchor, not complete multi-contributor UI attribution.
