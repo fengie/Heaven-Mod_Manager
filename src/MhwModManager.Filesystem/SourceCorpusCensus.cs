@@ -84,9 +84,10 @@ public static partial class SourceModInspector
             if (!isDirectory) sourceLock = File.OpenRead(source);
             inventory = Inspect(source, ct);
         }
-        catch (Exception ex) when (IsExpectedCorpusReadFailure(ex))
+        catch (Exception ex)
         {
             sourceLock?.Dispose();
+            if (!IsExpectedCorpusReadFailure(ex)) throw;
             state.Scopes.Add(UnresolvedScope(chain, "unreadable", ex.GetType().Name));
             return;
         }
