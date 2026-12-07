@@ -578,7 +578,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         const string independentAsset = "nativePC/pl/f_equip/pl001_0000/body/tex/lantern.tex";
         var family = Path.Combine(input, familyName);
         var loose = Path.Combine(input, "unassigned.bin");
-        var archive = Path.Combine(input, archiveName + ".zip");
+        var archive = Path.Combine(input, "MHW Mixed Archive.zip");
+        const string conflictingMember = "A Conflicting Expedition Kit";
         const string undocumentedName = "MHW Undocumented Kit";
         const string collidingName = "MHW Ambiguous Kit";
         var undocumented = Path.Combine(input, undocumentedName);
@@ -605,8 +606,18 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             File.WriteAllBytes(path, bytes);
         }
         using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
-        using (var asset = zip.CreateEntry(independentAsset).Open())
-            asset.Write(independentBytes);
+        {
+            using (var note = zip.CreateEntry($"{conflictingMember}/README.md").Open())
+                note.Write("Install the main file first."u8);
+            using (var manifest = zip.CreateEntry($"{conflictingMember}/mod-intake.json").Open())
+                manifest.Write("{\"gameId\":\"monster-hunter-world\",\"gameId\":\"nier-automata\"}"u8);
+            using (var payload = zip.CreateEntry($"{conflictingMember}/{mainLabel}/{familyAsset}").Open())
+                payload.Write(mainBytes);
+            using (var payload = zip.CreateEntry($"{conflictingMember}/{optionalLabel}/{familyAsset}").Open())
+                payload.Write(optionalBytes);
+            using (var asset = zip.CreateEntry($"{archiveName}/{independentAsset}").Open())
+                asset.Write(independentBytes);
+        }
         original.Add(archive, File.ReadAllBytes(archive));
 
         using (var zip = ZipFile.Open(colliding, ZipArchiveMode.Create))
@@ -643,9 +654,9 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             UiTimeout, "mixed MHW collection review", TestToken);
         await WaitForElementAsync(() => Find(review, element =>
             element.Current.Name.Contains(": 2 routed,", StringComparison.Ordinal) &&
-            element.Current.Name.Contains("3 require review,", StringComparison.Ordinal)),
-            UiTimeout, "two routed packages and three review candidates", TestToken);
-        foreach (var unresolved in new[] { input, undocumented, colliding })
+            element.Current.Name.Contains("4 require review,", StringComparison.Ordinal)),
+            UiTimeout, "two routed packages and four review candidates", TestToken);
+        foreach (var unresolved in new[] { input, undocumented, colliding, $"{archive}!/{conflictingMember}" })
         {
             await WaitForElementAsync(() => Find(review, row => row.Current.ControlType == ControlType.DataItem &&
                 Find(row, cell => cell.Current.Name == unresolved) is not null &&

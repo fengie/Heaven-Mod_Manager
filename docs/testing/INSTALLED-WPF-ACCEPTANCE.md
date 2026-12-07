@@ -10,6 +10,14 @@ The November 20 H2 snapshot contained 37 registrations. The read-only host censu
 
 ## Functional tests
 
+### Independently sourced intake expectations
+
+Build the intake answer key from the author’s file-specific instructions and the exact package contents available to the owning account. Record game registration, package identity and version, complete file membership, component roles, required parents, and explicit reasons for anything held or excluded. Review the answer before comparing it with Manager output. Keep ambiguous relationships in review. Reuse the same answer after permuting input order and restarting the intake service.
+
+For WUCHANG, the author of Simple Crimson Wings Suit documents the main package and says each of its two listed add-ons should be used with the main files. This verifies those dependency edges for the listed versions. It leaves simultaneous use of both add-ons and exact archive membership open. `AuthoredFamilyCatalogTests` uses synthetic paths and payloads to check whether the documented wording preserves one main and one optional component through intake. It also checks that ambiguous and contradictory notes stay in review. [Author’s file descriptions](https://www.nexusmods.com/wuchangfallenfeathers/mods/174?tab=files) · [Nexus author guidance](https://help.nexusmods.com/article/136-best-practices-for-mod-authors)
+
+### Packaged lifecycle
+
 1. Create a GUID-named temporary manager home and two synthetic registered games with harmless executable placeholders (never launched), empty game Mods folders, and preserved sentinel bytes.
 2. Import a one-mod ZIP through the app's native archive picker. Verify its entry appears disabled in the actual Mods list, source SHA-256 is unchanged and no live game files are written.
 3. In a separate fixture, process the game Inbox using the actual Dashboard More tools UI. Verify the extracted package and visible checkbox.
