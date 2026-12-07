@@ -1,10 +1,8 @@
-# v8.8.163 - immutable release verified
+# v8.8.166 candidate and verified release evidence
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` at `fc023a85c6d767e6b41df9277bea3afad6337886`. Public immutable [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `6e2610388a6b69500aa6f49dc70780d565064926`. Public immutable [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-The v8.8.162 source merged at `6b2b16248362a47cfec29f1d233c910d8b43f911` after all 74 packaged lifecycle and repair receipts passed. The latest verified immutable release at this checkpoint was [updater-main-725](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-725). Bootstrap `fengie/heaven-toolbox@main` before other work.
-
-v8.8.163 keeps documented families with explicit game metadata together and holds nested directory collisions for review. The exact packaged Windows gate passed.
+The v8.8.166 candidate recognizes explicit authored dependencies and reports all family blockers in deterministic order. v8.8.165 merged at `98665034f3d8cd22535ff85be6c2cc82257d6667` after all 74 synthetic packaged receipts passed. Reconcile its [release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47620733009) before scheduling acceptance. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Newer physical acceptance and the real library corpus remain open.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
@@ -91,11 +89,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.163 source `fc023a85c6d767e6b41df9277bea3afad6337886` passed run `47603972859` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.163-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.164 source `6e2610388a6b69500aa6f49dc70780d565064926` passed run `47612749043` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.164-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-727](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-727), exact source `fc023a85c6d767e6b41df9277bea3afad6337886`, ZIP SHA-256 `b133e2324dcadcdd89f80464a1190e6c081d6bfdcf673b9e24ed9f15689f1417` and manifest SHA-256 `b6354dbcf903c2c7d4bff6aec65f62ba30fc1f24b93e0fc5cde8045652032916`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728), exact source `6e2610388a6b69500aa6f49dc70780d565064926`, ZIP SHA-256 `fba3586fd85c57910912a01475e188807e3345a2f5f41b86f811f190eb18d728` and manifest SHA-256 `65b143badc8f46242afa54a7fbfa5683d5adf1102d90daab53bf8582ec25bba0`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `fc023a85c6d767e6b41df9277bea3afad6337886` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `6e2610388a6b69500aa6f49dc70780d565064926` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 

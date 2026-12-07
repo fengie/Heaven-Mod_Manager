@@ -214,6 +214,7 @@ public partial class ModRowViewModel:ObservableObject
                 EffectiveModState.FullySuperseded=>"Not currently used",
                 EffectiveModState.NeedsChoice=>"Needs your choice",
                 EffectiveModState.NeedsRevalidation=>"Needs a check",
+                EffectiveModState.PlanBlocked=>"Plan blocked",
                 _=>"Disabled"
             };
         }

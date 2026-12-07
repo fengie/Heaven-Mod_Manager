@@ -281,7 +281,6 @@ MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=MOD ; Bindi
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=MODS ; Binding={Binding ProviderCount}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=MODS ; Binding={Binding Providers}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=NEXUS MOD ; Binding={Binding NexusModId}
-MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=RESULT ; Binding={Binding Resolution}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=ROLE ; Binding={Binding FamilyRole}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=SOURCE ; Binding={Binding ProvenanceSource}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | Button | Content=Explain selected file ; Command={Binding ExplainSelectedOverlapCommand}
@@ -466,3 +465,8 @@ MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | 
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanStage}
+MainWindow.xaml | TabItem:Mods/DataGridTemplateColumn:PLANNED EFFECT/DataTemplate: | Button | Content={Binding EffectLabel} ; Command={Binding DataContext.ReviewModChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Review choices for {0}'}
+MainWindow.xaml | TabItem:Needs attention | ScrollViewer | Name=AttentionScroll
+MainWindow.xaml | TabItem:Shared Files | DataGridTemplateColumn | Header=RESULT
+MainWindow.xaml | TabItem:Shared Files | ScrollViewer | Name=SharedFilesScroll
+MainWindow.xaml | TabItem:Shared Files/DataGridTemplateColumn:RESULT/DataTemplate: | Button | Content=Review choice ; Command={Binding DataContext.ReviewSharedFileChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Review choice for {0}'}
