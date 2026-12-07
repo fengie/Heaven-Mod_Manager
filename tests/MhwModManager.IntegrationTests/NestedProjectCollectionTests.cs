@@ -93,6 +93,7 @@ public sealed class NestedProjectCollectionTests
     {
         var ct = TestContext.Current.CancellationToken;
         var temp = Directory.CreateTempSubdirectory("nested-project-intake-");
+        ManagerDatabase? db = null;
         try
         {
             var gameRoot = Path.Combine(temp.FullName, "game");
@@ -130,7 +131,7 @@ public sealed class NestedProjectCollectionTests
             var inbox = GameModStorage.Resolve(manager, game).InboxRoot;
             var packages = Directory.GetDirectories(inbox);
             Assert.Equal(2, packages.Length);
-            var db = new ManagerDatabase(Path.Combine(temp.FullName, "capture-state", "manager.db"));
+            db = new ManagerDatabase(Path.Combine(temp.FullName, "capture-state", "manager.db"));
             await db.InitializeAsync(ct);
             var blobs = new BlobStore(Path.Combine(temp.FullName, "capture-state", "blobs"), db);
             var scanner = new ModScanner(db, blobs, new HashingService(), game);
@@ -150,6 +151,7 @@ public sealed class NestedProjectCollectionTests
         }
         finally
         {
+            db?.ClearConnectionPool();
             temp.Delete(recursive: true);
         }
     }
