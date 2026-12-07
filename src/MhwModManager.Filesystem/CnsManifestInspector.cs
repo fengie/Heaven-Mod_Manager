@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using MhwModManager.Core;
 
@@ -12,15 +13,27 @@ internal static class CnsManifestInspector
     internal static IReadOnlyList<string> ReadIdentities(string path, bool animation, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return ReadIdentities(path, animation, null, null, ct);
+    }
+
+    internal static IReadOnlyList<string> ReadIdentities(string path, bool animation,
+        long? expectedLength, string? expectedSha256, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         ct.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(path);
         var length = stream.Length;
         if (length <= 0 || length > MaxBytes)
             throw new InvalidDataException("CNS data file exceeds the supported bounded manifest format.");
+        if (expectedLength.HasValue && expectedLength.Value != length)
+            throw new InvalidDataException("Captured CNS data length does not match its indexed identity.");
         var bytes = new byte[(int)length];
         stream.ReadExactly(bytes);
         if (stream.Length != length)
             throw new InvalidDataException("CNS data file changed while it was being inspected.");
+        if (expectedSha256 is not null && !Convert.ToHexString(SHA256.HashData(bytes))
+            .Equals(expectedSha256, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Captured CNS data bytes do not match their indexed SHA-256.");
         var offset = (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf) ? 3 : 0;
         try
         {
@@ -74,5 +87,24 @@ internal static class CnsManifestInspector
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         return record.TryGetProperty(property, out var value) &&
             value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0;
+    }
+}
+
+/// <summary>Read only content-addressed CNS evidence from the current game
+/// store. The selected file's length and SHA-256 are verified before parsing.</summary>
+public sealed class CnsCapturedContentReader(BlobStore blobs)
+{
+    public IReadOnlyList<string> ReadIdentities(ModFileDescriptor file)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (file.BlobSha256.Length != 64 || !file.BlobSha256.All(Uri.IsHexDigit))
+            throw new InvalidDataException("Captured CNS data has no valid content address.");
+        SafeRecursiveTraversal.EnsureRootIsNotReparse(blobs.Root);
+        var path = blobs.PathFor(file.BlobSha256);
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            throw new InvalidDataException("Captured CNS evidence cannot be a redirected file.");
+        return CnsManifestInspector.ReadIdentities(path,
+            file.Path.EndsWith(".dekani.json", StringComparison.OrdinalIgnoreCase),
+            file.Length, file.BlobSha256, CancellationToken.None);
     }
 }

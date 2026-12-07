@@ -1,6 +1,7 @@
 namespace MhwModManager.Core;
 
-public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile? game = null)
+public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile? game = null,
+    Func<ModFileDescriptor, IReadOnlyList<string>>? cnsIdentityReader = null)
 {
     public DeploymentPlan Build(PlannerSnapshot snapshot)
     {
@@ -296,6 +297,14 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
         if (decisions.Any(x => x.Blocking))
             return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], decisions, ["Resolve the compacted blocking choices before deployment. Auto-composed overlays and shared textures require no action."]);
 
+        var cnsBlockers = FindCnsRecordConflicts(desired.Values);
+        if (cnsBlockers.Length > 0)
+        {
+            decisions.AddRange(cnsBlockers);
+            return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], decisions,
+                ["Resolve CNS record identity collisions or recover the exact captured data before deployment."]);
+        }
+
         var changes = new List<DeploymentChange>(Math.Max(desired.Count, snapshot.CurrentManifest.Count));
         var seq = 0;
         var allPaths = desired.Keys.Concat(snapshot.CurrentManifest.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase);
@@ -321,6 +330,73 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
         }
 
         return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, changes, decisions, ["Live managed files must still match their expected hashes at commit time."]);
+    }
+
+    /// <summary>Evaluate only effective physical winners, since a losing file at
+    /// the same target is not loaded alongside the selected provider. Distinct
+    /// files with a shared runtime identity require explicit review.</summary>
+    private ConflictDecision[] FindCnsRecordConflicts(IEnumerable<ProviderCandidate> desired)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (game is null) return [];
+        var sidecars = desired.Where(candidate => CnsPackageLayout.IsSidecarTarget(game, candidate.File.Path))
+            .OrderBy(candidate => candidate.File.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(candidate => candidate.File.Path, StringComparer.Ordinal).ToArray();
+        if (sidecars.Length == 0) return [];
+        if (cnsIdentityReader is null)
+            return [new("<cns>", ConflictKind.HardGameData, true, null, "cns-content-evidence-unavailable",
+                "Exact CNS record contents are unavailable. Capture and validate the selected data before deployment.",
+                Confidence.High)];
+
+        // Bound actual content work even when a library contains many manifests.
+        // The reader verifies each immutable blob; no identity is guessed from filenames.
+        const long maxBytes = 64L * 1024 * 1024;
+        long remaining = maxBytes;
+        var identities = new Dictionary<string, ProviderCandidate>(StringComparer.OrdinalIgnoreCase);
+        var blockers = new List<ConflictDecision>();
+        foreach (var candidate in sidecars)
+        {
+            if (candidate.File.Length <= 0 || candidate.File.Length > remaining)
+            {
+                blockers.Add(new("<cns>", ConflictKind.HardGameData, true, null, "cns-content-evidence-budget",
+                    "The selected CNS manifest inspection exceeds its bounded content budget.",
+                    Confidence.High));
+                break;
+            }
+            remaining -= candidate.File.Length;
+
+            IReadOnlyList<string> records;
+            try
+            {
+                records = cnsIdentityReader(candidate.File);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                blockers.Add(new("<cns>", ConflictKind.HardGameData, true, null, "cns-content-evidence-unavailable",
+                    $"Cannot validate exact captured CNS data from '{candidate.ModName}' at '{candidate.File.Path}'. Revalidate the source before deployment.",
+                    Confidence.High));
+                continue;
+            }
+
+            if (records.Count == 0 || records.Any(string.IsNullOrWhiteSpace))
+            {
+                blockers.Add(new("<cns>", ConflictKind.HardGameData, true, null, "cns-content-evidence-unavailable",
+                    $"No supported CNS record identities were established for '{candidate.File.Path}'.",
+                    Confidence.High));
+                continue;
+            }
+
+            foreach (var identity in records.Order(StringComparer.OrdinalIgnoreCase).ThenBy(value => value, StringComparer.Ordinal))
+            {
+                if (identities.TryAdd(identity, candidate)) continue;
+                var previous = identities[identity];
+                blockers.Add(new("<cns>", ConflictKind.HardGameData, true, null, "cns-record-identity-collision",
+                    $"CNS record '{identity}' is declared more than once by '{previous.ModName}' ({previous.File.Path}) and '{candidate.ModName}' ({candidate.File.Path}). Separate physical paths do not make duplicate loader identities independent.",
+                    Confidence.Explicit,
+                    Evidence:"Exact selected manifest records share a loader identity; path priority alone cannot resolve this collision."));
+            }
+        }
+        return blockers.ToArray();
     }
 
     private static ConflictDecision[] FindFileDirectoryCollisions(
