@@ -1113,6 +1113,21 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         PlanPreviewText = "Setup changed. Preview again.";
     }
 
+    private void PresentCaptureBlockers(IReadOnlyList<PackageCaptureBlocker> blockers)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // No new plan has been certified. Clear the previous interactive
+        // choices and publish only the current capture blockers, not stale
+        // file winners or an executable partial deployment.
+        Conflicts.ReplaceAll([]);
+        PendingReviewRows = blockers.Select(blocker => new DeploymentReviewRow(
+            "Source capture blocked", blocker.ModName, blocker.ModId, "Not evaluated",
+            null, null, blocker.ReasonCode, blocker.Detail)).ToArray();
+        HasPendingReview = true;
+        PlanPreviewText = $"Blocked • {blockers.Count} source package(s) need attention • no files would be written";
+        SelectedTab = 0;
+    }
+
     [RelayCommand]
     private async Task PreviewApply()
     {
@@ -1124,7 +1139,18 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var stage=CaptureStage();
             var current=await s.Database.GetModsAsync(ct);
             var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
-            if(enabling.Length>0)await s.Catalog.EnsureCapturedAsync(enabling,ct);
+            var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
+            if (generation != pendingReviewGeneration)
+            {
+                StatusText="Setup changed during preview. Preview again; no game files changed.";
+                return;
+            }
+            if (captureBlockers.Count>0)
+            {
+                PresentCaptureBlockers(captureBlockers);
+                StatusText=PlanPreviewText+" Restore the affected source packages or review your selection.";
+                return;
+            }
             var analysis=await BuildAnalysisAsync(stage,ct);
             var dependencyBlockers = analysis.plan.IsBlocked ? [] : await GetDependencyBlockersAsync(stage,analysis.plan,ct);
             var rows = await Task.Run(() => DeploymentReview.Project(analysis.plan, current)
@@ -1226,7 +1252,14 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         foreach(var mod in current)stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
         if(explicitIds.Length>0)await s.Database.FinishDiscoveryAsync(explicitIds,ct);
         var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
-        await s.Catalog.EnsureCapturedAsync(enabling,ct);
+        var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
+        if(captureBlockers.Count>0)
+        {
+            PresentCaptureBlockers(captureBlockers);
+            ReportOutcome("Apply blocked before deployment. Review the affected source packages. Your choices are still pending.");
+            MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: source capture.");
+            return;
+        }
 
         var analysis=await BuildAnalysisAsync(stage,ct);
         var displayRows=analysis.plan.IsBlocked?await EnrichConflictPreviewsAsync(analysis.rows,ct):analysis.rows;
