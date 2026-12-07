@@ -5,7 +5,8 @@ using MhwModManager.Storage;
 
 namespace MhwModManager.Filesystem;
 
-public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingService hashing, GameProfile? game = null)
+public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingService hashing, GameProfile? game = null,
+    ManagedIniSourceBindings? managedIni = null)
 {
     private readonly int maxParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 6);
     private static readonly string[] KnownAdditionalLoaderRoots =
@@ -130,7 +131,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             {
                 // Metadata alone is not treated as authoritative. A fast XXH3 pass catches
                 // same-size/same-timestamp edits without paying SHA-256 + CAS copy cost.
-                if (item.Cached is not null && item.Cached.FastHash is not null
+                if (!ManagedIniTarget.IsManagedKey(item.Key) && item.Cached is not null && item.Cached.FastHash is not null
                     && File.Exists(blobs.PathFor(item.Cached.BlobSha256)))
                 {
                     var fast = await hashing.HashFileAsync(item.File, authoritative:false, ct:token);
@@ -143,7 +144,11 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
                 }
 
                 var captured = await blobs.CaptureWithHashAsync(item.File, registerInDatabase:false, ct:token);
-                output.Add(new(mod.Id, item.Key, captured.Sha256, captured.Xxh3, captured.Length, captured.LastWriteUtc, PathRules.ClassifyFile(item.Key)));
+                var isConfiguration = ManagedIniTarget.IsManagedKey(item.Key);
+                if (isConfiguration && captured.Length > UnrealIniComposer.MaxDocumentBytes)
+                    throw new InvalidDataException("Original INI contribution exceeds its supported byte budget.");
+                output.Add(new(mod.Id, item.Key, captured.Sha256, captured.Xxh3, captured.Length, captured.LastWriteUtc,
+                    isConfiguration ? FileClass.GameData : PathRules.ClassifyFile(item.Key)));
             });
 
         var ordered = output.OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -157,6 +162,22 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         SafeRecursiveTraversal.EnsureRootIsNotReparse(mod.SourcePath);
         var result = new List<ScanCandidate>();
+        var bound = managedIni?.Resolve(mod, game, ct);
+        var boundKey = bound?.Key;
+        var boundPath = bound?.File;
+        if (cache.Keys.Any(key => ManagedIniTarget.IsManagedKey(key) &&
+                !PathRules.Comparer.Equals(key, boundKey)))
+            throw new InvalidDataException("Restore or explicitly reconcile the approved INI source binding before refreshing this package.");
+        if (bound is { } ini)
+        {
+            if (subset is not null && !subset.Contains(Path.GetRelativePath(mod.SourcePath, ini.File)))
+                throw new InvalidDataException("The approved INI is not a member of the selected authored component.");
+            var file = new FileInfo(ini.File);
+            cache.TryGetValue(ini.Key, out var cached);
+            if (cached is not null && (cached.Length != file.Length || cached.LastWriteUtc.UtcDateTime != file.LastWriteTimeUtc))
+                cached = null;
+            result.Add(new(ini.File, ini.Key, cached));
+        }
         var looseBootstrap = game is null || game.IsMonsterHunterWorld
             ? ReadLooseMhwBootstrap(mod.SourcePath) : [];
         foreach (var file in looseBootstrap)
@@ -173,9 +194,10 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             (game.ModRootRelativePath.Equals(@"Content\Paks", StringComparison.OrdinalIgnoreCase) ||
              game.ModRootRelativePath.Equals(@"Content\Paks\~mods", StringComparison.OrdinalIgnoreCase)))
             pakMount = @"Content\Paks";
-        foreach (var (diskRoot, prefix) in ResolveRoots(mod.SourcePath, game, ct))
+        foreach (var (diskRoot, prefix) in ResolveRoots(mod.SourcePath, game, ct, boundPath))
         {
-            var snapshot = SafeRecursiveTraversal.Snapshot(diskRoot, ct).Files;
+            var snapshot = SafeRecursiveTraversal.Snapshot(diskRoot, ct).Files
+                .Where(file => !PathRules.Comparer.Equals(file, boundPath)).ToArray();
             var bundledProject = pakMount is not null &&
                 snapshot.Any(file => file.EndsWith(".uproject", StringComparison.OrdinalIgnoreCase)) &&
                 UnrealPakLayout.HasBundledEditorProject(snapshot.Select(file => Path.GetRelativePath(diskRoot, file)).ToArray());
@@ -248,6 +270,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         var mirrored = Directory.Exists(Path.Combine(sourceFolder, profile.ModRootRelativePath));
         foreach (var item in result)
         {
+            // This key is generated only by the explicit, profile-bound source
+            // selection above; it is never a guessed Paks or game-root path.
+            if (ManagedIniTarget.IsManagedKey(item.Key)) continue;
             var rel = Path.GetRelativePath(sourceFolder, item.File).Replace('\\', '/');
             if (!item.Key.StartsWith(mount, StringComparison.OrdinalIgnoreCase))
             {
@@ -282,7 +307,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     }
 
     private static List<(string root, string prefix)> ResolveRoots(
-        string folder, GameProfile? gameProfile, CancellationToken ct)
+        string folder, GameProfile? gameProfile, CancellationToken ct, string? boundSource)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!Directory.Exists(folder)) throw new DirectoryNotFoundException($"Mod source folder is missing: {folder}");
@@ -345,7 +370,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             // validates all components (including reparse points) first.
             foreach (var file in SafeRecursiveTraversal.Snapshot(folder, ct).Files)
             {
-                if (IsIgnored(new FileInfo(file))) continue;
+                if (PathRules.Comparer.Equals(file, boundSource) || IsIgnored(new FileInfo(file))) continue;
                 var relativeFile = Path.GetRelativePath(folder, file).Replace('/', '\\');
                 if (!mappedRoots.Any(relative => relativeFile.StartsWith(
                         relative + "\\", StringComparison.OrdinalIgnoreCase)))
