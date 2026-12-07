@@ -103,6 +103,7 @@ public sealed class DeploymentExecutor(
         {
             // Refuse to create any recovery journal when the entire deployment
             // is already known to be unsafe. No live bytes have changed yet.
+            await VerifyManagedIniOwnershipAsync(prepared,ct);
             await VerifyAllPreconditionsAsync(prepared,ct);
             await VerifyUntouchedManagedFilesAsync(prepared,ct);
             VerifyNoKnownFileLocks(prepared);
@@ -370,6 +371,42 @@ public sealed class DeploymentExecutor(
             list.Add(prepared);
         }
         return list;
+    }
+
+    private async Task VerifyManagedIniOwnershipAsync(IReadOnlyList<DeploymentChange> changes, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var ini = changes.Where(change => ManagedIniTarget.IsManagedKey(change.Path)).ToArray();
+        if (ini.Length == 0) return;
+        if (ini.Length != 1)
+            throw new IOException("A transaction must contain at most one change to its bound Engine.ini target.");
+        var change = ini[0];
+        await using var connection = await db.OpenAsync(ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT provider_mod_id, blob_sha256, expected_live_sha256,
+              EXISTS(SELECT 1 FROM original_files WHERE path = $path)
+            FROM deployment_manifest WHERE path = $path
+            """;
+        command.Parameters.AddWithValue("$path", change.Path);
+        await using (var reader = await command.ExecuteReaderAsync(ct))
+        {
+            if (await reader.ReadAsync(ct))
+            {
+                if (change.ProviderBefore is null || reader.IsDBNull(0) || reader.IsDBNull(1) ||
+                    !PathRules.Comparer.Equals(reader.GetString(0), change.ProviderBefore) ||
+                    !HashEquals(reader.GetString(1), change.BeforeBlobSha256) ||
+                    (!reader.IsDBNull(2) && !HashEquals(reader.GetString(2), change.BeforeBlobSha256)) ||
+                    !reader.GetBoolean(3))
+                    throw new IOException("Configuration ownership or baseline changed after planning; review and preview again.");
+                return;
+            }
+        }
+        if (change.ProviderBefore is not null)
+            throw new IOException("Configuration ownership disappeared after planning; preview again.");
+        command.CommandText = "SELECT COUNT(*) FROM original_files WHERE path = $path";
+        if ((long)(await command.ExecuteScalarAsync(ct))! != 0)
+            throw new IOException("An unresolved original configuration record prevents takeover.");
     }
 
     private async Task VerifyAllPreconditionsAsync(List<DeploymentChange> changes,CancellationToken ct)
