@@ -134,6 +134,7 @@ public sealed class PlannedEffectNavigationTests
             Assert.True(vm.HasPendingReview);
             Assert.Equal(0, vm.SelectedTab);
             Assert.Equal(2, vm.PendingReviewRows.Count);
+            Assert.Contains("empty source folder", vm.StatusText, StringComparison.OrdinalIgnoreCase);
             Assert.Contains(vm.PendingReviewRows, row => row.Path == empty.DisplayName &&
                 row.ReasonCode == "capture-empty-source");
             Assert.Contains(vm.PendingReviewRows, row => row.Path == missing.DisplayName &&
@@ -144,6 +145,8 @@ public sealed class PlannedEffectNavigationTests
             await vm.ApplyCommand.ExecuteAsync(null);
             Assert.True(vm.HasPendingReview);
             Assert.Equal(2, vm.PendingReviewRows.Count);
+            Assert.Contains("empty source folder", vm.StatusText, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(missing.DisplayName, vm.StatusText, StringComparison.Ordinal);
             Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
             Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
             Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, "valid.bin")));

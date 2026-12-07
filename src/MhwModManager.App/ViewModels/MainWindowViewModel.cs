@@ -1113,7 +1113,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         PlanPreviewText = "Setup changed. Preview again.";
     }
 
-    private void PresentCaptureBlockers(IReadOnlyList<PackageCaptureBlocker> blockers)
+    private string PresentCaptureBlockers(IReadOnlyList<PackageCaptureBlocker> blockers)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         // No new plan has been certified. Clear the previous interactive
@@ -1126,6 +1126,9 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         HasPendingReview = true;
         PlanPreviewText = $"Blocked • {blockers.Count} source package(s) need attention • no files would be written";
         SelectedTab = 0;
+        var summary = string.Join(" | ", blockers.Take(3).Select(blocker => $"{blocker.ModName}: {blocker.Detail}"));
+        if (blockers.Count > 3) summary += $" | +{blockers.Count - 3} more source package(s) in review";
+        return summary;
     }
 
     [RelayCommand]
@@ -1147,8 +1150,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             }
             if (captureBlockers.Count>0)
             {
-                PresentCaptureBlockers(captureBlockers);
-                StatusText=PlanPreviewText+" Restore the affected source packages or review your selection.";
+                var details=PresentCaptureBlockers(captureBlockers);
+                StatusText=PlanPreviewText+" "+details;
                 return;
             }
             var analysis=await BuildAnalysisAsync(stage,ct);
@@ -1255,8 +1258,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
         if(captureBlockers.Count>0)
         {
-            PresentCaptureBlockers(captureBlockers);
-            ReportOutcome("Apply blocked before deployment. Review the affected source packages. Your choices are still pending.");
+            var details=PresentCaptureBlockers(captureBlockers);
+            ReportOutcome("Apply blocked before deployment. "+details+" Your choices are still pending.");
             MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: source capture.");
             return;
         }

@@ -327,7 +327,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
                 if (IsEmptyLocalFolder(mod.SourcePath))
                 {
                     blockers.Add(new(mod.Id, mod.DisplayName, "capture-empty-source",
-                        "The package source is empty. Restore its original files or deselect this package."));
+                        "The package has an empty source folder. Restore its original files or deselect this package."));
                     continue;
                 }
 
