@@ -9,6 +9,14 @@ public static class SafeRecursiveTraversal
         CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"root={root}");
+        return Snapshot(root, ct, int.MaxValue);
+    }
+
+    public static (IReadOnlyList<string> Directories, IReadOnlyList<string> Files) Snapshot(
+        string root, CancellationToken ct, int maxEntries)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxEntries);
         var fullRoot = EnsureRootIsNotReparse(root);
 
         var directories = new List<string>();
@@ -25,6 +33,8 @@ public static class SafeRecursiveTraversal
                          current, "*", SearchOption.TopDirectoryOnly))
             {
                 ct.ThrowIfCancellationRequested();
+                if ((long)directories.Count + files.Count >= maxEntries)
+                    throw new InvalidDataException("Recursive source inventory entry limit exceeded.");
                 var attributes = File.GetAttributes(entry);
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException($"Recursive source traversal rejected reparse point: {entry}");
