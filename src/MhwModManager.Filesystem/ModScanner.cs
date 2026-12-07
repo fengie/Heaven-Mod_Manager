@@ -5,7 +5,8 @@ using MhwModManager.Storage;
 
 namespace MhwModManager.Filesystem;
 
-public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingService hashing, GameProfile? game = null)
+public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingService hashing, GameProfile? game = null,
+    ManagedIniSourceBindings? managedIni = null)
 {
     private readonly int maxParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 6);
     private static readonly string[] KnownAdditionalLoaderRoots =
@@ -118,7 +119,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             {
                 var mount = "root" + Path.DirectorySeparatorChar + game.ModRootRelativePath.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                 var mounted = candidates.Where(item => item.Key.StartsWith(mount, StringComparison.OrdinalIgnoreCase)).ToArray();
-                if (mounted.Length > 0 && !UnrealPakLayout.Complete(mounted.Select(item => item.Key)))
+                if (mounted.Length > 0 && !CompleteMountedPayload(mounted, game))
                     throw new InvalidDataException("The loader folder contains incomplete or unrelated Unreal payloads.");
             }
         }
@@ -130,7 +131,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             {
                 // Metadata alone is not treated as authoritative. A fast XXH3 pass catches
                 // same-size/same-timestamp edits without paying SHA-256 + CAS copy cost.
-                if (item.Cached is not null && item.Cached.FastHash is not null
+                if (!ManagedIniTarget.IsManagedKey(item.Key) && item.Cached is not null && item.Cached.FastHash is not null
                     && File.Exists(blobs.PathFor(item.Cached.BlobSha256)))
                 {
                     var fast = await hashing.HashFileAsync(item.File, authoritative:false, ct:token);
@@ -143,11 +144,16 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
                 }
 
                 var captured = await blobs.CaptureWithHashAsync(item.File, registerInDatabase:false, ct:token);
-                output.Add(new(mod.Id, item.Key, captured.Sha256, captured.Xxh3, captured.Length, captured.LastWriteUtc, PathRules.ClassifyFile(item.Key)));
+                var isConfiguration = ManagedIniTarget.IsManagedKey(item.Key);
+                if (isConfiguration && captured.Length > UnrealIniComposer.MaxDocumentBytes)
+                    throw new InvalidDataException("Original INI contribution exceeds its supported byte budget.");
+                output.Add(new(mod.Id, item.Key, captured.Sha256, captured.Xxh3, captured.Length, captured.LastWriteUtc,
+                    isConfiguration ? FileClass.GameData : PathRules.ClassifyFile(item.Key)));
             });
 
         var ordered = output.OrderBy(x => x.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         if (ordered.Length == 0) throw new InvalidDataException($"No deployable files were found in '{mod.SourcePath}'.");
+        ValidateCapturedCnsData(ordered, ct);
         await db.ReplaceModFilesAsync(mod.Id, ordered, ct);
         return ordered;
     }
@@ -157,6 +163,22 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         SafeRecursiveTraversal.EnsureRootIsNotReparse(mod.SourcePath);
         var result = new List<ScanCandidate>();
+        var bound = managedIni?.Resolve(mod, game, ct);
+        var boundKey = bound?.Key;
+        var boundPath = bound?.File;
+        if (cache.Keys.Any(key => ManagedIniTarget.IsManagedKey(key) &&
+                !PathRules.Comparer.Equals(key, boundKey)))
+            throw new InvalidDataException("Restore or explicitly reconcile the approved INI source binding before refreshing this package.");
+        if (bound is { } ini)
+        {
+            if (subset is not null && !subset.Contains(Path.GetRelativePath(mod.SourcePath, ini.File)))
+                throw new InvalidDataException("The approved INI is not a member of the selected authored component.");
+            var file = new FileInfo(ini.File);
+            cache.TryGetValue(ini.Key, out var cached);
+            if (cached is not null && (cached.Length != file.Length || cached.LastWriteUtc.UtcDateTime != file.LastWriteTimeUtc))
+                cached = null;
+            result.Add(new(ini.File, ini.Key, cached));
+        }
         var looseBootstrap = game is null || game.IsMonsterHunterWorld
             ? ReadLooseMhwBootstrap(mod.SourcePath) : [];
         foreach (var file in looseBootstrap)
@@ -173,9 +195,10 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             (game.ModRootRelativePath.Equals(@"Content\Paks", StringComparison.OrdinalIgnoreCase) ||
              game.ModRootRelativePath.Equals(@"Content\Paks\~mods", StringComparison.OrdinalIgnoreCase)))
             pakMount = @"Content\Paks";
-        foreach (var (diskRoot, prefix) in ResolveRoots(mod.SourcePath, game, ct))
+        foreach (var (diskRoot, prefix) in ResolveRoots(mod.SourcePath, game, boundPath, ct))
         {
-            var snapshot = SafeRecursiveTraversal.Snapshot(diskRoot, ct).Files;
+            var snapshot = SafeRecursiveTraversal.Snapshot(diskRoot, ct).Files
+                .Where(file => !PathRules.Comparer.Equals(file, boundPath)).ToArray();
             var bundledProject = pakMount is not null &&
                 snapshot.Any(file => file.EndsWith(".uproject", StringComparison.OrdinalIgnoreCase)) &&
                 UnrealPakLayout.HasBundledEditorProject(snapshot.Select(file => Path.GetRelativePath(diskRoot, file)).ToArray());
@@ -243,15 +266,19 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var mount = "root\\" + pakMount.Replace('/', '\\') + "\\";
         var members = result.Where(item => item.Key.StartsWith(mount, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (members.Length > 0 && !UnrealPakLayout.Complete(members.Select(item => item.Key)))
+        if (members.Length > 0 && !CompleteMountedPayload(members, profile))
             throw new InvalidDataException("Incomplete or unrecognized Unreal Paks content. Review the package before applying.");
         var mirrored = Directory.Exists(Path.Combine(sourceFolder, profile.ModRootRelativePath));
+        var additionalLoaderRoots = KnownAdditionalLoaderRoots.Concat(Ue4ssModRoots(profile)).ToArray();
         foreach (var item in result)
         {
+            // This key is generated only by the explicit, profile-bound source
+            // selection above; it is never a guessed Paks or game-root path.
+            if (ManagedIniTarget.IsManagedKey(item.Key)) continue;
             var rel = Path.GetRelativePath(sourceFolder, item.File).Replace('\\', '/');
             if (!item.Key.StartsWith(mount, StringComparison.OrdinalIgnoreCase))
             {
-                if (!KnownAdditionalLoaderRoots.Any(loader => item.Key.StartsWith(
+                if (!additionalLoaderRoots.Any(loader => item.Key.StartsWith(
                     "root\\" + loader + "\\", StringComparison.OrdinalIgnoreCase) &&
                     Directory.Exists(Path.Combine(profile.GameRoot, loader))))
                     throw new InvalidDataException($"'{rel}' is outside the configured loader. Review the package before applying.");
@@ -261,6 +288,30 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         }
         if (result.Select(item => item.Key).Distinct(PathRules.Comparer).Count() != result.Count)
             throw new InvalidDataException("Multiple package files map to the same destination. Review the package before applying.");
+    }
+
+    private static bool CompleteMountedPayload(IReadOnlyList<ScanCandidate> members, GameProfile profile)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var containers = members.Where(item => !CnsPackageLayout.IsSidecarTarget(profile, item.Key))
+            .Select(item => item.Key).ToArray();
+        return containers.Length == 0 ? members.Count > 0 : UnrealPakLayout.Complete(containers);
+    }
+
+    private void ValidateCapturedCnsData(IReadOnlyList<ModFileDescriptor> files, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (game is null) return;
+        var identities = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!CnsPackageLayout.IsSidecarTarget(game, file.Path)) continue;
+            var animation = file.Path.EndsWith(".dekani.json", StringComparison.OrdinalIgnoreCase);
+            foreach (var identity in CnsManifestInspector.ReadIdentities(blobs.PathFor(file.BlobSha256), animation, ct))
+                if (!identities.Add(identity))
+                    throw new InvalidDataException("Duplicate CNS record identities within one captured package require review.");
+        }
     }
 
     private async Task<Dictionary<string, ModFileDescriptor>> LoadCacheAsync(string modId, CancellationToken ct)
@@ -282,7 +333,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     }
 
     private static List<(string root, string prefix)> ResolveRoots(
-        string folder, GameProfile? gameProfile, CancellationToken ct)
+        string folder, GameProfile? gameProfile, string? boundSource, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!Directory.Exists(folder)) throw new DirectoryNotFoundException($"Mod source folder is missing: {folder}");
@@ -319,7 +370,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         // Only use another loader root if that same directory is installed in
         // this game's own root. Otherwise refuse the package instead of quietly
         // nesting its payload under an unrelated loader path.
-        var additional = KnownAdditionalLoaderRoots
+        var ue4ssRoots = Ue4ssModRoots(gameProfile);
+        var additional = KnownAdditionalLoaderRoots.Concat(ue4ssRoots)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(relative => !relative.Equals(target, StringComparison.OrdinalIgnoreCase) &&
                 // Never scan both a configured nested target and its ancestor
                 // (e.g. Content\\Paks and Content\\Paks\\~mods) as separate providers.
@@ -330,6 +383,10 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             .ToArray();
         if (additional.Length > 0)
         {
+            var scriptRoots = additional.Where(relative =>
+                ue4ssRoots.Contains(relative, StringComparer.OrdinalIgnoreCase)).ToArray();
+            if (scriptRoots.Length > 1)
+                throw new InvalidDataException("Multiple UE4SS working roots in one package require review.");
             var mappedRoots = new List<string>(additional);
             if (targetIsMirrored) mappedRoots.Add(target);
 
@@ -343,15 +400,21 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             // Never silently discard a second required payload or deploy an
             // unrecognized companion at game root. The bounded safe traversal
             // validates all components (including reparse points) first.
+            var sourceFiles = new List<string>();
             foreach (var file in SafeRecursiveTraversal.Snapshot(folder, ct).Files)
             {
-                if (IsIgnored(new FileInfo(file))) continue;
+                ct.ThrowIfCancellationRequested();
+                if (PathRules.Comparer.Equals(file, boundSource) || IsIgnored(new FileInfo(file))) continue;
                 var relativeFile = Path.GetRelativePath(folder, file).Replace('/', '\\');
                 if (!mappedRoots.Any(relative => relativeFile.StartsWith(
                         relative + "\\", StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidDataException(
                         $"Package contains '{relativeFile}' outside recognized installed loader targets. Review the package layout before deployment.");
+                sourceFiles.Add(relativeFile);
             }
+
+            foreach (var scriptRoot in scriptRoots)
+                ValidateExplicitUe4ssPackage(gameProfile, scriptRoot, sourceFiles, ct);
 
             foreach (var relative in mappedRoots)
                 list.Add((Path.Combine(folder, relative),
@@ -369,6 +432,56 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
         list.Add((folder,"root\\"+GameProfile.NormalizeRelative(target,true)+"\\"));
         return list;
+    }
+
+    /// <summary>
+    /// Recognize explicitly mirrored executable-relative UE4SS layouts, not a
+    /// bare Mods directory of unknown origin. This is target mapping only:
+    /// custom working roots, registration, runtime compatibility and loading
+    /// require separate evidence. Never install or replace the framework here.
+    /// </summary>
+    private static string[] Ue4ssModRoots(GameProfile profile)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return Ue4ssPackageLayout.ModRoots(profile).Select(root => root.Replace('/', '\\')).ToArray();
+    }
+
+    private static void ValidateExplicitUe4ssPackage(GameProfile profile, string scriptRoot,
+        IReadOnlyList<string> sourceFiles, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var installedMods = Path.Combine(profile.GameRoot, scriptRoot);
+        var workingRoot = Path.GetDirectoryName(installedMods)!;
+        SafeRecursiveTraversal.EnsureRootIsNotReparse(installedMods);
+        SafeRecursiveTraversal.EnsureRootIsNotReparse(workingRoot);
+        if (!File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) ||
+            !File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini")))
+            throw new InvalidDataException("The explicitly targeted UE4SS directory has no verified framework file layout.");
+
+        // A mod may provide its own enabled.txt, scripts, config and DLLs.
+        // A shared Mods/mods.txt (or other loose loader-level file) is not an
+        // individual package and cannot be copied over unmanaged registrations.
+        var prefix = scriptRoot + "\\";
+        var identities = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var entrypoints = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in sourceFiles)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!file.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var relative = file[prefix.Length..];
+            var separator = relative.IndexOf('\\');
+            if (separator <= 0)
+                throw new InvalidDataException("A shared UE4SS registration or loader-level file requires semantic review.");
+            var mod = relative[..separator];
+            if (!identities.TryAdd(mod, mod) && !identities[mod].Equals(mod, StringComparison.Ordinal))
+                throw new InvalidDataException("Case-colliding UE4SS mod identities require review.");
+            var member = relative[(separator + 1)..];
+            if (Ue4ssPackageLayout.IsEntrypoint(mod, member))
+                entrypoints.Add(mod);
+        }
+
+        if (identities.Count == 0 || identities.Keys.Any(mod => !entrypoints.Contains(mod)))
+            throw new InvalidDataException("A UE4SS package has no recognizable entrypoint for one or more mod directories.");
     }
 
     private static bool IsIgnored(FileInfo f) =>
