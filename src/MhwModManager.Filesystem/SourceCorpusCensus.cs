@@ -147,8 +147,6 @@ public static partial class SourceModInspector
                     catch (Exception ex) when (IsExpectedCorpusReadFailure(ex))
                     {
                         state.LooseSignatureProbeFailures.Add(new(entry.RelativePath, ex.GetType().Name));
-                        if (namedCandidate)
-                            state.Scopes.Add(UnresolvedScope([.. chain, entry.RelativePath], "unreadable", ex.GetType().Name));
                         continue;
                     }
                 }
