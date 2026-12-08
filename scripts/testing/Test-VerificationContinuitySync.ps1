@@ -51,6 +51,8 @@ Canonical pre-release source: v9.9.9 not yet published.
 
 The latest verified publication is v9.9.8 [updater-main-998](https://example.invalid/998).
 
+The latest verified release is [updater-main-998](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-998) from source `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`.
+
 Verify and publish v9.9.9 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
 **Mandatory recursive continuity:** The successor must preserve and propagate the protocol to the next agent.
@@ -62,6 +64,7 @@ Predecessor evidence only.
 ## Unresolved risks and next work
 
 - Historical release v9.9.8 remains available for rollback.
+- The latest verified release is [updater-main-998](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-998) in this historical record.
 '@ | Set-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Encoding utf8
     @'
 # Current engineering next steps
@@ -87,6 +90,44 @@ release_artifact_sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 Overall: **PASS** - 26 passed / 0 failed
 "@ | Set-Content -LiteralPath (Join-Path $fixture ($evidenceRelative.Replace([char]47,[char]92))) -Encoding utf8
 
+    # Invalid projections must fail before touching ANY continuity surface.
+    $projectionPaths=@('_AGENT_CONTEXT\CURRENT_REVISION.json','_AGENT_CONTEXT\CURRENT_STATE.md','NEXT-AGENT-START-HERE.md','_AGENT_CONTEXT\NEXT_STEPS.md')
+    function Assert-RejectedProjection([string]$Relative,[string]$InvalidText,[string]$ExpectedMessage){
+        $original=@{}
+        foreach($p in $projectionPaths){$original[$p]=[IO.File]::ReadAllBytes((Join-Path $fixture $p))}
+        try{
+            [IO.File]::WriteAllText((Join-Path $fixture $Relative),$InvalidText,(New-Object Text.UTF8Encoding($false)))
+            $before=@{}
+            foreach($p in $projectionPaths){$before[$p]=[IO.File]::ReadAllBytes((Join-Path $fixture $p))}
+            $rejection=$null
+            try{& (Join-Path $fixture 'scripts\release\Sync-VerificationContinuity.ps1') -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative *> $null}
+            catch{$rejection=$_.Exception.Message}
+            if($null -eq $rejection -or -not $rejection.Contains($ExpectedMessage)){throw "Sync regression: expected projection refusal '$ExpectedMessage', observed '$rejection'."}
+            foreach($p in $projectionPaths){
+                if(-not [Linq.Enumerable]::SequenceEqual([byte[]]$before[$p],[byte[]][IO.File]::ReadAllBytes((Join-Path $fixture $p)))){
+                    throw "Sync regression: rejected projection modified $p."
+                }
+            }
+        }finally{
+            foreach($p in $projectionPaths){[IO.File]::WriteAllBytes((Join-Path $fixture $p),[byte[]]$original[$p])}
+        }
+    }
+    $fixtureHandoff=Get-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Raw -Encoding UTF8
+    $fixtureState=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\CURRENT_STATE.md') -Raw -Encoding UTF8
+    $fixtureSteps=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md') -Raw -Encoding UTF8
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' ($fixtureHandoff.Replace('## Verification boundary','## Missing verification')) 'exactly one bounded Verification boundary section'
+    Assert-RejectedProjection '_AGENT_CONTEXT\CURRENT_STATE.md' ($fixtureState.Replace('# v9.9.9 test','# Wrong version')) 'missing its current-version release heading'
+    Assert-RejectedProjection '_AGENT_CONTEXT\NEXT_STEPS.md' ($fixtureSteps+"`n## Current release acceptance`n`nDuplicate.`n") 'exactly one bounded Current release acceptance section'
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' ($fixtureHandoff+"`n"+([string][char]0x754c*2500)) 'Projected startup handoff'
+    # The Git checkout may expand LF to CRLF. Exercise a sub-budget LF input
+    # with enough preserved line breaks that its projected Windows bytes exceed 7000.
+    $manyLines=([regex]::Replace($fixtureHandoff,'\r\n|\r|\n',"`n"))+"`n"+("x`n"*1500)
+    $padding=6500-[Text.Encoding]::UTF8.GetByteCount($manyLines)
+    if($padding -lt 1){throw 'Sync regression: unexpected fixture size for Windows byte-budget case.'}
+    $lfOnly=$manyLines+('x'*$padding)+"`n"
+    if([Text.Encoding]::UTF8.GetByteCount($lfOnly) -ge 7000){throw 'Sync regression: LF fixture must start below the cap.'}
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' $lfOnly 'Projected startup handoff'
+
     & (Join-Path $fixture 'scripts\release\Sync-VerificationContinuity.ps1') -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative
 
     $revision=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\CURRENT_REVISION.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -97,7 +138,7 @@ Overall: **PASS** - 26 passed / 0 failed
         $text=Get-Content -LiteralPath (Join-Path $fixture $relative) -Raw -Encoding UTF8
         if(-not $text.Contains($source) -or -not $text.Contains($run)){throw "Sync regression: $relative does not carry exact source/run."}
         if($text -match '(?i)predecessor evidence only'){throw "Sync regression: $relative retained stale verification prose."}
-        if($text -match '(?m)^(?:Canonical state belongs to|The latest verified publication is v9\.9\.8)'){
+        if($text -match '(?m)^(?:Canonical state belongs to|The latest verified publication is v9\.9\.8|The latest verified release is \[updater-main-998\])'){
             throw "Sync regression: $relative retained a legacy current-release claim."
         }
     }
@@ -106,6 +147,9 @@ Overall: **PASS** - 26 passed / 0 failed
     $stepsPrepub=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md') -Raw -Encoding UTF8
     if(-not $handoffPrepub.Contains('Historical release v9.9.8 remains available for rollback.')){
         throw 'Sync regression: historical release text was removed from outside the preamble.'
+    }
+    if(-not $handoffPrepub.Contains('- The latest verified release is [updater-main-998]')){
+        throw 'Sync regression: predecessor release link was removed from outside the preamble.'
     }
     if($handoffPrepub -match '(?m)^Verify and publish v9\.9\.9 through the normal updater\.'){
         throw 'Sync regression: stale preamble action competes with the canonical release acceptance section.'

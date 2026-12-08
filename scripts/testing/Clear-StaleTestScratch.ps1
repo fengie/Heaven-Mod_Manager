@@ -25,17 +25,17 @@ $patterns=@(
 )
 $currentBoot = $null
 $localMachine = $null
-if ($IncludeStandaloneBuildScratch) {
-    $currentBoot = Get-MhwWindowsBootTime
+$buildIdentityRead = $false
+$buildRootScanned = $false
+if ($IncludeStandaloneBuildScratch -and [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
     $buildRoot = Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path 'artifacts'
-    if ($null -ne $currentBoot -and (Test-Path -LiteralPath $buildRoot)) {
+    if (Test-Path -LiteralPath $buildRoot) {
         $buildRoot = Get-MhwAcceptanceTempRoot -ScratchRoot $buildRoot
-        $localMachine = Get-MhwStandaloneBuildMachineId $buildRoot
-        if ($localMachine) {
-            $patterns += @{ Root=$buildRoot; Pattern='mhw-acceptance-*'; Owner='MhwAcceptanceScratch'; StandaloneBuild=$true }
-        }
+        $patterns += @{ Root=$buildRoot; Pattern='mhw-acceptance-*'; Owner='MhwAcceptanceScratch'; StandaloneBuild=$true }
+        $buildRootScanned = $true
     }
 }
+
 $now=[DateTime]::UtcNow
 $removed=0
 $skipped=0
@@ -130,8 +130,17 @@ foreach($spec in $patterns){
                     # A later boot only rules out workers on the machine that created this build.
                     $machine = $marker.PSObject.Properties['standaloneBuildMachineId']
                     $boot = $marker.PSObject.Properties['standaloneBuildBootUtc']
-                    if ($null -eq $machine -or $machine.Value -cnotmatch '^[0-9a-f]{64}$' -or
-                        $machine.Value -cne $localMachine -or $null -eq $boot) {
+                    if ($null -eq $machine -or $machine.Value -cnotmatch '^[0-9a-f]{64}$' -or $null -eq $boot) {
+                        $script:skipped++
+                        $skippedReasons.unverifiedBuildHost++
+                        return
+                    }
+                    if (!$buildIdentityRead) {
+                        $buildIdentityRead = $true
+                        $currentBoot = Get-MhwWindowsBootTime
+                        if ($null -ne $currentBoot) { $localMachine = Get-MhwStandaloneBuildMachineId $spec.Root }
+                    }
+                    if ($null -eq $currentBoot -or $machine.Value -cne $localMachine) {
                         $script:skipped++
                         $skippedReasons.unverifiedBuildHost++
                         return
@@ -192,7 +201,7 @@ if ($Preview) {
         skipped=$skipped
         skippedReasons=[pscustomobject]$skippedReasons
         inspectionFailures=$failed
-        standaloneBuildRootScanned=[bool]$localMachine
+        standaloneBuildRootScanned=$buildRootScanned
     }
     return
 }

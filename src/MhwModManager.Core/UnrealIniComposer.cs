@@ -72,6 +72,7 @@ public static class UnrealIniComposer
         var originalEntries = original.Entries.ToLookup(entry => entry.Section, StringComparer.OrdinalIgnoreCase);
         var replacements = new Dictionary<int, string>();
         var insertions = new Dictionary<int, List<string>>();
+        var appendedSections = new List<string>();
         var blockers = new List<UnrealIniBlocker>();
 
         // Preserve authored load order within a key. Different keys are independent;
@@ -113,15 +114,27 @@ public static class UnrealIniComposer
             }
 
             if (additions.Count == 0) continue;
-            var index = originalSections.Length == 1 ? originalSections[0].EndIndex : original.Lines.Count;
+            if (originalSections.Length == 0)
+            {
+                appendedSections.Add("[" + section.Key + "]");
+                appendedSections.AddRange(additions);
+                continue;
+            }
+            var index = originalSections[0].EndIndex;
             if (!insertions.TryGetValue(index, out var lines))
                 insertions.Add(index, lines = []);
-            if (originalSections.Length == 0)
-                lines.Add("[" + section.Key + "]");
             lines.AddRange(additions);
         }
 
         if (blockers.Count != 0) return new(null, blockers);
+        // Existing-section additions must precede every new section header
+        // at EOF, regardless of the order in which contributors mention them.
+        if (appendedSections.Count != 0)
+        {
+            if (!insertions.TryGetValue(original.Lines.Count, out var tail))
+                insertions.Add(original.Lines.Count, tail = []);
+            tail.AddRange(appendedSections);
+        }
         if (replacements.Count == 0 && insertions.Count == 0) return new(baseline.ToArray(), []);
 
         var text = Render(original.Lines, replacements, insertions);

@@ -37,7 +37,31 @@ For WUCHANG, the author of Simple Crimson Wings Suit documents the main package 
 
 The hosted acceptance workflow requires all configured cases to pass with zero skips and separate ordinary lifecycle and moved-install results for each registered profile. The per-profile test launches a disposable probe from the registered executable path. Read the job results and the per-game evidence file together.
 
+## Warm Auto Select benchmark
+
+The benchmark-only run on source `efd93c21c623ed5ed09d3eb6269174cbf088642d`
+measured 20 invocations per already-applied library size on the same four-core
+Windows runner image. The planner percentiles below were recomputed from
+the raw samples using nearest rank.
+
+| Packages | Planner p50 | Planner p95 | App completion p95 | Observed UI readiness p95 |
+| --- | --- | --- | --- | --- |
+| 100 | 2.04 ms | 3.41 ms | 72.79 ms | 417.27 ms |
+| 1,000 | 7.45 ms | 25.89 ms | 274.61 ms | 566.36 ms |
+
+Both fixtures recorded two full planner passes per invocation and zero isolated
+fast-path candidates. The readiness measurement includes the automation probe.
+Use these runs as a warm packaged baseline for this fixture and source revision.
+[Workflow run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47532653743)
+· [Sample artifact](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47532653743/artifacts/15937847604)
+
 ## Isolation and evidence
+
+The v8.8.161 candidate recorded 37 full game lifecycle cases taking 44m 32s in
+total and 37 repair cases taking 2m 7s. The full lifecycle median was 69.5s per
+profile. Use these durations as a baseline when comparing UI Automation
+lookup changes on the disposable hosted runner. The installed test looks for a\ncheckbox by the complete package name inside the Mod library grid so a similarly\nnamed package or a bulk-selection control cannot satisfy the lookup. Compare the full receipt
+counts and the exercised actions alongside elapsed time. [Baseline run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47576101206)
 
 The workflow runs only on disposable GitHub-hosted windows-2025 VMs, not on a self-hosted personal machine. Both workflow and test enforce a hosted-Windows opt-in contract. Before publishing or launching, it checks the updater namespace is empty/owned. Each fixture and candidate is beneath RUNNER_TEMP; no production game directories, downloads, or existing installed app are used. Background metadata refresh and auto-updating are disabled in test-owned settings.
 
@@ -54,12 +78,15 @@ interrupted run's marked build directory after 24 hours and a verified restart
 of the creating Windows installation on the same hardware. The marker stores
 a digest of the installation and hardware IDs. Network volumes and markers
 without matching machine evidence are excluded from stale collection.
+The collector reads boot and machine identity once per scan when it finds an
+old standalone build with a compatible ownership marker.
 For a focused check, select the suite and pass the fully qualified test class.
 The runner uses the same disposable build directory and fails if no test matches.
 
 ~~~powershell
 ./scripts/testing/Run-Tests.ps1 -Suite Core -FilterClass MhwModManager.Tests.ConflictEngineTests
 ./scripts/testing/Run-Tests.ps1 -Suite Integration -FilterClass MhwModManager.IntegrationTests.UpdaterStorageMaintenanceTests
+./scripts/testing/Run-Tests.ps1 -Suite Automation -FilterClass MhwModManager.AutomationTests.AutoCategorySafeTraversalTests
 ~~~
 
 Direct `dotnet` commands use the SDK's ordinary output locations.
@@ -88,6 +115,12 @@ game database is opened by this active-session change. Background folder-watch s
 continue to stage packages only. The hosted WPF check includes a regression
 requiring that two selected archives appear as disabled mods without a separate Inbox
 action; it also verifies original archive hashes and fake live game sentinels.
+
+## Single-profile diagnostics
+
+For a failure isolated to one game, manually dispatch **Installed WPF Mod Lifecycle Acceptance** with `diagnostic_profile` set to the exact ID from `tests/fixtures/discovered-games/games.json`, for example `risk-of-rain-2`. The disposable Windows runner packages the requested revision and runs both the installed lifecycle and moved-executable repair for the selected fixture. The separate diagnostic artifact records both receipts and the test log, even if either scenario fails. Leave the warm-library benchmark input off.
+
+Use the ordinary full matrix for PR and release acceptance. The single-profile job writes `diagnostic-profile.json` and has no path to produce `proof.json`. It measures one synthetic profile and supplies no evidence for other profiles or full package acceptance.
 
 ## Not yet established
 

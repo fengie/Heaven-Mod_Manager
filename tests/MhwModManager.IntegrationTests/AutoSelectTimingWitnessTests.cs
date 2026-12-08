@@ -5,6 +5,7 @@ using Xunit;
 namespace MhwModManager.IntegrationTests;
 
 internal sealed record AutoSelectCompletion(long Id, double AppElapsedMs);
+internal sealed record AutoSelectPlannerMeasurement(long RowId, double ElapsedMs, long Passes, long FastPathCandidates);
 
 internal static class AutoSelectTimingWitness
 {
@@ -35,16 +36,57 @@ internal static class AutoSelectTimingWitness
         command.Parameters.AddWithValue("$watermark", watermark);
         using var row = command.ExecuteReader();
         if (!row.Read()) return null;
-        var elapsed = row.GetValue(1) switch
-        {
-            double milliseconds => milliseconds,
-            long milliseconds => milliseconds,
-            _ => double.NaN
-        };
+        var elapsed = ReadMilliseconds(row.GetValue(1));
         if (!double.IsFinite(elapsed) || elapsed < 0)
             throw new InvalidDataException("The Auto Select completion has no valid app duration.");
         return new(row.GetInt64(0), elapsed);
     }
+
+    internal static long ReadPlannerWatermark(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COALESCE(MAX(rowid), 0) FROM automation_events";
+        return (long)command.ExecuteScalar()!;
+    }
+
+    internal static AutoSelectPlannerMeasurement? ReadPlannerMeasurement(SqliteConnection connection, long watermark)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            WITH planner_events AS (
+              SELECT rowid, CASE WHEN json_valid(data_json) THEN data_json END AS valid_json
+              FROM automation_events
+              WHERE rowid > $watermark AND kind = 'mods.auto-populate'
+              ORDER BY rowid LIMIT 2
+            )
+            SELECT rowid,
+              CASE WHEN json_type(valid_json, '$.plannerMilliseconds') IN ('integer', 'real')
+                THEN json_extract(valid_json, '$.plannerMilliseconds') END,
+              CASE WHEN json_type(valid_json, '$.plannerPasses') = 'integer'
+                THEN json_extract(valid_json, '$.plannerPasses') END,
+              CASE WHEN json_type(valid_json, '$.plannerFastPathCandidates') = 'integer'
+                THEN json_extract(valid_json, '$.plannerFastPathCandidates') END
+            FROM planner_events ORDER BY rowid
+            """;
+        command.Parameters.AddWithValue("$watermark", watermark);
+        using var row = command.ExecuteReader();
+        if (!row.Read()) return null;
+        var elapsed = ReadMilliseconds(row.GetValue(1));
+        if (!double.IsFinite(elapsed) || elapsed < 0 ||
+            row.GetValue(2) is not long passes || passes < 0 ||
+            row.GetValue(3) is not long fastPathCandidates || fastPathCandidates < 0)
+            throw new InvalidDataException("The Auto Select timeline event has invalid planner measurements.");
+        var measurement = new AutoSelectPlannerMeasurement(row.GetInt64(0), elapsed, passes, fastPathCandidates);
+        if (row.Read()) throw new InvalidDataException("More than one Auto Select timeline event followed the invocation.");
+        return measurement;
+    }
+
+    private static double ReadMilliseconds(object value) => value switch
+    {
+        double milliseconds => milliseconds,
+        long milliseconds => milliseconds,
+        _ => double.NaN
+    };
 
     internal static (double P50, double P95) NearestRank(IEnumerable<double> samples)
     {
@@ -59,6 +101,54 @@ internal static class AutoSelectTimingWitness
 
 public sealed class AutoSelectTimingWitnessTests
 {
+    [Fact]
+    public async Task PlannerEvidenceRequiresOneNewWellFormedAutoSelectTimelineEvent()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("mhw-auto-select-planner-").FullName;
+        var fixtures = new FixtureDatabases();
+        try
+        {
+            var database = await fixtures.CreateAsync(Path.Combine(root, "manager.db"), ct);
+            await using var observer = AutoSelectTimingWitness.OpenObserver(database.DatabasePath);
+            await observer.OpenAsync(ct);
+            const string valid = """{"plannerMilliseconds":12.5,"plannerPasses":2,"plannerFastPathCandidates":75}""";
+            await Add("mods.auto-populate", valid);
+            var watermark = AutoSelectTimingWitness.ReadPlannerWatermark(observer);
+            await Add("mods.refresh", valid);
+            Assert.Null(AutoSelectTimingWitness.ReadPlannerMeasurement(observer, watermark));
+            await Add("mods.auto-populate", valid);
+            var current = AutoSelectTimingWitness.ReadPlannerWatermark(observer);
+            Assert.Equal(new AutoSelectPlannerMeasurement(current, 12.5, 2, 75),
+                AutoSelectTimingWitness.ReadPlannerMeasurement(observer, watermark));
+            await Add("mods.auto-populate", valid);
+            Assert.Throws<InvalidDataException>(() => AutoSelectTimingWitness.ReadPlannerMeasurement(observer, watermark));
+            var beforeInvalid = AutoSelectTimingWitness.ReadPlannerWatermark(observer);
+            await Add("mods.auto-populate", """{"plannerMilliseconds":-1,"plannerPasses":2,"plannerFastPathCandidates":75}""");
+            Assert.Throws<InvalidDataException>(() => AutoSelectTimingWitness.ReadPlannerMeasurement(observer, beforeInvalid));
+            foreach (var invalid in new[]
+            {
+                """{"plannerMilliseconds":true,"plannerPasses":2,"plannerFastPathCandidates":75}""",
+                """{"plannerMilliseconds":12.5,"plannerPasses":true,"plannerFastPathCandidates":75}""",
+                """{"plannerMilliseconds":12.5,"plannerPasses":2,"plannerFastPathCandidates":false}""",
+                "{"
+            })
+            {
+                var beforeMalformed = AutoSelectTimingWitness.ReadPlannerWatermark(observer);
+                await Add("mods.auto-populate", invalid);
+                Assert.Throws<InvalidDataException>(() => AutoSelectTimingWitness.ReadPlannerMeasurement(observer, beforeMalformed));
+            }
+
+            Task Add(string kind, string json) => database.ExecuteAsync(
+                "INSERT INTO automation_events(id,time,kind,severity,message,data_json) VALUES($id,'fixture',$kind,'Info','fixture',$json)",
+                new Dictionary<string, object?> { ["$id"] = Guid.NewGuid().ToString("N"), ["$kind"] = kind, ["$json"] = json }, ct);
+        }
+        finally
+        {
+            await fixtures.DeleteFixtureAsync(root);
+        }
+    }
+
     [Fact]
     public void WarmTimingUsesNearestRankOnUnsortedSamples()
     {

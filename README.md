@@ -1,14 +1,21 @@
-# v8.8.167 — MHW Manual Mod Manager
+# v8.8.168 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 7, 2026 · 2:54:17 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 8, 2026 · 3:30:04 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.167**.
+Current product version: **8.8.168**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.168 — Preserve archive and loader identity; improve library controls and maintenance
+
+- Preserve exact reviewed archive members, INI key section ownership and nested CNS/UE4SS directory topology. [#1156](https://github.com/fengie/Heaven-Mod_Manager/pull/1156) [#1157](https://github.com/fengie/Heaven-Mod_Manager/pull/1157) [#1158](https://github.com/fengie/Heaven-Mod_Manager/pull/1158)
+- Put selected mod relationships and component staging first in the library inspector, and keep artwork in its own disclosure. [#1122](https://github.com/fengie/Heaven-Mod_Manager/pull/1122)
+- Improve independent storage cleanup, bounded verification continuity, disposable test cleanup, native acceptance diagnostics and planner timing evidence. [#1114](https://github.com/fengie/Heaven-Mod_Manager/pull/1114)
+- Physical Heaven2, real corpus and measured installed acceptance remain separate.
 
 ## v8.8.167 — Explain deployment blockers and preserve original package boundaries
 
@@ -19,10 +26,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.166 — Recognize mod dependencies and report all family blockers
 
 - Recognize explicit add-on requirements in author notes. Preview reports missing main packages, changed layouts, and exclusive choices in a stable order. [#1140](https://github.com/fengie/Heaven-Mod_Manager/pull/1140)
-
-## v8.8.165 — Clarify planned effects and open the matching choice
-
-- Limit “Needs your choice” to the mods involved, link Mods and Shared Files to the matching resolution, and make both review pages scroll. [#1138](https://github.com/fengie/Heaven-Mod_Manager/pull/1138)
 
 ## Current plans & progress
 

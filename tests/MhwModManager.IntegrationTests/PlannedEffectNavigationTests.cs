@@ -24,27 +24,37 @@ public sealed class PlannedEffectNavigationTests
             Assert.Equal(3, mods.Count);
             await services.Catalog.EnsureCapturedAsync(mods.Select(mod => mod with { Enabled = true }).ToArray(), ct);
             using var vm = new MainWindowViewModel(services) { RememberLastTab = false };
-            foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
-                vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
 
-            await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
-            var conflict = Assert.Single(vm.Conflicts);
-            var independent = Assert.Single(vm.Mods, row => row.DisplayName == "Independent");
-            Assert.Equal(EffectiveModState.FullyEffective, independent.EffectiveState);
-            Assert.Equal(1, independent.WinningFiles);
-            var affected = Assert.Single(vm.Mods, row => row.DisplayName == "Provider A");
-            Assert.Equal(EffectiveModState.NeedsChoice, affected.EffectiveState);
+                await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
+                var conflict = Assert.Single(vm.Conflicts);
+                var independent = Assert.Single(vm.Mods, row => row.DisplayName == "Independent");
+                Assert.Equal(EffectiveModState.FullyEffective, independent.EffectiveState);
+                Assert.Equal(1, independent.WinningFiles);
+                var affected = Assert.Single(vm.Mods, row => row.DisplayName == "Provider A");
+                Assert.Equal(EffectiveModState.NeedsChoice, affected.EffectiveState);
 
-            vm.ReviewModChoiceCommand.Execute(affected);
-            Assert.Equal(3, vm.SelectedTab);
-            Assert.Equal(conflict.Path, vm.SelectedConflict?.Path);
-            Assert.Contains(vm.SelectedConflict!.Options,
-                option => option.MemberIds.Contains(affected.Members[0].Id, PathRules.Comparer));
-            vm.SelectedConflict = null;
-            vm.ReviewSharedFileChoiceCommand.Execute(new AssetOverlapRow(
-                conflict.BundleKey, "Shared file", 2, conflict.Providers, "Needs choice", "", conflict.Path));
-            Assert.Same(conflict, vm.SelectedConflict);
-            Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, "shared.bin")));
+                vm.ReviewModChoiceCommand.Execute(affected);
+                Assert.Equal(3, vm.SelectedTab);
+                Assert.Equal(conflict.Path, vm.SelectedConflict?.Path);
+                Assert.Contains(vm.SelectedConflict!.Options,
+                    option => option.MemberIds.Contains(affected.Members[0].Id, PathRules.Comparer));
+                vm.SelectedConflict = null;
+                vm.ReviewSharedFileChoiceCommand.Execute(new AssetOverlapRow(
+                    conflict.BundleKey, "Shared file", 2, conflict.Providers, "Needs choice", "", conflict.Path));
+                Assert.Same(conflict, vm.SelectedConflict);
+                Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, "shared.bin")));
+            }
+            finally
+            {
+                // Match the application's async shutdown: cancel and drain deferred
+                // page reads before Dispose and the fixture's SQLite pool cleanup.
+                await vm.StopPageReadsAsync();
+            }
+            Assert.False(vm.PageReadsInProgress, "Session database users still active before fixture deletion");
         });
 
     [Fact]
@@ -69,37 +79,47 @@ public sealed class PlannedEffectNavigationTests
                 alpha.Id, beta.Id, null, null, "fixture incompatibility", true, DateTimeOffset.UtcNow), ct);
             await services.Catalog.EnsureCapturedAsync(mods.Select(mod => mod with { Enabled = true }).ToArray(), ct);
             using var vm = new MainWindowViewModel(services) { RememberLastTab = false, ConfirmBeforeApply = false };
-            foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
-                vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
-
-            await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
-            Assert.Empty(vm.Conflicts);
-            Assert.All(vm.Mods, row =>
+            try
             {
-                Assert.Equal(EffectiveModState.PlanBlocked, row.EffectiveState);
-                Assert.Equal(0, row.WinningFiles);
-                Assert.Equal(0, row.ShadowedFiles);
-                Assert.Contains("explicit-incompatible", row.EffectiveReason, StringComparison.Ordinal);
-            });
+                foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
 
-            await vm.ApplyCommand.ExecuteAsync(null);
-            Assert.Equal(0, vm.SelectedTab);
-            Assert.True(vm.HasPendingReview);
-            Assert.Equal("explicit-incompatible", Assert.Single(vm.PendingReviewRows).ReasonCode);
-            Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
-            Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
-            foreach (var (_, file) in packages)
-                Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, file)));
+                await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
+                Assert.Empty(vm.Conflicts);
+                Assert.All(vm.Mods, row =>
+                {
+                    Assert.Equal(EffectiveModState.PlanBlocked, row.EffectiveState);
+                    Assert.Equal(0, row.WinningFiles);
+                    Assert.Equal(0, row.ShadowedFiles);
+                    Assert.Contains("explicit-incompatible", row.EffectiveReason, StringComparison.Ordinal);
+                });
 
-            var disabled = Assert.Single(vm.Mods, row => row.DisplayName == "Rule Beta");
-            disabled.StagedEnabled = false;
-            await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
-            Assert.Equal(EffectiveModState.Disabled, disabled.EffectiveState);
-            Assert.All(vm.Mods.Where(row => row != disabled), row =>
+                await vm.ApplyCommand.ExecuteAsync(null);
+                Assert.Equal(0, vm.SelectedTab);
+                Assert.True(vm.HasPendingReview);
+                Assert.Equal("explicit-incompatible", Assert.Single(vm.PendingReviewRows).ReasonCode);
+                Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
+                Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
+                foreach (var (_, file) in packages)
+                    Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, file)));
+
+                var disabled = Assert.Single(vm.Mods, row => row.DisplayName == "Rule Beta");
+                disabled.StagedEnabled = false;
+                await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
+                Assert.Equal(EffectiveModState.Disabled, disabled.EffectiveState);
+                Assert.All(vm.Mods.Where(row => row != disabled), row =>
+                {
+                    Assert.Equal(EffectiveModState.FullyEffective, row.EffectiveState);
+                    Assert.Equal(1, row.WinningFiles);
+                });
+            }
+            finally
             {
-                Assert.Equal(EffectiveModState.FullyEffective, row.EffectiveState);
-                Assert.Equal(1, row.WinningFiles);
-            });
+                // Match the application's async shutdown: cancel and drain deferred
+                // page reads before Dispose and the fixture's SQLite pool cleanup.
+                await vm.StopPageReadsAsync();
+            }
+            Assert.False(vm.PageReadsInProgress, "Session database users still active before fixture deletion");
         });
 
     [Fact]
@@ -127,40 +147,50 @@ public sealed class PlannedEffectNavigationTests
                 Directory.Delete(directory, recursive: true);
             Directory.Delete(missing.SourcePath, recursive: true);
             using var vm = new MainWindowViewModel(services) { RememberLastTab = false, ConfirmBeforeApply = false };
-            foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
-                vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
 
-            await vm.PreviewApplyCommand.ExecuteAsync(null);
-            Assert.True(vm.HasPendingReview);
-            Assert.Equal(0, vm.SelectedTab);
-            Assert.Equal(2, vm.PendingReviewRows.Count);
-            Assert.Contains("empty source folder", vm.StatusText, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains(vm.PendingReviewRows, row => row.Path == empty.DisplayName &&
-                row.ReasonCode == "capture-empty-source");
-            Assert.Contains(vm.PendingReviewRows, row => row.Path == missing.DisplayName &&
-                row.ReasonCode == "capture-source-missing");
-            Assert.Contains(await services.Database.GetModFilesAsync(ct), file => file.ModId == valid.Id);
-            Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingReview);
+                Assert.Equal(0, vm.SelectedTab);
+                Assert.Equal(2, vm.PendingReviewRows.Count);
+                Assert.Contains("empty source folder", vm.StatusText, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains(vm.PendingReviewRows, row => row.Path == empty.DisplayName &&
+                    row.ReasonCode == "capture-empty-source");
+                Assert.Contains(vm.PendingReviewRows, row => row.Path == missing.DisplayName &&
+                    row.ReasonCode == "capture-source-missing");
+                Assert.Contains(await services.Database.GetModFilesAsync(ct), file => file.ModId == valid.Id);
+                Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
 
-            await vm.ApplyCommand.ExecuteAsync(null);
-            Assert.True(vm.HasPendingReview);
-            Assert.Equal(2, vm.PendingReviewRows.Count);
-            Assert.Contains("empty source folder", vm.StatusText, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains(missing.DisplayName, vm.StatusText, StringComparison.Ordinal);
-            Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
-            Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
-            Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, "valid.bin")));
+                await vm.ApplyCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingReview);
+                Assert.Equal(2, vm.PendingReviewRows.Count);
+                Assert.Contains("empty source folder", vm.StatusText, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains(missing.DisplayName, vm.StatusText, StringComparison.Ordinal);
+                Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+                Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, "valid.bin")));
 
-            foreach (var row in vm.Mods.Where(row => row.Members.Any(member => member.Id == empty.Id ||
-                member.Id == missing.Id)))
-                row.StagedEnabled = false;
-            await vm.PreviewApplyCommand.ExecuteAsync(null);
-            Assert.True(vm.HasPendingReview);
-            Assert.DoesNotContain(vm.PendingReviewRows, row => row.ReasonCode.StartsWith("capture-", StringComparison.Ordinal));
-            await vm.ApplyCommand.ExecuteAsync(null);
-            Assert.Equal("Valid source", await File.ReadAllTextAsync(Path.Combine(
-                services.Paths.Game.LiveModRoot, "valid.bin"), ct));
-            Assert.True(Assert.Single(await services.Database.GetModsAsync(ct), mod => mod.Id == valid.Id).Enabled);
+                foreach (var row in vm.Mods.Where(row => row.Members.Any(member => member.Id == empty.Id ||
+                    member.Id == missing.Id)))
+                    row.StagedEnabled = false;
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingReview);
+                Assert.DoesNotContain(vm.PendingReviewRows, row => row.ReasonCode.StartsWith("capture-", StringComparison.Ordinal));
+                await vm.ApplyCommand.ExecuteAsync(null);
+                Assert.Equal("Valid source", await File.ReadAllTextAsync(Path.Combine(
+                    services.Paths.Game.LiveModRoot, "valid.bin"), ct));
+                Assert.True(Assert.Single(await services.Database.GetModsAsync(ct), mod => mod.Id == valid.Id).Enabled);
+            }
+            finally
+            {
+                // Match the application's async shutdown: cancel and drain deferred
+                // page reads before Dispose and the fixture's SQLite pool cleanup.
+                await vm.StopPageReadsAsync();
+            }
+            Assert.False(vm.PageReadsInProgress, "Session database users still active before fixture deletion");
         });
 
     [Fact]
