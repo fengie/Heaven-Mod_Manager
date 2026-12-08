@@ -196,6 +196,50 @@ public sealed class SupportBundlePrivacyTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(output).Length);
     }
 
+    [Theory]
+    [InlineData("{\"apiKey\":\"INVALID_DIAGNOSTIC_CANARY\"")]
+    [InlineData("{\"apiKey\":\"INVALID_DIAGNOSTIC_CANARY\",\"apiKey\":\"duplicate\"}")]
+    public async Task MalformedDiagnosticPayloadNeverFallsBackToRawExport(string payload)
+    {
+        var state = Path.Combine(root, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
+        await db.InitializeAsync(TestToken);
+        await db.ExecuteAsync(
+            "INSERT INTO diagnostics(time,operation_id,kind,data_json) VALUES($time,$id,'operation.failed',$data)",
+            new Dictionary<string, object?>
+            {
+                ["$time"] = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                ["$id"] = "fixture-invalid-diagnostic",
+                ["$data"] = payload
+            }, TestToken);
+        using var logger = new LoggerConfiguration().CreateLogger();
+        var service = new SupportBundleService(db, state, new DiagnosticTelemetry(db, logger));
+        var zip = await service.CreateAsync(Path.Combine(root, "export"), TestToken);
+        using var archive = ZipFile.OpenRead(zip);
+        using var reader = new StreamReader(Assert.Single(archive.Entries,
+            entry => entry.Name == "recent-diagnostics.json").Open());
+        using var rows = JsonDocument.Parse(await reader.ReadToEndAsync(TestToken));
+        Assert.Equal("fixture-invalid-diagnostic", rows.RootElement[0].GetProperty("operation_id").GetString());
+        Assert.Equal("<unavailable: malformed diagnostic JSON>", rows.RootElement[0].GetProperty("data_json").GetString());
+    }
+
+    [Fact]
+    public async Task CancelledSupportExportPreservesExistingArchive()
+    {
+        var db = new ManagerDatabase(Path.Combine(root, "state", "manager.db"));
+        await db.InitializeAsync(TestToken);
+        var output = Path.Combine(root, "export");
+        using var logger = new LoggerConfiguration().CreateLogger();
+        var service = new SupportBundleService(db, Path.Combine(root, "state"), new DiagnosticTelemetry(db, logger));
+        var original = await service.CreateAsync(output, TestToken);
+        var bytes = await File.ReadAllBytesAsync(original, TestToken);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CreateAsync(output, cancellation.Token));
+        Assert.Equal(original, Assert.Single(Directory.GetFiles(output)));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(original, TestToken));
+    }
+
     [Fact]
     public void Runtime_diagnostics_use_current_assembly_version_identity()
     {
