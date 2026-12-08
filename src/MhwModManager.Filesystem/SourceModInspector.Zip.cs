@@ -15,15 +15,11 @@ public static partial class SourceModInspector
         // Ordinary ZIP entries have independent compressed streams. Do not
         // materialize a large asset merely to inspect its header. Other archive
         // types keep the existing bounded extraction/solid-decoder path.
-        if (!Directory.Exists(source) && Path.GetExtension(source).Equals(".zip", StringComparison.OrdinalIgnoreCase))
+        if (!Directory.Exists(source))
         {
             EnsureOrdinaryPath(source, ct);
             using var sourceLock = File.OpenRead(source);
-            var signature = new byte[4];
-            var read = await sourceLock.ReadAtLeastAsync(signature, signature.Length,
-                false, ct).ConfigureAwait(false);
-            if (read == signature.Length && signature[0] == 'P' && signature[1] == 'K' &&
-                ((signature[2] == 3 && signature[3] == 4) || (signature[2] == 5 && signature[3] == 6)))
+            if (ReadTransportSignature(sourceLock, ct) == TransportSignature.Zip)
             {
                 sourceLock.Position = 0;
                 return await ReadZipRangeAsync(source, sourceLock, relative, offset, count, remaining, ct)
