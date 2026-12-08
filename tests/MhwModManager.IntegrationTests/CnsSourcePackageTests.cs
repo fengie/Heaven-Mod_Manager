@@ -1,0 +1,267 @@
+using MhwModManager.Automation;
+using MhwModManager.Core;
+using MhwModManager.Filesystem;
+using MhwModManager.Storage;
+using Xunit;
+
+namespace MhwModManager.IntegrationTests;
+
+public sealed class CnsSourcePackageTests
+{
+    private const string Mount = "SB/Content/Paks/~mods";
+    private const string Cosmetics = Mount + "/CustomNanosuitSystem/Cosmetics/";
+    private const string Animations = Mount + "/CustomNanosuitSystem/Animations/";
+    private const string ValidOutfit =
+        """[{"UniqueFitID":"Fixture_Outfit","OutfitPaths":["/Game/Fixture/Mesh.Mesh"]}]""";
+
+    [Fact]
+    public void Authored_outfit_keeps_the_manifest_and_container_set_as_one_package()
+    {
+        string[] paths =
+        [
+            Cosmetics + "Outfit/definition.dekcns.json",
+            Cosmetics + "Outfit/model.pak",
+            Cosmetics + "Outfit/model.utoc",
+            Cosmetics + "Outfit/model.ucas"
+        ];
+        var result = ModBoundaryDiscovery.Discover(paths, "Author Outfit");
+        Assert.Equal(ModBoundaryKind.Folder, Assert.Single(result.Candidates).Kind);
+        Assert.Equal(paths.Order(StringComparer.OrdinalIgnoreCase), result.FileInventory!);
+    }
+
+    [Fact]
+    public void Explicit_collection_separates_named_CNS_children_without_splitting_companions()
+    {
+        string[] paths =
+        [
+            Cosmetics + "Armor/a.dekcns.json", Cosmetics + "Armor/model.pak",
+            Cosmetics + "Hair/b.dekcns.json", Cosmetics + "Hair/model.pak",
+            Cosmetics + "Broken/c.dekcns.json", Cosmetics + "Broken/model.utoc",
+            Cosmetics + "unbound.dekcns.json"
+        ];
+        var result = ModBoundaryDiscovery.Discover(paths, "Collection");
+        Assert.Equal(2, result.Candidates.Count(candidate => candidate.Kind == ModBoundaryKind.FileSet));
+        Assert.Equal(2, result.Candidates.Count(candidate => candidate.Kind == ModBoundaryKind.Review));
+        Assert.Equal(paths.Order(StringComparer.OrdinalIgnoreCase),
+            result.Candidates.SelectMany(candidate => candidate.Files!).Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(result.Candidates.Select(candidate => (candidate.RelativePath, candidate.Kind)),
+            ModBoundaryDiscovery.Discover(paths.Reverse(), "Collection").Candidates
+                .Select(candidate => (candidate.RelativePath, candidate.Kind)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Normal_and_automatic_capture_preserve_original_CNS_data_and_assets(bool automatic)
+    {
+        var files = await CaptureAsync(new Dictionary<string, string>
+        {
+            [Cosmetics + "Outfit/definition.dekcns.json"] = ValidOutfit,
+            [Cosmetics + "Outfit/model.pak"] = "fixture",
+            [Cosmetics + "Outfit/model.utoc"] = "fixture",
+            [Cosmetics + "Outfit/model.ucas"] = "fixture"
+        }, automatic);
+        Assert.Equal(4, files.Count);
+        Assert.Contains(files, file => file.Path ==
+            @"root\SB\Content\Paks\~mods\CustomNanosuitSystem\Cosmetics\Outfit\definition.dekcns.json");
+    }
+
+    [Fact]
+    public async Task Documented_data_only_animation_and_outfit_packages_can_be_captured()
+    {
+        var files = await CaptureAsync(new Dictionary<string, string>
+        {
+            [Cosmetics + "Outfit/definition.dekcns.json"] = ValidOutfit,
+            [Animations + "Pose/definition.dekani.json"] =
+                """[{"AniFilePath":"/Game/Fixture/Pose.Pose"}]"""
+        }, automatic: true);
+        Assert.Equal(2, files.Count);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""[{"DisplayName":"No identity"}]""")]
+    [InlineData("""[{"UniqueFitID":"x","OutfitPaths":[]}]""")]
+    [InlineData("""[{"UniqueFitID":"x","UniqueFitID":"y","OutfitPaths":["/Game/A.A"]}]""")]
+    public async Task Malformed_or_ambiguous_manifest_contents_are_refused(string json)
+    {
+        await Assert.ThrowsAsync<InvalidDataException>(() => CaptureAsync(new Dictionary<string, string>
+        {
+            [Cosmetics + "Outfit/definition.dekcns.json"] = json
+        }, automatic: false));
+    }
+
+    [Fact]
+    public async Task Different_filenames_do_not_hide_duplicate_outfit_identities()
+    {
+        await Assert.ThrowsAsync<InvalidDataException>(() => CaptureAsync(new Dictionary<string, string>
+        {
+            [Cosmetics + "First/a.dekcns.json"] = ValidOutfit,
+            [Cosmetics + "Second/b.dekcns.json"] = ValidOutfit
+        }, automatic: false));
+    }
+
+    [Fact]
+    public async Task Unknown_json_and_orphaned_containers_do_not_gain_deployment_permission()
+    {
+        await Assert.ThrowsAsync<InvalidDataException>(() => CaptureAsync(new Dictionary<string, string>
+        {
+            [Cosmetics + "Outfit/definition.dekcns.json"] = ValidOutfit,
+            [Cosmetics + "Outfit/unrelated.json"] = "{}"
+        }, automatic: false));
+        await Assert.ThrowsAsync<InvalidDataException>(() => CaptureAsync(new Dictionary<string, string>
+        {
+            [Cosmetics + "Outfit/definition.dekcns.json"] = ValidOutfit,
+            [Cosmetics + "Outfit/model.utoc"] = "fixture"
+        }, automatic: false));
+    }
+
+    [Fact]
+    public async Task Normal_intake_preserves_an_authored_CNS_source_tree()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-cns-intake-");
+        try
+        {
+            var source = Directory.CreateDirectory(Path.Combine(home.FullName, "Author Outfit")).FullName;
+            var game = CreateGame(home.FullName);
+            var manifest = Cosmetics + "Outfit/definition.dekcns.json";
+            await WriteAsync(source, manifest, ValidOutfit, ct);
+            await WriteAsync(source, Cosmetics + "Outfit/model.pak", "fixture", ct);
+            var manager = Path.Combine(home.FullName, "Manager");
+            var intake = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => [game]);
+            var result = await intake.ImportPathAsync(source, ct);
+            Assert.Equal(1, result.Routed);
+            Assert.Equal(0, result.NeedsReview);
+            var package = Assert.Single(Directory.GetDirectories(GameModStorage.Resolve(manager, game).InboxRoot));
+            Assert.Equal(ValidOutfit, await File.ReadAllTextAsync(Path.Combine(package, manifest), ct));
+            Assert.Equal(ValidOutfit, await File.ReadAllTextAsync(Path.Combine(source, manifest), ct));
+        }
+        finally
+        {
+            home.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, true, false, false, true, "cns-record-identity-collision")]
+    [InlineData(false, false, false, false, true, "")]
+    [InlineData(true, true, false, false, true, "")]
+    [InlineData(false, true, true, false, true, "")]
+    [InlineData(false, true, false, true, true, "cns-content-evidence-unavailable")]
+    [InlineData(false, true, false, false, false, "cns-content-evidence-unavailable")]
+    public async Task Planner_checks_actual_effective_CNS_records_not_just_target_paths(
+        bool sameTarget, bool secondEnabled, bool distinctIdentity, bool corrupt, bool provideReader,
+        string expectedBlocker)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-cns-plan-");
+        ManagerDatabase? db = null;
+        try
+        {
+            var game = CreateGame(home.FullName);
+            db = new ManagerDatabase(Path.Combine(home.FullName, "state", "manager.db"));
+            await db.InitializeAsync(ct);
+            var blobs = new BlobStore(Path.Combine(home.FullName, "state", "blobs"), db);
+            var scanner = new ModScanner(db, blobs, new HashingService(), game);
+            var mods = new List<ModDescriptor>();
+            var files = new List<ModFileDescriptor>();
+            for (var index = 0; index < 2; index++)
+            {
+                var id = index == 0 ? "a" : "b";
+                var source = Directory.CreateDirectory(Path.Combine(home.FullName, id)).FullName;
+                var folder = sameTarget ? "Common" : id;
+                var content = index == 1 && distinctIdentity
+                    ? ValidOutfit.Replace("Fixture_Outfit", "Other_Outfit", StringComparison.Ordinal)
+                    : ValidOutfit;
+                await WriteAsync(source, Cosmetics + folder + "/definition.dekcns.json", content, ct);
+                var mod = new ModDescriptor(id, id, id, source, index == 0 || secondEnabled, index);
+                await db.UpsertModAsync(mod, ct);
+                mods.Add(mod);
+                files.AddRange(await scanner.CaptureAsync(mod, ct));
+            }
+
+            if (corrupt)
+                File.Delete(blobs.PathFor(files[0].BlobSha256));
+
+            Func<ModFileDescriptor, IReadOnlyList<string>>? reader = provideReader
+                ? new CnsCapturedContentReader(blobs).ReadIdentities : null;
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game, reader);
+            var snapshot = new PlannerSnapshot(mods, files, [],
+                new Dictionary<string, string>(), new Dictionary<string, string>(),
+                new Dictionary<string, DeploymentManifestEntry>(), new Dictionary<string, string?>());
+            var plan = planner.Build(snapshot);
+            Assert.Equal(expectedBlocker.Length > 0, plan.IsBlocked);
+            if (expectedBlocker.Length > 0)
+            {
+                Assert.Contains(plan.Conflicts, decision => decision.Blocking &&
+                    decision.ReasonCode == expectedBlocker);
+                Assert.Empty(plan.Changes);
+            }
+            else
+            {
+                Assert.Equal(secondEnabled && !sameTarget ? 2 : 1, plan.Changes.Count);
+            }
+            var reversed = planner.Build(snapshot with { Mods = mods.AsEnumerable().Reverse().ToArray(),
+                Files = files.AsEnumerable().Reverse().ToArray() });
+            Assert.Equal(plan.Conflicts.Where(d => d.Blocking).Select(d => d.Explanation),
+                reversed.Conflicts.Where(d => d.Blocking).Select(d => d.Explanation));
+            Assert.Empty(Directory.GetFiles(Path.Combine(game.GameRoot, Mount), "*", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            db?.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
+    private static GameProfile CreateGame(string home)
+    {
+        var gameRoot = Path.Combine(home, "game");
+        Directory.CreateDirectory(Path.Combine(gameRoot, Mount));
+        var exe = Path.Combine(gameRoot, "SB/Binaries/Win64/Game.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        File.WriteAllText(exe, "fixture");
+        return GameProfile.Generic("stellar-blade", "Stellar Blade", gameRoot,
+            "SB/Binaries/Win64/Game.exe", Mount, "unreal-paks");
+    }
+
+    private static async Task<IReadOnlyList<ModFileDescriptor>> CaptureAsync(
+        IReadOnlyDictionary<string, string> sourceFiles, bool automatic)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-cns-capture-");
+        ManagerDatabase? db = null;
+        try
+        {
+            var game = CreateGame(home.FullName);
+            var source = Directory.CreateDirectory(Path.Combine(home.FullName, "source")).FullName;
+            foreach (var (path, content) in sourceFiles)
+                await WriteAsync(source, path, content, ct);
+            db = new ManagerDatabase(Path.Combine(home.FullName, "state", "manager.db"));
+            await db.InitializeAsync(ct);
+            var mod = new ModDescriptor("mod", "Outfit", "Outfit", source, false, 0);
+            await db.UpsertModAsync(mod, ct);
+            var blobs = new BlobStore(Path.Combine(home.FullName, "state", "blobs"), db);
+            var scanner = new ModScanner(db, blobs, new HashingService(), game);
+            var captured = automatic ? await scanner.CaptureForAutoPopulateAsync(mod, ct)
+                : await scanner.CaptureAsync(mod, ct);
+            foreach (var (path, content) in sourceFiles)
+                Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(source, path), ct));
+            Assert.Empty(Directory.GetFiles(Path.Combine(game.GameRoot, Mount), "*", SearchOption.AllDirectories));
+            return captured;
+        }
+        finally
+        {
+            db?.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
+    private static async Task WriteAsync(string root, string relative, string content, CancellationToken ct)
+    {
+        var path = Path.Combine(root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, content, ct);
+    }
+}

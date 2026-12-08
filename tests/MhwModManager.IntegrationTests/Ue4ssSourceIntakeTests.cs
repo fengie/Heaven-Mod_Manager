@@ -1,0 +1,191 @@
+using System.IO.Compression;
+using MhwModManager.Automation;
+using MhwModManager.Core;
+using MhwModManager.Filesystem;
+using MhwModManager.Storage;
+using Xunit;
+
+namespace MhwModManager.IntegrationTests;
+
+public sealed class Ue4ssSourceIntakeTests
+{
+    [Theory]
+    [InlineData("SB", true)]
+    [InlineData("Project_Plague", false)]
+    public void Qualified_script_layout_identifies_the_registered_game_without_archive_name_hints(
+        string project, bool modern)
+    {
+        var home = Path.GetTempPath();
+        var owner = Profile(project, home);
+        var other = Profile(project == "SB" ? "Project_Plague" : "SB", home);
+        var mount = ModsRoot(project, modern);
+        string[] paths = [mount + "/Example/Scripts/main.lua", mount + "/Example/enabled.txt"];
+        var result = GameModIntakeClassifier.Classify([owner, other], "download", paths);
+        Assert.Equal(GameModIntakeKind.Identified, result.Kind);
+        Assert.Equal(owner.Id, result.GameId);
+        Assert.Equal(GameModIntakeKind.Ambiguous,
+            GameModIntakeClassifier.Classify([owner, other], "download", paths, other.Id).Kind);
+        Assert.Equal(GameModIntakeKind.Unknown,
+            GameModIntakeClassifier.Classify([other], other.Id, paths).Kind);
+        Assert.Equal(GameModIntakeKind.Ambiguous, GameModIntakeClassifier.Classify([owner, other],
+            "download", [.. paths, ModsRoot(other.DisplayName, true) + "/Different/Scripts/main.lua"]).Kind);
+    }
+
+    [Fact]
+    public void Registered_project_mount_is_evidence_even_when_the_profile_uses_a_root_launcher()
+    {
+        var owner = GameProfile.Generic("quartz", "Quartz", Path.GetTempPath(),
+            "Quartz.exe", "QuartzProject/Content/Paks", "unreal-paks");
+        string[] paths = ["QuartzProject/Binaries/Win64/ue4ss/Mods/Example/Scripts/main.lua"];
+        Assert.Equal("quartz", GameModIntakeClassifier.Classify([owner], "download", paths).GameId);
+        Assert.Equal(GameModIntakeKind.Unknown, GameModIntakeClassifier.Classify([owner], "Quartz",
+            ["Unrelated/Binaries/Win64/ue4ss/Mods/Example/Scripts/main.lua"]).Kind);
+    }
+
+    [Fact]
+    public void Authored_script_and_asset_package_keeps_the_full_project_layout()
+    {
+        const string project = "Project_Plague";
+        string[] paths =
+        [
+            ModsRoot(project, true) + "/Example/Scripts/main.lua",
+            ModsRoot(project, true) + "/Example/enabled.txt",
+            project + "/Content/Paks/~mods/Example.pak"
+        ];
+        var candidate = Assert.Single(ModBoundaryDiscovery.Discover(paths, "Author package").Candidates);
+        Assert.Equal(ModBoundaryKind.Folder, candidate.Kind);
+        Assert.Equal(".", candidate.RelativePath);
+        Assert.Equal(ModBoundaryKind.Review, Assert.Single(ModBoundaryDiscovery.Discover(
+            [.. paths, ModsRoot(project, true) + "/mods.txt"], "Author package").Candidates).Kind);
+    }
+
+    [Fact]
+    public void Shared_registry_and_case_colliding_children_are_not_imported_as_independent_mods()
+    {
+        var mount = ModsRoot("SB", true);
+        string[] paths =
+        [
+            mount + "/First/Scripts/main.lua", mount + "/First/enabled.txt",
+            mount + "/SECOND/Scripts/main.lua", mount + "/second/enabled.txt",
+            mount + "/Third/Scripts/main.lua", mount + "/Third/enabled.txt",
+            mount + "/mods.txt"
+        ];
+        var result = ModBoundaryDiscovery.Discover(paths, "Collection");
+        Assert.Equal(2, result.Candidates.Count(c => c.Kind == ModBoundaryKind.FileSet));
+        Assert.Equal(2, result.Candidates.Count(c => c.Kind == ModBoundaryKind.Review));
+        Assert.Equal(paths.Order(StringComparer.OrdinalIgnoreCase),
+            result.Candidates.SelectMany(candidate => candidate.Files!).Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(result.Candidates.Select(c => (c.RelativePath, c.Kind)),
+            ModBoundaryDiscovery.Discover(paths.Reverse(), "Collection").Candidates.Select(c => (c.RelativePath, c.Kind)));
+    }
+
+    [Theory]
+    [InlineData("SB", true, false)]
+    [InlineData("Project_Plague", false, true)]
+    public async Task Normal_intake_apply_disable_and_undo_preserve_authored_enable_markers_and_shared_registry(
+        string project, bool modern, bool zip)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-ue4ss-intake-");
+        ManagerDatabase? db = null;
+        try
+        {
+            var game = Profile(project, home.FullName);
+            var source = Directory.CreateDirectory(Path.Combine(home.FullName, "Collection")).FullName;
+            var mount = ModsRoot(project, modern);
+            var loader = mount[..mount.LastIndexOf('/')];
+            const string registry = "; user registry\r\nUnmanaged : 1\r\nKeybinds : 1\r\n";
+            await WriteAsync(game.GameRoot, loader + "/UE4SS.dll", "fixture", ct);
+            await WriteAsync(game.GameRoot, loader + "/UE4SS-settings.ini", "[General]\r\n", ct);
+            await WriteAsync(game.GameRoot, mount + "/mods.txt", registry, ct);
+            await WriteAsync(game.GameRoot, game.ExecutableRelativePath, "fixture", ct);
+            Directory.CreateDirectory(Path.Combine(game.GameRoot, game.ModRootRelativePath));
+            foreach (var name in new[] { "First", "Third" })
+            {
+                await WriteAsync(source, mount + "/" + name + "/Scripts/main.lua", "-- " + name, ct);
+                await WriteAsync(source, mount + "/" + name + "/enabled.txt", "", ct);
+            }
+            var input = source;
+            if (zip)
+            {
+                input = Path.Combine(home.FullName, "Collection.zip");
+                ZipFile.CreateFromDirectory(source, input);
+            }
+            var manager = Path.Combine(home.FullName, "Manager");
+            var intake = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => [game]);
+            var report = await intake.ImportPathAsync(input, ct);
+            Assert.Equal(2, report.Routed);
+            Assert.Equal(0, report.NeedsReview);
+            var packages = Directory.GetDirectories(GameModStorage.Resolve(manager, game).InboxRoot);
+            Assert.Equal(2, packages.Length);
+
+            db = new ManagerDatabase(Path.Combine(home.FullName, "capture-state", "manager.db"));
+            await db.InitializeAsync(ct);
+            var hashing = new HashingService();
+            var blobs = new BlobStore(Path.Combine(home.FullName, "capture-state", "blobs"), db);
+            var scanner = new ModScanner(db, blobs, hashing, game);
+            var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var package in packages)
+            {
+                var name = Assert.Single(Directory.GetDirectories(Path.Combine(package, mount))
+                    .Select(Path.GetFileName).OfType<string>());
+                ids.Add(name, name);
+                var mod = new ModDescriptor(name, name, name, package, false, 0);
+                await db.UpsertModAsync(mod, ct);
+                var files = await scanner.CaptureAsync(mod, ct);
+                Assert.Equal(2, files.Count);
+                Assert.Contains(files, file => file.Path.EndsWith(@"\enabled.txt", StringComparison.OrdinalIgnoreCase));
+            }
+
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game);
+            var snapshots = new PlannerSnapshotRepository(db);
+            var executor = new DeploymentExecutor(db, blobs, hashing, game.GameRoot);
+            var snapshot = await snapshots.LoadAsync(ct);
+            var stage = snapshot.Mods.ToDictionary(mod => mod.Id, mod => (enabled: true, priority: mod.Priority));
+            var plan = planner.Build(WorkflowAnalysis.WithState(snapshot, stage));
+            Assert.False(plan.IsBlocked);
+            Assert.Equal(4, plan.Changes.Count);
+            Assert.True((await executor.ApplyAsync(plan, "Enable authored marker packages", stage, ct: ct)).Success);
+            foreach (var name in ids.Keys)
+            {
+                Assert.True(File.Exists(Path.Combine(game.GameRoot, mount, name, "enabled.txt")));
+                Assert.Equal("-- " + name, await File.ReadAllTextAsync(
+                    Path.Combine(game.GameRoot, mount, name, "Scripts/main.lua"), ct));
+            }
+
+            stage["First"] = (false, 0);
+            snapshot = await snapshots.LoadAsync(ct);
+            var disable = planner.Build(WorkflowAnalysis.WithState(snapshot, stage));
+            Assert.False(disable.IsBlocked);
+            Assert.Equal(2, disable.Changes.Count);
+            Assert.True((await executor.ApplyAsync(disable, "Disable First", stage, ct: ct)).Success);
+            Assert.False(File.Exists(Path.Combine(game.GameRoot, mount, "First/enabled.txt")));
+            Assert.False(File.Exists(Path.Combine(game.GameRoot, mount, "First/Scripts/main.lua")));
+            Assert.True(File.Exists(Path.Combine(game.GameRoot, mount, "Third/enabled.txt")));
+            Assert.True((await executor.UndoLastAsync(ct)).Success);
+            Assert.True(File.Exists(Path.Combine(game.GameRoot, mount, "First/enabled.txt")));
+            Assert.Equal(registry, await File.ReadAllTextAsync(Path.Combine(game.GameRoot, mount, "mods.txt"), ct));
+            Assert.Equal("", await File.ReadAllTextAsync(Path.Combine(source, mount, "First/enabled.txt"), ct));
+        }
+        finally
+        {
+            db?.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
+    private static GameProfile Profile(string project, string home) =>
+        GameProfile.Generic(project == "SB" ? "stellar-blade" : "wuchang-fallen-feathers", project,
+            Path.Combine(home, project + "-game"), project + "/Binaries/Win64/Game.exe",
+            project + "/Content/Paks/~mods", "unreal-paks");
+
+    private static string ModsRoot(string project, bool modern) =>
+        project + "/Binaries/Win64/" + (modern ? "ue4ss/" : "") + "Mods";
+
+    private static async Task WriteAsync(string root, string relative, string content, CancellationToken ct)
+    {
+        var path = Path.Combine(root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, content, ct);
+    }
+}

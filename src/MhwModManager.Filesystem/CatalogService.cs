@@ -5,6 +5,8 @@ using MhwModManager.Storage;
 
 namespace MhwModManager.Filesystem;
 
+public sealed record PackageCaptureBlocker(string ModId, string ModName, string ReasonCode, string Detail);
+
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification="The asynchronous gate never allocates a wait handle and lives for the catalog session.")]
 public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner,string modsRoot,string? legacyModsRoot=null,
     Func<string,CancellationToken,IReadOnlyList<string>>? discoverChildren=null,
@@ -302,6 +304,53 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         // Intentionally serialize mods while each mod performs bounded file parallelism.
         // Nested parallelism would saturate the SSD and hurt UI responsiveness.
         foreach(var m in pending){ct.ThrowIfCancellationRequested();await scanner.CaptureAsync(m,ct);}
+    }
+
+    /// <summary>Capture eligible sources for a prospective deployment. Report
+    /// expected package-local failures individually and keep checking unrelated
+    /// packages. The caller must refuse the entire deployment if any blocker
+    /// remains. Cancellation, database failures and programming errors propagate.
+    /// The ordinary EnsureCapturedAsync contract remains unchanged.</summary>
+    public async Task<IReadOnlyList<PackageCaptureBlocker>> CaptureForDeploymentAsync(
+        IEnumerable<ModDescriptor> mods, CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var blockers = new List<PackageCaptureBlocker>();
+        ct.ThrowIfCancellationRequested();
+        if (!GameAdapters.DirectFileAdmission(scanner.Profile).Allowed) return blockers;
+        foreach (var mod in mods.OrderBy(m => m.Id, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(m => m.Id, StringComparer.Ordinal))
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                if (IsEmptyLocalFolder(mod.SourcePath))
+                {
+                    blockers.Add(new(mod.Id, mod.DisplayName, "capture-empty-source",
+                        "The package has an empty source folder. Restore its original files or deselect this package."));
+                    continue;
+                }
+
+                await scanner.CaptureAsync(mod, ct);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                var reason = ex switch
+                {
+                    FileNotFoundException or DirectoryNotFoundException => "capture-source-missing",
+                    UnauthorizedAccessException => "capture-access-denied",
+                    InvalidDataException => "capture-integrity",
+                    _ => "capture-io"
+                };
+                // The exception is kept in local diagnostics, not published to
+                // GitHub or a remote log. Do not delete or overwrite stale CAS
+                // data, silently disable packages, or authorize a partial plan.
+                MasterDebugLog.Write("CAPTURE-BLOCKED", $"modId={mod.Id}; reason={reason}", ex);
+                blockers.Add(new(mod.Id, mod.DisplayName, reason, ex.Message));
+            }
+        }
+
+        return blockers.AsReadOnly();
     }
 
     private static bool IsEmptyLocalFolder(string path)

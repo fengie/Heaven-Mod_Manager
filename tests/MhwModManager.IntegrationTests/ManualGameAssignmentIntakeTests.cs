@@ -168,15 +168,32 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
     }
 
     [Theory]
-    [InlineData("zip")]
-    [InlineData("rar")]
-    [InlineData("7z")]
-    public async Task Nested_review_assigns_only_the_selected_archive_and_refuses_a_stale_review(string format)
+    [InlineData("zip", false)]
+    [InlineData("rar", false)]
+    [InlineData("7z", false)]
+    [InlineData("zip", true)]
+    [InlineData("rar", true)]
+    [InlineData("7z", true)]
+    public async Task Nested_review_assigns_only_the_selected_archive_and_refuses_a_stale_review(
+        string format, bool mixedFolder)
     {
         Directory.CreateDirectory(home);
         var outer = Path.Combine(home, $"Collection.{format}");
         await WriteReviewCollectionAsync(outer, format);
         var original = await File.ReadAllBytesAsync(outer, TestToken);
+        var selectedInput = outer;
+        if (mixedFolder)
+        {
+            var folder = Path.Combine(home, "Mixed mods");
+            Directory.CreateDirectory(folder);
+            var archiveInFolder = Path.Combine(folder, Path.GetFileName(outer));
+            File.Move(outer, archiveInFolder);
+            outer = archiveInFolder;
+            var unpacked = Path.Combine(folder, "MHW Armor", "nativePC", "pl", "armor");
+            Directory.CreateDirectory(unpacked);
+            await File.WriteAllTextAsync(Path.Combine(unpacked, "armor.tex"), "unpacked payload", TestToken);
+            selectedInput = folder;
+        }
         var writtenEntries = new List<string>();
         var service = CreateService(new ArchiveInspector((point, path) =>
         {
@@ -184,7 +201,8 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
                 writtenEntries.Add(Path.GetFileName(path));
         }));
 
-        var report = await service.ImportPathAsync(outer, TestToken);
+        var report = await service.ImportPathAsync(selectedInput, TestToken);
+        Assert.Equal(mixedFolder ? 1 : 0, report.Routed);
         Assert.Equal(2, report.NeedsReview);
         var selected = Assert.Single(report.Items, item => item.SourcePath.EndsWith("!/First.zip", StringComparison.Ordinal));
         var identity = Assert.IsType<ArchiveReviewIdentity>(selected.ArchiveReview);
