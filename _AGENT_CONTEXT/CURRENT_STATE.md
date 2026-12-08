@@ -1,6 +1,6 @@
-# v8.8.168 - release acceptance pending
+# v8.8.168 - immutable release verified
 
-Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. Prior verified immutable build 731 (v8.8.167) targets `2acdfd6f5e9dd0942a984009f619494213b332ae`; see the verification boundary.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `6e82d118db79824193f941c2485eae3a9de9e496`. Public immutable [updater-main-732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 v8.8.168 preserves exact reviewed archive members, INI section ownership and nested CNS/UE4SS topology, improves library component controls and independent storage cleanup, and hardens verification continuity. Physical Heaven2, real corpus and measured installed acceptance remain open.
 
@@ -89,11 +89,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Last verified hosted-Windows closure: v8.8.167 source `2acdfd6f5e9dd0942a984009f619494213b332ae` passed run `48005587580` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.167-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.168 source `6e82d118db79824193f941c2485eae3a9de9e496` passed run `48043469677` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.168-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-731](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-731), exact source `2acdfd6f5e9dd0942a984009f619494213b332ae`, ZIP SHA-256 `18c1b2792c7bedd22d382eb5b145339bbbe678dc581153406228b6189a427614` and manifest SHA-256 `564bd99050cca8ca193bd3a25bd811814fd78ee56799a50beeb8f4eabb0891c0`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732), exact source `6e82d118db79824193f941c2485eae3a9de9e496`, ZIP SHA-256 `fe96597d5fc11cd28b9f64c699517d30b5b7a750d0261a5068dae1511083de07` and manifest SHA-256 `78576a772edfecb5957077473583a3b8556dc845475503ce1c1bdea523c1cdc1`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `2acdfd6f5e9dd0942a984009f619494213b332ae` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `6e82d118db79824193f941c2485eae3a9de9e496` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 
