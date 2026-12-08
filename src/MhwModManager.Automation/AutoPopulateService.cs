@@ -191,9 +191,11 @@ internal static class ModRequirementReader
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var normalized = value.Replace('/', '\\').Trim();
+        if (!PathRules.IsSafeArchiveRelativePath(normalized))
+            throw new ArgumentException("Requirement must be a safe relative game path.", nameof(value));
         if (!normalized.StartsWith("nativePC\\", StringComparison.OrdinalIgnoreCase) &&
             !normalized.StartsWith("root\\", StringComparison.OrdinalIgnoreCase))
-            normalized = "root\\" + normalized.TrimStart('\\');
+            normalized = "root\\" + normalized;
         return PathRules.Normalize(normalized);
     }
 
