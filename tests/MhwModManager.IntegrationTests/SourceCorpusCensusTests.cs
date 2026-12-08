@@ -62,6 +62,20 @@ public sealed class SourceCorpusCensusTests : IDisposable
     }
 
     [Fact]
+    public async Task Known_unsupported_split_volume_names_keep_their_review_boundary()
+    {
+        var path = Path.Combine(home.FullName, "collection.001");
+        await File.WriteAllBytesAsync(path, MakeZip(("payload.ini", [1])), Ct);
+        var report = await SourceModInspector.CensusAsync(home.FullName, Ct);
+        Assert.False(report.InventoryComplete);
+        Assert.Equal(0, report.SignatureDiscoveredLooseTransports);
+        Assert.Equal(1, report.UnresolvedTransportReferences);
+        Assert.Equal("unsupported-transport", Assert.Single(report.Scopes,
+            scope => scope.ArchiveChain.SequenceEqual(["collection.001"])).Status);
+        Assert.Throws<InvalidDataException>(() => SourceModInspector.Inspect(path, Ct));
+    }
+
+    [Fact]
     public async Task Unreadable_unknown_loose_file_does_not_disappear_from_signature_coverage()
     {
         var source = Directory.CreateDirectory(Path.Combine(home.FullName, "source")).FullName;
