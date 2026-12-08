@@ -35,6 +35,51 @@ public sealed class SourceCorpusCensusTests : IDisposable
     }
 
     [Fact]
+    public async Task Loose_archive_signatures_discover_misnamed_and_extensionless_sources()
+    {
+        var source = Directory.CreateDirectory(Path.Combine(home.FullName, "source")).FullName;
+        var first = MakeZip(("one.ini", [1]));
+        var second = MakeZip(("two.lua", [2]));
+        await File.WriteAllBytesAsync(Path.Combine(source, "download.bin"), first, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(source, "download"), second, Ct);
+        await File.WriteAllBytesAsync(Path.Combine(source, "ordinary.bin"), [1, 2, 3], Ct);
+
+        var report = await SourceModInspector.CensusAsync(source, Ct);
+        Assert.True(report.InventoryComplete);
+        Assert.Equal(3, report.LooseSignatureProbes);
+        Assert.Equal(2, report.SignatureDiscoveredLooseTransports);
+        Assert.Empty(report.LooseSignatureProbeFailures);
+        Assert.Equal(2, report.TransportReferences);
+        Assert.Equal(5, report.ListedFiles);
+        Assert.Equal("one.ini", Assert.Single(Assert.Single(report.Scopes,
+            scope => scope.ArchiveChain.SequenceEqual(["download.bin"])).Entries).RelativePath);
+        Assert.Equal("two.lua", Assert.Single(Assert.Single(report.Scopes,
+            scope => scope.ArchiveChain.SequenceEqual(["download"])).Entries).RelativePath);
+        Assert.DoesNotContain(report.Scopes, scope => scope.ArchiveChain.SequenceEqual(["ordinary.bin"]));
+        Assert.False(report.PayloadContentsVerified);
+        Assert.Equal(first, await File.ReadAllBytesAsync(Path.Combine(source, "download.bin"), Ct));
+        Assert.Equal(second, await File.ReadAllBytesAsync(Path.Combine(source, "download"), Ct));
+    }
+
+    [Fact]
+    public async Task Unreadable_unknown_loose_file_does_not_disappear_from_signature_coverage()
+    {
+        var source = Directory.CreateDirectory(Path.Combine(home.FullName, "source")).FullName;
+        var unknown = Path.Combine(source, "opaque.bin");
+        await File.WriteAllBytesAsync(unknown, [1, 2, 3], Ct);
+        await File.WriteAllBytesAsync(Path.Combine(source, "working.zip"), MakeZip(("known.lua", [4])), Ct);
+        using var held = new FileStream(unknown, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var report = await SourceModInspector.CensusAsync(source, Ct);
+        Assert.False(report.InventoryComplete);
+        Assert.Equal("opaque.bin", Assert.Single(report.LooseSignatureProbeFailures).RelativePath);
+        Assert.Equal(0, report.LooseSignatureProbes);
+        Assert.Equal(1, report.TransportReferences);
+        Assert.Equal("listed", Assert.Single(report.Scopes,
+            scope => scope.ArchiveChain.SequenceEqual(["working.zip"])).Status);
+    }
+
+    [Fact]
     public async Task Corrupt_and_unsupported_transport_files_remain_explicit_while_other_sources_are_listed()
     {
         var source = Directory.CreateDirectory(Path.Combine(home.FullName, "source")).FullName;
