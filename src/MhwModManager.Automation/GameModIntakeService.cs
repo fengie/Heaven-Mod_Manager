@@ -628,8 +628,9 @@ public sealed class GameModIntakeService
                 "The tracked source does not contain at least two independently identifiable mods."));
             return;
         }
-        // Share one inspection and physical-copy budget across every candidate from
-        // this selected collection. Nested archive recursion carries the same instance.
+        // Keep the collection inspection/copy budget for nested and unproven
+        // groups. Explicitly selected standalone root archives get their own
+        // existing per-download budget below; each nested recursion retains it.
         var collectionBudget = new IntakeBudget(collectionCopyBudget);
         var selectedScope = games.Any(game =>
             GameProfile.NormalizeId(rootName) == game.Id ||
