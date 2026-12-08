@@ -79,6 +79,37 @@ public sealed class Ue4ssSourceIntakeTests
             ModBoundaryDiscovery.Discover(paths.Reverse(), "Collection").Candidates.Select(c => (c.RelativePath, c.Kind)));
     }
 
+    [Fact]
+    public void Case_colliding_nested_UE4SS_directories_require_review_without_hiding_independent_siblings()
+    {
+        var mount = ModsRoot("SB", true);
+        string[] ambiguous =
+        [
+            mount + "/First/Scripts/main.lua",
+            mount + "/First/scripts/helper.lua"
+        ];
+        string[] independent =
+        [
+            mount + "/Third/Scripts/main.lua",
+            mount + "/Third/Scripts/helper.lua"
+        ];
+        string[] paths = [.. ambiguous, .. independent];
+        foreach (var inventory in new[] { paths, paths.Reverse().ToArray() })
+        {
+            var result = ModBoundaryDiscovery.Discover(inventory, "Collection");
+            var review = Assert.Single(result.Candidates, candidate => candidate.Kind == ModBoundaryKind.Review);
+            Assert.Equal(mount + "/First", review.RelativePath);
+            Assert.Equal(ambiguous.Order(StringComparer.OrdinalIgnoreCase), review.Files!.Order(StringComparer.OrdinalIgnoreCase));
+            var accepted = Assert.Single(result.Candidates, candidate => candidate.Kind == ModBoundaryKind.FileSet);
+            Assert.Equal(mount + "/Third", accepted.RelativePath);
+            Assert.Equal(independent.Order(StringComparer.OrdinalIgnoreCase), accepted.Files!.Order(StringComparer.OrdinalIgnoreCase));
+        }
+        Assert.Equal(ModBoundaryKind.Review, Assert.Single(
+            ModBoundaryDiscovery.Discover(ambiguous, "Author package").Candidates).Kind);
+        Assert.Equal(ModBoundaryKind.Folder, Assert.Single(
+            ModBoundaryDiscovery.Discover(independent, "Author package").Candidates).Kind);
+    }
+
     [Theory]
     [InlineData("SB", true, false)]
     [InlineData("Project_Plague", false, true)]
