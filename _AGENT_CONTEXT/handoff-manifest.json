@@ -3,7 +3,7 @@
   "continuityRequired": true,
   "propagateToNextAgent": true,
   "project": "MHW Manual Mod Manager",
-  "currentVersion":  "8.8.166",
+  "currentVersion":  "8.8.167",
   "originalBaselineVersion": "8.7.0",
   "immediateParentRevision": "160f8451ee1c7c02e203f7dabde48b256a41e364",
   "canonicalRepository": "fengie/Heaven-Mod_Manager",

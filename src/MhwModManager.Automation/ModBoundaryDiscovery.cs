@@ -94,7 +94,8 @@ public static class ModBoundaryDiscovery
         // the entire original inventory for each sibling would become quadratic on
         // thousands of mods and would stall the WPF import of large collections.
         var directFiles = new List<string>();
-        var children = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var children = new Dictionary<string, (string Name, List<string> Files, bool HasCaseVariants)>(
+            StringComparer.OrdinalIgnoreCase);
         foreach (var path in relative)
         {
             var slash = path.IndexOf('/');
@@ -104,9 +105,14 @@ public static class ModBoundaryDiscovery
                 continue;
             }
             var directory = path[..slash];
-            if (!children.TryGetValue(directory, out var files))
-                children.Add(directory, files = []);
-            files.Add(path[(slash + 1)..]);
+            if (!children.TryGetValue(directory, out var child))
+                children.Add(directory, child = (directory, [], false));
+            else if (!child.HasCaseVariants && !string.Equals(child.Name, directory, StringComparison.Ordinal))
+            {
+                child.HasCaseVariants = true;
+                children[directory] = child;
+            }
+            child.Files.Add(path[(slash + 1)..]);
         }
         var directories = children.Keys.Order(StringComparer.OrdinalIgnoreCase).ToArray();
 
@@ -149,6 +155,12 @@ public static class ModBoundaryDiscovery
         // A project-qualified shared Paks folder can contain several complete
         // pak/utoc/ucas bundles. Carry the exact members as virtual package boundaries.
         // Never apply this split inside a named mod's own deployment layout.
+        var scriptPackages = DiscoverProjectUe4ssPackages(relative, prefix, sourceName);
+        if (scriptPackages is not null) return scriptPackages;
+
+        var cnsPackages = DiscoverCnsPackages(relative, prefix, sourceName);
+        if (cnsPackages is not null) return cnsPackages;
+
         var pakGroups = DiscoverSharedPakGroups(relative, prefix, sourceName);
         if (pakGroups is not null) return pakGroups;
 
@@ -266,7 +278,7 @@ public static class ModBoundaryDiscovery
         }
 
         var meaningfulDirectories = directories.Where(directory => !IsSupplementaryDirectory(directory)
-            || children[directory].Any(path => !IsSupplementary(path))).ToArray();
+            || children[directory].Files.Any(path => !IsSupplementary(path))).ToArray();
 
         // Alternate settings for one authored package may each contain a complete
         // container. A documented set of sibling values for the same parameter is
@@ -304,12 +316,18 @@ public static class ModBoundaryDiscovery
         foreach (var directory in meaningfulDirectories)
         {
             var child = Join(prefix, directory);
+            var inventory = children[directory];
+            if (inventory.HasCaseVariants)
+            {
+                candidates.AddRange(Review(child, "Sibling package directory names collide by case. Review the original files."));
+                continue;
+            }
             if (ambiguousVariants.Contains(directory))
             {
                 candidates.AddRange(Review(child, "Package variants share an identity with a sibling; choose the intended option.", requiresSelection: true));
                 continue;
             }
-            var found = Analyze(children[directory].ToArray(), child, depth + 1, sourceName);
+            var found = Analyze(inventory.Files.ToArray(), child, depth + 1, sourceName);
             // Preserve independent siblings when one child needs review. The review
             // candidate is reported separately and never auto-installed.
             candidates.AddRange(found);
@@ -413,6 +431,73 @@ public static class ModBoundaryDiscovery
         return false;
     }
 
+    /// <summary>Recognize documented CNS data and its own container set together.
+    /// Explicit collections can split independently named children, never infer
+    /// an unbound association from a common category or container filename.</summary>
+    private static IReadOnlyList<ModBoundaryCandidate>? DiscoverCnsPackages(
+        string[] relativePaths, string prefix, string? sourceName)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (relativePaths.Any(IsPackageManifest)) return null;
+        var payload = relativePaths.Where(path => !IsSupplementary(path) ||
+            UnrealPakLayout.IsMember(path) || CnsPackageLayout.IsSidecarPath(path)).ToArray();
+        if (!payload.Any(CnsPackageLayout.IsSidecarPath) ||
+            payload.Any(path => CnsPackageLayout.CategoryRoot(path) is null)) return null;
+
+        var collection = prefix.Length == 0
+            ? sourceName is null || IsCollectionWrapper(sourceName)
+            : IsCollectionWrapper(prefix);
+        if (!collection)
+            return CompleteCnsGroup(payload, singleStem: false)
+                ? [new(Display(prefix), ModBoundaryKind.Folder, "One authored CNS data and asset package; validate its contents during capture.")]
+                : Review(prefix, "CNS package includes incomplete or unsupported companions.");
+
+        var groups = payload.Select(path =>
+        {
+            var category = CnsPackageLayout.CategoryRoot(path)!;
+            var remainder = path[category.Length..];
+            var slash = remainder.IndexOf('/');
+            return (Path: path, Root: slash > 0 ? category + remainder[..slash] : category.TrimEnd('/'),
+                Named: slash > 0);
+        }).GroupBy(item => item.Root, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+        var names = groups.Select(group => group.Key[(group.Key.LastIndexOf('/') + 1)..]).ToArray();
+        var dependent = names.Where(LooksLikeDependentOrVariant).Select(PakFamily)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var choices = names.Select(name => (Name: name, Option: UnrealPakLayout.ContrastOption(name)))
+            .Where(item => item.Option.HasValue)
+            .GroupBy(item => item.Option!.Value.Feature, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(item => item.Option!.Value.Enabled).Distinct().Count() > 1)
+            .SelectMany(group => group.Select(item => item.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var result = new List<ModBoundaryCandidate>();
+        foreach (var group in groups)
+        {
+            var files = group.Select(item => item.Path).ToArray();
+            var name = group.Key[(group.Key.LastIndexOf('/') + 1)..];
+            var independent = group.All(item => item.Named && item.Root.Equals(group.Key, StringComparison.Ordinal)) &&
+                !dependent.Contains(PakFamily(name)) && !choices.Contains(name) &&
+                CompleteCnsGroup(files, singleStem: true);
+            result.Add(new(Join(prefix, group.Key),
+                independent ? ModBoundaryKind.FileSet : ModBoundaryKind.Review,
+                independent ? "Named CNS child with attributable data and complete companions; validate actual data during capture."
+                    : "Unbound, incomplete, related or unsupported CNS collection member needs review.",
+                files.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        }
+        return result;
+    }
+
+    private static bool CompleteCnsGroup(string[] files, bool singleStem)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!files.Any(CnsPackageLayout.IsSidecarPath) ||
+            files.Any(path => !CnsPackageLayout.IsSidecarPath(path) && !UnrealPakLayout.IsMember(path)))
+            return false;
+        var containers = files.Where(UnrealPakLayout.IsMember).ToArray();
+        return containers.Length == 0 || UnrealPakLayout.Complete(containers, singleStem);
+    }
+
     /// <summary>
     /// Only distinct complete IoStore sets immediately inside a project-qualified
     /// shared ~mods directory are individually staged. One mod wrapped in
@@ -437,12 +522,17 @@ public static class ModBoundaryDiscovery
 
         var nonSupplementary = relativePaths.Where(path => !IsSupplementary(path)).ToArray();
 
+        // An explicit collection can preserve project-qualified named children
+        // without stripping the loader mount or treating every container as a mod.
+        if (pakPaths.Any(path => path[sharedRoot.Length..].Contains('/')))
+            return DiscoverNestedSharedPakGroups(relativePaths, prefix, sourceName, sharedRoot);
+
         var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in pakPaths)
         {
             var leaf = path[sharedRoot.Length..];
-            if (leaf.Length == 0 || leaf.Contains('/'))
-                return Review(prefix, "Nested Unreal PAK layouts require package-boundary review.");
+            if (leaf.Length == 0)
+                return Review(prefix, "Empty Unreal PAK member name requires review.");
             if (!UnrealPakLayout.IsMember(leaf))
                 return Review(prefix, "Non-container payload is mixed with the Unreal bundle.");
             var stem = Path.GetFileNameWithoutExtension(leaf);
@@ -491,6 +581,173 @@ public static class ModBoundaryDiscovery
                         .Order(StringComparer.OrdinalIgnoreCase).ToArray(),
                     prefix.Length == 0 ? null : prefix);
             }).ToArray();
+    }
+
+    /// <summary>
+    /// Explicit project-qualified collections can hold named children whose exact
+    /// same-stem container sets remain atomic. Unknown sidecars, multiple stems,
+    /// conflicting casing and variants remain reviewable without hiding siblings.
+    /// No inference from these boundaries authorizes runtime compatibility.
+    /// </summary>
+    private static IReadOnlyList<ModBoundaryCandidate> DiscoverNestedSharedPakGroups(
+        string[] relativePaths, string prefix, string? sourceName, string sharedRoot)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var isExplicitCollection = prefix.Length == 0
+            ? sourceName is null || IsCollectionWrapper(sourceName)
+            : IsCollectionWrapper(prefix);
+        if (!isExplicitCollection)
+            return Review(prefix, "Nested containers in a named mod require authored package-boundary review.");
+
+        var payload = relativePaths.Where(path => UnrealPakLayout.IsMember(path) || !IsSupplementary(path)).ToArray();
+        if (payload.Any(path => !path.StartsWith(sharedRoot, StringComparison.OrdinalIgnoreCase)))
+            return Review(prefix, "Shared mod collection includes files outside its Unreal mount.");
+        if (payload.Any(path => !path[sharedRoot.Length..].Contains('/') && !UnrealPakLayout.IsMember(path)))
+            return Review(prefix, "Unattributed collection-level payload may be required by the nested mods.");
+
+        var groups = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in payload)
+        {
+            var member = path[sharedRoot.Length..];
+            var slash = member.IndexOf('/');
+            var key = slash >= 0 ? member[..slash] : Path.GetFileNameWithoutExtension(member);
+            if (!groups.TryGetValue(key, out var files))
+                groups.Add(key, files = []);
+            files.Add(path);
+        }
+        // Both a folder identity and a container identity can express a variant
+        // or an authored dependency. Hold potentially related groups together.
+        var identities = groups.Keys.Concat(payload.Where(UnrealPakLayout.IsMember)
+            .Select(path => Path.GetFileNameWithoutExtension(path)));
+        var reviewFamilies = identities.Where(LooksLikeDependentOrVariant)
+            .Select(PakFamily).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var oppositeChoices = groups.Keys.Select(name => (name, option: UnrealPakLayout.ContrastOption(name)))
+            .Where(pair => pair.option.HasValue)
+            .GroupBy(pair => pair.option!.Value.Feature, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(pair => pair.option!.Value.Enabled).Distinct().Count() == 2)
+            .SelectMany(group => group.Select(pair => pair.name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var candidates = new List<ModBoundaryCandidate>();
+        foreach (var (name, files) in groups.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var nested = files.All(path => path[sharedRoot.Length..].Contains('/'));
+            var flat = files.All(path => !path[sharedRoot.Length..].Contains('/'));
+            var stems = files.Where(UnrealPakLayout.IsMember)
+                .Select(path => path[..^Path.GetExtension(path).Length]).Distinct(StringComparer.Ordinal).ToArray();
+            var complete = (nested || flat) && stems.Length == 1 && UnrealPakLayout.Complete(files, singleStem: true);
+            // Flat names alone are still insufficient evidence for standalone
+            // PAKs in a shared folder; retain the existing IoStore requirement.
+            var independentlyBounded = complete && (nested ||
+                files.Any(path => path.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)));
+            var dependent = oppositeChoices.Contains(name) || reviewFamilies.Contains(PakFamily(name)) ||
+                files.Where(UnrealPakLayout.IsMember).Any(path =>
+                    reviewFamilies.Contains(PakFamily(Path.GetFileNameWithoutExtension(path)))) ||
+                files.Any(path => path[sharedRoot.Length..].Split('/').SkipLast(1)
+                    .Any(segment => LooksLikeDependentOrVariant(segment) || UnrealPakLayout.ContrastOption(segment).HasValue));
+            var kind = independentlyBounded && !dependent ? ModBoundaryKind.FileSet : ModBoundaryKind.Review;
+            var evidence = kind == ModBoundaryKind.FileSet
+                ? "Complete container group with an independent collection boundary."
+                : dependent ? "Potentially related main, add-on or alternative container group needs review."
+                : "Incomplete, ambiguous, case-colliding or unsupported nested container group needs review.";
+            candidates.Add(new(Join(prefix, sharedRoot + name), kind, evidence,
+                files.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        }
+        return candidates;
+    }
+
+    /// <summary>Keep the executable-relative loader mount, rather than treating
+    /// its nested Mods directory as a transport wrapper. Only explicit collections
+    /// of independent named script groups are separated.</summary>
+    private static IReadOnlyList<ModBoundaryCandidate>? DiscoverProjectUe4ssPackages(
+        string[] relativePaths, string prefix, string? sourceName)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var payload = relativePaths.Where(path => !IsSupplementary(path) ||
+            UnrealPakLayout.IsMember(path) || Ue4ssPackageLayout.ProjectModRoot(path) is not null).ToArray();
+        var roots = payload.Select(Ue4ssPackageLayout.ProjectModRoot).OfType<string>()
+            .Distinct(StringComparer.Ordinal).ToArray();
+        if (roots.Length == 0) return null;
+        if (roots.Length != 1)
+            return Review(prefix, "Multiple or case-colliding UE4SS working roots require review.");
+
+        var root = roots[0];
+        var rootPrefix = root + "/";
+        var project = root[..root.IndexOf('/')];
+        var scriptFiles = payload.Where(path => path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var other = payload.Where(path => !path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) &&
+            !IsPackageManifest(path)).ToArray();
+        if (other.Length > 0 &&
+            (!other.All(path => path.StartsWith(project + "/Content/Paks/", StringComparison.OrdinalIgnoreCase) &&
+                UnrealPakLayout.IsMember(path)) || !UnrealPakLayout.Complete(other)))
+            return Review(prefix, "Project UE4SS layout has unrelated or incomplete required payload.");
+
+        var named = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var loose = new List<string>();
+        foreach (var path in scriptFiles)
+        {
+            var member = path[rootPrefix.Length..];
+            var separator = member.IndexOf('/');
+            if (separator <= 0)
+            {
+                loose.Add(path);
+                continue;
+            }
+            var identity = member[..separator];
+            if (!named.TryGetValue(identity, out var files))
+                named.Add(identity, files = []);
+            files.Add(path);
+        }
+
+        var valid = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (identity, files) in named)
+        {
+            var groupRoot = rootPrefix + identity + "/";
+            var sameCase = files.All(path => path.StartsWith(groupRoot, StringComparison.Ordinal));
+            var entrypoint = files.Any(path => Ue4ssPackageLayout.IsEntrypoint(identity,
+                path[groupRoot.Length..]));
+            valid.Add(identity, sameCase && entrypoint &&
+                files.All(path => !IsArchive(path) && !IsFomodConfiguration(path)));
+        }
+
+        var collection = prefix.Length == 0
+            ? sourceName is not null && IsCollectionWrapper(sourceName)
+            : IsCollectionWrapper(prefix);
+        // A mixed authored asset/script package must stay atomic. A manifest
+        // or shared registration is not proof that separate children are independent.
+        if (!collection || other.Length > 0 || relativePaths.Any(IsPackageManifest))
+            return named.Count > 0 && valid.Values.All(value => value) && loose.Count == 0
+                ? [new(Display(prefix), ModBoundaryKind.Folder, "One project-qualified UE4SS package; preserve the loader mount and authored members.")]
+                : Review(prefix, "UE4SS package has a shared registration, unproven entrypoint, or ambiguous loader member.");
+
+        var dependent = named.Keys.Where(LooksLikeDependentOrVariant).Select(PakFamily)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var choices = named.Keys.Select(name => (Name: name, Option: UnrealPakLayout.ContrastOption(name)))
+            .Where(item => item.Option.HasValue)
+            .GroupBy(item => item.Option!.Value.Feature, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(item => item.Option!.Value.Enabled).Distinct().Count() > 1)
+            .SelectMany(group => group.Select(item => item.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var candidates = new List<ModBoundaryCandidate>();
+        foreach (var (name, files) in named.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var independent = valid[name] && !dependent.Contains(PakFamily(name)) && !choices.Contains(name);
+            candidates.Add(new(Join(prefix, rootPrefix + name),
+                independent ? ModBoundaryKind.FileSet : ModBoundaryKind.Review,
+                independent ? "Named UE4SS mod with an attributable entrypoint; preserve its exact loader-relative files."
+                    : "Incomplete, related or case-colliding UE4SS mod needs review.",
+                files.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        }
+        // Collection-level notes and registry files are retained in the source
+        // inventory and explicit review, never silently copied into a mod.
+        loose.AddRange(relativePaths.Where(path =>
+            !path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)));
+        if (loose.Count > 0)
+            candidates.Add(new(Join(prefix, root), ModBoundaryKind.Review,
+                "Shared UE4SS registration or unassigned collection documentation requires review.",
+                loose.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
+                prefix.Length == 0 ? null : prefix));
+        return candidates;
     }
 
     private static bool IsCollectionWrapper(string prefix)

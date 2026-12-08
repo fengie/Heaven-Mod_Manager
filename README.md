@@ -1,14 +1,20 @@
-# v8.8.166 — MHW Manual Mod Manager
+# v8.8.167 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 6, 2026 · 2:10:22 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 7, 2026 · 2:54:17 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.166**.
+Current product version: **8.8.167**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.167 — Explain deployment blockers and preserve original package boundaries
+
+- Show the actual blocking planner decision and affected source packages in Preview and Apply without discarding staged choices. [#1145](https://github.com/fengie/Heaven-Mod_Manager/pull/1145)
+- Inspect original and nested archive sources independently of Manager State; preserve project-qualified package boundaries and ambiguous cases for review. [#1135](https://github.com/fengie/Heaven-Mod_Manager/pull/1135)
+- Add explicit UE4SS loader routing, CNS content/identity validation, and bounded INI and UE4SS registration composition. Live configuration enrollment and real-library acceptance remain separate.
 
 ## v8.8.166 — Recognize mod dependencies and report all family blockers
 
@@ -17,10 +23,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.165 — Clarify planned effects and open the matching choice
 
 - Limit “Needs your choice” to the mods involved, link Mods and Shared Files to the matching resolution, and make both review pages scroll. [#1138](https://github.com/fengie/Heaven-Mod_Manager/pull/1138)
-
-## v8.8.164 — Resolve package declarations consistently
-
-- Keep contradictory manifest fields and family instructions in review. A bad package inside an archive no longer blocks recognition of an independent sibling. [#1133](https://github.com/fengie/Heaven-Mod_Manager/pull/1133)
 
 ## Current plans & progress
 
