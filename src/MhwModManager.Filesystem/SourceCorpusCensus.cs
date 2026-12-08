@@ -8,6 +8,8 @@ public sealed record SourceCorpusLimits(int MaxEntries = 200_000, int MaxArchive
 public sealed record SourceCorpusScope(IReadOnlyList<string> ArchiveChain, string Status,
     string? Reason, int? DeclaredEntries, IReadOnlyList<SourceModEntry> Entries);
 
+public sealed record SourceCorpusSignatureProbeFailure(string RelativePath, string Reason);
+
 /// <summary>Inventory coverage only. Neither an extension nor a readable
 /// archive manifest establishes payload compatibility or runtime behavior.</summary>
 public sealed record SourceCorpusInventory(
@@ -16,6 +18,10 @@ public sealed record SourceCorpusInventory(
     IReadOnlyDictionary<string, int> Extensions, bool InventoryComplete)
 {
     public bool PayloadContentsVerified { get; init; }
+    public int LooseSignatureProbes { get; init; }
+    public int SignatureDiscoveredLooseTransports { get; init; }
+    public IReadOnlyList<SourceCorpusSignatureProbeFailure> LooseSignatureProbeFailures { get; init; } = [];
+    public int UnprobedArchiveMembers { get; init; }
 }
 
 public static partial class SourceModInspector
@@ -62,7 +68,14 @@ public static partial class SourceModInspector
         return new(state.Scopes.AsReadOnly(), files, directories, transport.Length,
             transport.Count(scope => scope.Status != "listed"),
             state.OmittedKnownEntries, extensions,
-            state.Scopes.All(scope => scope.Status == "listed") && state.OmittedKnownEntries == 0);
+            state.Scopes.All(scope => scope.Status == "listed") && state.OmittedKnownEntries == 0 &&
+            state.LooseSignatureProbeFailures.Count == 0)
+        {
+            LooseSignatureProbes = state.LooseSignatureProbes,
+            SignatureDiscoveredLooseTransports = state.SignatureDiscoveredLooseTransports,
+            LooseSignatureProbeFailures = state.LooseSignatureProbeFailures.AsReadOnly(),
+            UnprobedArchiveMembers = state.UnprobedArchiveMembers
+        };
     }
 
     private static async Task CollectCorpusScopeAsync(string source, string[] chain,
@@ -71,17 +84,21 @@ public static partial class SourceModInspector
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ct.ThrowIfCancellationRequested();
         var isDirectory = Directory.Exists(source);
-        if (!isDirectory && !IsSupportedTransport(source))
-        {
-            state.Scopes.Add(UnresolvedScope(chain, "unsupported-transport", "No supported archive reader for this transport."));
-            return;
-        }
-
         SourceModInventory inventory;
         FileStream? sourceLock = null;
         try
         {
-            if (!isDirectory) sourceLock = File.OpenRead(source);
+            if (!isDirectory)
+            {
+                sourceLock = File.OpenRead(source);
+                if (!IsSupportedTransport(source) &&
+                    ReadTransportSignature(sourceLock, ct) == TransportSignature.None)
+                {
+                    sourceLock.Dispose();
+                    state.Scopes.Add(UnresolvedScope(chain, "unsupported-transport", "No supported archive reader for this transport."));
+                    return;
+                }
+            }
             inventory = Inspect(source, ct);
         }
         catch (Exception ex)
@@ -110,14 +127,38 @@ public static partial class SourceModInspector
             foreach (var entry in observed)
             {
                 ct.ThrowIfCancellationRequested();
-                if (entry.IsDirectory || !IsTransportCandidate(entry.RelativePath)) continue;
+                if (entry.IsDirectory) continue;
+                var namedCandidate = IsTransportCandidate(entry.RelativePath);
+                var supported = IsSupportedTransport(entry.RelativePath);
+                if (!isDirectory && !namedCandidate)
+                    state.UnprobedArchiveMembers++;
+
+                // Probe retained loose files with unfamiliar suffixes. Do not
+                // decompress arbitrary archive members just to guess their type.
+                if (isDirectory && !inventory.HasSuspiciousPaths && !supported)
+                {
+                    try
+                    {
+                        supported = ProbeLooseTransport(source, entry, ct);
+                        state.LooseSignatureProbes++;
+                        if (supported) state.SignatureDiscoveredLooseTransports++;
+                    }
+                    catch (Exception ex) when (IsExpectedCorpusReadFailure(ex))
+                    {
+                        state.LooseSignatureProbeFailures.Add(new(entry.RelativePath, ex.GetType().Name));
+                        if (namedCandidate)
+                            state.Scopes.Add(UnresolvedScope([.. chain, entry.RelativePath], "unreadable", ex.GetType().Name));
+                        continue;
+                    }
+                }
+                if (!namedCandidate && !supported) continue;
                 string[] child = [.. chain, entry.RelativePath];
                 if (inventory.HasSuspiciousPaths)
                 {
                     state.Scopes.Add(UnresolvedScope(child, "unsafe-parent", "Parent manifest requires review."));
                     continue;
                 }
-                if (!IsSupportedTransport(entry.RelativePath))
+                if (!supported)
                 {
                     state.Scopes.Add(UnresolvedScope(child, "unsupported-transport", "Transport format has no supported reader."));
                     continue;
@@ -167,6 +208,20 @@ public static partial class SourceModInspector
         }
     }
 
+    private static bool ProbeLooseTransport(string source, SourceModEntry entry, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var path = ResolveExactLooseMember(source, NormalizeMember(entry.RelativePath), ct);
+        EnsureOrdinaryPath(path, ct);
+        using var stream = File.OpenRead(path);
+        if (stream.Length != entry.Length)
+            throw new IOException("Loose source member changed length before signature inspection.");
+        var signature = ReadTransportSignature(stream, ct);
+        if (stream.Length != entry.Length)
+            throw new IOException("Loose source member changed length during signature inspection.");
+        return signature != TransportSignature.None;
+    }
+
     private static SourceCorpusScope UnresolvedScope(string[] chain, string status, string reason)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -201,5 +256,9 @@ public static partial class SourceModInspector
         internal int RemainingArchives { get; set; } = limits.MaxArchives;
         internal long RemainingDecodeBytes { get; set; } = MaxArchiveDecodeBytes;
         internal int OmittedKnownEntries { get; set; }
+        internal int LooseSignatureProbes { get; set; }
+        internal int SignatureDiscoveredLooseTransports { get; set; }
+        internal List<SourceCorpusSignatureProbeFailure> LooseSignatureProbeFailures { get; } = [];
+        internal int UnprobedArchiveMembers { get; set; }
     }
 }
