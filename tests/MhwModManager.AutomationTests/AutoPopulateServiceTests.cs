@@ -753,7 +753,7 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
     [InlineData("valid", true)]
     [InlineData("standalone", true)]
     [InlineData("protected-missing", false)]
-    public async Task Authored_main_requirements_do_not_abort_independent_auto_population(
+    public async Task AuthoredMainRequirementsDoNotAbortIndependentAutoPopulation(
         string shape, bool expectOptional)
     {
         var ct = TestContext.Current.CancellationToken;
