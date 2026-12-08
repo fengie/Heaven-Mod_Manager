@@ -169,6 +169,11 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             element.Current.ControlType == ControlType.DataGrid && element.Current.Name == "Mod library"),
             UiTimeout, "open Mods before dropping any packages", TestToken);
 
+        // The native locator matches the complete activation label, not a suffix.
+        // Derive the expected fixture identities from their actual archive names.
+        var firstName = Path.GetFileNameWithoutExtension(run.BatchFirstArchive);
+        var secondName = Path.GetFileNameWithoutExtension(run.BatchSecondArchive);
+
         // Reacquire the live row after each Inbox refresh instead of retaining a stale UIA grid.
         Task<AutomationElement> WaitForToggle(string name) => WaitForElementAsync(
             () => FindModToggle(window, name), UiTimeout, "automatic Inbox row " + name, TestToken);
@@ -202,9 +207,9 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             {
                 var mods = await catalog.GetModsAsync(TestToken);
                 Assert.Equal(firstEnabled, Assert.Single(mods, mod =>
-                    mod.DisplayName.Contains("BulkOne", StringComparison.OrdinalIgnoreCase)).Enabled);
+                    mod.DisplayName.Equals(firstName, StringComparison.Ordinal)).Enabled);
                 Assert.Equal(secondEnabled, Assert.Single(mods, mod =>
-                    mod.DisplayName.Contains("BulkTwo", StringComparison.OrdinalIgnoreCase)).Enabled);
+                    mod.DisplayName.Equals(secondName, StringComparison.Ordinal)).Enabled);
             }
             finally
             {
@@ -218,7 +223,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var firstLive=Path.Combine(run.FirstGame.LiveModRoot,"bulk-one.bin");
         var secondLive=Path.Combine(run.FirstGame.LiveModRoot,"bulk-two.bin");
         await WaitForAsync(()=>File.Exists(firstLive),UiTimeout,"first Inbox mod deployed",TestToken);
-        var first = (TogglePattern)(await WaitForToggle("BulkOne")).GetCurrentPattern(TogglePattern.Pattern);
+        var first = (TogglePattern)(await WaitForToggle(firstName)).GetCurrentPattern(TogglePattern.Pattern);
         first.Toggle();
         Assert.True(File.Exists(firstLive), "Selection alone must not remove the applied file.");
         await WaitForPendingAsync(1);
@@ -226,7 +231,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         await WaitForAsync(()=>!File.Exists(firstLive),UiTimeout,"explicit off reached disk",TestToken);
         await WaitForPendingAsync(0);
         run.CopyToInbox(run.BatchSecondArchive);
-        await WaitForToggle("BulkTwo");
+        await WaitForToggle(secondName);
         await WaitForAsync(()=>File.Exists(secondLive),UiTimeout,"second Inbox mod deployed",TestToken);
         Assert.False(File.Exists(firstLive));
         await AssertCatalogAsync(firstEnabled: false, secondEnabled: true);
@@ -245,14 +250,14 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.NotNull(row);
             ((SelectionItemPattern)row.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         }
-        await SelectRowAsync("BulkOne");
+        await SelectRowAsync(firstName);
         await WaitForPendingAsync(0);
         Invoke(await WaitForElementAsync(() => FindButton(window, "Stage enable selected", enabled: true),
             UiTimeout, "stage only the selected first row", TestToken));
         await WaitForPendingAsync(1);
         Assert.False(File.Exists(firstLive));
         Assert.Equal(run.ModBytes, File.ReadAllBytes(secondLive));
-        await SelectRowAsync("BulkTwo");
+        await SelectRowAsync(secondName);
         await WaitForPendingAsync(1);
         Invoke(await WaitForElementAsync(() => FindButton(window, "Stage disable selected", enabled: true),
             UiTimeout, "stage only the selected second row", TestToken));
@@ -272,8 +277,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             FindButton(window, "Apply Mod Changes") is { } apply && !apply.Current.IsEnabled,
             UiTimeout, "confirmed mixed Apply settled both UI and disk", TestToken);
         await AssertCatalogAsync(firstEnabled: true, secondEnabled: false);
-        Assert.Equal(ToggleState.On, ((TogglePattern)(await WaitForToggle("BulkOne")).GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState);
-        Assert.Equal(ToggleState.Off, ((TogglePattern)(await WaitForToggle("BulkTwo")).GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState);
+        Assert.Equal(ToggleState.On, ((TogglePattern)(await WaitForToggle(firstName)).GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState);
+        Assert.Equal(ToggleState.Off, ((TogglePattern)(await WaitForToggle(secondName)).GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState);
         Assert.Equal(firstHash, SHA256.HashData(File.ReadAllBytes(run.BatchFirstArchive)));
         Assert.Equal(secondHash, SHA256.HashData(File.ReadAllBytes(run.BatchSecondArchive)));
         Assert.Equal(run.BaselineBytes, File.ReadAllBytes(run.SentinelPath));
