@@ -92,7 +92,8 @@ public static partial class SourceModInspector
             {
                 sourceLock = File.OpenRead(source);
                 if (!IsSupportedTransport(source) &&
-                    ReadTransportSignature(sourceLock, ct) == TransportSignature.None)
+                    (IsTransportCandidate(source) ||
+                        ReadTransportSignature(sourceLock, ct) == TransportSignature.None))
                 {
                     sourceLock.Dispose();
                     state.Scopes.Add(UnresolvedScope(chain, "unsupported-transport", "No supported archive reader for this transport."));
@@ -135,7 +136,7 @@ public static partial class SourceModInspector
 
                 // Probe retained loose files with unfamiliar suffixes. Do not
                 // decompress arbitrary archive members just to guess their type.
-                if (isDirectory && !inventory.HasSuspiciousPaths && !supported)
+                if (isDirectory && !inventory.HasSuspiciousPaths && !namedCandidate)
                 {
                     try
                     {
