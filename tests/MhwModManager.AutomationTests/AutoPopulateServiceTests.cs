@@ -708,6 +708,16 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
     [InlineData("scalar")]
     [InlineData("duplicate")]
     [InlineData("oversized")]
+    [InlineData("filesScalar")]
+    [InlineData("texturesObject")]
+    [InlineData("modsScalar")]
+    [InlineData("dependenciesObject")]
+    [InlineData("requiresNull")]
+    [InlineData("blankPath")]
+    [InlineData("blankToken")]
+    [InlineData("wrongVersionType")]
+    [InlineData("blankVersion")]
+    [InlineData("badRequired")]
     public async Task MalformedRequirementSidecarDoesNotAbortUnrelatedSelection(string kind)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -726,6 +736,16 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
             "scalar" => "42",
             "duplicate" => """{"mods":["missing"],"mods":[]}""",
             "oversized" => """{"mods":[]}""" + new string(' ', 256 * 1024),
+            "filesScalar" => """{"files":"missing.bin"}""",
+            "texturesObject" => """{"textures":{"path":"missing.dds"}}""",
+            "modsScalar" => """{"mods":"missing"}""",
+            "dependenciesObject" => """{"dependencies":{"id":"missing"}}""",
+            "requiresNull" => """{"requires":null}""",
+            "blankPath" => """{"files":[" "]}""",
+            "blankToken" => """{"mods":[" "]}""",
+            "wrongVersionType" => """{"mods":[{"id":"good","minVersion":2}]}""",
+            "blankVersion" => """{"mods":[{"id":"good","version":" "}]}""",
+            "badRequired" => """{"mods":[{"id":"good","required":"false"}]}""",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         await File.WriteAllTextAsync(Path.Combine(bad.SourcePath, "mod-manager.requirements.json"),
@@ -742,7 +762,13 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
         Assert.False(result.State["bad"].Enabled);
         Assert.Contains(result.Decisions, decision => decision.ModId == "bad" &&
             !decision.Enabled && decision.Reason.Contains("requirements sidecar", StringComparison.OrdinalIgnoreCase));
+        var status = Assert.Single(await dependencies.ScanStageAsync(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bad", "good" }, ct),
+            item => item.ModId == "bad");
+        Assert.False(status.Ready);
+        Assert.Contains(status.Missing, reason => reason.Contains("requirements sidecar", StringComparison.OrdinalIgnoreCase));
         Assert.All(await db.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
+        Assert.Empty(await db.GetManifestAsync(ct));
     }
 
     [Theory]
