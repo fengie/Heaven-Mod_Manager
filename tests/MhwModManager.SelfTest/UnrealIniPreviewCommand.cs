@@ -46,11 +46,11 @@ internal static class UnrealIniPreviewCommand
                 return 2;
             }
 
-            // CreateNew prevents replacing either an original or another preview.
-            // No source, game directory, or active configuration is mutated.
-            await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                64 * 1024, FileOptions.Asynchronous);
-            await stream.WriteAsync(result.Bytes, cancellation.Token).ConfigureAwait(false);
+            // Publish complete private bytes without replacing an original
+            // or another preview. Never mutate an active configuration.
+            await AtomicFileOps.WriteNewAsync(output,
+                (stream, ct) => stream.WriteAsync(result.Bytes, ct).AsTask(),
+                cancellation.Token).ConfigureAwait(false);
             Console.WriteLine("INI PREVIEW: composed private output; no deployment performed.");
             return 0;
         }
