@@ -1,14 +1,10 @@
-# v8.8.166 - release acceptance pending
+# v8.8.167 - release acceptance pending
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `6e2610388a6b69500aa6f49dc70780d565064926`. Public immutable [updater-main-728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Historical v8.8.164 Windows closure: `6e2610388a6b69500aa6f49dc70780d565064926`, [build 728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728), not current-source proof.
 
-The current candidate recognizes explicit authored dependencies and reports all family blockers in stable order. Verify the [v8.8.165 release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/47620733009) before scheduling newer install acceptance. The [H2 readback](https://github.com/fengie/heaven-toolbox/actions/runs/47615422074/job/145974342605) observed a closed build 727. Newer physical acceptance and the real library corpus remain open.
+v8.8.167 combines planner/capture diagnostics, original and nested archive inspection, UE4SS routing/registration, CNS validation and explicitly bound INI composition. Exact-source release, real corpus, config enrollment and H2 runtime acceptance remain pending. Latest observed immutable [build 730](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-730) targets `48b00d37ae818309c279654e11e8c0fb1d9a193f` (v8.8.166).
 
-See [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) before scheduling new work.
-
-The [verification boundary](#verification-boundary) records the current hosted updater result and remaining physical acceptance.
-
-Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resuming-release-work) to verify the intended build before scheduling acceptance. Bootstrap fengie/heaven-toolbox@main and preserve recursive continuity.
+Follow [Resuming release work](AGENTS.md#resuming-release-work), [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) and the [verification boundary](#verification-boundary). Reconcile canonical release evidence before claiming publication or physical adoption.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
@@ -30,8 +26,6 @@ Release evidence is a snapshot. Follow [Resuming release work](AGENTS.md#resumin
 - To repair an older package index, filter the Mods list to the intended packages and use the scoped index rebuild. Check the matching game paths before choosing a reviewed package.
 
 - Historical v8.8.118 updater proof and closure are retained in [PR #899](https://github.com/fengie/Heaven-Mod_Manager/pull/899).
-
-
 
 ## Verification boundary
 
