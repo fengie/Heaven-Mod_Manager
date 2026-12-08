@@ -39,17 +39,48 @@ public sealed class SourceModInspectorNestedTests : IDisposable
         Assert.Empty(home.GetDirectories());
     }
 
-    [Fact]
-    public async Task A_collection_folder_can_address_a_downloaded_archive_directly()
+    [Theory]
+    [InlineData("download.zip")]
+    [InlineData("download.bin")]
+    [InlineData("download")]
+    public async Task A_collection_folder_can_address_a_downloaded_archive_directly(string archiveName)
     {
-        var path = Path.Combine(home.FullName, "download.zip");
+        var path = Path.Combine(home.FullName, archiveName);
         var data = Encoding.UTF8.GetBytes("actual source bytes");
         await File.WriteAllBytesAsync(path, MakeZip("nativePC/pl/example.tex", data), Ct);
 
+        var direct = SourceModInspector.Inspect(path, Ct);
+        Assert.Equal("nativePC/pl/example.tex", Assert.Single(direct.Entries).RelativePath);
         var read = await SourceModInspector.ReadNestedRangeAsync(home.FullName,
-            ["download.zip"], "nativePC/pl/example.tex", 0, 1024, Ct);
+            [archiveName], "nativePC/pl/example.tex", 0, 1024, Ct);
         Assert.True(read.Complete);
         Assert.Equal(data, read.Bytes);
+        var census = await SourceModInspector.CensusAsync(path, Ct);
+        Assert.True(census.InventoryComplete);
+        Assert.Equal(1, census.ListedFiles);
+        var directRead = await SourceModInspector.ReadAsync(path, "nativePC/pl/example.tex", Ct);
+        Assert.Equal(data, directRead.Bytes);
+    }
+
+    [Fact]
+    public async Task Exact_nested_archive_identity_can_be_established_from_bytes_instead_of_suffix()
+    {
+        var outer = Path.Combine(home.FullName, "outer.zip");
+        var data = Encoding.UTF8.GetBytes("original payload");
+        await File.WriteAllBytesAsync(outer, MakeZip("child.data", MakeZip("file.txt", data)), Ct);
+        var before = await File.ReadAllBytesAsync(outer, Ct);
+        var inventory = await SourceModInspector.InspectNestedAsync(outer, ["child.data"], Ct);
+        Assert.Equal("file.txt", Assert.Single(inventory.Entries).RelativePath);
+        var read = await SourceModInspector.ReadNestedRangeAsync(outer, ["child.data"], "file.txt", 0, 1024, Ct);
+        Assert.True(read.Complete);
+        Assert.Equal(data, read.Bytes);
+        Assert.Equal(before, await File.ReadAllBytesAsync(outer, Ct));
+
+        var notArchive = Path.Combine(home.FullName, "ordinary.bin");
+        await File.WriteAllBytesAsync(notArchive, data, Ct);
+        Assert.Throws<InvalidDataException>(() => SourceModInspector.Inspect(notArchive, Ct));
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            SourceModInspector.InspectNestedAsync(home.FullName, ["ordinary.bin"], Ct));
     }
 
     [Theory]
