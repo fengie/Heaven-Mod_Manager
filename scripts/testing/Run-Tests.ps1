@@ -1,25 +1,28 @@
 [CmdletBinding()]
 param(
     [switch]$KeepBuildOutputs,
-    [ValidateSet('All','Core','Integration')][string]$Suite = 'All',
+    [ValidateSet('All','Core','Integration','Automation')][string]$Suite = 'All',
     [ValidateNotNullOrEmpty()][string]$FilterClass
 )
 
 $ErrorActionPreference='Stop'
 $isWindowsHost = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 if ($FilterClass -and $Suite -eq 'All') {
-    throw 'Select Core or Integration when filtering tests by class.'
+    throw 'Select Core, Integration or Automation when filtering tests by class.'
 }
 if ($Suite -eq 'Integration' -and !$isWindowsHost) {
     throw 'Integration tests require Windows.'
 }
 
 $projects = [ordered]@{}
-if ($Suite -ne 'Integration') {
+if ($Suite -in 'All','Core') {
     $projects.Core = 'tests/MhwModManager.Tests/MhwModManager.Tests.csproj'
 }
-if ($Suite -ne 'Core' -and $isWindowsHost) {
+if ($Suite -in 'All','Integration' -and $isWindowsHost) {
     $projects.Integration = 'tests/MhwModManager.IntegrationTests/MhwModManager.IntegrationTests.csproj'
+}
+if ($Suite -eq 'Automation') {
+    $projects.Automation = 'tests/MhwModManager.AutomationTests/MhwModManager.AutomationTests.csproj'
 }
 $filterArguments = @()
 if ($FilterClass) {

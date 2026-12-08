@@ -72,11 +72,32 @@ public sealed class InstalledWpfAcceptanceContractTests
         var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
             ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
         Assert.Matches(@"(?ms)^      - name: Measure warm Auto Select at two library sizes\r?\n[^\n]*github\.event_name == 'workflow_dispatch' && inputs\.benchmark_warm_library", workflow);
-        Assert.Matches(@"(?ms)^      - name: Verify three package picker and saved-choice cases\r?\n[^\n]*github\.event_name != 'workflow_dispatch' \|\| !inputs\.benchmark_warm_library", workflow);
+        Assert.Matches(@"(?ms)^      - name: Verify three package picker and saved-choice cases\r?\n[^\n]*github\.event_name != 'workflow_dispatch' \|\| \(!inputs\.benchmark_warm_library && inputs\.diagnostic_profile == ''\)", workflow);
         Assert.Contains("steps.picker.outcome == 'success'", workflow, StringComparison.Ordinal);
         Assert.Contains("foreach ($count in @(100, 1000))", workflow, StringComparison.Ordinal);
         Assert.Contains(nameof(InstalledWpfModLifecycleE2ETests.WarmAutoSelectPreservesAppliedUnrealPackages),
             workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SingleProfileDiagnosticCannotProduceFullAcceptanceProof()
+    {
+        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        var diagnostic = Regex.Match(workflow, @"(?ms)^      - name: Diagnose one registered game.*?(?=^      - name:)");
+        Assert.True(diagnostic.Success);
+        var step = diagnostic.Value;
+        Assert.Contains("github.event_name == 'workflow_dispatch' && inputs.diagnostic_profile != ''", step, StringComparison.Ordinal);
+        Assert.Contains("tests/fixtures/discovered-games/games.json", step, StringComparison.Ordinal);
+        Assert.Contains("MHW_DISCOVERED_GAME_REGISTRY = $registry", step, StringComparison.Ordinal);
+        Assert.Contains(nameof(InstalledWpfModLifecycleE2ETests.EveryDiscoveredGameRunsItsOwnInstalledModLifecycle), step, StringComparison.Ordinal);
+        Assert.Contains(nameof(InstalledWpfModLifecycleE2ETests.EveryDiscoveredGameCanRelinkItsMovedExecutable), step, StringComparison.Ordinal);
+        Assert.Contains("$receipts.expectedCount -ne 2 -or !$receipts.complete", step, StringComparison.Ordinal);
+        Assert.Contains("diagnostic-profile.json", step, StringComparison.Ordinal);
+        Assert.DoesNotContain("proof.json", step, StringComparison.Ordinal);
+        Assert.Contains("$env:MHW_DIAGNOSTIC_PROFILE -and $env:MHW_BENCHMARK_REQUESTED -eq 'true'", workflow, StringComparison.Ordinal);
+        Assert.Contains("'installed-wpf-profile-diagnostic' || 'installed-wpf-mod-e2e'", workflow, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(workflow, "proof\\.json"));
     }
 
     [Fact]

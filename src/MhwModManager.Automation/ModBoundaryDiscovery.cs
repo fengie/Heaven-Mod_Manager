@@ -135,7 +135,7 @@ public static class ModBoundaryDiscovery
         {
             // Windows extraction can combine differently cased directories even
             // when every full entry path is unique. Check the original hierarchy.
-            if (HasCaseCollidingAuthoredParts(relative))
+            if (HasCaseCollidingDirectories(relative, authoredPartsOnly: true))
                 return Review(prefix, "Authored component directory names collide by case. Review the original package.");
             return Review(prefix, "Main and optional files require authored relationship verification.", requiresSelection: true);
         }
@@ -344,7 +344,7 @@ public static class ModBoundaryDiscovery
             directory.StartsWith("Optional File", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool HasCaseCollidingAuthoredParts(string[] relativePaths)
+    private static bool HasCaseCollidingDirectories(IEnumerable<string> relativePaths, bool authoredPartsOnly = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var observed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -357,7 +357,7 @@ public static class ModBoundaryDiscovery
                 var directory = path[..slash];
                 if (observed.TryAdd(directory, directory)) continue;
                 if (!string.Equals(observed[directory], directory, StringComparison.Ordinal) &&
-                    IsAuthoredPartDirectory(path[..firstSlash]))
+                    (!authoredPartsOnly || IsAuthoredPartDirectory(path[..firstSlash])))
                     return true;
                 // A previously visited directory already contributed its
                 // ancestors. Do not walk them again for every leaf file.
@@ -450,7 +450,7 @@ public static class ModBoundaryDiscovery
         if (!collection)
             return CompleteCnsGroup(payload, singleStem: false)
                 ? [new(Display(prefix), ModBoundaryKind.Folder, "One authored CNS data and asset package; validate its contents during capture.")]
-                : Review(prefix, "CNS package includes incomplete or unsupported companions.");
+                : Review(prefix, "CNS package includes incomplete, case-colliding or unsupported companions.");
 
         var groups = payload.Select(path =>
         {
@@ -481,7 +481,7 @@ public static class ModBoundaryDiscovery
             result.Add(new(Join(prefix, group.Key),
                 independent ? ModBoundaryKind.FileSet : ModBoundaryKind.Review,
                 independent ? "Named CNS child with attributable data and complete companions; validate actual data during capture."
-                    : "Unbound, incomplete, related or unsupported CNS collection member needs review.",
+                    : "Unbound, incomplete, related, case-colliding or unsupported CNS collection member needs review.",
                 files.Select(path => Join(prefix, path)).Order(StringComparer.OrdinalIgnoreCase).ToArray(),
                 prefix.Length == 0 ? null : prefix));
         }
@@ -491,7 +491,7 @@ public static class ModBoundaryDiscovery
     private static bool CompleteCnsGroup(string[] files, bool singleStem)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!files.Any(CnsPackageLayout.IsSidecarPath) ||
+        if (HasCaseCollidingDirectories(files) || !files.Any(CnsPackageLayout.IsSidecarPath) ||
             files.Any(path => !CnsPackageLayout.IsSidecarPath(path) && !UnrealPakLayout.IsMember(path)))
             return false;
         var containers = files.Where(UnrealPakLayout.IsMember).ToArray();
@@ -706,7 +706,7 @@ public static class ModBoundaryDiscovery
             var sameCase = files.All(path => path.StartsWith(groupRoot, StringComparison.Ordinal));
             var entrypoint = files.Any(path => Ue4ssPackageLayout.IsEntrypoint(identity,
                 path[groupRoot.Length..]));
-            valid.Add(identity, sameCase && entrypoint &&
+            valid.Add(identity, sameCase && entrypoint && !HasCaseCollidingDirectories(files) &&
                 files.All(path => !IsArchive(path) && !IsFomodConfiguration(path)));
         }
 

@@ -1,11 +1,62 @@
 using MhwModManager.App.ViewModels;
 using MhwModManager.Automation;
+using MhwModManager.Updater;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 public sealed class ImportWorkspaceStorageVisibilityTests
 {
+    [Fact]
+    public async Task Independent_storage_cleanup_can_continue_after_an_unavailable_root()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var incomplete = new List<string>();
+        var updater = await MainWindowViewModel.TryStorageReclaimPhaseAsync<UpdateStorageCleanupResult>(
+            "updater cleanup", _ => throw new UnauthorizedAccessException("Updater root is unavailable"), incomplete, ct);
+        var catalog = await MainWindowViewModel.TryStorageReclaimPhaseAsync("catalog download cleanup",
+            _ => Task.FromResult(new CatalogDownloadCleanupResult(1, 1, 2, 768)), incomplete, ct);
+
+        Assert.Null(updater);
+        Assert.Equal("updater cleanup", Assert.Single(incomplete));
+        var receipt = MainWindowViewModel.FormatStorageReclaimReceipt(updater, catalog, null, incomplete);
+        Assert.Contains("Could not complete updater cleanup", receipt, StringComparison.Ordinal);
+        Assert.Contains("768 B in catalog scratch", receipt, StringComparison.Ordinal);
+        Assert.DoesNotContain("in updater folders", receipt, StringComparison.Ordinal);
+        Assert.Contains("2 entries preserved or deferred", receipt, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Cancelled_storage_reclaim_does_not_start_the_next_root()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var incomplete = new List<string>();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            MainWindowViewModel.TryStorageReclaimPhaseAsync<CatalogDownloadCleanupResult>(
+                "catalog download cleanup", _ => throw new InvalidOperationException("A cancelled phase must not run."),
+                incomplete, cancellation.Token));
+        Assert.Empty(incomplete);
+    }
+
+    [Fact]
+    public void Storage_reclaim_summary_counts_only_completed_cleanup_phases()
+    {
+        var updater = new UpdateStorageCleanupResult(1, 2, 3) { ReclaimedBytes = 512 };
+        var catalog = new CatalogDownloadCleanupResult(4, 5, 6, 768);
+
+        var duringImport = MainWindowViewModel.FormatStorageReclaimReceipt(updater, catalog, null);
+
+        Assert.Contains("512 B in updater folders", duringImport, StringComparison.Ordinal);
+        Assert.Contains("768 B in catalog scratch", duringImport, StringComparison.Ordinal);
+        Assert.DoesNotContain("import workspaces", duringImport, StringComparison.Ordinal);
+        Assert.Contains("9 entries preserved or deferred", duringImport, StringComparison.Ordinal);
+        Assert.Contains("file sizes", duringImport, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("No cleanup phase reported a result.",
+            MainWindowViewModel.FormatStorageReclaimReceipt(null, null, null));
+    }
+
     [Fact]
     public void Import_workspace_location_is_sibling_and_can_be_measured_without_mutating_mods()
     {

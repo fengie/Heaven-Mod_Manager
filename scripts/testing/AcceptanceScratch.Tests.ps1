@@ -86,11 +86,17 @@ try {
             Assert-That (($arguments[2] -eq 'tests/MhwModManager.Tests/MhwModManager.Tests.csproj') -and
                 ($arguments[6] -eq 'Fixture.Core.Tests') -and
                 (($arguments[7..8] -join ' ') -eq '--minimum-expected-tests 1')) 'Focused Core did not forward the expected filter.'
+            & $runner -Suite Automation -FilterClass 'Fixture.Automation.Tests'
+            Assert-That ($calls.Count -eq 2) 'Focused Automation selected more than one project.'
+            $arguments = $calls[1]
+            Assert-That (($arguments[2] -eq 'tests/MhwModManager.AutomationTests/MhwModManager.AutomationTests.csproj') -and
+                ($arguments[6] -eq 'Fixture.Automation.Tests') -and
+                (($arguments[7..8] -join ' ') -eq '--minimum-expected-tests 1')) 'Focused Automation did not forward the expected filter.'
             try {
-                & $runner -Suite Core -FilterClass 'Missing.Class'
+                & $runner -Suite Automation -FilterClass 'Missing.Class'
                 throw 'Focused runner accepted an unmatched class.'
             } catch {
-                if ($_.Exception.Message -ne 'Core tests failed with exit code 8') { throw }
+                if ($_.Exception.Message -ne 'Automation tests failed with exit code 8') { throw }
             }
             foreach ($arguments in $calls) {
                 $path = $arguments[[array]::IndexOf($arguments, '--artifacts-path') + 1]
@@ -111,9 +117,11 @@ try {
             Assert-That ($LiteralPath -eq 'HKLM:\SOFTWARE\Microsoft\Cryptography' -and $Name -eq 'MachineGuid') 'Unexpected installation ID lookup.'
             'fee909bf-26ea-45e1-a7f1-094a124b7af2'
         }
+        $identityQueries = [Collections.Generic.List[string]]::new()
         function Get-CimInstance {
             [CmdletBinding()]
             param($ClassName, $Property)
+            $identityQueries.Add($ClassName)
             if ($ClassName -eq 'Win32_ComputerSystemProduct' -and $Property -eq 'UUID') {
                 return [pscustomobject]@{ UUID = $hardwareUuid }
             }
@@ -125,6 +133,10 @@ try {
         $fixtureArtifacts = Join-Path $fixtureRepo 'artifacts'
         New-Item -ItemType Directory -Force -Path $fixtureScripts, $fixtureArtifacts | Out-Null
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Clear-StaleTestScratch.ps1'), (Join-Path $PSScriptRoot 'AcceptanceScratch.ps1') -Destination $fixtureScripts
+        $beforeEmptyPreview = $identityQueries.Count
+        $emptyPreview = & (Join-Path $fixtureScripts 'Clear-StaleTestScratch.ps1') -IncludeStandaloneBuildScratch -Preview
+        Assert-That ($emptyPreview.standaloneBuildRootScanned -and $emptyPreview.eligible -eq 0) 'Empty build root was not inspected.'
+        Assert-That ($identityQueries.Count -eq $beforeEmptyPreview) 'Empty build root queried boot or hardware identity.'
         $prior = New-MhwAcceptanceScratch -ScratchRoot $fixtureArtifacts -StandaloneBuild
         $live = New-MhwAcceptanceScratch -ScratchRoot $fixtureArtifacts -StandaloneBuild
         $legacy = New-MhwAcceptanceScratch -ScratchRoot $fixtureArtifacts -StandaloneBuild
