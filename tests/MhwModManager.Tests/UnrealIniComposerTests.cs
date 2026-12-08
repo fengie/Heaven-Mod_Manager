@@ -25,6 +25,41 @@ public sealed class UnrealIniComposerTests
             Encoding.UTF8.GetString(baseline));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("\n")]
+    public void New_sections_cannot_capture_additions_to_the_existing_final_section(string ending)
+    {
+        var baseline = Bytes("[Existing]\nKeep=1" + ending);
+        UnrealIniContribution[] mods =
+        [
+            Mod("first", 10, "[New]\nNewValue=2\n[Existing]\nAdded=3\n"),
+            Mod("second", 20, "[Another]\nOtherValue=4\n[Existing]\nLater=5\n")
+        ];
+
+        var result = UnrealIniComposer.Compose(baseline, mods.Reverse().ToArray());
+        Assert.Empty(result.Blockers);
+        Assert.Equal("[Existing]\nKeep=1\nAdded=3\nLater=5\n[New]\nNewValue=2\n[Another]\nOtherValue=4\n", Text(result));
+        Assert.Equal(result.Bytes, UnrealIniComposer.Compose(baseline, mods).Bytes);
+        Assert.Equal("[Existing]\nKeep=1" + ending, Encoding.UTF8.GetString(baseline));
+    }
+
+    [Fact]
+    public void New_section_cannot_capture_a_final_Wuchang_registry_contribution()
+    {
+        var baseline = Bytes($"[Other]\r\nKeep=9\r\n[{Loader}]\r\nMods=Existing\r\n");
+        UnrealIniContribution[] mods =
+        [
+            Mod("first", 10, "[New]\nEnabled=True\n"),
+            Mod("second", 20, $"[{Loader}]\nMods=NewMod\n")
+        ];
+
+        var result = UnrealIniComposer.Compose(baseline, mods, UnrealIniProfile.WuchangBlueprintLoader);
+        Assert.Empty(result.Blockers);
+        Assert.Equal($"[Other]\r\nKeep=9\r\n[{Loader}]\r\nMods=Existing\r\nMods=NewMod\r\n[New]\r\nEnabled=True\r\n", Text(result));
+        Assert.Equal(baseline, UnrealIniComposer.Compose(baseline, [], UnrealIniProfile.WuchangBlueprintLoader).Bytes);
+    }
+
     [Fact]
     public void Wuchang_registry_adds_independent_repeated_entries_and_preserves_unmanaged_entries()
     {
