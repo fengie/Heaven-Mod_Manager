@@ -950,7 +950,7 @@ public sealed class AutoPopulateService(
         IReadOnlyDictionary<string,string> resourceProviders,
         Dictionary<string,ModContentStats> contentStats,
         Dictionary<string,ModRequirementSpec> requirements,
-        IReadOnlyDictionary<string,AuthoredMainRequirement> authoredMainRequirements)
+        Dictionary<string,AuthoredMainRequirement> authoredMainRequirements)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var closure = new HashSet<string>(PathRules.Comparer);
