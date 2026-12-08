@@ -104,6 +104,13 @@ public sealed partial class CatalogService
         }
         var main=members.SingleOrDefault(member=>member.Role=="Main");
         if (main.Id is not null)
+        {
+            // Commit dependency identity with the verified family, not with a
+            // removable conflict rule or a foreign key to the main mod row.
+            cmd.CommandText="INSERT OR IGNORE INTO authored_family_main_evidence(family_id,main_mod_id) VALUES($family,$base)";
+            cmd.Parameters.AddWithValue("$base",main.Id);
+            await cmd.ExecuteNonQueryAsync(ct);
+            cmd.Parameters.RemoveAt("$base");
             foreach(var optional in members.Where(member=>member.Role=="Optional"))
             {
                 cmd.CommandText="""
@@ -116,6 +123,7 @@ public sealed partial class CatalogService
                 await cmd.ExecuteNonQueryAsync(ct);
                 foreach(var key in new[]{"$rule","$base","$addon"}) cmd.Parameters.RemoveAt(key);
             }
+        }
         cmd.CommandText="UPDATE authored_component_sources SET verified=0 WHERE verified=1 AND package_root=$root AND mod_id NOT IN (SELECT value FROM json_each($current))";
         cmd.Parameters.AddWithValue("$current", JsonSerializer.Serialize(members.Select(member=>member.Id)));
         await cmd.ExecuteNonQueryAsync(ct);
