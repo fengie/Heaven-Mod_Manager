@@ -718,6 +718,7 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
     [InlineData("wrongVersionType")]
     [InlineData("blankVersion")]
     [InlineData("badRequired")]
+    [InlineData("conflictingVersionAliases")]
     public async Task MalformedRequirementSidecarDoesNotAbortUnrelatedSelection(string kind)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -725,7 +726,9 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
         var gameRoot = Path.Combine(root, "game-sidecar");
         Directory.CreateDirectory(gameRoot);
         var bad = await AddModAsync(db, "bad", "Invalid requirements", 200);
-        await AddModAsync(db, "good", "Independent mod", 100);
+        var good = await AddModAsync(db, "good", "Independent mod", 100);
+        await File.WriteAllTextAsync(Path.Combine(good.SourcePath, "mod-manager.requirements.json"),
+            """{"files":[],"textures":[],"mods":[],"dependencies":[],"requires":[]}""", ct);
         await db.ReplaceModFilesAsync("bad",
             [ModFile("bad", @"nativePC\bad\payload.bin", "bad-hash", FileClass.GameData)], ct);
         await db.ReplaceModFilesAsync("good",
@@ -746,6 +749,7 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
             "wrongVersionType" => """{"mods":[{"id":"good","minVersion":2}]}""",
             "blankVersion" => """{"mods":[{"id":"good","version":" "}]}""",
             "badRequired" => """{"mods":[{"id":"good","required":"false"}]}""",
+            "conflictingVersionAliases" => """{"mods":[{"id":"good","version":"1.0","exactVersion":"2.0"}]}""",
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         await File.WriteAllTextAsync(Path.Combine(bad.SourcePath, "mod-manager.requirements.json"),
@@ -768,7 +772,7 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
         Assert.False(status.Ready);
         Assert.Contains(status.Missing, reason => reason.Contains("requirements sidecar", StringComparison.OrdinalIgnoreCase));
         Assert.All(await db.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
-        Assert.Empty(await db.GetManifestAsync(ct));
+        Assert.Empty((await snapshots.LoadAsync([], ct)).CurrentManifest);
     }
 
     [Theory]
