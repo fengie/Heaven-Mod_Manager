@@ -745,6 +745,108 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
         Assert.All(await db.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
     }
 
+    [Theory]
+    [InlineData("missing", false)]
+    [InlineData("retired", false)]
+    [InlineData("ambiguous", false)]
+    [InlineData("excluded", false)]
+    [InlineData("valid", true)]
+    [InlineData("standalone", true)]
+    [InlineData("protected-missing", false)]
+    public async Task Authored_main_requirements_do_not_abort_independent_auto_population(
+        string shape, bool expectOptional)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = await CreateDbAsync("authored-main.db");
+        var gameRoot = Path.Combine(root, "authored-game");
+        Directory.CreateDirectory(gameRoot);
+        const string family = "authored:fixture";
+        var optional = await AddModAsync(db, "optional", "Optional fixture", 10);
+        await db.UpsertModAsync(optional with { FamilyId = family, NexusModId = "12345" }, ct);
+        await AddModAsync(db, "independent", "Independent package", 20);
+        await db.ExecuteAsync("""
+            INSERT INTO mod_families(id,name,created_at) VALUES('authored:fixture','Fixture','2026-01-01');
+            INSERT INTO mod_family_members(family_id,mod_id,role) VALUES('authored:fixture','optional','Optional');
+            """, ct: ct);
+        var ids = new List<string> { "optional", "independent" };
+        var exclusions = new List<string>();
+        async Task AddMainAsync(string id, string familyId)
+        {
+            var mod = await AddModAsync(db, id, id, 100);
+            await db.UpsertModAsync(mod with { FamilyId = familyId, NexusModId = "12345" }, ct);
+            await db.ExecuteAsync("""
+                INSERT OR IGNORE INTO mod_families(id,name,created_at) VALUES($family,'Fixture','2026-01-01');
+                INSERT INTO mod_family_members(family_id,mod_id,role) VALUES($family,$mod,'Main');
+                """, new Dictionary<string, object?> { ["$family"] = familyId, ["$mod"] = id }, ct);
+            ids.Add(id);
+        }
+
+        if (shape is "missing" or "protected-missing")
+            await db.ExecuteAsync("""
+                INSERT INTO authored_family_main_evidence(family_id,main_mod_id)
+                VALUES('authored:fixture','removed-main');
+                """, ct: ct);
+        else if (shape == "standalone")
+        {
+            // Independent authored helpers must not inherit a guessed main
+            // from another family merely because a Nexus identifier matches.
+            await AddMainAsync("unrelated-main", "authored:unrelated");
+            exclusions.Add("unrelated-main");
+        }
+        else
+        {
+            await AddMainAsync("main", family);
+            if (shape == "retired")
+            {
+                await db.ExecuteAsync("""
+                    INSERT INTO mod_supersession(older_mod_id,newer_mod_id,confidence_score,reason,created_at)
+                    VALUES('main','independent',100,'Fixture supersession','2026-01-01');
+                    """, ct: ct);
+            }
+            else if (shape == "ambiguous")
+                await AddMainAsync("second-main", family);
+            else if (shape == "excluded")
+                exclusions.Add("main");
+        }
+
+        foreach (var id in ids)
+            await db.ReplaceModFilesAsync(id,
+                [ModFile(id, $@"nativePC\fixture\{id}.bin", id + "-hash", FileClass.GameData)], ct);
+
+        var game = GameProfile.MonsterHunterWorld(gameRoot);
+        var snapshots = new PlannerSnapshotRepository(db);
+        var planner = new DeploymentPlanner(new ConflictEngine(game), game);
+        var service = new AutoPopulateService(snapshots, planner,
+            new DependencyDoctorService(db, gameRoot, game), gameRoot, game);
+        if (shape == "protected-missing")
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                service.BuildAsync(["optional"], exclusions, ct));
+            Assert.Contains("required main", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("left unchanged", error.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        else
+        {
+            var result = await service.BuildAsync([], exclusions, ct);
+            Assert.True(result.State["independent"].Enabled);
+            Assert.Equal(expectOptional, result.State["optional"].Enabled);
+            if (shape == "valid") Assert.True(result.State["main"].Enabled);
+            if (shape is "missing" or "retired" or "ambiguous")
+                Assert.Contains(result.Decisions, decision => decision.ModId == "optional" &&
+                    !decision.Enabled && decision.Reason.Contains("main", StringComparison.OrdinalIgnoreCase));
+            Assert.All(exclusions, id => Assert.False(result.State[id].Enabled));
+            var snapshot = await snapshots.LoadAsync(ct);
+            Assert.False(planner.Build(snapshot with
+            {
+                Mods = snapshot.Mods.Select(mod => mod with
+                    { Enabled = result.State[mod.Id].Enabled }).ToArray()
+            }).IsBlocked);
+        }
+        Assert.All(await db.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
+        Assert.Empty((await snapshots.LoadAsync(ct)).CurrentManifest);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(gameRoot));
+    }
+
     private Task<ManagerDatabase> CreateDbAsync(string name) =>
         databases.CreateAsync(Path.Combine(root, name), TestContext.Current.CancellationToken);
 
