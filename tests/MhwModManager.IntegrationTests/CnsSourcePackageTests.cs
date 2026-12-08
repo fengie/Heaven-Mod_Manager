@@ -49,6 +49,36 @@ public sealed class CnsSourcePackageTests
                 .Select(candidate => (candidate.RelativePath, candidate.Kind)));
     }
 
+    [Fact]
+    public void Case_colliding_nested_CNS_directories_require_review_without_hiding_independent_siblings()
+    {
+        string[] ambiguous =
+        [
+            Cosmetics + "Armor/Parts/definition.dekcns.json",
+            Cosmetics + "Armor/parts/model.pak"
+        ];
+        string[] independent =
+        [
+            Cosmetics + "Hair/Parts/definition.dekcns.json",
+            Cosmetics + "Hair/Parts/model.pak"
+        ];
+        string[] paths = [.. ambiguous, .. independent];
+        foreach (var inventory in new[] { paths, paths.Reverse().ToArray() })
+        {
+            var result = ModBoundaryDiscovery.Discover(inventory, "Collection");
+            var review = Assert.Single(result.Candidates, candidate => candidate.Kind == ModBoundaryKind.Review);
+            Assert.Equal(Cosmetics + "Armor", review.RelativePath);
+            Assert.Equal(ambiguous.Order(StringComparer.OrdinalIgnoreCase), review.Files!.Order(StringComparer.OrdinalIgnoreCase));
+            var accepted = Assert.Single(result.Candidates, candidate => candidate.Kind == ModBoundaryKind.FileSet);
+            Assert.Equal(Cosmetics + "Hair", accepted.RelativePath);
+            Assert.Equal(independent.Order(StringComparer.OrdinalIgnoreCase), accepted.Files!.Order(StringComparer.OrdinalIgnoreCase));
+        }
+        Assert.Equal(ModBoundaryKind.Review, Assert.Single(
+            ModBoundaryDiscovery.Discover(ambiguous, "Author Outfit").Candidates).Kind);
+        Assert.Equal(ModBoundaryKind.Folder, Assert.Single(
+            ModBoundaryDiscovery.Discover(independent, "Author Outfit").Candidates).Kind);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

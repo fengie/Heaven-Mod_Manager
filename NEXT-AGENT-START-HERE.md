@@ -1,8 +1,8 @@
-# v8.8.167 - release acceptance pending
+# v8.8.168 - release acceptance pending
 
-Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Historical v8.8.164 Windows closure: `6e2610388a6b69500aa6f49dc70780d565064926`, [build 728](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-728), not current-source proof.
+Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Prior verified [build 731](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-731) targets `2acdfd6f5e9dd0942a984009f619494213b332ae` (v8.8.167).
 
-v8.8.167 combines planner/capture diagnostics, original and nested archive inspection, UE4SS routing/registration, CNS validation and explicitly bound INI composition. Exact-source release, real corpus, config enrollment and H2 runtime acceptance remain pending. Latest observed immutable [build 730](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-730) targets `48b00d37ae818309c279654e11e8c0fb1d9a193f` (v8.8.166).
+v8.8.168 preserves exact reviewed archive members, INI section ownership and nested CNS/UE4SS topology, improves library component controls and independent storage cleanup, and hardens verification continuity. Physical Heaven2, real corpus and measured installed acceptance remain open.
 
 Follow [Resuming release work](AGENTS.md#resuming-release-work), [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) and the [verification boundary](#verification-boundary). Reconcile canonical release evidence before claiming publication or physical adoption.
 
@@ -29,9 +29,9 @@ Follow [Resuming release work](AGENTS.md#resuming-release-work), [current releas
 
 ## Verification boundary
 
-Windows Gate `47612749043` passed for `6e2610388a6b69500aa6f49dc70780d565064926`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.164-heaven-windows-closure.log`.
+Predecessor Windows Gate `48005587580` passed for `2acdfd6f5e9dd0942a984009f619494213b332ae`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.167-heaven-windows-closure.log`.
 
-Verified release `updater-main-728`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified predecessor `updater-main-731`; [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). Hosted [update/rollback receipt](_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.167.log) passed for build 731.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

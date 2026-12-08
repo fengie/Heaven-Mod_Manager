@@ -1,3 +1,10 @@
+# v8.8.168 — December 8, 2026
+
+- Preserve exact reviewed archive members, INI key section ownership and nested CNS/UE4SS directory topology. [#1156](https://github.com/fengie/Heaven-Mod_Manager/pull/1156) [#1157](https://github.com/fengie/Heaven-Mod_Manager/pull/1157) [#1158](https://github.com/fengie/Heaven-Mod_Manager/pull/1158)
+- Put selected mod relationships and component staging first in the library inspector, and keep artwork in its own disclosure. [#1122](https://github.com/fengie/Heaven-Mod_Manager/pull/1122)
+- Improve independent storage cleanup, bounded verification continuity, disposable test cleanup, native acceptance diagnostics and planner timing evidence. [#1114](https://github.com/fengie/Heaven-Mod_Manager/pull/1114)
+- Physical Heaven2, real corpus and measured installed acceptance remain separate.
+
 # v8.8.167 — December 7, 2026
 
 - Show the actual blocking planner decision and affected source packages in Preview and Apply without discarding staged choices. [#1145](https://github.com/fengie/Heaven-Mod_Manager/pull/1145)
