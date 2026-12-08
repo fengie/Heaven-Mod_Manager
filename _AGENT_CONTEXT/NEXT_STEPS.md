@@ -4,11 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.169 exact-source release and installed-client verification remain pending. Last verified v8.8.168 Windows source: `6e82d118db79824193f941c2485eae3a9de9e496`; run `48043469677` (0 failures).
+Current v8.8.169 Windows verification: source `2470e845f870b2b379bc84f09d7637085f70769c`; run `48093759520` (0 failures).
 
-Verified immutable GitHub release: [updater-main-732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732), exact source `6e82d118db79824193f941c2485eae3a9de9e496`, ZIP SHA-256 `fe96597d5fc11cd28b9f64c699517d30b5b7a750d0261a5068dae1511083de07` and manifest SHA-256 `78576a772edfecb5957077473583a3b8556dc845475503ce1c1bdea523c1cdc1`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-733](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-733), exact source `2470e845f870b2b379bc84f09d7637085f70769c`, ZIP SHA-256 `e34fd4e6ef503124116fc5ff1f54cbc910f9553c4d43d9261a0d1aa4db04df7c` and manifest SHA-256 `a9f6a49f9fbc95baa3f8bdef35a81a8968f2d1966345c14279710839633a22fa`. Public release and tag ref independently match the built artifact.
 
-Build 732 also passed hosted update/rollback ([receipt](EVIDENCE/updater-installed-client-e2e-v8.8.168.log), run 48045366360). These receipts do not establish physical installation on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
