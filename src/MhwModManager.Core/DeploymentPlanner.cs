@@ -35,19 +35,19 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
             var selectedOptional = family.Any(mod => mod.FamilyRole == "Optional" && enabled.ContainsKey(mod.Id));
             if (selectedOptional)
             {
-                var recordedMains = family.Where(mod => mod.FamilyRole == "Main").ToArray();
-                if (recordedMains.Length > 0 || family.Any(mod => mod.HasAuthoredMainEvidence))
+                var requirement = AuthoredMainRequirement.Describe(family);
+                if (requirement.Required)
                 {
-                    var currentMains = recordedMains.Where(mod => !mod.IsSuperseded)
-                        .OrderBy(mod => mod.Id, StringComparer.Ordinal).ToArray();
-                    if (currentMains.Length == 0)
+                    var recordedMains = requirement.RecordedMains;
+                    var currentMains = requirement.CurrentMains;
+                    if (currentMains.Count == 0)
                         familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null,
                             "required-package-base",
-                            recordedMains.Length == 0
+                            recordedMains.Count == 0
                                 ? $"Restore the recorded main package before enabling its optional overlays: {string.Join(", ", family.Where(mod => mod.FamilyRole == "Optional" && enabled.ContainsKey(mod.Id)).Select(mod => mod.DisplayName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))}."
                                 : $"Restore the required main package for its optional overlays: {string.Join(", ", recordedMains.Select(mod => mod.DisplayName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))}.",
                             Confidence.Explicit));
-                    else if (currentMains.Length > 1)
+                    else if (currentMains.Count > 1)
                         familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null,
                             "ambiguous-package-base",
                             $"Review the competing main packages before enabling their optional overlays: {string.Join(", ", currentMains.Select(mod => mod.DisplayName).Order(StringComparer.Ordinal))}.",

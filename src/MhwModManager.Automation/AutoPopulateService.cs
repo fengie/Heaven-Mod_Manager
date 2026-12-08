@@ -582,6 +582,13 @@ public sealed class AutoPopulateService(
             }
         }
         snapshot = snapshot with { Files = filesForPlan };
+        // Use the full catalog, including retired mains and persisted evidence,
+        // before filtering the selectable candidates. Match the planner's exact
+        // authored family identity; Nexus/name similarity is not a substitute.
+        var authoredMainRequirements = snapshot.Mods
+            .Where(mod => mod.FamilyId?.StartsWith("authored:", StringComparison.Ordinal) == true)
+            .GroupBy(mod => mod.FamilyId!, StringComparer.Ordinal)
+            .ToDictionary(family => family.Key, family => AuthoredMainRequirement.Describe(family), StringComparer.Ordinal);
         var mods = snapshot.Mods.Where(m => !m.IsSuperseded).ToArray();
         var modsById = mods.ToDictionary(m => m.Id, PathRules.Comparer);
         var filesByMod = snapshot.Files
@@ -677,7 +684,8 @@ public sealed class AutoPopulateService(
                 providersByPath,
                 snapshot.ResourceProviders,
                 contentStats,
-                requirements);
+                requirements,
+                authoredMainRequirements);
 
             if (!closureResult.Success)
                 throw new InvalidOperationException(
@@ -758,7 +766,8 @@ public sealed class AutoPopulateService(
                 providersByPath,
                 snapshot.ResourceProviders,
                 contentStats,
-                requirements);
+                requirements,
+                authoredMainRequirements);
 
             if (!closureResult.Success)
             {
@@ -940,7 +949,8 @@ public sealed class AutoPopulateService(
         Dictionary<string,ModFileDescriptor[]> providersByPath,
         IReadOnlyDictionary<string,string> resourceProviders,
         Dictionary<string,ModContentStats> contentStats,
-        Dictionary<string,ModRequirementSpec> requirements)
+        Dictionary<string,ModRequirementSpec> requirements,
+        IReadOnlyDictionary<string,AuthoredMainRequirement> authoredMainRequirements)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var closure = new HashSet<string>(PathRules.Comparer);
@@ -976,9 +986,26 @@ public sealed class AutoPopulateService(
                 queue.Enqueue(dependency.Id);
             }
 
-            var inferredMain = FindRequiredMain(mod, mods, alreadySelected, closure);
-            if (inferredMain is not null)
-                queue.Enqueue(inferredMain.Id);
+            if (mod.FamilyRole == "Optional" && mod.FamilyId is { } family &&
+                authoredMainRequirements.TryGetValue(family, out var authored))
+            {
+                if (authored.Required)
+                {
+                    if (authored.CurrentMains.Count == 0)
+                        return ClosureResult.Fail($"'{mod.DisplayName}' has a required main package, but no current main is available.");
+                    if (authored.CurrentMains.Count > 1)
+                        return ClosureResult.Fail($"'{mod.DisplayName}' has competing current main packages; review the authored family before enabling its overlay.");
+                    queue.Enqueue(authored.CurrentMains[0].Id);
+                }
+                // A documented independent authored helper has no required
+                // main. Do not infer one from an unrelated Nexus package.
+            }
+            else
+            {
+                var inferredMain = FindRequiredMain(mod, mods, alreadySelected, closure);
+                if (inferredMain is not null)
+                    queue.Enqueue(inferredMain.Id);
+            }
 
             foreach (var path in spec.RequiredPaths.Concat(spec.RequiredTexturePaths).Distinct(PathRules.Comparer))
             {
