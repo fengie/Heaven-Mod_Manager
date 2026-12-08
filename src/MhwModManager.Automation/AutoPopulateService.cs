@@ -773,8 +773,11 @@ public sealed class AutoPopulateService(
 
             // Sparse libraries should not pay one full-library planner rebuild per isolated mod.
             // This fast path accepts only closures proven not to interact by path topology, MHW
-            // structural bundle, or an enabled explicit pair rule. The final full plan remains mandatory.
+            // structural bundle, CNS runtime identity, or an enabled explicit pair rule.
+            // The final full plan remains mandatory.
             if (newlyAdded.Count > 0 &&
+                !newlyAdded.Any(id => filesByMod.TryGetValue(id, out var proposedFiles) &&
+                    proposedFiles.Any(file => CnsPackageLayout.IsSidecarTarget(game, file.Path))) &&
                 interactionIndex.CanAcceptWithoutPlanner(newlyAdded, filesByMod) &&
                 !HasEnabledPairRuleInteraction(snapshot.Rules, selected, newlyAdded))
             {

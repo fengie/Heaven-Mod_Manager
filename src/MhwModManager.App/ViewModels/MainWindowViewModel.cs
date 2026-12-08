@@ -958,6 +958,14 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                     :token)
                 .Where(x=>x is not null).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+            // A global safety check can stop the planner before any path is evaluated.
+            // Preserve the actual reason rather than implying each independent mod is faulty.
+            var blockingDecisions=plan.Conflicts.Where(decision=>decision.Blocking).ToArray();
+            var blockedReason=blockingDecisions.Length==0
+                ?"The deployment planner could not evaluate every file for this mod. Preview Mod Changes for details."
+                :$"The deployment planner stopped: {blockingDecisions[0].Explanation} ({blockingDecisions[0].ReasonCode})."
+                    +(blockingDecisions.Length>1?$" {blockingDecisions.Length-1} more blocking decision(s).":"")
+                    +" Preview Mod Changes for full details.";
             var summaries=new List<EffectiveModSummary>(logicalRows.Length);
             foreach(var row in logicalRows)
             {
@@ -967,7 +975,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 else if(row.NeedsRevalidation){state=EffectiveModState.NeedsRevalidation;reason="The game was updated or changed, so this mod should be checked again before use.";}
                 else if(blockedLogical.Contains(row.Id)){state=EffectiveModState.NeedsChoice;reason="A pending file or family choice is unresolved. Review the exact planner evidence.";}
                 else if(total==0){state=EffectiveModState.NeedsRevalidation;reason="No indexed target files are available to prove this mod is effective.";}
-                else if(plan.IsBlocked&&wins+shadows<total){state=EffectiveModState.PlanBlocked;reason="The deployment planner could not evaluate every file for this mod. Check the pending deployment review.";}
+                else if(plan.IsBlocked&&wins+shadows<total){state=EffectiveModState.PlanBlocked;reason=blockedReason;}
                 else if(total>0&&wins==0){state=EffectiveModState.FullySuperseded;reason="Another enabled mod currently provides every game file from this mod.";}
                 else if(shadows>0){state=EffectiveModState.PartiallyOverridden;reason=$"{shadows} file(s) are replaced by another enabled add-on or update; the rest are still used.";}
                 else{state=EffectiveModState.FullyEffective;reason="All files from this mod will be used in the current setup.";}
@@ -1105,6 +1113,24 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         PlanPreviewText = "Setup changed. Preview again.";
     }
 
+    private string PresentCaptureBlockers(IReadOnlyList<PackageCaptureBlocker> blockers)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // No new plan has been certified. Clear the previous interactive
+        // choices and publish only the current capture blockers, not stale
+        // file winners or an executable partial deployment.
+        Conflicts.ReplaceAll([]);
+        PendingReviewRows = blockers.Select(blocker => new DeploymentReviewRow(
+            "Source capture blocked", blocker.ModName, blocker.ModId, "Not evaluated",
+            null, null, blocker.ReasonCode, blocker.Detail)).ToArray();
+        HasPendingReview = true;
+        PlanPreviewText = $"Blocked • {blockers.Count} source package(s) need attention • no files would be written";
+        SelectedTab = 0;
+        var summary = string.Join(" | ", blockers.Take(3).Select(blocker => $"{blocker.ModName}: {blocker.Detail}"));
+        if (blockers.Count > 3) summary += $" | +{blockers.Count - 3} more source package(s) in review";
+        return summary;
+    }
+
     [RelayCommand]
     private async Task PreviewApply()
     {
@@ -1116,7 +1142,18 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var stage=CaptureStage();
             var current=await s.Database.GetModsAsync(ct);
             var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
-            if(enabling.Length>0)await s.Catalog.EnsureCapturedAsync(enabling,ct);
+            var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
+            if (generation != pendingReviewGeneration)
+            {
+                StatusText="Setup changed during preview. Preview again; no game files changed.";
+                return;
+            }
+            if (captureBlockers.Count>0)
+            {
+                var details=PresentCaptureBlockers(captureBlockers);
+                StatusText=PlanPreviewText+" "+details;
+                return;
+            }
             var analysis=await BuildAnalysisAsync(stage,ct);
             var dependencyBlockers = analysis.plan.IsBlocked ? [] : await GetDependencyBlockersAsync(stage,analysis.plan,ct);
             var rows = await Task.Run(() => DeploymentReview.Project(analysis.plan, current)
@@ -1218,18 +1255,36 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         foreach(var mod in current)stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
         if(explicitIds.Length>0)await s.Database.FinishDiscoveryAsync(explicitIds,ct);
         var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
-        await s.Catalog.EnsureCapturedAsync(enabling,ct);
+        var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
+        if(captureBlockers.Count>0)
+        {
+            var details=PresentCaptureBlockers(captureBlockers);
+            ReportOutcome("Apply blocked before deployment. "+details+" Your choices are still pending.");
+            MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: source capture.");
+            return;
+        }
 
         var analysis=await BuildAnalysisAsync(stage,ct);
         var displayRows=analysis.plan.IsBlocked?await EnrichConflictPreviewsAsync(analysis.rows,ct):analysis.rows;
         await viewDispatcher.InvokeAsync(()=>Conflicts.ReplaceAll(displayRows));
         if(analysis.plan.IsBlocked)
         {
-            SelectedTab=3;
             var blockingCount=analysis.plan.Conflicts.Count(x=>x.Blocking);
-            ReportOutcome(analysis.rows.Length>0
-                ?$"Apply blocked. Review {analysis.rows.Length} conflict choice(s). Your changes are still pending."
-                :$"Apply blocked. Review {blockingCount} resolver or rule safety issue(s). Your changes are still pending.");
+            if(analysis.rows.Length>0)
+            {
+                SelectedTab=3;
+                ReportOutcome($"Apply blocked. Review {analysis.rows.Length} conflict choice(s). Your changes are still pending.");
+            }
+            else
+            {
+                // Global blockers do not necessarily produce interactive conflict cards.
+                // Show the read-only planner decisions instead of navigating to an empty page.
+                PendingReviewRows=DeploymentReview.Project(analysis.plan,current);
+                HasPendingReview=true;
+                PlanPreviewText=$"Blocked • {blockingCount} blocking decision(s) • no files would be written";
+                SelectedTab=0;
+                ReportOutcome($"Apply blocked. Review {blockingCount} resolver or rule safety issue(s) in the deployment preview. Your changes are still pending.");
+            }
             MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: conflict resolution.");
             return;
         }

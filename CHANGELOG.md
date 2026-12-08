@@ -1,3 +1,9 @@
+# v8.8.167 — December 7, 2026
+
+- Show the actual blocking planner decision and affected source packages in Preview and Apply without discarding staged choices. [#1145](https://github.com/fengie/Heaven-Mod_Manager/pull/1145)
+- Inspect original and nested archive sources independently of Manager State; preserve project-qualified package boundaries and ambiguous cases for review. [#1135](https://github.com/fengie/Heaven-Mod_Manager/pull/1135)
+- Add explicit UE4SS loader routing, CNS content/identity validation, and bounded INI and UE4SS registration composition. Live configuration enrollment and real-library acceptance remain separate.
+
 # v8.8.166 — December 6, 2026
 
 - Recognize explicit add-on requirements in author notes. Preview reports missing main packages, changed layouts, and exclusive choices in a stable order. [#1140](https://github.com/fengie/Heaven-Mod_Manager/pull/1140) [#1143](https://github.com/fengie/Heaven-Mod_Manager/pull/1143)

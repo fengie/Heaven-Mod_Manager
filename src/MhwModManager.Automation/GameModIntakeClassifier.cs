@@ -48,6 +48,19 @@ public static class GameModIntakeClassifier
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var mountedGames = games.Where(game => mounts.Contains(
             UnrealPakLayout.ProjectMount(game.ModRootRelativePath ?? ""), StringComparer.OrdinalIgnoreCase)).ToArray();
+        var scriptMounts = payloadPaths.Select(Ue4ssPackageLayout.ProjectModRoot).OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var scriptGames = games.Where(game => Ue4ssPackageLayout.ModRoots(game)
+            .Any(root => scriptMounts.Contains(root, StringComparer.OrdinalIgnoreCase))).ToArray();
+        if (scriptMounts.Length > 1 || scriptGames.Length > 1 ||
+            (scriptMounts.Length > 0 && (hasNativePcSignature ||
+                (mounts.Length > 0 && (scriptGames.Length != 1 || mountedGames.Length != 1 ||
+                    scriptGames[0].Id != mountedGames[0].Id)))))
+            return new(GameModIntakeKind.Ambiguous, null, "Conflicting project-qualified UE4SS and other loader identities.",
+                scriptGames.Concat(mountedGames).Select(game => game.Id)
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray());
+        if (scriptMounts.Length > 0 && scriptGames.Length == 0)
+            return new(GameModIntakeKind.Unknown, null, "The project UE4SS layout does not match a registered game.", []);
         if (mounts.Length > 1 || mountedGames.Length > 1 ||
             (mountedGames.Length > 0 && (hasNativePcSignature ||
                 (hasStellarBladeSignature && !IsStellarBladeProfile(mountedGames[0])))))
@@ -66,6 +79,9 @@ public static class GameModIntakeClassifier
             if (declared is null)
                 return new(GameModIntakeKind.Unknown, null, "Package game metadata is not unique among registered games.", []);
 
+            if (scriptMounts.Length > 0 && !scriptGames.Contains(declared))
+                return new(GameModIntakeKind.Ambiguous, null,
+                    "Declared game conflicts with the project UE4SS layout.", [declared.Id]);
             if (mounts.Length > 0 && !hasStellarBladeSignature && !mountedGames.Contains(declared))
                 return new(GameModIntakeKind.Ambiguous, null,
                     "Declared game conflicts with the project Paks layout.", [declared.Id]);
@@ -133,7 +149,7 @@ public static class GameModIntakeClassifier
             var nativePc = game.IsMonsterHunterWorld && hasNativePcSignature;
             var stellarBlade = IsStellarBladeProfile(game) && hasStellarBladeSignature;
 
-            var score = nativePc || stellarBlade || mountedGames.Contains(game) ? 95 : 0;
+            var score = nativePc || stellarBlade || mountedGames.Contains(game) || scriptGames.Contains(game) ? 95 : 0;
             if (matchedName || matchedEntries) score = Math.Max(score, 85);
             if (score > 0) scores.Add(game.Id, score);
         }
