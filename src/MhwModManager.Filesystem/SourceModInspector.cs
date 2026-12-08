@@ -34,7 +34,8 @@ public static partial class SourceModInspector
         {
             using var sourceLock = File.OpenRead(source);
             if (!IsSupportedTransport(source) &&
-                ReadTransportSignature(sourceLock, ct) == TransportSignature.None)
+                (IsTransportCandidate(source) ||
+                    ReadTransportSignature(sourceLock, ct) == TransportSignature.None))
                 throw new InvalidDataException("Select a ZIP, RAR, 7z archive or source directory.");
             var inspection = new ArchiveInspector().Inspect(source, ct);
             var archiveEntries = inspection.Entries.Select(entry => new SourceModEntry(
