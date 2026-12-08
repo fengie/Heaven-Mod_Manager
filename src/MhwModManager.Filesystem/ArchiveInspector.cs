@@ -170,9 +170,12 @@ public sealed class ArchiveInspector
             declaredTotal+=entry.Size;
             if(!outputs.Add(dest))
                 throw new InvalidDataException($"Archive contains a duplicate output path: {entry.Key}");
+            // Destination safety is case-insensitive on Windows, but a reviewed
+            // archive member is an exact original identity. Do not select a
+            // differently spelled sibling subtree or accept a case alias.
             var writeMember = selected is null || (selection?.IsDirectory == true
-                ? dest.StartsWith(selectedPrefix, StringComparison.OrdinalIgnoreCase)
-                : dest.Equals(selected, StringComparison.OrdinalIgnoreCase));
+                ? dest.StartsWith(selectedPrefix, StringComparison.Ordinal)
+                : dest.Equals(selected, StringComparison.Ordinal));
             files.Add((entry,dest,writeMember));
         }
 
