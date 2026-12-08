@@ -51,30 +51,76 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }, UiTimeout, "Pending Mod Changes confirmation", ct);
         async Task Choose(AutomationElement dialog, string choice) => Invoke(await WaitForElementAsync(
             () => FindButton(dialog, choice, enabled: true), UiTimeout, choice, ct));
-        AutomationElement? CurrentSearch() => window.FindFirst(TreeScope.Descendants, new AndCondition(
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
-            new PropertyCondition(AutomationElement.AutomationIdProperty, "ModSearchBox")));
+        AutomationElement? CurrentModsTab() => window.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
+            new PropertyCondition(AutomationElement.NameProperty, "Mods")));
+
+        bool ModsIsSelected() => CurrentModsTab() is { } tab &&
+            tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var pattern) &&
+            pattern is SelectionItemPattern selection && selection.Current.IsSelected;
+
+        AutomationElement? CurrentSearch() => !ModsIsSelected() ? null :
+            window.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+                new PropertyCondition(AutomationElement.AutomationIdProperty, "ModSearchBox"),
+                new PropertyCondition(AutomationElement.IsEnabledProperty, true),
+                new PropertyCondition(AutomationElement.IsOffscreenProperty, false)));
         bool SearchIsCurrent() => CurrentSearch() is { } current &&
             current.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern) &&
             pattern is ValuePattern value && value.Current.Value == packageName;
 
+        var locatorState = "Mods view not yet inspected";
         AutomationElement? CurrentPrimaryToggle()
         {
+            locatorState = "Mods tab or visible search is not current";
             if (!SearchIsCurrent()) return null;
             var grid = window.FindFirst(TreeScope.Descendants, new AndCondition(
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid),
-                new PropertyCondition(AutomationElement.NameProperty, "Mod library")));
+                new PropertyCondition(AutomationElement.NameProperty, "Mod library"),
+                new PropertyCondition(AutomationElement.IsOffscreenProperty, false)));
+            locatorState = "current search has no visible Mods grid";
             if (grid is null) return null;
-            var toggle = grid.FindFirst(TreeScope.Descendants, new AndCondition(
+
+            // A stale/offscreen peer can be the first exact-name result. Require
+            // a unique current, visible, enabled activation checkbox instead.
+            var matching = grid.FindAll(TreeScope.Descendants, new AndCondition(
                 new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox),
                 new PropertyCondition(AutomationElement.NameProperty, packageName)));
-            if (toggle is not null && toggle.Current.IsEnabled && !toggle.Current.IsOffscreen) return toggle;
-            // The prior discovery view can leave a different scroll position
-            // even when this search should now show the managed fixture.
+            var usable = matching.Cast<AutomationElement>().Where(element =>
+                element.Current.IsEnabled && !element.Current.IsOffscreen &&
+                element.TryGetCurrentPattern(TogglePattern.Pattern, out var pattern) &&
+                pattern is TogglePattern).ToArray();
+            locatorState = $"exact checkbox peers: {matching.Count}; visible enabled toggle peers: {usable.Length}";
+            if (usable.Length == 1) return usable[0];
+            if (usable.Length > 1) return null;
+
+            // Realize the exact matching row if the discovery view has left
+            // the library scrolled away from its activation cell. Do not
+            // select another package or accept a partial name match.
+            var row = grid.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem),
+                new PropertyCondition(AutomationElement.NameProperty, packageName)));
+            if (row is not null && row.Current.IsOffscreen &&
+                row.TryGetCurrentPattern(ScrollItemPattern.Pattern, out var itemPattern) &&
+                itemPattern is ScrollItemPattern item)
+            {
+                locatorState += "; exact row offscreen, requested realization";
+                item.ScrollIntoView();
+                return null;
+            }
+
             if (grid.TryGetCurrentPattern(ScrollPattern.Pattern, out var scrolling) &&
-                scrolling is ScrollPattern scroll && scroll.Current.VerticallyScrollable &&
-                scroll.Current.VerticalScrollPercent > 0)
-                scroll.SetScrollPercent(ScrollPattern.NoScroll, 0);
+                scrolling is ScrollPattern scroll)
+            {
+                var horizontal = scroll.Current.HorizontallyScrollable && scroll.Current.HorizontalScrollPercent > 0;
+                var vertical = scroll.Current.VerticallyScrollable && scroll.Current.VerticalScrollPercent > 0;
+                if (horizontal || vertical)
+                {
+                    locatorState += "; returning grid to activation column and first filtered row";
+                    scroll.SetScrollPercent(horizontal ? 0 : ScrollPattern.NoScroll,
+                        vertical ? 0 : ScrollPattern.NoScroll);
+                }
+            }
             return null;
         }
 
@@ -82,12 +128,20 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             await SelectModsTabAsync(window, ct);
             var search = await WaitForElementAsync(CurrentSearch,
-                UiTimeout, "Mods search before adding game", ct);
+                UiTimeout, "selected Mods tab and visible search before adding game", ct);
             ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue(packageName);
             await WaitForAsync(SearchIsCurrent, UiTimeout, "current Mods search contains the managed package name", ct);
-            var box = await WaitForElementAsync(CurrentPrimaryToggle,
-                UiTimeout, "managed package before adding game", ct);
-            return (TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern);
+            try
+            {
+                var box = await WaitForElementAsync(CurrentPrimaryToggle,
+                    UiTimeout, "managed package before adding game", ct);
+                return (TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern);
+            }
+            catch (TimeoutException ex)
+            {
+                throw new TimeoutException("Managed package lookup failed after Add Game transition: " +
+                    locatorState, ex);
+            }
         }
 
         async Task<TogglePattern> WitnessStagedChoiceAsync(ToggleState expected, int pendingCount, string operation)
