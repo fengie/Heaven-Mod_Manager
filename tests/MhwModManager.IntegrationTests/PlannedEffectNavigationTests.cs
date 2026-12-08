@@ -193,6 +193,63 @@ public sealed class PlannedEffectNavigationTests
             Assert.False(vm.PageReadsInProgress, "Session database users still active before fixture deletion");
         });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task PreviewIncludesPersistedEnabledPackagesEvenBeforeTheirRowsArePublished(bool overlap) =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var retainedFile = overlap ? "shared.bin" : "retained.bin";
+            var stagedFile = overlap ? "shared.bin" : "staged.bin";
+            foreach (var (name, file) in new[] { ("Retained provider", retainedFile),
+                         ("Pending provider", stagedFile) })
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, name,
+                    services.Paths.Game.ModRootRelativePath));
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, file), name, ct);
+            }
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var mods = await services.Database.GetModsAsync(ct);
+            var retained = Assert.Single(mods, mod => mod.DisplayName == "Retained provider");
+            var pending = Assert.Single(mods, mod => mod.DisplayName == "Pending provider");
+            // A catalog entry may be committed before its logical UI row is published.
+            // A partial UI snapshot is not authorization to omit its files.
+            await services.Catalog.EnsureCapturedAsync([retained with { Enabled = true },
+                pending with { Enabled = true }], ct);
+            await services.Database.UpsertModAsync(retained with { Enabled = true }, ct);
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false, ConfirmBeforeApply = false };
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build([pending], game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingReview);
+                if (overlap)
+                {
+                    Assert.Contains(vm.PendingReviewRows, row => row.Action == "Blocked" &&
+                        Path.GetFileName(row.Path) == retainedFile);
+                }
+                else
+                {
+                    Assert.Contains(vm.PendingReviewRows, row => row.Action == ChangeKind.Add.ToString() &&
+                        Path.GetFileName(row.Path) == retainedFile);
+                    Assert.Contains(vm.PendingReviewRows, row => row.Action == ChangeKind.Add.ToString() &&
+                        Path.GetFileName(row.Path) == stagedFile);
+                }
+                var current = await services.Database.GetModsAsync(ct);
+                Assert.True(Assert.Single(current, mod => mod.Id == retained.Id).Enabled);
+                Assert.False(Assert.Single(current, mod => mod.Id == pending.Id).Enabled);
+                Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, retainedFile)));
+                Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, stagedFile)));
+            }
+            finally
+            {
+                await vm.StopPageReadsAsync();
+            }
+            Assert.False(vm.PageReadsInProgress, "Session database users still active before fixture deletion");
+        });
+
     [Fact]
     public void ChoicePagesKeepTheResolutionControlsInsideScrollViewports()
     {

@@ -782,6 +782,18 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     private Dictionary<string,(bool enabled,int priority)> CaptureStage()=>
         Mods.SelectMany(x=>x.ExpandStage()).ToDictionary(x=>x.Key,x=>x.Value,StringComparer.OrdinalIgnoreCase);
 
+    private static void ReconcileStageWithCatalog(Dictionary<string,(bool enabled,int priority)> stage,
+        IReadOnlyList<ModDescriptor> current,IReadOnlyCollection<string> explicitIds)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var currentIds=current.Select(mod=>mod.Id).ToHashSet(PathRules.Comparer);
+        if(explicitIds.Any(id=>!currentIds.Contains(id)))
+            throw new InvalidOperationException("A pending package is no longer in the current catalog. Refresh the library and review your choices before applying.");
+        // A partial view is not authority to remove an enabled catalog package.
+        foreach(var id in stage.Keys.Where(id=>!currentIds.Contains(id)).ToArray())stage.Remove(id);
+        foreach(var mod in current)stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
+    }
+
     private async Task<DependencyStatus[]> GetDependencyBlockersAsync(
         Dictionary<string,(bool enabled,int priority)> stage,
         DeploymentPlan? effectivePlan,
@@ -821,15 +833,12 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             .SelectMany(row=>row.Members.Select(member=>new LogicalMemberIdentity(member.Id,row.Id,row.DisplayName,member.PreviewPath)))
             .ToDictionary(x=>x.MemberId,StringComparer.OrdinalIgnoreCase);
         var logicalMemberIds=Mods.ToDictionary(row=>row.Id,row=>(IReadOnlyList<string>)row.Members.Select(m=>m.Id).ToArray(),StringComparer.OrdinalIgnoreCase);
-        var enabledIds=stage.Where(x=>x.Value.enabled).Select(x=>x.Key).ToArray();
         return await Task.Run(async () =>
         {
-            var snap=await s.PlannerSnapshots.LoadAsync(enabledIds,ct);
+            var snap=await s.PlannerSnapshots.LoadStagedAsync(stage,ct);
             ct.ThrowIfCancellationRequested();
-            var staged=snap.Mods.Select(m=>stage.TryGetValue(m.Id,out var v)?m with{Enabled=v.enabled,Priority=v.priority}:m).ToArray();
-            var stagedSnap=snap with{Mods=staged};
-            var plan=s.Planner.Build(stagedSnap);
-            var enabledById=staged.Where(m=>m.Enabled).ToDictionary(m=>m.Id,StringComparer.OrdinalIgnoreCase);
+            var plan=s.Planner.Build(snap);
+            var enabledById=snap.Mods.Where(m=>m.Enabled&&!m.IsSuperseded).ToDictionary(m=>m.Id,StringComparer.OrdinalIgnoreCase);
             var filesByPath=new Dictionary<string,List<ModDescriptor>>(StringComparer.OrdinalIgnoreCase);
             foreach(var f in snap.Files)
             {
@@ -927,7 +936,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var shadowedPaths=logicalRows.ToDictionary(x=>x.Id,_=>new HashSet<string>(StringComparer.OrdinalIgnoreCase),StringComparer.OrdinalIgnoreCase);
             foreach(var f in snap.Files)
             {
-                if(!stage.TryGetValue(f.ModId,out var state)||!state.enabled)continue;
+                if(!enabledById.ContainsKey(f.ModId))continue;
                 if(logicalByMember.TryGetValue(f.ModId,out var identity)&&totalPaths.TryGetValue(identity.LogicalId,out var set))set.Add(f.Path);
             }
 
@@ -1140,7 +1149,9 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             InvalidatePendingReview();
             var generation = pendingReviewGeneration;
             var stage=CaptureStage();
+            var explicitIds=Mods.SelectMany(row=>row.StagedChanges()).Select(pair=>pair.Key).ToArray();
             var current=await s.Database.GetModsAsync(ct);
+            ReconcileStageWithCatalog(stage,current,explicitIds);
             var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
             var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
             if (generation != pendingReviewGeneration)
@@ -1246,13 +1257,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         var stage=CaptureStage();
         var explicitIds=Mods.SelectMany(row=>row.StagedChanges()).Select(pair=>pair.Key).ToArray();
         var current=await s.Database.GetModsAsync(ct);
-        var currentIds=current.Select(mod=>mod.Id).ToHashSet(PathRules.Comparer);
-        if(explicitIds.Any(id=>!currentIds.Contains(id)))
-            throw new InvalidOperationException("A pending package is no longer in the current catalog. Refresh the library and review your choices before applying.");
-        // Include freshly discovered catalog rows in the complete plan without
-        // inventing a pending activation or removing their existing files.
-        foreach(var id in stage.Keys.Where(id=>!currentIds.Contains(id)).ToArray())stage.Remove(id);
-        foreach(var mod in current)stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
+        ReconcileStageWithCatalog(stage,current,explicitIds);
         if(explicitIds.Length>0)await s.Database.FinishDiscoveryAsync(explicitIds,ct);
         var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
         var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);

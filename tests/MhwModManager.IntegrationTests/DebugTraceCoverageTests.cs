@@ -199,7 +199,16 @@ public sealed class DebugTraceCoverageTests
         // The manual-adoption scan is explicitly invoked on demand, not on startup.
         Assert.Contains("await s.Adoption.AdoptAsync(ct);", viewModel, StringComparison.Ordinal);
         Assert.Contains("var loaded=await Task.Run(async ()=>", viewModel, StringComparison.Ordinal);
-        Assert.Contains("var snap=await s.PlannerSnapshots.LoadAsync(enabledIds,ct);", viewModel, StringComparison.Ordinal);
+        var analysisStart = viewModel.IndexOf("private async Task<(DeploymentPlan plan,ConflictRow[] rows,List<EffectiveModSummary> summaries)> BuildAnalysisAsync(", StringComparison.Ordinal);
+        Assert.True(analysisStart >= 0);
+        var analysis = viewModel[analysisStart..];
+        // The first staged snapshot load must remain inside the background task,
+        // rather than merely appearing somewhere in the view model.
+        var workerStart = analysis.IndexOf("return await Task.Run(async () =>", StringComparison.Ordinal);
+        var snapshotLoad = analysis.IndexOf("var snap=await s.PlannerSnapshots.LoadStagedAsync(stage,ct);", StringComparison.Ordinal);
+        Assert.True(workerStart >= 0 && snapshotLoad > workerStart);
+        Assert.Contains("return await Task.Run(async () => { var snap=await s.PlannerSnapshots.LoadStagedAsync(stage,ct);",
+            string.Join(" ", analysis.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
         Assert.Contains("var suspects=await Task.Run(()=>s.Issues.GetActiveAsync(ct),ct)", viewModel, StringComparison.Ordinal);
         Assert.Contains("Application.Current.Dispatcher.InvokeAsync", viewModel, StringComparison.Ordinal);
     }
