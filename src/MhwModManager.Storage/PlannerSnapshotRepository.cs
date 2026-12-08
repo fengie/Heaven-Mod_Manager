@@ -41,11 +41,39 @@ public sealed class PlannerSnapshotRepository(ManagerDatabase db)
         return LoadAsync(fileModIds,null,ct);
     }
 
-    public async Task<PlannerSnapshot> LoadAsync(IReadOnlyCollection<string>? fileModIds, ArmorOutfitSelection? selection, CancellationToken ct)
+    public Task<PlannerSnapshot> LoadAsync(IReadOnlyCollection<string>? fileModIds, ArmorOutfitSelection? selection, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return LoadCoreAsync(fileModIds, selection, null, ct);
+    }
+
+    /// <summary>Resolve staged overrides against the complete catalog before
+    /// selecting file rows. Entries absent from the UI stage retain their
+    /// persisted state; their enabled files must still participate in planning.</summary>
+    public Task<PlannerSnapshot> LoadStagedAsync(
+        IReadOnlyDictionary<string, (bool enabled, int priority)> stage, CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentNullException.ThrowIfNull(stage);
+        var overrides = new Dictionary<string, (bool enabled, int priority)>(stage, PathRules.Comparer);
+        return LoadCoreAsync(null, null, overrides, ct);
+    }
+
+    private async Task<PlannerSnapshot> LoadCoreAsync(IReadOnlyCollection<string>? fileModIds,
+        ArmorOutfitSelection? selection, IReadOnlyDictionary<string, (bool enabled, int priority)>? stage,
+        CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
 
         var mods = await db.GetModsAsync(ct);
+        if (stage is not null)
+        {
+            mods = mods.Select(mod => stage.TryGetValue(mod.Id, out var value)
+                ? mod with { Enabled = value.enabled, Priority = value.priority } : mod).ToArray();
+            // Select canonical database IDs, not caller spellings or just the
+            // entries whose UI rows have already been published.
+            fileModIds = mods.Where(mod => mod.Enabled && !mod.IsSuperseded).Select(mod => mod.Id).ToArray();
+        }
         var files = new List<ModFileDescriptor>();
         var rules = new List<ConflictRule>();
         var exact = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
