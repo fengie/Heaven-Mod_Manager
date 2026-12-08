@@ -60,7 +60,7 @@ public sealed class PlannerSnapshotRepository(ManagerDatabase db)
     }
 
     private async Task<PlannerSnapshot> LoadCoreAsync(IReadOnlyCollection<string>? fileModIds,
-        ArmorOutfitSelection? selection, IReadOnlyDictionary<string, (bool enabled, int priority)>? stage,
+        ArmorOutfitSelection? selection, Dictionary<string, (bool enabled, int priority)>? stage,
         CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
