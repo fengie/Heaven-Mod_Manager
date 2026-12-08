@@ -32,7 +32,10 @@ public static partial class SourceModInspector
         var source = ValidateSource(sourcePath, ct);
         if (!Directory.Exists(source))
         {
-            EnsureArchiveExtension(source);
+            using var sourceLock = File.OpenRead(source);
+            if (!IsSupportedTransport(source) &&
+                ReadTransportSignature(sourceLock, ct) == TransportSignature.None)
+                throw new InvalidDataException("Select a ZIP, RAR, 7z archive or source directory.");
             var inspection = new ArchiveInspector().Inspect(source, ct);
             var archiveEntries = inspection.Entries.Select(entry => new SourceModEntry(
                 entry.Key.Replace('\\', '/'), entry.IsDirectory ? 0 : entry.Size, entry.IsDirectory))
@@ -142,7 +145,6 @@ public static partial class SourceModInspector
             return await inspect(path, remaining, ct).ConfigureAwait(false);
         }
 
-        EnsureArchiveExtension(source);
         // Keep a read-share handle across the manifest and selected extraction,
         // including every recursive child inspection.
         using var sourceLock = File.OpenRead(source);
@@ -265,10 +267,9 @@ public static partial class SourceModInspector
         ArgumentNullException.ThrowIfNull(members);
         if (members.Count == 0 || members.Count > MaxNestedArchives)
             throw new InvalidDataException("The explicit source archive chain exceeds the supported nesting limit.");
-        var chain = members.Select(NormalizeMember).ToArray();
-        foreach (var member in chain)
-            EnsureArchiveExtension(member);
-        return chain;
+        // Names establish exact member identity, not archive type. Validate the
+        // selected bytes at each recursive archive boundary, under the decode budget.
+        return members.Select(NormalizeMember).ToArray();
     }
 
     private static string ValidateSource(string sourcePath, CancellationToken ct)
@@ -295,11 +296,28 @@ public static partial class SourceModInspector
         }
     }
 
-    private static void EnsureArchiveExtension(string path)
+    private enum TransportSignature { None, Zip, Rar, SevenZip }
+
+    // A bounded offset-zero signature is a transport candidate, not proof of
+    // a valid archive. All actual listing and reading still use manifest checks.
+    private static TransportSignature ReadTransportSignature(Stream stream, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var extension = Path.GetExtension(path).ToLowerInvariant();
-        if (extension is not (".zip" or ".rar" or ".7z"))
-            throw new InvalidDataException("Select a ZIP, RAR, 7z archive or source directory.");
+        ct.ThrowIfCancellationRequested();
+        Span<byte> prefix = stackalloc byte[8];
+        var count = stream.ReadAtLeast(prefix, prefix.Length, throwOnEndOfStream: false);
+        ct.ThrowIfCancellationRequested();
+        var bytes = prefix[..count];
+        if (bytes.Length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' &&
+            ((bytes[2] == 3 && bytes[3] == 4) || (bytes[2] == 5 && bytes[3] == 6)))
+            return TransportSignature.Zip;
+        if (bytes.Length >= 7 && bytes[0] == 0x52 && bytes[1] == 0x61 &&
+            bytes[2] == 0x72 && bytes[3] == 0x21 && bytes[4] == 0x1a && bytes[5] == 0x07 &&
+            (bytes[6] == 0 || (bytes.Length >= 8 && bytes[6] == 1 && bytes[7] == 0)))
+            return TransportSignature.Rar;
+        if (bytes.Length >= 6 && bytes[0] == 0x37 && bytes[1] == 0x7a &&
+            bytes[2] == 0xbc && bytes[3] == 0xaf && bytes[4] == 0x27 && bytes[5] == 0x1c)
+            return TransportSignature.SevenZip;
+        return TransportSignature.None;
     }
 }
