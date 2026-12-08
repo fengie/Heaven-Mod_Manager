@@ -660,6 +660,65 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Equal(archiveBytes, await File.ReadAllBytesAsync(archive, TestToken));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Archive_family_inference_requires_preserved_original_member_names(
+        bool nested, bool collision)
+    {
+        Directory.CreateDirectory(home);
+        var archive = Path.Combine(home, nested ? "Mixed Collection.zip" : "Stellar Blade Choices.zip");
+        var prefix = nested ? "Stellar Blade Choices/" : "";
+        var companionRoot = collision ? "with hair/" : "With Hair/";
+        var members = new List<(string Path, string Text)>
+        {
+            (prefix + "README.txt", "Choose one."),
+            (prefix + "With Hair/model.pak", "with pak"),
+            (prefix + companionRoot + "model.utoc", "with index"),
+            (prefix + companionRoot + "model.ucas", "with data"),
+            (prefix + "Without Hair/model.pak", "without pak")
+        };
+        if (nested)
+            members.Add(("NieR Automata Outfit/mods/outfit.dds", "independent"));
+        using (var zip = ZipFile.Open(archive, ZipArchiveMode.Create))
+            foreach (var member in members)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(member.Path).Open());
+                await writer.WriteAsync(member.Text.AsMemory(), TestToken);
+            }
+        var original = await File.ReadAllBytesAsync(archive, TestToken);
+        var stellar = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "SB"),
+            "SB/Binaries/Win64/Game.exe", "SB/Content/Paks/~mods", "unreal-paks");
+        var games = Games.Append(stellar).ToArray();
+        var manager = Path.Combine(home, "Manager");
+        GameModIntakeService Service() => new(manager, Path.Combine(manager, "State"), () => games);
+
+        var expectedRouted = (collision ? 0 : 1) + (nested ? 1 : 0);
+        var result = await Service().ImportPathAsync(archive, TestToken);
+        Assert.Equal(expectedRouted, result.Routed);
+        Assert.Equal(collision ? 1 : 0, result.NeedsReview);
+        var inbox = GameModStorage.Resolve(manager, stellar).InboxRoot;
+        if (collision)
+        {
+            Assert.False(Directory.Exists(inbox));
+            var held = Assert.Single(result.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+            Assert.Contains(Path.GetFileName(archive), held.SourcePath, StringComparison.Ordinal);
+        }
+        else
+        {
+            var package = Assert.Single(Directory.GetDirectories(inbox));
+            Assert.Equal(2, AuthoredPackageFamily.Read(package, stellar, TestToken).Count);
+            Assert.Equal("with index", await File.ReadAllTextAsync(
+                Path.Combine(package, "With Hair/model.utoc"), TestToken));
+        }
+        var replay = await Service().ImportPathAsync(archive, TestToken);
+        Assert.Equal(expectedRouted, replay.AlreadyPresent);
+        Assert.Equal(collision ? 1 : 0, replay.NeedsReview);
+        Assert.Equal(original, await File.ReadAllBytesAsync(archive, TestToken));
+    }
+
     [Fact]
     public async Task A_single_unpacked_mod_root_with_multiple_game_payload_files_remains_one_package()
     {
