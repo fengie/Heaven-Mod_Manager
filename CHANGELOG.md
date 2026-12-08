@@ -1,3 +1,11 @@
+# v8.8.169 — December 8, 2026
+
+- Persist verified authored-main evidence after a main package or its generated rule is removed. Preview and Auto Populate hold missing or ambiguous prerequisites without guessing an unrelated base. Preserve independently selectable helpers. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160)
+- Reject malformed explicit requirement lists, preserve unrelated eligible mods, and scope native loader requirements to the correct game. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160) [#1162](https://github.com/fengie/Heaven-Mod_Manager/pull/1162)
+- Verify original archive member identity before promoting an extracted authored family; preserve independent siblings and review ambiguous source paths. [#1159](https://github.com/fengie/Heaven-Mod_Manager/pull/1159)
+- Publish private source-inspection reports and INI previews atomically without replacing existing files. [#1161](https://github.com/fengie/Heaven-Mod_Manager/pull/1161)
+- Physical Heaven2 and actual source-corpus acceptance remain separate.
+
 # v8.8.168 — December 8, 2026
 
 - Preserve exact reviewed archive members, INI key section ownership and nested CNS/UE4SS directory topology. [#1156](https://github.com/fengie/Heaven-Mod_Manager/pull/1156) [#1157](https://github.com/fengie/Heaven-Mod_Manager/pull/1157) [#1158](https://github.com/fengie/Heaven-Mod_Manager/pull/1158)

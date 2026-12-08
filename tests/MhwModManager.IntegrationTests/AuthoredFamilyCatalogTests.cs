@@ -135,6 +135,90 @@ public sealed class AuthoredFamilyCatalogTests
         }
     }
 
+    [Theory]
+    [InlineData("new-catalog")]
+    [InlineData("legacy-members")]
+    [InlineData("legacy-rule")]
+    public async Task Verified_main_requirement_survives_removing_main_and_conflict_rule(string mode)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var temp = Directory.CreateTempSubdirectory("authored-prerequisite-");
+        var db = new ManagerDatabase(Path.Combine(temp.FullName, "state.db"));
+        try
+        {
+            await db.InitializeAsync(ct);
+            var game = DiscoveredGameProfiles.Isolate(DiscoveredGameProfiles.Load().First(p => p.IsMonsterHunterWorld),
+                temp.FullName);
+            var installed = Directory.CreateDirectory(Path.Combine(temp.FullName, "Installed")).FullName;
+            var package = Directory.CreateDirectory(Path.Combine(installed, "Verified overlay family")).FullName;
+            var mainFile = Path.Combine(Directory.CreateDirectory(Path.Combine(package, "Main File", "nativePC", "npc")).FullName, "body.mod3");
+            var optionalFile = Path.Combine(Directory.CreateDirectory(Path.Combine(package, "Optional File", "nativePC", "npc")).FullName, "body.mod3");
+            await File.WriteAllTextAsync(mainFile, "main bytes", ct);
+            await File.WriteAllTextAsync(optionalFile, "optional bytes", ct);
+            await File.WriteAllTextAsync(Path.Combine(package, "README.txt"), "Main file required.", ct);
+
+            var blobs = new BlobStore(Path.Combine(temp.FullName, "blobs"), db);
+            var scanner = new ModScanner(db, blobs, new HashingService(), game);
+            var catalog = new CatalogService(db, scanner, installed);
+            await catalog.RefreshFoldersAsync(ct);
+            var rows = await db.GetModsAsync(ct);
+            var main = Assert.Single(rows, mod => mod.FamilyRole == "Main");
+            var optional = Assert.Single(rows, mod => mod.FamilyRole == "Optional");
+            Assert.Equal(main.FamilyId, optional.FamilyId);
+            await catalog.EnsureCapturedAsync(rows, ct);
+
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game);
+            var repo = new PlannerSnapshotRepository(db);
+            var both = rows.ToDictionary(mod => mod.Id, mod => (true, mod.Priority));
+            Assert.False(planner.Build(WorkflowAnalysis.WithState(await repo.LoadAsync(ct), both)).IsBlocked);
+
+            // Simulate an older installed database, never an actual user database.
+            // Migration must recover evidence from existing family rows or the
+            // exact catalog-owned overlay rule if the main was already removed.
+            if (mode != "new-catalog")
+                await db.ExecuteAsync("DROP TABLE IF EXISTS authored_family_main_evidence", new Dictionary<string, object?>(), ct);
+            if (mode == "legacy-members")
+                await db.InitializeAsync(ct);
+
+            var mainId = new Dictionary<string, object?> { ["$id"] = main.Id };
+            await db.ExecuteAsync("DELETE FROM mods WHERE id=$id", mainId, ct);
+            if (mode == "legacy-rule")
+                await db.InitializeAsync(ct);
+            await db.ExecuteAsync("DELETE FROM conflict_rules WHERE left_mod_id=$id OR right_mod_id=$id OR winner_mod_id=$id", mainId, ct);
+
+            var onlyOptional = new Dictionary<string, (bool enabled, int priority)> { [optional.Id] = (true, optional.Priority) };
+            async Task AssertMissingMainBlocksAsync(ManagerDatabase database)
+            {
+                var snapshot = await new PlannerSnapshotRepository(database).LoadAsync(ct);
+                Assert.DoesNotContain(snapshot.Mods, mod => mod.Id == main.Id);
+                Assert.DoesNotContain(snapshot.Rules, rule => rule.LeftModId == main.Id || rule.RightModId == main.Id);
+                var blocked = planner.Build(WorkflowAnalysis.WithState(snapshot, onlyOptional));
+                Assert.True(blocked.IsBlocked);
+                Assert.Empty(blocked.Changes);
+                Assert.Contains(blocked.Conflicts, conflict => conflict.ReasonCode == "required-package-base");
+                Assert.False(planner.Build(WorkflowAnalysis.WithState(snapshot,
+                    new Dictionary<string, (bool enabled, int priority)> { [optional.Id] = (false, optional.Priority) })).IsBlocked);
+            }
+
+            await AssertMissingMainBlocksAsync(db);
+            // Reopen and re-run idempotent initialization before planning again.
+            db.ClearConnectionPool();
+            var reopened = new ManagerDatabase(db.DatabasePath);
+            await reopened.InitializeAsync(ct);
+            await reopened.InitializeAsync(ct);
+            await AssertMissingMainBlocksAsync(reopened);
+            Assert.Equal("main bytes", await File.ReadAllTextAsync(mainFile, ct));
+            Assert.Equal("optional bytes", await File.ReadAllTextAsync(optionalFile, ct));
+            Assert.Empty((await new PlannerSnapshotRepository(reopened).LoadAsync(ct)).CurrentManifest);
+            reopened.ClearConnectionPool();
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            temp.Delete(true);
+        }
+    }
+
     [Fact]
     public async Task ActiveLegacyPackagePreviewsItsMainAndOptionalOverlayAndSurvivesChangedSource()
     {

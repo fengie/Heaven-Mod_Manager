@@ -592,6 +592,16 @@ public sealed class GameModIntakeService
             AuthoredPackageFamily.Read(folder,game,ct).Count>1;
     }
 
+    // Any file identity lost during extraction invalidates authored-family
+    // proof at that directory and its ancestors, not at unrelated siblings.
+    private static void MarkChangedArchiveScopes(string relative, HashSet<string> scopes)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        scopes.Add(".");
+        for (var slash = relative.LastIndexOf('/'); slash > 0; slash = relative.LastIndexOf('/', slash - 1))
+            if (!scopes.Add(relative[..slash])) break;
+    }
+
     private async Task ScanSourceAsync(
         string root, IReadOnlyList<GameProfile> games, List<GameModIntakeItem> output,
         HashSet<string> receipts, CancellationToken ct, bool requireMultipleBoundaries = false,
@@ -1134,17 +1144,31 @@ public sealed class GameModIntakeService
                         new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes),
                         extractionProgress, ct)
                         .ConfigureAwait(false);
+                    // Authored relationships must be proven against the original
+                    // member inventory, not names collapsed by Windows extraction.
+                    var remainingOriginal = (discovery.FileInventory ??
+                        throw new InvalidDataException("Original archive inventory is unavailable."))
+                        .ToHashSet(StringComparer.Ordinal);
+                    var changedScopes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     long expandedBytes = 0;
                     foreach (var file in SnapshotFolderFiles(extracted, ct))
                     {
+                        var relative = Path.GetRelativePath(extracted, file).Replace('\\', '/');
+                        if (!remainingOriginal.Remove(relative))
+                            MarkChangedArchiveScopes(relative, changedScopes);
                         var length = new FileInfo(file).Length;
                         if (length > budget.RemainingActualBytes - expandedBytes)
                             throw new InvalidDataException("Nested mod-pack actual expansion exceeded its budget.");
                         expandedBytes += length;
                     }
+                    foreach (var missing in remainingOriginal)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        MarkChangedArchiveScopes(missing, changedScopes);
+                    }
                     budget.AccountActual(expandedBytes);
                     var archiveContext=(gameContextHint ?? "")+" "+Path.GetFileName(source);
-                    if (VerifiedFamily(extracted,archiveContext,games,ct))
+                    if (!changedScopes.Contains(".") && VerifiedFamily(extracted,archiveContext,games,ct))
                     {
                         await ClassifyAndRouteAsync(extracted,extracted,true,games,output,receipts,ct,nestedDepth+1,budget,reportSource,archiveContext);
                         return;
@@ -1163,6 +1187,12 @@ public sealed class GameModIntakeService
                             if (candidate.Kind == ModBoundaryKind.Review)
                             {
                                 var hint = (gameContextHint ?? Path.GetFileName(source)) + " " + candidate.RelativePath;
+                                if (candidate.RequiresSelection && changedScopes.Contains(candidate.RelativePath))
+                                {
+                                    output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview,
+                                        "Original archive member names changed during extraction; case-colliding or changed paths require review."));
+                                    continue;
+                                }
                                 if (candidate.RequiresSelection && VerifiedFamily(child,hint,games,ct))
                                 {
                                     await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);

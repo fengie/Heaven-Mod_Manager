@@ -41,6 +41,68 @@ public sealed class PlannerInvariantTests
             conflict => Assert.Equal("Choose one option in 'Width': Narrow, Wide.", conflict.Explanation));
     }
 
+    [Theory]
+    [InlineData("retired-only", "required-package-base")]
+    [InlineData("two-current", "ambiguous-package-base")]
+    [InlineData("two-current-one-enabled", "ambiguous-package-base")]
+    [InlineData("replacement-disabled", "required-package-base")]
+    [InlineData("replacement-enabled", null)]
+    [InlineData("independent-helper", null)]
+    [InlineData("retired-only-disabled-overlay", null)]
+    public void Authored_prerequisites_require_one_usable_main_without_blocking_independent_helpers(
+        string shape, string? expectedBlocker)
+    {
+        const string family = "authored:fixture";
+        ModDescriptor Member(string id, string role, bool enabled, bool superseded = false) =>
+            new(id, id, id, id, enabled, 0, FamilyId: family, FamilyRole: role)
+                { IsSuperseded = superseded };
+
+        var overlay = Member("overlay", "Optional", shape != "retired-only-disabled-overlay");
+        var retired = Member("retired-main", "Main", true, superseded: true);
+        var current = Member("current-main", "Main", shape != "replacement-disabled");
+        var second = Member("second-main", "Main", shape != "two-current-one-enabled");
+        ModDescriptor[] familyMembers = shape switch
+        {
+            "retired-only" or "retired-only-disabled-overlay" => [overlay, retired],
+            "two-current" or "two-current-one-enabled" => [overlay, current, second],
+            "replacement-disabled" or "replacement-enabled" => [overlay, retired, current],
+            "independent-helper" => [overlay, Member("room-option", "Option", false)],
+            _ => throw new ArgumentOutOfRangeException(nameof(shape))
+        };
+        var unrelated = new ModDescriptor("unrelated", "unrelated", "unrelated", "unrelated", true, 0);
+        var mods = familyMembers.Append(unrelated).ToArray();
+        var files = mods.Select((mod, index) => new ModFileDescriptor(mod.Id,
+            $@"nativePC\fixture\{mod.Id}.bin", new string((char)('a' + index), 64),
+            null, 1, DateTimeOffset.UnixEpoch, FileClass.GameData)).ToArray();
+        var snapshot = new PlannerSnapshot(mods, files, [], new Dictionary<string, string>(),
+            new Dictionary<string, string>(), new Dictionary<string, DeploymentManifestEntry>(),
+            new Dictionary<string, string?>());
+        var planner = new DeploymentPlanner(new ConflictEngine());
+
+        var plan = planner.Build(snapshot);
+        var reversed = planner.Build(snapshot with { Mods = mods.Reverse().ToArray(), Files = files.Reverse().ToArray() });
+
+        if (expectedBlocker is not null)
+        {
+            Assert.True(plan.IsBlocked);
+            Assert.Empty(plan.Changes);
+            Assert.Equal(expectedBlocker, Assert.Single(plan.Conflicts).ReasonCode);
+            Assert.Equal(plan.Conflicts, reversed.Conflicts);
+            Assert.True(reversed.IsBlocked);
+            Assert.Empty(reversed.Changes);
+        }
+        else
+        {
+            Assert.False(plan.IsBlocked);
+            Assert.False(reversed.IsBlocked);
+            Assert.Contains(plan.Changes, change => change.ProviderAfter == unrelated.Id);
+            Assert.DoesNotContain(plan.Changes, change => change.ProviderAfter == retired.Id);
+            Assert.Equal(overlay.Enabled, plan.Changes.Any(change => change.ProviderAfter == overlay.Id));
+            Assert.Equal(plan.Changes.Select(change => change.Path).Order(StringComparer.Ordinal),
+                reversed.Changes.Select(change => change.Path).Order(StringComparer.Ordinal));
+        }
+    }
+
     [Fact]
     public void Randomized_ambiguous_family_texture_graphs_are_deterministic_and_never_guess_winners()
     {

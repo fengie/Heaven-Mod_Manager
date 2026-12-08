@@ -1,8 +1,8 @@
-# v8.8.168 - release acceptance pending
+# v8.8.169 - release acceptance pending
 
-Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Prior verified [build 731](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-731) targets `2acdfd6f5e9dd0942a984009f619494213b332ae` (v8.8.167).
+Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Prior verified [build 732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732) targets `6e82d118db79824193f941c2485eae3a9de9e496` (v8.8.168).
 
-v8.8.168 preserves exact reviewed archive members, INI section ownership and nested CNS/UE4SS topology, improves library component controls and independent storage cleanup, and hardens verification continuity. Physical Heaven2, real corpus and measured installed acceptance remain open.
+v8.8.169 preserves authored-main prerequisites, rejects malformed requirement lists, scopes native loader checks to the correct game, verifies original archive identities and publishes private reports atomically. Physical Heaven2 and real corpus acceptance remain open.
 
 Follow [Resuming release work](AGENTS.md#resuming-release-work), [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) and the [verification boundary](#verification-boundary). Reconcile canonical release evidence before claiming publication or physical adoption.
 
@@ -29,9 +29,9 @@ Follow [Resuming release work](AGENTS.md#resuming-release-work), [current releas
 
 ## Verification boundary
 
-Predecessor Windows Gate `48005587580` passed for `2acdfd6f5e9dd0942a984009f619494213b332ae`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.167-heaven-windows-closure.log`.
+Predecessor v8.8.168 Windows Gate `48043469677` passed for `6e82d118db79824193f941c2485eae3a9de9e496` with 0 failed checks. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.168-heaven-windows-closure.log`.
 
-Verified predecessor `updater-main-731`; [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). Hosted [update/rollback receipt](_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.167.log) passed for build 731.
+Verified predecessor `updater-main-732`; [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). Hosted [update/rollback receipt](_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.168.log) passed for build 732.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

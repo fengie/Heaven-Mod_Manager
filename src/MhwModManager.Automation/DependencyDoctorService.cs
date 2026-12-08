@@ -71,6 +71,10 @@ public sealed class DependencyDoctorService(ManagerDatabase db, string gameRoot,
             .Where(id => modsById.TryGetValue(id, out var mod) && !mod.IsSuperseded)
             .ToHashSet(PathRules.Comparer);
 
+        // Stracker's native loader pair belongs to MHW (including legacy
+        // callers without a profile). Other adapters may use the same DLL names
+        // for unrelated loaders; retain their explicit dependency checks below.
+        var usesMhwLoader = game is null || game.IsMonsterHunterWorld;
         var specs = new Dictionary<string,ModRequirementSpec>(PathRules.Comparer);
         foreach (var id in selected.Order(StringComparer.OrdinalIgnoreCase))
         {
@@ -79,7 +83,7 @@ public sealed class DependencyDoctorService(ManagerDatabase db, string gameRoot,
             specs[id] = await ModRequirementReader.ReadAsync(
                 mod,
                 filesByMod.GetValueOrDefault(id) ?? [],
-                game is null || game.IsMonsterHunterWorld,
+                usesMhwLoader,
                 ct);
         }
 
@@ -97,10 +101,10 @@ public sealed class DependencyDoctorService(ManagerDatabase db, string gameRoot,
                 evidence.AddRange(cycles);
 
             var modFiles = filesByMod.GetValueOrDefault(id) ?? [];
-            var suppliesLoaderBinary = modFiles.Any(f =>
+            var suppliesLoaderBinary = usesMhwLoader && modFiles.Any(f =>
                 PathRules.Comparer.Equals(f.Path, LoaderProxyPath) ||
                 PathRules.Comparer.Equals(f.Path, LoaderCorePath));
-            var suppliesCompleteLoaderPair =
+            var suppliesCompleteLoaderPair = suppliesLoaderBinary &&
                 modFiles.Any(f => PathRules.Comparer.Equals(f.Path, LoaderProxyPath)) &&
                 modFiles.Any(f => PathRules.Comparer.Equals(f.Path, LoaderCorePath));
 

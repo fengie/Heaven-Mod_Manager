@@ -110,6 +110,32 @@ CREATE TABLE IF NOT EXISTS authored_component_sources(mod_id TEXT PRIMARY KEY RE
     package_root TEXT NOT NULL, source_directory TEXT NOT NULL, label TEXT NOT NULL, files_json TEXT NULL, verified INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS mod_families(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mod_family_members(family_id TEXT NOT NULL REFERENCES mod_families(id) ON DELETE CASCADE,mod_id TEXT NOT NULL REFERENCES mods(id) ON DELETE CASCADE,role TEXT NOT NULL,choice_group TEXT NULL,PRIMARY KEY(family_id,mod_id));
+-- Preserve the catalog's observed main identity independently of the removable
+-- mod row and ordinary overlay rule. No foreign key to the main mod itself.
+CREATE TABLE IF NOT EXISTS authored_family_main_evidence(
+    family_id TEXT NOT NULL REFERENCES mod_families(id) ON DELETE CASCADE,
+    main_mod_id TEXT NOT NULL,
+    PRIMARY KEY(family_id,main_mod_id)
+);
+-- Additive, idempotent backfill in the existing initialization transaction.
+INSERT OR IGNORE INTO authored_family_main_evidence(family_id,main_mod_id)
+SELECT fm.family_id,fm.mod_id
+FROM mod_family_members fm JOIN mods m ON m.id=fm.mod_id AND m.family_id=fm.family_id
+WHERE fm.family_id GLOB 'authored:*' AND fm.role='Main';
+-- A legacy library may already have lost its main row. Recognize only the
+-- exact generated catalog rule associated with an authored optional member.
+-- Generic/user overlay rules are not dependency evidence.
+INSERT OR IGNORE INTO authored_family_main_evidence(family_id,main_mod_id)
+SELECT fm.family_id,r.left_mod_id
+FROM mod_family_members fm
+JOIN mods m ON m.id=fm.mod_id AND m.family_id=fm.family_id
+JOIN authored_component_sources src ON src.mod_id=fm.mod_id
+JOIN conflict_rules r ON r.id=fm.family_id||':'||fm.mod_id
+WHERE fm.family_id GLOB 'authored:*' AND fm.role='Optional'
+    AND r.kind='Overlay' AND r.scope='ModPair' AND r.explicit=0
+    AND r.right_mod_id=fm.mod_id AND r.winner_mod_id=fm.mod_id
+    AND r.left_mod_id IS NOT NULL AND r.left_mod_id<>fm.mod_id
+    AND r.reason='Authored optional overlay of the main package';
 CREATE TRIGGER IF NOT EXISTS remember_enabled_family_choice AFTER UPDATE OF enabled ON mods
 WHEN NEW.enabled=1 AND OLD.enabled=0
 BEGIN

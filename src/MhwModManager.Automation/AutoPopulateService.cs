@@ -158,7 +158,7 @@ internal static class ModRequirementReader
     private static void ReadPathArray(JsonElement root, string propertyName, HashSet<string> output, List<string> errors)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!root.TryGetProperty(propertyName, out var value) || value.ValueKind != JsonValueKind.Array)
+        if (!TryReadRequirementArray(root, propertyName, errors, out var value))
             return;
 
         foreach (var item in value.EnumerateArray())
@@ -171,7 +171,10 @@ internal static class ModRequirementReader
 
             var raw = item.GetString();
             if (string.IsNullOrWhiteSpace(raw))
+            {
+                errors.Add($"Invalid requirements sidecar: '{propertyName}' contains a blank path.");
                 continue;
+            }
 
             try
             {
@@ -277,7 +280,7 @@ internal static class ModRequirementReader
         List<string> errors)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!root.TryGetProperty(propertyName, out var value) || value.ValueKind != JsonValueKind.Array)
+        if (!TryReadRequirementArray(root, propertyName, errors, out var value))
             return;
 
         foreach (var item in value.EnumerateArray())
@@ -285,7 +288,9 @@ internal static class ModRequirementReader
             if (item.ValueKind == JsonValueKind.String)
             {
                 var stringToken = item.GetString();
-                if (!string.IsNullOrWhiteSpace(stringToken))
+                if (string.IsNullOrWhiteSpace(stringToken))
+                    errors.Add($"Invalid requirements sidecar: '{propertyName}' contains a blank mod identity.");
+                else
                     MergeRequirement(output, new(stringToken.Trim()), errors);
                 continue;
             }
@@ -312,21 +317,45 @@ internal static class ModRequirementReader
                 continue;
             }
 
-            var required = !item.TryGetProperty("required", out var requiredValue) ||
-                           requiredValue.ValueKind != JsonValueKind.False;
-            var exactVersion = ReadString(item, "version") ?? ReadString(item, "exactVersion");
-            var minVersion = ReadString(item, "minVersion");
-            var maxVersion = ReadString(item, "maxVersion");
-            MergeRequirement(output, new(token, required, exactVersion, minVersion, maxVersion), errors);
+            var hasRequired = item.TryGetProperty("required", out var requiredValue);
+            if (hasRequired && requiredValue.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                errors.Add("Invalid requirements sidecar: dependency 'required' must be a boolean.");
+                continue;
+            }
+            var required = !hasRequired || requiredValue.ValueKind == JsonValueKind.True;
+            var version = ReadVersionConstraint(item, "version", errors);
+            var exactVersion = ReadVersionConstraint(item, "exactVersion", errors);
+            if (version is not null && exactVersion is not null &&
+                !StringComparer.OrdinalIgnoreCase.Equals(NormalizeExactVersionText(version), NormalizeExactVersionText(exactVersion)))
+                errors.Add($"Invalid requirements sidecar: dependency '{token}' declares conflicting version and exactVersion.");
+            var minVersion = ReadVersionConstraint(item, "minVersion", errors);
+            var maxVersion = ReadVersionConstraint(item, "maxVersion", errors);
+            MergeRequirement(output, new(token, required, version ?? exactVersion, minVersion, maxVersion), errors);
         }
     }
 
-    private static string? ReadString(JsonElement item, string propertyName)
+    private static bool TryReadRequirementArray(JsonElement root, string propertyName,
+        List<string> errors, out JsonElement value)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        return item.TryGetProperty(propertyName, out var value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()?.Trim()
-            : null;
+        if (!root.TryGetProperty(propertyName, out value))
+            return false;
+        if (value.ValueKind == JsonValueKind.Array)
+            return true;
+        errors.Add($"Invalid requirements sidecar: '{propertyName}' must be an array when present.");
+        return false;
+    }
+
+    private static string? ReadVersionConstraint(JsonElement item, string propertyName, List<string> errors)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!item.TryGetProperty(propertyName, out var value))
+            return null;
+        if (value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString()))
+            return value.GetString()!.Trim();
+        errors.Add($"Invalid requirements sidecar: dependency '{propertyName}' must be a nonblank string when present.");
+        return null;
     }
 
     private static void MergeRequirement(
@@ -582,6 +611,13 @@ public sealed class AutoPopulateService(
             }
         }
         snapshot = snapshot with { Files = filesForPlan };
+        // Use the full catalog, including retired mains and persisted evidence,
+        // before filtering the selectable candidates. Match the planner's exact
+        // authored family identity; Nexus/name similarity is not a substitute.
+        var authoredMainRequirements = snapshot.Mods
+            .Where(mod => mod.FamilyId?.StartsWith("authored:", StringComparison.Ordinal) == true)
+            .GroupBy(mod => mod.FamilyId!, StringComparer.Ordinal)
+            .ToDictionary(family => family.Key, family => AuthoredMainRequirement.Describe(family), StringComparer.Ordinal);
         var mods = snapshot.Mods.Where(m => !m.IsSuperseded).ToArray();
         var modsById = mods.ToDictionary(m => m.Id, PathRules.Comparer);
         var filesByMod = snapshot.Files
@@ -677,7 +713,8 @@ public sealed class AutoPopulateService(
                 providersByPath,
                 snapshot.ResourceProviders,
                 contentStats,
-                requirements);
+                requirements,
+                authoredMainRequirements);
 
             if (!closureResult.Success)
                 throw new InvalidOperationException(
@@ -758,7 +795,8 @@ public sealed class AutoPopulateService(
                 providersByPath,
                 snapshot.ResourceProviders,
                 contentStats,
-                requirements);
+                requirements,
+                authoredMainRequirements);
 
             if (!closureResult.Success)
             {
@@ -940,7 +978,8 @@ public sealed class AutoPopulateService(
         Dictionary<string,ModFileDescriptor[]> providersByPath,
         IReadOnlyDictionary<string,string> resourceProviders,
         Dictionary<string,ModContentStats> contentStats,
-        Dictionary<string,ModRequirementSpec> requirements)
+        Dictionary<string,ModRequirementSpec> requirements,
+        Dictionary<string,AuthoredMainRequirement> authoredMainRequirements)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var closure = new HashSet<string>(PathRules.Comparer);
@@ -976,9 +1015,26 @@ public sealed class AutoPopulateService(
                 queue.Enqueue(dependency.Id);
             }
 
-            var inferredMain = FindRequiredMain(mod, mods, alreadySelected, closure);
-            if (inferredMain is not null)
-                queue.Enqueue(inferredMain.Id);
+            if (mod.FamilyRole == "Optional" && mod.FamilyId is { } family &&
+                authoredMainRequirements.TryGetValue(family, out var authored))
+            {
+                if (authored.Required)
+                {
+                    if (authored.CurrentMains.Count == 0)
+                        return ClosureResult.Fail($"'{mod.DisplayName}' has a required main package, but no current main is available.");
+                    if (authored.CurrentMains.Count > 1)
+                        return ClosureResult.Fail($"'{mod.DisplayName}' has competing current main packages; review the authored family before enabling its overlay.");
+                    queue.Enqueue(authored.CurrentMains[0].Id);
+                }
+                // A documented independent authored helper has no required
+                // main. Do not infer one from an unrelated Nexus package.
+            }
+            else
+            {
+                var inferredMain = FindRequiredMain(mod, mods, alreadySelected, closure);
+                if (inferredMain is not null)
+                    queue.Enqueue(inferredMain.Id);
+            }
 
             foreach (var path in spec.RequiredPaths.Concat(spec.RequiredTexturePaths).Distinct(PathRules.Comparer))
             {
