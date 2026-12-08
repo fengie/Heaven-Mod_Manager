@@ -63,9 +63,9 @@ internal static class SourceInspectionCommand
                     : await SourceModInspector.ReadNestedRangeAsync(source, args[3..^4],
                         args[^4], offset, count, token).ConfigureAwait(false);
             }
-            await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                64 * 1024, FileOptions.Asynchronous);
-            await JsonSerializer.SerializeAsync(stream, report, ReportOptions, cancellation.Token).ConfigureAwait(false);
+            await AtomicFileOps.WriteNewAsync(output,
+                (stream, ct) => JsonSerializer.SerializeAsync(stream, report, ReportOptions, ct),
+                cancellation.Token).ConfigureAwait(false);
             if (report is SourceCorpusInventory { InventoryComplete: false })
             {
                 Console.WriteLine("SOURCE CENSUS: partial inventory; review explicit scope statuses in the private report.");

@@ -93,6 +93,67 @@ public static class AtomicFileOps
         }
     }
 
+    /// <summary>
+    /// Stream a new private output into its existing destination directory.
+    /// Publish only after the writer succeeds, without replacing another file.
+    /// Cancellation and write failure leave the final path untouched.
+    /// </summary>
+    public static async Task WriteNewAsync(string destination,
+        Func<Stream, CancellationToken, Task> writeAsync, CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentNullException.ThrowIfNull(writeAsync);
+        ct.ThrowIfCancellationRequested();
+        var fullPath = Path.GetFullPath(destination);
+        var directory = Path.GetDirectoryName(fullPath) ??
+            throw new InvalidDataException("New output must have an existing parent directory.");
+        RequireOrdinaryParent(directory);
+        var temp = Path.Combine(directory, ".mhw-output-" + Guid.NewGuid().ToString("N") + ".partial");
+        var created = false;
+        try
+        {
+            await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                BufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan))
+            {
+                created = true;
+                await writeAsync(stream, ct).ConfigureAwait(false);
+                await stream.FlushAsync(ct).ConfigureAwait(false);
+                stream.Flush(true);
+            }
+            RequireOrdinaryParent(directory);
+            ct.ThrowIfCancellationRequested();
+            // No check-then-replace race: an existing or concurrently published
+            // destination always wins. The staging file is on the same volume.
+            File.Move(temp, fullPath, overwrite: false);
+            created = false;
+        }
+        finally
+        {
+            if (created)
+            {
+                try
+                {
+                    RequireOrdinaryParent(directory);
+                    File.Delete(temp);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+
+    private static void RequireOrdinaryParent(string directory)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        for (string? current = directory; current is not null; current = Path.GetDirectoryName(current))
+        {
+            if (!Directory.Exists(current))
+                throw new DirectoryNotFoundException("New output requires an existing directory.");
+            if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("New output cannot traverse a redirected directory.");
+        }
+    }
+
     private sealed class Win32AtomicReplaceBackend : IAtomicReplaceBackend
     {
         [DllImport("kernel32.dll", EntryPoint="ReplaceFileW", CharSet=CharSet.Unicode, SetLastError=true)]
