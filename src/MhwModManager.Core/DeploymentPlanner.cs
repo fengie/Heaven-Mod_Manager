@@ -29,12 +29,32 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
             .OrderBy(family => family.Key, StringComparer.Ordinal);
         foreach (var family in authoredFamilies)
         {
-            var main = family.Where(mod => mod.FamilyRole == "Main" && !mod.IsSuperseded)
-                .OrderBy(mod => mod.Id, StringComparer.Ordinal).FirstOrDefault();
-            if (main is not null && !enabled.ContainsKey(main.Id) &&
-                family.Any(mod => mod.FamilyRole == "Optional" && enabled.ContainsKey(mod.Id)))
-                familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null,
-                    "required-package-base", $"Enable the main package '{main.DisplayName}' with its optional overlay.", Confidence.Explicit));
+            // Optional also describes independently selectable parameter helpers.
+            // A retained authored Main is the evidence that this family requires
+            // a base. Never discard that evidence just because the main retired.
+            var selectedOptional = family.Any(mod => mod.FamilyRole == "Optional" && enabled.ContainsKey(mod.Id));
+            if (selectedOptional)
+            {
+                var recordedMains = family.Where(mod => mod.FamilyRole == "Main").ToArray();
+                if (recordedMains.Length > 0)
+                {
+                    var currentMains = recordedMains.Where(mod => !mod.IsSuperseded)
+                        .OrderBy(mod => mod.Id, StringComparer.Ordinal).ToArray();
+                    if (currentMains.Length == 0)
+                        familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null,
+                            "required-package-base",
+                            $"Restore the required main package for its optional overlays: {string.Join(", ", recordedMains.Select(mod => mod.DisplayName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))}.",
+                            Confidence.Explicit));
+                    else if (currentMains.Length > 1)
+                        familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null,
+                            "ambiguous-package-base",
+                            $"Review the competing main packages before enabling their optional overlays: {string.Join(", ", currentMains.Select(mod => mod.DisplayName).Order(StringComparer.Ordinal))}.",
+                            Confidence.Explicit));
+                    else if (!enabled.ContainsKey(currentMains[0].Id))
+                        familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null,
+                            "required-package-base", $"Enable the main package '{currentMains[0].DisplayName}' with its optional overlay.", Confidence.Explicit));
+                }
+            }
 
             var changedPackages = family.Where(mod => mod.RequiresLayoutReview && enabled.ContainsKey(mod.Id))
                 .Select(mod => mod.DisplayName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
