@@ -29,9 +29,7 @@ function Write-Utf8NoBom([string]$Path,[string]$Text){
         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
     }
 }
-function Set-CurrentReleasePreamble([string]$Relative,[string]$Title,[string]$CanonicalLine){
-    $path=Join-Path $Root ($Relative.Replace([char]47,[char]92))
-    $text=Read-Utf8 $path
+function Get-CurrentReleasePreambleText([string]$Relative,[string]$Text,[string]$Title,[string]$CanonicalLine){
     $firstSection=[regex]::Match($text,'(?m)^## ')
     if(-not $firstSection.Success){throw "$Relative is missing its first bounded section."}
     $preamble=$text.Substring(0,$firstSection.Index)
@@ -44,17 +42,16 @@ function Set-CurrentReleasePreamble([string]$Relative,[string]$Title,[string]$Ca
         '(?m)^(?:Canonical (?:pre-release )?(?:source|state):|Canonical state belongs to |The latest verified publication is v[0-9]+\.[0-9]+\.[0-9]+\b|The latest verified release is \[updater-main-[0-9]+\]\(|Verify and publish v[0-9]+\.[0-9]+\.[0-9]+ through the normal updater\.)[^\r\n]*(?:\r?\n)?','')
     $tail=$tail.TrimStart([char[]]@([char]13,[char]10))
     $updated=$Title+"`n`n"+$CanonicalLine+"`n`n"+$tail+$text.Substring($firstSection.Index)
-    Write-Utf8NoBom $path $updated
+    return $updated
 }
-function Set-CurrentReleaseNextSteps([string]$Section){
-    $path=Join-Path $Root '_AGENT_CONTEXT\NEXT_STEPS.md'
-    $text=Read-Utf8 $path
-    $match=[regex]::Match($text,'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
-    if(-not $match.Success){
-        throw 'NEXT_STEPS.md is missing the bounded Current release acceptance section.'
+function Get-CurrentReleaseNextStepsText([string]$Text,[string]$Section){
+    $matches=[regex]::Matches($text,'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
+    if($matches.Count -ne 1){
+        throw 'NEXT_STEPS.md must contain exactly one bounded Current release acceptance section.'
     }
+    $match=$matches[0]
     $replacement=$Section.TrimEnd()+"`n`n"
-    Write-Utf8NoBom $path ($text.Substring(0,$match.Index)+$replacement+$text.Substring($match.Index+$match.Length))
+    return ($text.Substring(0,$match.Index)+$replacement+$text.Substring($match.Index+$match.Length))
 }
 function Test-SourceBoundPublication {
     param([string]$ReleasePath,[string]$TagPath,[string]$ArtifactManifestPath,[string]$Version,[string]$Source,[string]$Closure)
@@ -122,14 +119,23 @@ function Get-RetainedPublication($Revision,[string]$Version){
     return $receipt
 }
 
-function Replace-VerificationSection([string]$Relative,[string]$Section){
-    $path=Join-Path $Root ($Relative.Replace([char]47,[char]92))
-    $text=Read-Utf8 $path
-    $match=[regex]::Match($text,'(?ms)^## Verification boundary\s*\r?\n.*?(?=^## |\z)')
-    if(-not $match.Success){throw "$Relative is missing a bounded Verification boundary section."}
+function Get-VerificationSectionText([string]$Relative,[string]$Text,[string]$Section){
+    $matches=[regex]::Matches($text,'(?ms)^## Verification boundary[ \t]*\r?\n.*?(?=^## |\z)')
+    if($matches.Count -ne 1){throw "$Relative must contain exactly one bounded Verification boundary section."}
+    $match=$matches[0]
     $replacement=$Section.TrimEnd()+"`r`n`r`n"
-    $updated=$text.Substring(0,$match.Index)+$replacement+$text.Substring($match.Index+$match.Length)
-    Write-Utf8NoBom $path $updated
+    return ($text.Substring(0,$match.Index)+$replacement+$text.Substring($match.Index+$match.Length))
+}
+
+function Assert-ProjectedHandoffBudget([string]$Text){
+    # Match the existing 7,000-byte startup limit before writing any surface.
+    # A later Windows checkout can expand LF even when the Git blob fits.
+    $utf8=New-Object Text.UTF8Encoding($false,$true)
+    $bytes=$utf8.GetByteCount($Text)
+    $windowsBytes=$utf8.GetByteCount([regex]::Replace($Text,'\r\n|\r|\n',"`r`n"))
+    if($bytes -gt 7000 -or $windowsBytes -gt 7000){
+        throw "Projected startup handoff is $bytes UTF-8 bytes ($windowsBytes with Windows line endings); limit is 7000. Compact the preserved handoff before synchronization."
+    }
 }
 
 $version=(Read-Utf8 (Join-Path $Root 'VERSION.txt')).Trim()
@@ -175,11 +181,15 @@ if($receiptInputs.Count -eq 3){
     $publication=Test-SourceBoundPublication -ReleasePath $ReleaseJsonPath -TagPath $TagRefJsonPath -ArtifactManifestPath $givenManifest -Version $version -Source $SourceSha -Closure $evidence
 }
 
-# Preflight all generated continuity surfaces before changing any of them.
-$nextStepsText=Read-Utf8 (Join-Path $Root '_AGENT_CONTEXT\NEXT_STEPS.md')
-if(-not [regex]::IsMatch($nextStepsText,'(?m)^## Current release acceptance[ \t]*\r?$')){
-    throw 'NEXT_STEPS.md is missing the bounded Current release acceptance section.'
-}
+# Read every output surface before rendering or changing any file.
+$stateRelative='_AGENT_CONTEXT/CURRENT_STATE.md'
+$handoffRelative='NEXT-AGENT-START-HERE.md'
+$statePath=Join-Path $Root '_AGENT_CONTEXT\CURRENT_STATE.md'
+$handoffPath=Join-Path $Root $handoffRelative
+$nextStepsPath=Join-Path $Root '_AGENT_CONTEXT\NEXT_STEPS.md'
+$stateText=Read-Utf8 $statePath
+$handoffText=Read-Utf8 $handoffPath
+$nextStepsText=Read-Utf8 $nextStepsPath
 $revisionPath=Join-Path $Root '_AGENT_CONTEXT\CURRENT_REVISION.json'
 $revision=(Read-Utf8 $revisionPath) | ConvertFrom-Json
 if([string]$revision.currentVersion -ne $version){throw 'CURRENT_REVISION currentVersion must already match VERSION.txt before evidence synchronization.'}
@@ -242,7 +252,7 @@ $intro=if($null -ne $publication){
     "Canonical source: ``fengie/Heaven-Mod_Manager@main`` verified at ``$SourceSha`` (Windows Gate $RunId); exact immutable release not yet verified. Bootstrap ``fengie/heaven-toolbox@main`` before other work."
 }
 $stateIntro=$intro.Replace('Canonical source:','Canonical state:')
-Write-Utf8NoBom $revisionPath (($revision | ConvertTo-Json -Depth 20)+"`n")
+$projectedRevision=($revision | ConvertTo-Json -Depth 20)+"`n"
 
 $section=@"
 ## Verification boundary
@@ -253,7 +263,7 @@ $publicationNote$retainedNote
 
 The tested source remains ``$SourceSha`` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 "@
-Replace-VerificationSection '_AGENT_CONTEXT/CURRENT_STATE.md' $section
+$projectedState=Get-VerificationSectionText $stateRelative $stateText $section
 $startupPublication=if($null -ne $publication){
     "Verified release ``$($publication.tag)``. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json)."
 }else{
@@ -268,7 +278,7 @@ $startupPublication$retainedNote
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 "@
-Replace-VerificationSection 'NEXT-AGENT-START-HERE.md' $startupSection
+$projectedHandoff=Get-VerificationSectionText $handoffRelative $handoffText $startupSection
 $nextStepsSection=@"
 ## Current release acceptance
 
@@ -278,8 +288,16 @@ $publicationNote$retainedNote
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 "@
-Set-CurrentReleaseNextSteps $nextStepsSection
-Set-CurrentReleasePreamble '_AGENT_CONTEXT/CURRENT_STATE.md' $headTitle $stateIntro
-Set-CurrentReleasePreamble 'NEXT-AGENT-START-HERE.md' $headTitle $intro
+$projectedNextSteps=Get-CurrentReleaseNextStepsText $nextStepsText $nextStepsSection
+$projectedState=Get-CurrentReleasePreambleText $stateRelative $projectedState $headTitle $stateIntro
+$projectedHandoff=Get-CurrentReleasePreambleText $handoffRelative $projectedHandoff $headTitle $intro
+Assert-ProjectedHandoffBudget $projectedHandoff
+
+# All deterministic content validation has now succeeded. Retain the existing
+# per-file atomic replacement; this is not a multi-file I/O transaction.
+Write-Utf8NoBom $revisionPath $projectedRevision
+Write-Utf8NoBom $statePath $projectedState
+Write-Utf8NoBom $handoffPath $projectedHandoff
+Write-Utf8NoBom $nextStepsPath $projectedNextSteps
 
 Write-Host "PASS: synchronized v$version hosted-Windows source $SourceSha run $RunId into canonical continuity state." -ForegroundColor Green
