@@ -88,12 +88,16 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             if (FindModToggle(window, previouslyVisible) is { } formerToggle && !formerToggle.Current.IsOffscreen)
                 return null;
-            var library = window.FindFirst(TreeScope.Descendants, new AndCondition(
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid),
-                new PropertyCondition(AutomationElement.NameProperty, "Mod library")));
-            var row = library?.FindFirst(TreeScope.Descendants, new AndCondition(
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem),
-                new PropertyCondition(AutomationElement.NameProperty, label)));
+            var toggle = FindModToggle(window, label);
+            if (toggle is null || toggle.Current.IsOffscreen) return null;
+            // The checkbox names the managed package. The row peer itself
+            // does not have the external-row display-name binding.
+            var row = TreeWalker.RawViewWalker.GetParent(toggle);
+            while (row is not null && row.Current.ControlType != ControlType.DataItem)
+            {
+                if (row.Current.ControlType == ControlType.DataGrid) return null;
+                row = TreeWalker.RawViewWalker.GetParent(row);
+            }
             if (row is null || row.Current.IsOffscreen) return null;
             var action = FindButton(row, "Review choices for " + label, enabled: true);
             return action is not null && !action.Current.IsOffscreen ? action : null;
