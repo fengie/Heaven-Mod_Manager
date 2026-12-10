@@ -28,12 +28,14 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         VerifyAllGamesAsync("repair", ExerciseRepairAsync);
 
     private static bool IsEarlyLifecycleProfile(GameProfile game) =>
-        game.Id is "bright-memory-infinite" or "sword-and-fairy-7";
+        game.IsMonsterHunterWorld || game.Id is "bright-memory-infinite" or "sword-and-fairy-7";
 
     internal static IReadOnlyList<GameProfile> OrderAcceptanceProfiles(IReadOnlyList<GameProfile> games, bool lifecycle)
     {
         var byAdapter = games.GroupBy(game => game.AdapterId).ToArray();
-        var early = lifecycle ? games.Where(IsEarlyLifecycleProfile) : Enumerable.Empty<GameProfile>();
+        var early = lifecycle
+            ? games.Where(IsEarlyLifecycleProfile).OrderByDescending(game => game.IsMonsterHunterWorld)
+            : Enumerable.Empty<GameProfile>();
         return early.Concat(byAdapter.Select(group => group.First()))
             .Concat(byAdapter.SelectMany(group => group.Skip(1)))
             .DistinctBy(game => game.Id, StringComparer.Ordinal).ToArray();

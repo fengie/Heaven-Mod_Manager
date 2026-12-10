@@ -207,7 +207,8 @@ public sealed class InstalledWpfAcceptanceContractTests
     {
         var profiles = DiscoveredGameProfiles.Load();
         var lifecycle = InstalledWpfModLifecycleE2ETests.OrderAcceptanceProfiles(profiles, lifecycle: true);
-        Assert.Collection(lifecycle.Take(2).Select(game => game.Id).Order(),
+        Assert.Equal("monster-hunter-world", lifecycle[0].Id);
+        Assert.Collection(lifecycle.Skip(1).Take(2).Select(game => game.Id).Order(),
             id => Assert.Equal("bright-memory-infinite", id),
             id => Assert.Equal("sword-and-fairy-7", id));
         var expected = profiles.Select(game => game.Id).Order();
