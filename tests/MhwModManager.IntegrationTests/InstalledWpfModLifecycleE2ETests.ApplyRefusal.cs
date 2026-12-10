@@ -56,9 +56,24 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
 
         var catalog = run.OpenCatalog();
         var history = new PresentationReadRepository(catalog);
+        async Task SearchModsAsync(string label)
+        {
+            await WaitForAsync(() => window.Current.IsEnabled &&
+                Find(window, element => element.Current.Name == "Current operation phase" &&
+                    !element.Current.IsOffscreen) is null, UiTimeout, "Mods ready to search for " + label, ct);
+            var search = await WaitForElementAsync(() => Find(window, element =>
+                element.Current.ControlType == ControlType.Edit && element.Current.AutomationId == "ModSearchBox"),
+                UiTimeout, "Mods search", ct);
+            ((ValuePattern)search.GetCurrentPattern(ValuePattern.Pattern)).SetValue(label);
+        }
         async Task StageAsync(string label, ToggleState currentState)
         {
-            var toggle = await WaitForElementAsync(() => FindModToggle(window, label), UiTimeout, label, ct);
+            // A larger library only realizes rows in the viewport. Drive the
+            // same search the user has before looking for the exact checkbox.
+            await SearchModsAsync(label);
+            var toggle = await WaitForElementAsync(() =>
+                FindModToggle(window, label) is { } row && !row.Current.IsOffscreen && row.Current.IsEnabled ? row : null,
+                UiTimeout, "visible mod " + label, ct);
             var state = (TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern);
             Assert.Equal(currentState, state.Current.ToggleState);
             state.Toggle();
@@ -151,6 +166,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             await SelectModsTabAsync(window, ct);
             foreach (var (provider, _) in choiceFixtures)
                 await StageAsync(provider, ToggleState.Off);
+            await SearchModsAsync(cobalt);
             Invoke(await WaitForElementAsync(() => FindButton(window, "Review choices for " + cobalt, enabled: true),
                 UiTimeout, "planned effect button for the second conflict", ct));
             await ExpectSecondChoiceAsync();
