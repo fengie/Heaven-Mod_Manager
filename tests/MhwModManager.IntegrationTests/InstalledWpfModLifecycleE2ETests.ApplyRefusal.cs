@@ -16,6 +16,14 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         const string existing = "Existing Texture Fixture";
         const string loader = "Stracker Layout Fixture";
         const string dll = "ApplyFixture.dll";
+        const string amber = "Amber Fixture";
+        const string birch = "Birch Fixture";
+        const string cobalt = "Cobalt Fixture";
+        const string dune = "Dune Fixture";
+        const string firstChoice = @"choice-a\shared.bin";
+        const string secondChoice = @"choice-z\shared.bin";
+        var choiceFixtures = new[] { (amber, firstChoice), (birch, firstChoice),
+            (cobalt, secondChoice), (dune, secondChoice) };
         var texture = Path.Combine("pl", "f_equip", "pl001_0000", "body", "tex", "apply-baseline.tex");
         var source = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, name, "nativePC", "plugins")).FullName;
         var existingSource = Path.Combine(run.InstalledRoot, existing, "nativePC", texture);
@@ -33,6 +41,12 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         };
         foreach (var (file, content) in bootstrap)
             await File.WriteAllTextAsync(Path.Combine(loaderRoot, file), content, ct);
+        foreach (var (provider, path) in choiceFixtures)
+        {
+            var fixtureSource = Path.Combine(run.InstalledRoot, provider, "nativePC", path);
+            Directory.CreateDirectory(Path.GetDirectoryName(fixtureSource)!);
+            await File.WriteAllTextAsync(fixtureSource, provider, ct);
+        }
         var destination = Path.Combine(run.FirstGame.LiveModRoot, "plugins", dll);
         var existingDestination = Path.Combine(run.FirstGame.LiveModRoot, texture);
 
@@ -55,6 +69,29 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Single(await catalog.GetModsAsync(ct), mod => mod.DisplayName == label).Enabled;
         bool PendingCleared() => FindButton(window, "Pending (0)") is not null &&
             FindButton(window, "Apply Mod Changes") is { } button && !button.Current.IsEnabled;
+        AutomationElement? Tab(string id) => Find(window, element =>
+            element.Current.ControlType == ControlType.TabItem && element.Current.AutomationId == id);
+        AutomationElement? ConflictGrid() => Find(window, item =>
+            item.Current.ControlType == ControlType.DataGrid && item.Current.Name == "Unresolved conflicts");
+        static bool HasProviders(AutomationElement row, string first, string second) =>
+            Find(row, cell => cell.Current.Name.Contains(first, StringComparison.Ordinal) &&
+                cell.Current.Name.Contains(second, StringComparison.Ordinal)) is not null;
+        async Task ExpectSecondChoiceAsync()
+        {
+            await WaitForAsync(() =>
+            {
+                var attention = Tab("AttentionTab");
+                if (attention is null || !attention.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var tabPattern) ||
+                    tabPattern is not SelectionItemPattern selectedTab || !selectedTab.Current.IsSelected) return false;
+                var grid = ConflictGrid();
+                if (grid is null || !grid.TryGetCurrentPattern(SelectionPattern.Pattern, out var gridPattern) ||
+                    gridPattern is not SelectionPattern selectedGrid) return false;
+                var row = selectedGrid.Current.GetSelection().SingleOrDefault();
+                return row is not null && HasProviders(grid, amber, birch) && HasProviders(row, cobalt, dune);
+            }, UiTimeout, "Needs attention selected the matching Cobalt/Dune conflict", ct);
+            await WaitForElementAsync(() => FindButton(window, "Use This Mod", enabled: true),
+                UiTimeout, "the matching conflict offers a resolution action", ct);
+        }
         try
         {
             await StageAsync(existing, ToggleState.Off);
@@ -110,6 +147,35 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Equal(run.BaselineBytes, await File.ReadAllBytesAsync(run.SentinelPath, ct));
             passed.Add("Mods-page Apply retry commits after the loader requirement is satisfied");
             passed.Add("Mods-page Apply deploys staged Stracker bootstrap beside the game executable");
+
+            await SelectModsTabAsync(window, ct);
+            foreach (var (provider, _) in choiceFixtures)
+                await StageAsync(provider, ToggleState.Off);
+            Invoke(await WaitForElementAsync(() => FindButton(window, "Review choices for " + cobalt, enabled: true),
+                UiTimeout, "planned effect button for the second conflict", ct));
+            await ExpectSecondChoiceAsync();
+            passed.Add("Mods planned effect opens the matching choice when another conflict exists");
+
+            // Start from the other selection so an unchanged selection cannot
+            // accidentally pass the Shared Files navigation check.
+            var firstRow = await WaitForElementAsync(() => ConflictGrid() is { } grid ? Find(grid, item =>
+                item.Current.ControlType == ControlType.DataItem && HasProviders(item, amber, birch)) : null,
+                UiTimeout, "first conflict row", ct);
+            var firstSelection = (SelectionItemPattern)firstRow.GetCurrentPattern(SelectionItemPattern.Pattern);
+            firstSelection.Select();
+            await WaitForAsync(() => firstSelection.Current.IsSelected, UiTimeout, "first conflict selected", ct);
+
+            var sharedFiles = await WaitForElementAsync(() => Tab("SharedFilesTab"),
+                UiTimeout, "Shared Files tab", ct);
+            ((SelectionItemPattern)sharedFiles.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            var asset = AssetBundles.DisplayNameForPath(@"nativePC\" + secondChoice);
+            Invoke(await WaitForElementAsync(() => FindButton(window, "Review choice for " + asset, enabled: true),
+                UiTimeout, "Shared Files button for the second conflict", ct));
+            await ExpectSecondChoiceAsync();
+            Assert.False(File.Exists(Path.Combine(run.FirstGame.LiveModRoot, firstChoice)));
+            Assert.False(File.Exists(Path.Combine(run.FirstGame.LiveModRoot, secondChoice)));
+            Assert.Equal(run.ModBytes, await File.ReadAllBytesAsync(existingSource, ct));
+            passed.Add("Shared Files opens the same matching choice without applying either conflict");
         }
         finally
         {
