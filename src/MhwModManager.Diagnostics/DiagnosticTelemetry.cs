@@ -112,7 +112,12 @@ public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
             ["processHandles"]=Process.GetCurrentProcess().HandleCount,
             ["exceptionType"]=ex?.GetType().FullName
         };
-        if(metadata is not null)foreach(var kv in metadata)data[kv.Key]=kv.Value;
+        if (metadata is not null)
+        {
+            // Evidence captured here owns its identity, outcome and measured counters.
+            foreach (var entry in metadata)
+                data.TryAdd(entry.Key, entry.Value);
+        }
         log.Information("Operation {Outcome} in {ElapsedMs} ms",outcome,sw.Elapsed.TotalMilliseconds);
         await RecordSignalAsync("operation."+outcome,id,sw.Elapsed.TotalMilliseconds,data,ct);
     }
