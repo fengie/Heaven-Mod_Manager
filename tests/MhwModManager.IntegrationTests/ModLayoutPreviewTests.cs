@@ -80,6 +80,35 @@ public sealed class ModLayoutPreviewTests
         AssertConserved(paths, result);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("Collection/")]
+    public void Loose_ue4ss_evidence_does_not_hide_other_layouts_in_a_mixed_folder(string prefix)
+    {
+        string[] paths = [
+            "enabled.txt", "Scripts/main.lua", "config/settings.ini", "Outfit/Other.pak",
+            "Installer/fomod/ModuleConfig.xml", "Installer/Options/Optional.pak", "Separate.7z"];
+        paths = paths.Select(path => prefix + path).ToArray();
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths),
+            Game("wuchang") with { AdapterId = "unreal-paks" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(4, result.Groups.Count);
+        var loader = Assert.Single(result.Groups, group => group.RelativePath ==
+            (prefix.Length == 0 ? "." : prefix.TrimEnd('/')));
+        Assert.Equal(ModLayoutGroupKind.PackageReview, loader.Kind);
+        Assert.Equal(new[] { prefix + "config/settings.ini", prefix + "enabled.txt", prefix + "Scripts/main.lua" },
+            loader.Files);
+        var installer = Assert.Single(result.Groups, group => group.RelativePath == prefix + "Installer");
+        Assert.Equal(ModLayoutGroupKind.PackageReview, installer.Kind);
+        Assert.Contains("FOMOD", installer.Reason);
+        Assert.Equal(2, installer.Files.Count);
+        Assert.Contains(result.Groups, group => group.RelativePath == prefix + "Outfit/Other" &&
+            group.Kind == ModLayoutGroupKind.CompanionPattern);
+        Assert.Contains(result.Groups, group => group.RelativePath == prefix + "Separate.7z" &&
+            group.Kind == ModLayoutGroupKind.ArchiveReview);
+        AssertConserved(paths, result);
+    }
+
     [Fact]
     public void Boundary_discovery_retains_even_files_omitted_from_automatic_candidates()
     {
