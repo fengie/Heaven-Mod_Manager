@@ -26,7 +26,7 @@ public sealed partial class MainWindowViewModel
         }).OrderByDescending(x=>StringComparer.OrdinalIgnoreCase.Equals(x.Resolution,"Needs choice"))
           .ThenByDescending(x=>x.ProviderCount)
           .ThenBy(x=>x.DisplayName,StringComparer.OrdinalIgnoreCase)
-          .Take(500)
+          .ThenBy(x=>x.AssetKey,PathRules.Comparer)
           .ToArray();
         await viewDispatcher.InvokeAsync(()=>
         {

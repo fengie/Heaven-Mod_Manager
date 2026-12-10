@@ -1,3 +1,4 @@
+using System.Globalization;
 using MhwModManager.App.ViewModels;
 using MhwModManager.Automation;
 using MhwModManager.Core;
@@ -61,6 +62,43 @@ public sealed class SharedFileEvidenceTests
                 await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
                 Assert.Empty(vm.OverlapRows);
                 Assert.Null(vm.SelectedOverlap);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        });
+
+    [Fact]
+    public Task SharedFilesRetainsAndExplainsAssetsPastTheFirstFiveHundredRows() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            const int assetCount = 505;
+            foreach (var name in ProviderNames)
+            {
+                var folder = Path.Combine(services.Paths.ModsRoot, name, services.Paths.Game.ModRootRelativePath);
+                for (var i = 0; i < assetCount; i++)
+                {
+                    var asset = "asset-" + i.ToString("D3", CultureInfo.InvariantCulture);
+                    var assetDirectory = Directory.CreateDirectory(Path.Combine(folder, asset));
+                    await File.WriteAllTextAsync(Path.Combine(assetDirectory.FullName, "game.bin"), name + " " + asset, ct);
+                }
+            }
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var mods = await services.Database.GetModsAsync(ct);
+            Assert.Equal(ProviderNames.Length, mods.Count);
+            await services.Catalog.EnsureCapturedAsync(mods.Select(mod => mod with { Enabled = true }).ToArray(), ct);
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false };
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+
+                vm.SelectedTab = 6;
+                await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
+                Assert.Equal(assetCount, vm.OverlapRows.Count);
+                var last = vm.OverlapRows[^1];
+                Assert.EndsWith(@"asset-504\game.bin", last.PrimaryPath, StringComparison.OrdinalIgnoreCase);
+                vm.SelectedOverlap = last;
+                await vm.ExplainSelectedOverlapCommand.ExecuteAsync(null);
+                Assert.Equal(last.PrimaryPath, vm.SelectedExplanation?.Path, ignoreCase: true);
             }
             finally { await vm.StopPageReadsAsync(); }
         });
