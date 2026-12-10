@@ -71,7 +71,7 @@ public static class ModBoundaryDiscovery
             (!hasFomod && boundaries.NeedsReview && !CanImportNamedUe4ssArchive(inspection, game, entries));
     }
 
-    private static bool CanImportNamedUe4ssArchive(
+    internal static bool CanImportNamedUe4ssArchive(
         ArchiveInspection inspection, GameProfile game, string[] entries)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();

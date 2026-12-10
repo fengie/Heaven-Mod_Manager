@@ -1078,7 +1078,15 @@ public sealed class GameModIntakeService
             return;
         }
 
+        var context = Path.GetRelativePath(sourceRoot, source);
+        if (Path.IsPathRooted(context) || context.StartsWith(".." + Path.DirectorySeparatorChar,
+                StringComparison.Ordinal))
+            context = Path.GetFileName(source);
+        if (!string.IsNullOrWhiteSpace(gameContextHint))
+            context = gameContextHint + " " + context;
+
         string[] paths;
+        GameModIntakeDetection? detection = null;
         if (isDirectory)
         {
             paths = SnapshotFolderFiles(source, ct, skipArchivedSources).Select(path => Path.GetRelativePath(source, path)).ToArray();
@@ -1096,11 +1104,25 @@ public sealed class GameModIntakeService
             if (info.HasSuspiciousPaths)
                 throw new InvalidDataException("Unsafe archive paths require manual review.");
             budget.Account(info);
-            var discovery = ModBoundaryDiscovery.Discover(info.Entries
-                .Where(entry => !entry.IsDirectory).Select(entry => entry.Key), Path.GetFileNameWithoutExtension(source));
+            paths = info.Entries.Take(MaxFolderFiles).Select(entry => entry.Key).ToArray();
+            var entries = info.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
+            var discovery = ModBoundaryDiscovery.Discover(entries, Path.GetFileNameWithoutExtension(source));
+            var soleBoundary = discovery.Candidates.Count == 1 ? discovery.Candidates[0] : null;
+            var singlePackage = soleBoundary is { Kind: ModBoundaryKind.Folder, RelativePath: "." };
+            if (!singlePackage && soleBoundary is
+                { RequiresSelection: false, Kind: ModBoundaryKind.Folder or ModBoundaryKind.Review })
+            {
+                detection = GameModIntakeClassifier.Classify(games, context, paths, ReadArchiveGameHint(source, games));
+                var identifiedGame = detection.Kind == GameModIntakeKind.Identified
+                    ? games.Single(game => game.Id.Equals(detection.GameId, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                // The authored directory is the loader identity. Splitting would remove it.
+                singlePackage = identifiedGame is not null &&
+                    ModBoundaryDiscovery.CanImportNamedUe4ssArchive(info, identifiedGame, entries);
+            }
             // No extraction is necessary when every candidate requires review.
             // Preserve each incomplete group as a separate evidence-bearing row.
-            if (discovery.Candidates.Count > 0 &&
+            if (!singlePackage && discovery.Candidates.Count > 0 &&
                 discovery.Candidates.All(candidate => candidate.Kind == ModBoundaryKind.Review) &&
                 !(discovery.Candidates.Any(candidate=>candidate.RequiresSelection) &&
                     info.Entries.Any(entry=>!entry.IsDirectory && AuthoredPackageFamily.IsInstructionNote(entry.Key))))
@@ -1115,9 +1137,6 @@ public sealed class GameModIntakeService
                 return;
             }
 
-            var singlePackage = discovery.Candidates.Count == 1
-                && discovery.Candidates[0].Kind == ModBoundaryKind.Folder
-                && discovery.Candidates[0].RelativePath == ".";
             if (!singlePackage)
             {
                 if (discovery.Candidates.Count == 0)
@@ -1235,17 +1254,10 @@ public sealed class GameModIntakeService
                 return;
             }
 
-            paths = info.Entries.Take(MaxFolderFiles).Select(entry => entry.Key).ToArray();
         }
 
-        var declared = isDirectory ? ReadFolderGameHint(source,games) : ReadArchiveGameHint(source,games);
-        var context = Path.GetRelativePath(sourceRoot, source);
-        if (Path.IsPathRooted(context) || context.StartsWith(".." + Path.DirectorySeparatorChar,
-                StringComparison.Ordinal))
-            context = Path.GetFileName(source);
-        if (!string.IsNullOrWhiteSpace(gameContextHint))
-            context = gameContextHint + " " + context;
-        var detection = GameModIntakeClassifier.Classify(games, context, paths, declared);
+        detection ??= GameModIntakeClassifier.Classify(games, context, paths,
+            isDirectory ? ReadFolderGameHint(source, games) : ReadArchiveGameHint(source, games));
         if (manualGameId is not null && detection.Kind == GameModIntakeKind.Identified)
             throw new InvalidDataException(
                 "This package already has a supported game identity; rescan instead of overriding strong evidence.");

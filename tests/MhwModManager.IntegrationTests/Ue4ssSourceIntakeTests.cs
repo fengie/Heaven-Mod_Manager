@@ -205,6 +205,77 @@ public sealed class Ue4ssSourceIntakeTests
         }
     }
 
+    [Fact]
+    public async Task Global_intake_preserves_the_named_ue4ss_archive_for_the_owning_inbox()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-ue4ss-global-");
+        var manager = Path.Combine(home.FullName, "Manager");
+        var state = Path.Combine(manager, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "catalog.db"));
+        try
+        {
+            var game = Profile("Project_Plague", home.FullName);
+            var other = Profile("SB", home.FullName);
+            var downloads = Directory.CreateDirectory(Path.Combine(home.FullName, "Downloads")).FullName;
+            var source = Path.Combine(downloads, "Wuchang Fallen Feathers ForcePS5Icons.zip");
+            using (var zip = ZipFile.Open(source, ZipArchiveMode.Create))
+            {
+                zip.CreateEntry("ForcePS5Icons/enabled.txt");
+                zip.CreateEntry("ForcePS5Icons/Scripts/main.lua");
+                zip.CreateEntry("ForcePS5Icons/README.md");
+            }
+
+            var sorter = new GameModIntakeService(manager, state, () => [other]);
+            var unregistered = Assert.Single((await sorter.ImportPathsAsync([downloads], ct: ct)).Items);
+            Assert.Equal(GameModIntakeStatus.NeedsReview, unregistered.Status);
+            Assert.Null(unregistered.GameId);
+
+            sorter = new GameModIntakeService(manager, state, () => [other, game]);
+            var result = await sorter.ImportPathsAsync([downloads], ct: ct);
+            var routed = Assert.Single(result.Items);
+            Assert.True(routed.Status == GameModIntakeStatus.Routed, routed.Reason);
+            Assert.Equal(game.Id, routed.GameId);
+            var paths = GameModStorage.Resolve(manager, game);
+            var inbox = paths.InboxRoot;
+            var staged = Assert.Single(Directory.GetFiles(inbox));
+            Assert.Empty(Directory.GetDirectories(inbox));
+            Assert.Equal(".zip", Path.GetExtension(staged));
+            Assert.Equal(await File.ReadAllBytesAsync(source, ct), await File.ReadAllBytesAsync(staged, ct));
+            Assert.False(Directory.Exists(GameModStorage.Resolve(manager, other).InboxRoot));
+
+            sorter = new GameModIntakeService(manager, state, () => [game, other]);
+            var repeated = Assert.Single((await sorter.ImportPathsAsync([downloads], ct: ct)).Items);
+            Assert.Equal(GameModIntakeStatus.AlreadyPresent, repeated.Status);
+            Assert.Equal(game.Id, repeated.GameId);
+            Assert.Equal(staged, Assert.Single(Directory.GetFiles(inbox)));
+
+            const string loader = "Project_Plague/Binaries/Win64/ue4ss";
+            await WriteAsync(game.GameRoot, loader + "/UE4SS.dll", "fixture", ct);
+            await WriteAsync(game.GameRoot, loader + "/UE4SS-settings.ini", "[General]", ct);
+            await WriteAsync(game.GameRoot, loader + "/Mods/mods.txt", "Unmanaged : 1", ct);
+            await db.InitializeAsync(ct);
+            var scanner = new ModScanner(db, new BlobStore(Path.Combine(manager, "blobs"), db),
+                new HashingService(), game);
+            var catalog = new CatalogService(db, scanner, paths.InstalledRoot);
+            var metadata = new NexusMetadataService(db, new PlannerSnapshotRepository(db), state, game);
+            var importer = new SmartInboxService(db, new ArchiveInspector(), catalog, metadata,
+                new AutoCategoryService(db), inbox, paths.InstalledRoot);
+            var imported = await importer.ProcessAsync(null, refreshMetadata: false, ct);
+            Assert.True(imported.Imported == 1, string.Join("; ", imported.Items.Select(item => item.Message)));
+            var mod = Assert.Single(await db.GetModsAsync(ct));
+            await catalog.EnsureCapturedAsync([mod], ct);
+            Assert.Contains(await db.GetModFilesAsync(ct), file => file.Path.Equals(
+                @"root\Project_Plague\Binaries\Win64\ue4ss\Mods\ForcePS5Icons\Scripts\main.lua",
+                StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData(1, false)]
     [InlineData(1, true)]
