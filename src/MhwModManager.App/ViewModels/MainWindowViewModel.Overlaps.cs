@@ -8,8 +8,10 @@ public sealed partial class MainWindowViewModel
     private async Task RefreshOverlaps(CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ClearSharedFileExplanation();
         var generation = conflictPreviewGeneration;
         var heatmap=await s.Inspector.HeatmapAsync(CaptureStage(),ct);
+        ct.ThrowIfCancellationRequested();
         var choicePaths=Conflicts.SelectMany(conflict=>conflict.Paths).ToHashSet(PathRules.Comparer);
         var rows=heatmap.Select(item=>
         {
@@ -30,7 +32,8 @@ public sealed partial class MainWindowViewModel
           .ToArray();
         await viewDispatcher.InvokeAsync(()=>
         {
-            if (generation != conflictPreviewGeneration || ct.IsCancellationRequested) return;
+            ct.ThrowIfCancellationRequested();
+            if (generation != conflictPreviewGeneration) return;
             var selectedAssetKey = SelectedOverlap?.AssetKey;
             SelectedOverlap = null;
             OverlapRows.ReplaceAll(rows);
@@ -43,8 +46,14 @@ public sealed partial class MainWindowViewModel
     partial void OnSelectedOverlapChanged(AssetOverlapRow? value)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ClearSharedFileExplanation();
+    }
+
+    private void ClearSharedFileExplanation()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         SelectedExplanation = null;
-        ExplainWhyStatus = value is null
+        ExplainWhyStatus = SelectedOverlap is null
             ? "Select a shared file, then choose Why This Mod Wins to see the reason."
             : "Choose Why This Mod Wins to check the selected file.";
     }
@@ -82,11 +91,13 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        ClearSharedFileExplanation();
         var generation = conflictPreviewGeneration;
         await RunBusy("analysis.explain-why","Explaining File Choice","Checking the current mod setup and collecting the reason for this file choice…",true,async ct=>
         {
             var explanation=await s.Inspector.ExplainWhyAsync(selected.PrimaryPath,CaptureStage(),ct);
-            if (!ReferenceEquals(SelectedOverlap, selected) || generation != conflictPreviewGeneration || ct.IsCancellationRequested)
+            ct.ThrowIfCancellationRequested();
+            if (!ReferenceEquals(SelectedOverlap, selected) || generation != conflictPreviewGeneration)
                 return;
             SelectedExplanation=explanation;
             ExplainWhyStatus=explanation is null

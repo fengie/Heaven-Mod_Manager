@@ -53,6 +53,10 @@ public sealed class SharedFileEvidenceTests
                 await vm.ExplainSelectedOverlapCommand.ExecuteAsync(null);
                 Assert.Equal(original.PrimaryPath, vm.SelectedExplanation?.Path, ignoreCase: true);
 
+                vm.SelectedTab = 1;
+                vm.SelectedTab = 6;
+                Assert.Null(vm.SelectedExplanation);
+
                 await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
                 Assert.Equal(original.AssetKey, vm.SelectedOverlap?.AssetKey);
                 Assert.Same(Assert.Single(vm.OverlapRows), vm.SelectedOverlap);

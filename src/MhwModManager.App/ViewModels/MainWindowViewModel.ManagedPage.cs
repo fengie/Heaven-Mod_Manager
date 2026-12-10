@@ -41,6 +41,7 @@ public sealed partial class MainWindowViewModel
             _ = RefreshLocalModInventoryAsync(backgroundCts.Token, fullVisit:true);
             return;
         }
+        if (tab == 6) ClearSharedFileExplanation();
         var visit=RefreshSelectedPageAsync(tab,backgroundCts.Token);
         pageVisits=pageVisits.IsCompleted ? visit : Task.WhenAll(pageVisits,visit);
     }
