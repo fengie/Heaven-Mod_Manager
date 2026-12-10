@@ -32,11 +32,15 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return separator > 0 && PathRules.Comparer.Equals(name, target[..separator]);
     }
 
-    internal bool IsNamedUe4ssArchiveRoot(DirectoryInfo directory) =>
-        game?.AdapterId == "unreal-paks" && HasNamedUe4ssLayout(directory);
+    internal bool IsNamedUe4ssArchiveRoot(DirectoryInfo directory)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return game?.AdapterId == "unreal-paks" && HasNamedUe4ssLayout(directory);
+    }
 
     private static bool HasNamedUe4ssLayout(DirectoryInfo directory)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if ((directory.Attributes & FileAttributes.ReparsePoint) != 0 ||
             !File.Exists(Path.Combine(directory.FullName, "enabled.txt")))
             return false;
@@ -520,6 +524,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
     private static bool HasInstalledUe4ssLayout(string modsRoot)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var workingRoot = Path.GetDirectoryName(modsRoot)!;
         return Directory.Exists(modsRoot) &&
             File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) &&
