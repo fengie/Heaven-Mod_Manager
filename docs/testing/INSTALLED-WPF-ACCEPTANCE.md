@@ -37,6 +37,8 @@ For WUCHANG, the author of Simple Crimson Wings Suit documents the main package 
 
 The hosted acceptance workflow requires all configured cases to pass with zero skips and separate ordinary lifecycle and moved-install results for each registered profile. The per-profile test launches a disposable probe from the registered executable path. Read the job results and the per-game evidence file together.
 
+The ordinary gate runs four early cases (three package-picker/saved-choice cases and the automatic Inbox staging/Apply case), then the twelve remaining cases, including every registered game's lifecycle and move repair. Both groups require exact case totals, zero failures and zero skips. The expensive matrix starts only after the early group succeeds; its full inventory and proof requirements remain unchanged. The prior v8.8.168 candidate failed the Inbox lookup only after the long matrix had run ([run 48021521056](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48021521056)). The v8.8.169 baseline ([run 48050849648](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48050849648)) passed all 16 cases and 74 game/repair receipts; the old three-case group took 38.7 seconds and the remaining thirteen took 37m 34.4s. Early ordering is intended to reduce wasted execution on failures, not to claim a faster successful run. The next exact full acceptance must verify the new partition.
+
 ## Warm Auto Select benchmark
 
 The benchmark-only run on source `efd93c21c623ed5ed09d3eb6269174cbf088642d`
