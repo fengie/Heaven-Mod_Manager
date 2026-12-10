@@ -205,6 +205,98 @@ public sealed class Ue4ssSourceIntakeTests
         }
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    [InlineData(2, false)]
+    public async Task Named_archive_uses_only_the_selected_games_single_installed_loader(int loaders, bool useInbox)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-ue4ss-named-");
+        var db = new ManagerDatabase(Path.Combine(home.FullName, "state", "catalog.db"));
+        try
+        {
+            const string project = "Project_Plague";
+            const string name = "ForcePS5Icons";
+            const string registry = "Unmanaged : 1";
+            var game = Profile(project, home.FullName);
+            var mount = ModsRoot(project, true);
+            Directory.CreateDirectory(game.LiveModRoot);
+            for (var i = 0; i < loaders; i++)
+            {
+                var candidate = ModsRoot(project, i == 0);
+                var loader = candidate[..candidate.LastIndexOf('/')];
+                await WriteAsync(game.GameRoot, loader + "/UE4SS.dll", "fixture", ct);
+                await WriteAsync(game.GameRoot, loader + "/UE4SS-settings.ini", "[General]", ct);
+                await WriteAsync(game.GameRoot, candidate + "/mods.txt", registry, ct);
+            }
+
+            var paths = GameModStorage.Resolve(home.FullName, game);
+            var zipRoot = useInbox ? paths.InboxRoot : home.FullName;
+            Directory.CreateDirectory(zipRoot);
+            var source = Directory.CreateDirectory(Path.Combine(home.FullName, "fixture")).FullName;
+            await WriteAsync(source, name + "/Scripts/main.lua", "-- fixture", ct);
+            await WriteAsync(source, name + "/enabled.txt", "", ct);
+            await WriteAsync(source, name + "/README.md", "Author documentation", ct);
+            var zip = Path.Combine(zipRoot, "Download-v1.0.zip");
+            ZipFile.CreateFromDirectory(source, zip);
+
+            await db.InitializeAsync(ct);
+            var hashing = new HashingService();
+            var blobs = new BlobStore(Path.Combine(home.FullName, "blobs"), db);
+            var scanner = new ModScanner(db, blobs, hashing, game);
+            var catalog = new CatalogService(db, scanner, paths.InstalledRoot);
+            var snapshots = new PlannerSnapshotRepository(db);
+            var inspector = new ArchiveInspector();
+            if (useInbox)
+            {
+                var metadata = new NexusMetadataService(db, snapshots, Path.Combine(home.FullName, "state"), game);
+                var inbox = new SmartInboxService(db, inspector, catalog, metadata,
+                    new AutoCategoryService(db), paths.InboxRoot, paths.InstalledRoot);
+                var result = await inbox.ProcessAsync(null, refreshMetadata: false, ct);
+                Assert.Equal(1, result.Imported);
+            }
+            else
+            {
+                await new ArchiveImportService(inspector, catalog, paths.InstalledRoot).ImportAsync(zip, ct);
+            }
+
+            var mod = Assert.Single(await db.GetModsAsync(ct));
+            Assert.True(File.Exists(Path.Combine(mod.SourcePath, name, "README.md")));
+            if (loaders != 1)
+            {
+                var error = await Assert.ThrowsAsync<InvalidDataException>(() => scanner.CaptureAsync(mod, ct));
+                Assert.Contains("exactly one installed loader", error.Message, StringComparison.Ordinal);
+                Assert.Empty(await db.GetModFilesAsync(ct));
+                return;
+            }
+
+            await catalog.EnsureCapturedAsync([mod], ct);
+            var files = await db.GetModFilesAsync(ct);
+            var prefix = "root\\" + mount.Replace('/', '\\') + "\\" + name + "\\";
+            Assert.Contains(files, file => file.Path.Equals(prefix + "Scripts\\main.lua", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(files, file => file.Path.Equals(prefix + "enabled.txt", StringComparison.OrdinalIgnoreCase));
+            Assert.All(files, file => Assert.StartsWith(prefix, file.Path, StringComparison.OrdinalIgnoreCase));
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game);
+            var executor = new DeploymentExecutor(db, blobs, hashing, game.GameRoot);
+            var state = new Dictionary<string, (bool enabled, int priority)> { [mod.Id] = (true, mod.Priority) };
+            var plan = planner.Build(WorkflowAnalysis.WithState(await snapshots.LoadAsync(ct), state));
+            Assert.False(plan.IsBlocked);
+            Assert.True((await executor.ApplyAsync(plan, "Enable named script package", state, ct: ct)).Success);
+            Assert.True(File.Exists(Path.Combine(game.GameRoot, mount, name, "Scripts", "main.lua")));
+            Assert.True((await executor.UndoLastAsync(ct)).Success);
+            Assert.False(File.Exists(Path.Combine(game.GameRoot, mount, name, "Scripts", "main.lua")));
+            Assert.Equal(registry, await File.ReadAllTextAsync(Path.Combine(game.GameRoot, mount, "mods.txt"), ct));
+            Assert.Empty(Directory.GetFiles(game.LiveModRoot, "*", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
     private static GameProfile Profile(string project, string home) =>
         GameProfile.Generic(project == "SB" ? "stellar-blade" : "wuchang-fallen-feathers", project,
             Path.Combine(home, project + "-game"), project + "/Binaries/Win64/Game.exe",

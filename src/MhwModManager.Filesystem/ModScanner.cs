@@ -32,6 +32,19 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return separator > 0 && PathRules.Comparer.Equals(name, target[..separator]);
     }
 
+    internal bool IsNamedUe4ssArchiveRoot(DirectoryInfo directory) =>
+        game?.AdapterId == "unreal-paks" && HasNamedUe4ssLayout(directory);
+
+    private static bool HasNamedUe4ssLayout(DirectoryInfo directory)
+    {
+        if ((directory.Attributes & FileAttributes.ReparsePoint) != 0 ||
+            !File.Exists(Path.Combine(directory.FullName, "enabled.txt")))
+            return false;
+        return File.Exists(Path.Combine(directory.FullName, "Scripts", "main.lua")) ||
+            File.Exists(Path.Combine(directory.FullName, "dlls", "main.dll")) ||
+            File.Exists(Path.Combine(directory.FullName, "dlls", directory.Name + ".dll"));
+    }
+
     public Task<IReadOnlyList<ModFileDescriptor>> CaptureAsync(ModDescriptor mod, CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -430,6 +443,28 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             return list;
         }
 
+        if (ue4ssRoots.Length > 0)
+        {
+            var children = new DirectoryInfo(folder).EnumerateFileSystemInfos()
+                .Where(entry => !PathRules.Comparer.Equals(entry.FullName, boundSource) &&
+                    (entry is not FileInfo file || !IsIgnored(file))).Take(2).ToArray();
+            if (children is [DirectoryInfo child] && HasNamedUe4ssLayout(child))
+            {
+                var installed = ue4ssRoots.Where(root => HasInstalledUe4ssLayout(
+                    Path.Combine(gameProfile.GameRoot, root))).ToArray();
+                if (installed.Length != 1)
+                    throw new InvalidDataException(
+                        "This UE4SS package needs exactly one installed loader for the selected game. Check the game's UE4SS installation.");
+                var scriptRoot = installed[0];
+                var sourceFiles = SafeRecursiveTraversal.Snapshot(child.FullName, ct).Files
+                    .Select(file => scriptRoot + "\\" + child.Name + "\\" +
+                        Path.GetRelativePath(child.FullName, file).Replace('/', '\\')).ToArray();
+                ValidateExplicitUe4ssPackage(gameProfile, scriptRoot, sourceFiles, ct);
+                list.Add((child.FullName, "root\\" + scriptRoot + "\\" + child.Name + "\\"));
+                return list;
+            }
+        }
+
         list.Add((folder,"root\\"+GameProfile.NormalizeRelative(target,true)+"\\"));
         return list;
     }
@@ -454,8 +489,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         var workingRoot = Path.GetDirectoryName(installedMods)!;
         SafeRecursiveTraversal.EnsureRootIsNotReparse(installedMods);
         SafeRecursiveTraversal.EnsureRootIsNotReparse(workingRoot);
-        if (!File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) ||
-            !File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini")))
+        if (!HasInstalledUe4ssLayout(installedMods))
             throw new InvalidDataException("The explicitly targeted UE4SS directory has no verified framework file layout.");
 
         // A mod may provide its own enabled.txt, scripts, config and DLLs.
@@ -482,6 +516,14 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
         if (identities.Count == 0 || identities.Keys.Any(mod => !entrypoints.Contains(mod)))
             throw new InvalidDataException("A UE4SS package has no recognizable entrypoint for one or more mod directories.");
+    }
+
+    private static bool HasInstalledUe4ssLayout(string modsRoot)
+    {
+        var workingRoot = Path.GetDirectoryName(modsRoot)!;
+        return Directory.Exists(modsRoot) &&
+            File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) &&
+            File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini"));
     }
 
     private static bool IsIgnored(FileInfo f) =>
