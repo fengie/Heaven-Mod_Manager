@@ -56,9 +56,9 @@ public static class ModLayoutPreview
         var files = discovery.FileInventory ?? throw new InvalidOperationException(
             "The boundary result has no observed file inventory; inspection cannot claim completeness.");
         var profile = ResolveProfile(game);
-        var useUnrealAdapter = profile is null &&
-            string.Equals(game.AdapterId, "unreal-paks", StringComparison.OrdinalIgnoreCase);
-        var scopes = ReviewScopes(files, ct);
+        var unrealAdapter = string.Equals(game.AdapterId, "unreal-paks", StringComparison.OrdinalIgnoreCase);
+        var useUnrealAdapter = profile is null && unrealAdapter;
+        var scopes = ReviewScopes(files, unrealAdapter, ct);
         var buckets = new Dictionary<string, Bucket>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var file in files)
@@ -142,10 +142,15 @@ public static class ModLayoutPreview
             profile.GameKeys.Contains(key, StringComparer.OrdinalIgnoreCase)));
     }
 
-    private static Dictionary<string, string> ReviewScopes(IReadOnlyList<string> files, CancellationToken ct)
+    private static Dictionary<string, string> ReviewScopes(
+        IReadOnlyList<string> files, bool includeLooseUe4ss, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var scopes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var activationRoots = includeLooseUe4ss
+            ? files.Where(file => Path.GetFileName(file).Equals("enabled.txt", StringComparison.OrdinalIgnoreCase))
+                .Select(Parent).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
         const string fomod = "fomod/ModuleConfig.xml";
         foreach (var file in files)
         {
@@ -158,6 +163,15 @@ public static class ModLayoutPreview
                 || file.EndsWith("/" + fomod, StringComparison.OrdinalIgnoreCase))
                 scopes[file[..^fomod.Length].TrimEnd('/')] =
                     "FOMOD options and conditional files must be reviewed together; no installer choice was executed or inferred.";
+
+            var package = Parent(Parent(file));
+            if (activationRoots?.Contains(package) == true)
+            {
+                var member = package.Length == 0 ? file : file[(package.Length + 1)..];
+                if (Ue4ssPackageLayout.IsEntrypoint(Path.GetFileName(package), member))
+                    scopes.TryAdd(package,
+                        "UE4SS entrypoint and activation marker. Keep these files together and verify the game's loader requirements before installing.");
+            }
 
             var parts = file.Split('/');
             for (var index = 0; index < parts.Length - 1; index++)

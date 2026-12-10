@@ -61,6 +61,25 @@ public sealed class ModLayoutPreviewTests
         AssertConserved(paths, result);
     }
 
+    [Theory]
+    [InlineData("unreal-paks", true, ModLayoutGroupKind.PackageReview)]
+    [InlineData("generic-folder", true, ModLayoutGroupKind.Unclassified)]
+    [InlineData("unreal-paks", false, ModLayoutGroupKind.Unclassified)]
+    public void Loose_ue4ss_mod_requires_both_game_context_and_an_activation_marker(
+        string adapter, bool activated, ModLayoutGroupKind kind)
+    {
+        string[] paths = activated
+            ? ["Loose/Scripts/main.lua", "Loose/enabled.txt", "Loose/README.md", "Loose/config/settings.ini"]
+            : ["Loose/Scripts/main.lua", "Loose/README.md", "Loose/config/settings.ini"];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths),
+            Game("wuchang") with { AdapterId = adapter }, TestContext.Current.CancellationToken);
+
+        Assert.All(result.Groups, group => Assert.Equal(kind, group.Kind));
+        if (kind == ModLayoutGroupKind.PackageReview)
+            Assert.Equal("Loose", Assert.Single(result.Groups).RelativePath);
+        AssertConserved(paths, result);
+    }
+
     [Fact]
     public void Boundary_discovery_retains_even_files_omitted_from_automatic_candidates()
     {
