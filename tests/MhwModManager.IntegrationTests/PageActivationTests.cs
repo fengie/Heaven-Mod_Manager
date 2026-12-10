@@ -6,6 +6,56 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class PageActivationTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task StagingModsRefreshesOnlyTheCurrentPlannedEffects(bool preindexed) =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            services.Settings.Update(settings => settings.BackgroundMetadataRefreshEnabled = false);
+            foreach (var (name, file) in new[] { ("First provider", "shared.bin"), ("Second provider", "shared.bin"),
+                         ("Independent", "independent.bin"), ("Unstaged", "unstaged.bin") })
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, name,
+                    services.Paths.Game.ModRootRelativePath));
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, file), name, ct);
+            }
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var packages = await services.Database.GetModsAsync(ct);
+            if (preindexed)
+                await services.Catalog.EnsureCapturedAsync(packages.Where(package => package.DisplayName != "Unstaged")
+                    .Select(package => package with { Enabled = true }), ct);
+            else
+                Assert.Empty(await services.Database.GetModFilesAsync(ct));
+
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false };
+            try
+            {
+                vm.SelectedTab = 1;
+                await WaitUntilAsync(() => vm.Mods.Count == 4 && !vm.PageReadsInProgress, ct);
+                var first = Assert.Single(vm.Mods, row => row.DisplayName == "First provider");
+                var second = Assert.Single(vm.Mods, row => row.DisplayName == "Second provider");
+                var independent = Assert.Single(vm.Mods, row => row.DisplayName == "Independent");
+                first.StagedEnabled = true;
+                second.StagedEnabled = true;
+                independent.StagedEnabled = true;
+                await WaitUntilAsync(() => first.EffectiveState == EffectiveModState.NeedsChoice &&
+                    independent.EffectiveState == EffectiveModState.FullyEffective, ct);
+                Assert.Single(vm.Conflicts);
+
+                second.StagedEnabled = false;
+                await WaitUntilAsync(() => first.EffectiveState == EffectiveModState.FullyEffective, ct);
+                Assert.Empty(vm.Conflicts);
+                var indexed = (await services.Database.GetModFilesAsync(ct)).Select(file => file.ModId).ToHashSet();
+                Assert.Equal(3, indexed.Count);
+                Assert.DoesNotContain(Assert.Single(packages, package => package.DisplayName == "Unstaged").Id, indexed);
+                Assert.All(await services.Database.GetModsAsync(ct), package => Assert.False(package.Enabled));
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+                Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, "shared.bin")));
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        });
+
     [Fact]
     public Task ClosingAnInitializedSessionDrainsInboxWatchersBeforeDisposal() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>

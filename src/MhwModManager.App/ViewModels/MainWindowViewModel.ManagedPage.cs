@@ -27,7 +27,8 @@ public sealed partial class MainWindowViewModel
         {
             using var trace=MasterDebugLog.BeginMethod();
             return !pageVisits.IsCompleted || !managedPageRead.IsCompleted ||
-                !automaticChangeWork.IsCompleted || !pageMetadata.IsCompleted || metadataGate.CurrentCount==0 || localInventoryScan is { IsCompleted:false };
+                !automaticChangeWork.IsCompleted || !stagedEffectsRead.IsCompleted || !pageMetadata.IsCompleted ||
+                metadataGate.CurrentCount==0 || localInventoryScan is { IsCompleted:false };
         }
     }
 
@@ -56,7 +57,8 @@ public sealed partial class MainWindowViewModel
         catch(OperationCanceledException) when(backgroundCts.IsCancellationRequested) { }
         finally
         {
-            try { await Task.WhenAll(stoppingWatchers,managedPageRead,pageMetadata,periodicMetadata,automaticChangeWork,localInventoryScan ?? Task.CompletedTask); }
+            try { await Task.WhenAll(stoppingWatchers,managedPageRead,pageMetadata,periodicMetadata,
+                automaticChangeWork,stagedEffectsRead,localInventoryScan ?? Task.CompletedTask); }
             catch(OperationCanceledException) when(backgroundCts.IsCancellationRequested) { }
         }
     }
