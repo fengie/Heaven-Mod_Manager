@@ -20,6 +20,28 @@ public sealed class GameModIntakeTests : IDisposable
     ];
 
     [Fact]
+    public void Published_wuchang_name_routes_only_to_the_matching_registered_game()
+    {
+        // Directory metadata of the author's v1.0 release. No package contents are needed.
+        var wuchang = GameProfile.Generic("wuchang-fallen-feathers", "WUCHANG: Fallen Feathers",
+            Path.Combine(home, "Wuchang"), @"Project_Plague\Binaries\Win64\Project_Plague-Win64-Shipping.exe",
+            @"Project_Plague\Content\Paks") with { AdapterId = "unreal-paks" };
+        var games = Games.Append(wuchang).ToArray();
+        const string archive = "Wuchang_ForcePS5Icons_v1.0.zip";
+        string[] files = ["ForcePS5Icons/enabled.txt", "ForcePS5Icons/Scripts/main.lua"];
+
+        var matched = GameModIntakeClassifier.Classify(games, archive, files);
+        var reordered = GameModIntakeClassifier.Classify(games.Reverse().ToArray(), archive, files.Reverse().ToArray());
+        Assert.Equal(GameModIntakeKind.Identified, matched.Kind);
+        Assert.Equal(wuchang.Id, matched.GameId);
+        Assert.Equal(matched.GameId, reordered.GameId);
+        Assert.Equal(GameModIntakeKind.Unknown, GameModIntakeClassifier.Classify(Games, archive, files).Kind);
+        Assert.Equal(GameModIntakeKind.Unknown, GameModIntakeClassifier.Classify(games, "NotWuchang.zip", files).Kind);
+        var conflicting = GameModIntakeClassifier.Classify(games, archive, ["nativePC/pl/armor/example.tex", .. files]);
+        Assert.Equal(GameModIntakeKind.Ambiguous, conflicting.Kind);
+    }
+
+    [Fact]
     public void Recognizes_unique_game_signatures_but_not_shared_mod_extensions()
     {
         var games = Games;

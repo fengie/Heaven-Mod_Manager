@@ -151,6 +151,8 @@ public static class GameModIntakeClassifier
                 && games.Count(other => other.Id.Contains("nier", StringComparison.OrdinalIgnoreCase)) == 1)
                 aliases.Add("nier");
             if (game.IsMonsterHunterWorld) aliases.Add("mhw");
+            if (game.Id.Equals("wuchang-fallen-feathers", StringComparison.OrdinalIgnoreCase))
+                aliases.Add("wuchang");
 
             aliases.RemoveWhere(alias => alias.Length < 4 && alias != "mhw");
             var matchedName = aliases.Any(alias => HasTokenSequence(normalizedName, alias));
