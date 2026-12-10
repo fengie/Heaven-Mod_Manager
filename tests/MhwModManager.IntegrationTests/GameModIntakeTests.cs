@@ -137,6 +137,28 @@ public sealed class GameModIntakeTests : IDisposable
     }
 
     [Fact]
+    public void Mixed_unreal_layout_reports_missing_registration_without_guessing_a_game()
+    {
+        string[] paths = ["SB/Binaries/Win64/ue4ss/Mods/Coop/Scripts/main.lua",
+            "SB/Content/Paks/~mods/Lobby.pak", "SB/Content/Paks/~mods/Lobby.ucas", "SB/Content/Paks/~mods/Lobby.utoc"];
+        var missing = GameModIntakeClassifier.Classify(Games, "Coop.zip", paths);
+        Assert.Equal(GameModIntakeKind.Unknown, missing.Kind);
+        Assert.Null(missing.GameId);
+        Assert.Contains("registered game", missing.Reason, StringComparison.Ordinal);
+
+        var stellar = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+            "SB/Binaries/Win64/SB-Win64-Shipping.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+        var registered = GameModIntakeClassifier.Classify([.. Games, stellar], "Coop.zip", paths);
+        Assert.Equal(GameModIntakeKind.Identified, registered.Kind);
+        Assert.Equal(stellar.Id, registered.GameId);
+
+        paths[0] = "OtherProject/Binaries/Win64/ue4ss/Mods/Coop/Scripts/main.lua";
+        var mixed = GameModIntakeClassifier.Classify(Games, "Coop.zip", paths);
+        Assert.Equal(GameModIntakeKind.Ambiguous, mixed.Kind);
+        Assert.Null(mixed.GameId);
+    }
+
+    [Fact]
     public void Game_identity_evidence_after_first_512_paths_still_identifies_registered_game()
     {
         var paths = Enumerable.Range(0, 513)
