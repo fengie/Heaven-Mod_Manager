@@ -22,6 +22,7 @@ public sealed partial class MainWindowViewModel
     private Task automaticChangeWork=Task.CompletedTask;
     private bool stagedEffectsRefreshRequested;
     private Task stagedEffectsRead=Task.CompletedTask;
+    private CancellationTokenSource? stagedEffectsCancellation;
 
     private Dictionary<string,(bool enabled,int priority)>? discoveryUserEdits;
 
@@ -57,6 +58,7 @@ public sealed partial class MainWindowViewModel
         // A user choice is only staged. Do not dispatch a deployment or retry it on activation.
         OnPropertyChanged(nameof(HasPendingDeployment));
         stagedEffectsRefreshRequested = true;
+        stagedEffectsCancellation?.Cancel();
         ScheduleStagedEffectsRefresh();
     }
 
@@ -72,20 +74,21 @@ public sealed partial class MainWindowViewModel
     {
         using var trace=MasterDebugLog.BeginMethod();
         var token=backgroundCts.Token;
-        try
+        while (stagedEffectsRefreshRequested && SelectedTab==1 && busyCts is null && !token.IsCancellationRequested)
         {
-            // Use the existing read-only planner on the latest indexed package data.
-            // Edits invalidate older reads, and any changes during a read collapse into one pass.
-            while (stagedEffectsRefreshRequested && SelectedTab==1 && busyCts is null && !token.IsCancellationRequested)
+            stagedEffectsRefreshRequested=false;
+            using var read=CancellationTokenSource.CreateLinkedTokenSource(token);
+            stagedEffectsCancellation=read;
+            try { await RefreshAnalysis(read.Token,indexStagedSources:true); }
+            catch (OperationCanceledException) when (read.IsCancellationRequested)
             {
-                stagedEffectsRefreshRequested=false;
-                await RefreshAnalysis(token);
+                if (!token.IsCancellationRequested) stagedEffectsRefreshRequested=true;
             }
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception error)
-        {
-            s.Log.Warning(error,"Could not refresh staged mod effects. Preview Mod Changes can recheck the pending setup.");
+            catch (Exception error)
+            {
+                s.Log.Warning(error,"Could not refresh staged mod effects. Preview Mod Changes can recheck the pending setup.");
+            }
+            finally { stagedEffectsCancellation=null; }
         }
     }
 

@@ -812,7 +812,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     }
 
     private async Task<(DeploymentPlan plan,ConflictRow[] rows,List<EffectiveModSummary> summaries)> BuildAnalysisAsync(
-        Dictionary<string,(bool enabled,int priority)> stage,CancellationToken ct)
+        Dictionary<string,(bool enabled,int priority)> stage,CancellationToken ct,bool indexStagedSources=false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var logicalRows=Mods.Select(row=>new LogicalRowIdentity(
@@ -826,6 +826,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         return await Task.Run(async () =>
         {
             var snap=await s.PlannerSnapshots.LoadAsync(enabledIds,ct);
+            if (indexStagedSources && GameAdapters.DirectFileAdmission(s.Paths.Game).Allowed)
+                snap=await IndexMissingStagedSourcesAsync(snap,enabledIds,ct);
             ct.ThrowIfCancellationRequested();
             var staged=snap.Mods.Select(m=>stage.TryGetValue(m.Id,out var v)?m with{Enabled=v.enabled,Priority=v.priority}:m).ToArray();
             var stagedSnap=snap with{Mods=staged};
@@ -986,12 +988,32 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         },ct);
     }
 
-    private async Task RefreshAnalysis(CancellationToken ct)
+    private async Task<PlannerSnapshot> IndexMissingStagedSourcesAsync(PlannerSnapshot snapshot,string[] enabledIds,CancellationToken ct)
+    {
+        using var trace=MasterDebugLog.BeginMethod();
+        var staged=enabledIds.ToHashSet(PathRules.Comparer);
+        var indexed=snapshot.Files.Select(file=>file.ModId).ToHashSet(PathRules.Comparer);
+        var added=new List<ModFileDescriptor>();
+        foreach (var mod in snapshot.Mods.Where(mod=>!mod.Enabled && !mod.RequiresLayoutReview &&
+            !mod.NeedsRevalidation && staged.Contains(mod.Id) && !indexed.Contains(mod.Id))
+            .OrderBy(mod=>mod.Id,PathRules.Comparer))
+        {
+            ct.ThrowIfCancellationRequested();
+            try { added.AddRange(await s.Scanner.CaptureForAutoPopulateAsync(mod with { Enabled=true },ct)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                s.Log.Warning(error,"A staged package could not be indexed. Preview can inspect its source.");
+            }
+        }
+        return added.Count==0 ? snapshot : snapshot with { Files=snapshot.Files.Concat(added).ToArray() };
+    }
+
+    private async Task RefreshAnalysis(CancellationToken ct,bool indexStagedSources=false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var generation=unchecked(++conflictPreviewGeneration);
         var stage=CaptureStage();
-        var analysis=await BuildAnalysisAsync(stage,ct);
+        var analysis=await BuildAnalysisAsync(stage,ct,indexStagedSources);
         var shouldEnrich=SelectedTab==3;
         var displayRows=shouldEnrich?await EnrichConflictPreviewsAsync(analysis.rows,ct):analysis.rows;
         await viewDispatcher.InvokeAsync(()=>
@@ -1212,7 +1234,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var inventory = RefreshLocalModInventoryAsync(backgroundCts.Token);
-        await RunBusy("analysis.refresh","Refreshing Mod Status","Checking which mods and files will be used and whether anything needs your attention…",true,RefreshAnalysis);
+        await RunBusy("analysis.refresh","Refreshing Mod Status","Checking which mods and files will be used and whether anything needs your attention…",true,ct=>RefreshAnalysis(ct));
         await inventory;
     }
 
@@ -2299,6 +2321,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         ticker.Start();
         try
         {
+            // Foreground operations own source capture once admitted. Wait for
+            // any canceled staged capture to release the scanner and catalog.
+            if (stagedEffectsCancellation is { } readingStagedSources)
+            {
+                readingStagedSources.Cancel();
+                await stagedEffectsRead;
+            }
             await s.Telemetry.TrackAsync(operationName,async(id,ct)=>
             {
                 BusyOperationId="Operation ID: "+id;
