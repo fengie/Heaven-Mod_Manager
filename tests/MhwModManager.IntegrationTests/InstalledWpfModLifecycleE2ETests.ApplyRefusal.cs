@@ -84,6 +84,20 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Single(await catalog.GetModsAsync(ct), mod => mod.DisplayName == label).Enabled;
         bool PendingCleared() => FindButton(window, "Pending (0)") is not null &&
             FindButton(window, "Apply Mod Changes") is { } button && !button.Current.IsEnabled;
+        AutomationElement? VisiblePlannedEffect(string label, string previouslyVisible)
+        {
+            if (FindModToggle(window, previouslyVisible) is { } formerToggle && !formerToggle.Current.IsOffscreen)
+                return null;
+            var library = window.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataGrid),
+                new PropertyCondition(AutomationElement.NameProperty, "Mod library")));
+            var row = library?.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem),
+                new PropertyCondition(AutomationElement.NameProperty, label)));
+            if (row is null || row.Current.IsOffscreen) return null;
+            var action = FindButton(row, "Review choices for " + label, enabled: true);
+            return action is not null && !action.Current.IsOffscreen ? action : null;
+        }
         var mainTabs = await WaitForElementAsync(() => Find(window, element => element.Current.AutomationId == "MainTabs"),
             UiTimeout, "main tab navigation", ct);
         AutomationElement? Tab(string name) => mainTabs.FindFirst(TreeScope.Children, new AndCondition(
@@ -195,8 +209,10 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             foreach (var (provider, _) in choiceFixtures)
                 await StageAsync(provider, ToggleState.Off);
             await SearchModsAsync(cobalt);
-            Invoke(await WaitForElementAsync(() => FindButton(window, "Review choices for " + cobalt, enabled: true),
-                UiTimeout, "planned effect button for the second conflict", ct));
+            // Search updates the visible library asynchronously. A peer from
+            // the previous filter or a virtualized row is not the live action.
+            Invoke(await WaitForElementAsync(() => VisiblePlannedEffect(cobalt, dune),
+                UiTimeout, "visible planned effect button in the filtered Cobalt row", ct));
             await ExpectChoiceAsync(cobalt, dune);
             passed.Add("Mods planned effect opens the matching choice when another conflict exists");
 
