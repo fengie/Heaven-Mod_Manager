@@ -9,6 +9,61 @@ namespace MhwModManager.IntegrationTests;
 public sealed class PlannedEffectNavigationTests
 {
     [Fact]
+    public Task PreviewPublishesExactPlannedEffectsForNewlyStagedPackages() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var packages = new[] { (Name: "Amber Fixture", Target: "choice-a/shared.bin"),
+                (Name: "Birch Fixture", Target: "choice-a/shared.bin"),
+                (Name: "Cobalt Fixture", Target: "choice-z/shared.bin"),
+                (Name: "Dune Fixture", Target: "choice-z/shared.bin"),
+                (Name: "Independent Fixture", Target: "independent.bin") };
+            foreach (var package in packages)
+            {
+                var target = Path.Combine(services.Paths.ModsRoot, package.Name,
+                    services.Paths.Game.ModRootRelativePath, package.Target);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                await File.WriteAllTextAsync(target, package.Name, ct);
+            }
+
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var mods = await services.Database.GetModsAsync(ct);
+            Assert.All(mods, mod => Assert.False(mod.Enabled));
+            Assert.Empty(await services.Database.GetModFilesAsync(ct));
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false };
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingReview);
+                Assert.Equal(2, vm.Conflicts.Count);
+                var affected = Assert.Single(vm.Mods, row => row.DisplayName == "Cobalt Fixture");
+                Assert.Equal(EffectiveModState.NeedsChoice, affected.EffectiveState);
+                var unrelated = Assert.Single(vm.Mods, row => row.DisplayName == "Independent Fixture");
+                Assert.Equal(EffectiveModState.FullyEffective, unrelated.EffectiveState);
+                var otherProvider = Assert.Single(vm.Mods, row => row.DisplayName == "Dune Fixture");
+                otherProvider.StagedEnabled = false;
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.Single(vm.Conflicts);
+                Assert.Equal(EffectiveModState.FullyEffective, affected.EffectiveState);
+                otherProvider.StagedEnabled = true;
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                vm.ReviewModChoiceCommand.Execute(affected);
+                Assert.Equal(3, vm.SelectedTab);
+                Assert.NotNull(vm.SelectedConflict);
+                Assert.Collection(vm.SelectedConflict.Options.OrderBy(option => option.DisplayName, StringComparer.Ordinal),
+                    option => Assert.Equal("Cobalt Fixture", option.DisplayName),
+                    option => Assert.Equal("Dune Fixture", option.DisplayName));
+                Assert.All(await services.Database.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+                Assert.All(packages, package =>
+                    Assert.False(File.Exists(Path.Combine(services.Paths.Game.LiveModRoot, package.Target))));
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        }, DiscoveredGameProfiles.Load().Single(game => game.IsMonsterHunterWorld));
+
+    [Fact]
     public Task AnUnrelatedModKeepsItsPlannedWinnerAndTheBlockedModOpensItsExactChoice() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {

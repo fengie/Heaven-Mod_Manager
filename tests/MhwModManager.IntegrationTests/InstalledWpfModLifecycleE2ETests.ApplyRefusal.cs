@@ -212,6 +212,11 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             await SelectModsTabAsync(window, ct);
             foreach (var (provider, _) in choiceFixtures)
                 await StageAsync(provider, ToggleState.Off);
+            Invoke(await WaitForElementAsync(() => FindButton(window, "Preview Mod Changes", enabled: true),
+                UiTimeout, "Preview Mod Changes for the staged conflict packages", ct));
+            await WaitForAsync(() => TabSelected(Tab("Dashboard")), UiTimeout,
+                "the preview opens the deployment review", ct);
+            await SelectModsTabAsync(window, ct);
             await SearchModsAsync(cobalt);
             // Search updates the visible library asynchronously. A peer from
             // the previous filter or a virtualized row is not the live action.
