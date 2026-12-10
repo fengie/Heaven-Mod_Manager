@@ -47,6 +47,7 @@ public static class Ue4ssPackageLayout
         var member = modRelativePath.Replace('\\', '/');
         return member.Equals("Scripts/main.lua", StringComparison.OrdinalIgnoreCase) ||
             member.Equals("dlls/main.dll", StringComparison.OrdinalIgnoreCase) ||
-            member.Equals("dlls/" + modName + ".dll", StringComparison.OrdinalIgnoreCase);
+            (!string.IsNullOrWhiteSpace(modName) &&
+                member.Equals("dlls/" + modName + ".dll", StringComparison.OrdinalIgnoreCase));
     }
 }

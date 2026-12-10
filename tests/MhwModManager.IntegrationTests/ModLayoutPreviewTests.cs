@@ -109,6 +109,25 @@ public sealed class ModLayoutPreviewTests
         AssertConserved(paths, result);
     }
 
+    [Theory]
+    [InlineData("dlls/.dll", null, false)]
+    [InlineData("dlls/main.dll", null, true)]
+    [InlineData("dlls/Example.dll", null, false)]
+    [InlineData("dlls/Example.dll", "Example", true)]
+    [InlineData("Named/dlls/Named.dll", "Collection", true)]
+    public void Loose_ue4ss_requires_an_attributable_native_entrypoint(
+        string entrypoint, string? sourceName, bool recognized)
+    {
+        var activationMarker = entrypoint.StartsWith("Named/", StringComparison.Ordinal)
+            ? "Named/enabled.txt" : "enabled.txt";
+        string[] paths = [activationMarker, entrypoint];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths, sourceName),
+            Game("wuchang") with { AdapterId = "unreal-paks" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(recognized, result.Groups.Any(group => group.Kind == ModLayoutGroupKind.PackageReview));
+        AssertConserved(paths, result);
+    }
+
     [Fact]
     public void Boundary_discovery_retains_even_files_omitted_from_automatic_candidates()
     {

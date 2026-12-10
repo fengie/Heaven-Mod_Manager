@@ -58,7 +58,7 @@ public static class ModLayoutPreview
         var profile = ResolveProfile(game);
         var unrealAdapter = string.Equals(game.AdapterId, "unreal-paks", StringComparison.OrdinalIgnoreCase);
         var useUnrealAdapter = profile is null && unrealAdapter;
-        var (scopes, looseUe4ssScopes) = ReviewScopes(files, unrealAdapter, ct);
+        var (scopes, looseUe4ssScopes) = ReviewScopes(files, discovery.SourceName, unrealAdapter, ct);
         var buckets = new Dictionary<string, Bucket>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var file in files)
@@ -147,7 +147,7 @@ public static class ModLayoutPreview
     }
 
     private static (Dictionary<string, string> Explicit, Dictionary<string, string> LooseUe4ss) ReviewScopes(
-        IReadOnlyList<string> files, bool includeLooseUe4ss, CancellationToken ct)
+        IReadOnlyList<string> files, string? sourceName, bool includeLooseUe4ss, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var scopes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -173,7 +173,8 @@ public static class ModLayoutPreview
             if (activationRoots?.Contains(package) == true)
             {
                 var member = package.Length == 0 ? file : file[(package.Length + 1)..];
-                if (Ue4ssPackageLayout.IsEntrypoint(Path.GetFileName(package), member))
+                var name = package.Length == 0 ? sourceName ?? string.Empty : Path.GetFileName(package);
+                if (Ue4ssPackageLayout.IsEntrypoint(name, member))
                     looseUe4ssScopes.TryAdd(package,
                         "UE4SS entrypoint and activation marker. Keep these files together and verify the game's loader requirements before installing.");
             }
