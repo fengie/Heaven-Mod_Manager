@@ -159,6 +159,92 @@ public sealed class GameModIntakeTests : IDisposable
     }
 
     [Fact]
+    public void Mixed_unreal_layout_uses_project_identity_instead_of_ue4ss_directory_spelling()
+    {
+        var stellar = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+            "LauncherProject/Binaries/Win64/Launcher.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+        string[] matching = ["SB/Binaries/Win64/ue4ss/Mods/Modern/Scripts/main.lua",
+            "sb/Binaries/Win64/Mods/Legacy/Scripts/main.lua", "SB/Content/Paks/~mods/Lobby.pak"];
+        string[] conflicting = ["LauncherProject/Binaries/Win64/Mods/Legacy/Scripts/main.lua",
+            "SB/Content/Paks/~mods/Lobby.pak"];
+
+        foreach (var paths in new[] { matching, matching.Reverse().ToArray() })
+        {
+            var registered = GameModIntakeClassifier.Classify([.. Games, stellar], "Coop.zip", paths);
+            Assert.Equal(GameModIntakeKind.Identified, registered.Kind);
+            Assert.Equal(stellar.Id, registered.GameId);
+            var missing = GameModIntakeClassifier.Classify(Games, "Coop.zip", paths);
+            Assert.Equal(GameModIntakeKind.Unknown, missing.Kind);
+            Assert.Null(missing.GameId);
+            Assert.Contains("registered game", missing.Reason, StringComparison.Ordinal);
+        }
+
+        foreach (var paths in new[] { conflicting, conflicting.Reverse().ToArray() })
+        {
+            var detected = GameModIntakeClassifier.Classify([.. Games, stellar], "Coop.zip", paths);
+            Assert.Equal(GameModIntakeKind.Ambiguous, detected.Kind);
+            Assert.Null(detected.GameId);
+        }
+    }
+
+    [Fact]
+    public async Task Mixed_ue4ss_folder_keeps_all_files_in_review_until_loader_selection_is_resolved()
+    {
+        var source = Directory.CreateTempSubdirectory("umm-intake-ue4ss-");
+        try
+        {
+            var package = source.CreateSubdirectory("Coop package");
+            string[] members = ["SB/Binaries/Win64/ue4ss/Mods/Modern/Scripts/main.lua",
+                "SB/Binaries/Win64/Mods/Legacy/Scripts/main.lua", "SB/Content/Paks/~mods/Lobby.pak"];
+            foreach (var member in members)
+            {
+                var path = Path.Combine(package.FullName, member);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, member, TestToken);
+            }
+
+            var stellar = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+                "SB/Binaries/Win64/SB-Win64-Shipping.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+            var state = Path.Combine(home, "State");
+            IReadOnlyList<GameProfile> RegisteredGames() => [.. Games, stellar];
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var sorter = new GameModIntakeService(home, state, RegisteredGames);
+                var result = await sorter.ImportPathAsync(package.FullName, TestToken);
+                Assert.Equal(0, result.Routed);
+                var review = Assert.Single(result.Items);
+                Assert.Equal(GameModIntakeStatus.NeedsReview, review.Status);
+                Assert.Contains("UE4SS working roots", review.Reason, StringComparison.Ordinal);
+                foreach (var member in members)
+                    Assert.Equal(member, await File.ReadAllTextAsync(Path.Combine(package.FullName, member), TestToken));
+            }
+
+            var selected = source.CreateSubdirectory("Selected loader");
+            foreach (var member in new[] { members[0], members[2] })
+            {
+                var target = Path.Combine(selected.FullName, member);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(Path.Combine(package.FullName, member), target);
+            }
+            var accepted = await new GameModIntakeService(home, state, RegisteredGames)
+                .ImportPathAsync(selected.FullName, TestToken);
+            var routed = Assert.Single(accepted.Items);
+            Assert.Equal(GameModIntakeStatus.Routed, routed.Status);
+            Assert.Equal(stellar.Id, routed.GameId);
+            var inbox = Path.Combine(home, "Mods by Game", stellar.Id, "Inbox");
+            var saved = Assert.Single(Directory.GetDirectories(inbox));
+            Assert.True(File.Exists(Path.Combine(saved, members[0])));
+            Assert.True(File.Exists(Path.Combine(saved, members[2])));
+            Assert.False(File.Exists(Path.Combine(saved, members[1])));
+            Assert.True(File.Exists(Path.Combine(package.FullName, members[1])));
+        }
+        finally
+        {
+            source.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Game_identity_evidence_after_first_512_paths_still_identifies_registered_game()
     {
         var paths = Enumerable.Range(0, 513)

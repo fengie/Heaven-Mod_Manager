@@ -50,16 +50,20 @@ public static class GameModIntakeClassifier
             UnrealPakLayout.ProjectMount(game.ModRootRelativePath ?? ""), StringComparer.OrdinalIgnoreCase)).ToArray();
         var scriptMounts = payloadPaths.Select(Ue4ssPackageLayout.ProjectModRoot).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        // Modern and legacy UE4SS roots can name the same Unreal project.
+        var scriptProjects = scriptMounts.Select(root => root[..root.IndexOf('/')])
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var scriptGames = games.Where(game => Ue4ssPackageLayout.ModRoots(game)
             .Any(root => scriptMounts.Contains(root, StringComparer.OrdinalIgnoreCase))).ToArray();
         // One project's Content/Paks and UE4SS directories corroborate each
         // other even when neither layout matches a registered game.
-        var sameUnregisteredProject = scriptMounts.Length == 1 && mounts.Length == 1 &&
-            scriptGames.Length == 0 && mountedGames.Length == 0 && string.IsNullOrWhiteSpace(declaredGame) &&
-            scriptMounts[0].StartsWith(mounts[0][..mounts[0].IndexOf('/')] + "/", StringComparison.OrdinalIgnoreCase);
-        if (scriptMounts.Length > 1 || scriptGames.Length > 1 ||
+        var sameProject = scriptProjects.Length == 1 && mounts.Length == 1 &&
+            scriptProjects[0].Equals(mounts[0][..mounts[0].IndexOf('/')], StringComparison.OrdinalIgnoreCase);
+        var sameUnregisteredProject = sameProject && scriptGames.Length == 0 &&
+            mountedGames.Length == 0 && string.IsNullOrWhiteSpace(declaredGame);
+        if (scriptProjects.Length > 1 || scriptGames.Length > 1 ||
             (scriptMounts.Length > 0 && (hasNativePcSignature ||
-                (mounts.Length > 0 && !sameUnregisteredProject && (scriptGames.Length != 1 || mountedGames.Length != 1 ||
+                (mounts.Length > 0 && !sameUnregisteredProject && (!sameProject || scriptGames.Length != 1 || mountedGames.Length != 1 ||
                     scriptGames[0].Id != mountedGames[0].Id)))))
             return new(GameModIntakeKind.Ambiguous, null, "Conflicting project-qualified UE4SS and other loader identities.",
                 scriptGames.Concat(mountedGames).Select(game => game.Id)
