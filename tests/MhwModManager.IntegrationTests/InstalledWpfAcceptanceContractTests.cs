@@ -72,11 +72,55 @@ public sealed class InstalledWpfAcceptanceContractTests
         var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
             ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
         Assert.Matches(@"(?ms)^      - name: Measure warm Auto Select at two library sizes\r?\n[^\n]*github\.event_name == 'workflow_dispatch' && inputs\.benchmark_warm_library", workflow);
-        Assert.Matches(@"(?ms)^      - name: Verify three package picker and saved-choice cases\r?\n[^\n]*github\.event_name != 'workflow_dispatch' \|\| \(!inputs\.benchmark_warm_library && inputs\.diagnostic_profile == ''\)", workflow);
+        Assert.Matches(@"(?ms)^      - name: Verify four early package and Inbox cases\r?\n[^\n]*github\.event_name != 'workflow_dispatch' \|\| \(!inputs\.benchmark_warm_library && inputs\.diagnostic_profile == ''\)", workflow);
         Assert.Contains("steps.picker.outcome == 'success'", workflow, StringComparison.Ordinal);
         Assert.Contains("foreach ($count in @(100, 1000))", workflow, StringComparison.Ordinal);
         Assert.Contains(nameof(InstalledWpfModLifecycleE2ETests.WarmAutoSelectPreservesAppliedUnrealPackages),
             workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EarlyAcceptanceAndRemainingMatrixPartitionAllCases()
+    {
+        var workflow = File.ReadAllText(Path.Combine(FindRepositoryRoot(),
+            ".github", "workflows", "installed-wpf-mod-lifecycle-e2e.yml"));
+        var early = Regex.Match(workflow,
+            @"(?ms)^      - name: Verify four early package and Inbox cases\r?\n(?<body>.*?)(?=^      - name:)");
+        var remaining = Regex.Match(workflow,
+            @"(?ms)^      - name: Verify remaining lifecycle cases and all registered game receipts\r?\n(?<body>.*?)(?=^      - name:)");
+        Assert.True(early.Success && remaining.Success);
+        Assert.True(early.Index < remaining.Index);
+
+        var picker = nameof(InstalledWpfModLifecycleE2ETests.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo);
+        var inbox = nameof(InstalledWpfModLifecycleE2ETests.InboxDropsAppearInOpenModsAndPreserveStagedSelections);
+        var methods = $"$methods = @(\"$class.{picker}\", \"$class.{inbox}\")";
+        var earlyBody = early.Groups["body"].Value;
+        var remainingBody = remaining.Groups["body"].Value;
+        Assert.Contains(methods, earlyBody, StringComparison.Ordinal);
+        Assert.Contains(methods, remainingBody, StringComparison.Ordinal);
+        Assert.Contains("$output = @(& $runner '--filter-method' @methods 2>&1)", earlyBody, StringComparison.Ordinal);
+        Assert.Contains("& $runner '--filter-class' $class '--filter-not-method' @methods 2>&1 |", remainingBody, StringComparison.Ordinal);
+
+        var earlyCases = typeof(InstalledWpfModLifecycleE2ETests).GetMethods()
+            .Where(method => method.IsDefined(typeof(FactAttribute), true) &&
+                (method.Name == picker || method.Name == inbox))
+            .Sum(method => Math.Max(1, method.GetCustomAttributes(typeof(InlineDataAttribute), true).Length));
+        Assert.Equal(4, earlyCases);
+        Assert.Contains($"'total:\\s+{earlyCases}\\b'", earlyBody, StringComparison.Ordinal);
+        Assert.Contains($"'succeeded:\\s+{earlyCases}\\b'", earlyBody, StringComparison.Ordinal);
+        Assert.Contains($"$remainingCases = $expectedCases - {earlyCases}", remainingBody, StringComparison.Ordinal);
+        foreach (var body in new[] { earlyBody, remainingBody })
+        {
+            Assert.Contains(@"'failed:\s+0\b'", body, StringComparison.Ordinal);
+            Assert.Contains(@"'skipped:\s+0\b'", body, StringComparison.Ordinal);
+            Assert.Contains("$exit -ne 0", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("continue-on-error", body, StringComparison.Ordinal);
+        }
+        Assert.Contains("steps.picker.outcome == 'success'", remainingBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("proof.json", earlyBody, StringComparison.Ordinal);
+        Assert.Contains("if (!$receiptSummary.complete)", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("succeeded = $expectedCases", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("proof.json", remainingBody, StringComparison.Ordinal);
     }
 
     [Fact]

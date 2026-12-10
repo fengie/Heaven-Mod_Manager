@@ -219,7 +219,7 @@ jobs:
             throw 'Single-profile diagnostic did not produce both passing receipts.'
           }
 
-      - name: Verify three package picker and saved-choice cases
+      - name: Verify four early package and Inbox cases
         if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.benchmark_warm_library && inputs.diagnostic_profile == '') }}
         id: picker
         timeout-minutes: 12
@@ -229,15 +229,16 @@ jobs:
           $runner = '.\tests\MhwModManager.IntegrationTests\bin\Release\net10.0-windows10.0.19041.0\MhwModManager.IntegrationTests.exe'
           $evidence = $env:MHW_GAME_UI_EVIDENCE
           $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
-          $method = "$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo"
-          $output = @(& $runner '--filter-method' $method 2>&1)
+          $methods = @("$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo", "$class.InboxDropsAppearInOpenModsAndPreserveStagedSelections")
+          $output = @(& $runner '--filter-method' @methods 2>&1)
           $exit = $LASTEXITCODE
           $output | Add-Content -LiteralPath (Join-Path $evidence 'test-run.log') -Encoding UTF8
           $output | ForEach-Object { Write-Host $_ }
-          if ($exit -ne 0) { throw "Installed WPF picker acceptance failed, exit code $exit." }
+          if ($exit -ne 0) { throw "Installed WPF early package and Inbox acceptance failed, exit code $exit." }
           $summary = $output -join [Environment]::NewLine
-          if ($summary -notmatch 'succeeded:\s+3\b' -or $summary -notmatch 'skipped:\s+0\b') {
-            throw 'Expected three passing picker cases and zero skips.'
+          if ($summary -notmatch 'total:\s+4\b' -or $summary -notmatch 'succeeded:\s+4\b' -or
+              $summary -notmatch 'failed:\s+0\b' -or $summary -notmatch 'skipped:\s+0\b') {
+            throw 'Expected four passing early package and Inbox cases, zero failures and zero skips.'
           }
 
 
@@ -252,11 +253,11 @@ jobs:
           $runner = '.\tests\MhwModManager.IntegrationTests\bin\Release\net10.0-windows10.0.19041.0\MhwModManager.IntegrationTests.exe'
           $evidence = $env:MHW_GAME_UI_EVIDENCE
           $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
-          $method = "$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo"
+          $methods = @("$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo", "$class.InboxDropsAppearInOpenModsAndPreserveStagedSelections")
           $expectedCases = 16
-          $remainingCases = $expectedCases - 3
+          $remainingCases = $expectedCases - 4
           # Stream progress and retain partial diagnostics even if the bounded step times out.
-          & $runner '--filter-class' $class '--filter-not-method' $method 2>&1 |
+          & $runner '--filter-class' $class '--filter-not-method' @methods 2>&1 |
             Tee-Object -Variable output | ForEach-Object {
               Add-Content -LiteralPath (Join-Path $evidence 'test-run.log') -Value $_ -Encoding UTF8
               Write-Host $_
@@ -264,8 +265,9 @@ jobs:
           $exit = $LASTEXITCODE
           if ($exit -ne 0) { throw "Installed WPF lifecycle acceptance failed, exit code $exit." }
           $summary = $output -join [Environment]::NewLine
-          if ($summary -notmatch "succeeded:\s+$remainingCases\b" -or $summary -notmatch 'skipped:\s+0\b') {
-            throw "Expected $remainingCases passing remaining cases and zero skips."
+          if ($summary -notmatch "total:\s+$remainingCases\b" -or $summary -notmatch "succeeded:\s+$remainingCases\b" -or
+              $summary -notmatch 'failed:\s+0\b' -or $summary -notmatch 'skipped:\s+0\b') {
+            throw "Expected $remainingCases passing remaining cases, zero failures and zero skips."
           }
           $inventory = @(Get-Content -Raw -Encoding UTF8 tests/fixtures/discovered-games/games.json | ConvertFrom-Json)
           $gameReceipts = @(Get-ChildItem -LiteralPath $evidence -Filter 'game-*.json' | ForEach-Object {
@@ -291,7 +293,7 @@ jobs:
             -InventoryPath tests/fixtures/discovered-games/games.json -EvidenceDirectory $evidence
           if (!$receiptSummary.complete) { throw 'Installed matrix contains incomplete or invalid receipts.' }
           $exe = Join-Path $env:MHW_WPF_E2E_PACKAGE_DIR 'MHW Mod Manager.exe'
-          if ('${{ steps.picker.outcome }}' -ne 'success') { throw 'The picker checks failed. Per-game receipts were retained without a passing release proof.' }
+          if ('${{ steps.picker.outcome }}' -ne 'success') { throw 'The early package and Inbox checks failed. Per-game receipts were retained without a passing release proof.' }
           $proof = [ordered]@{
             schemaVersion = 1
             sourceSha = (& git rev-parse HEAD).Trim()
