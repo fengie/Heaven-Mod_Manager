@@ -210,6 +210,8 @@ public sealed class Ue4ssSourceIntakeTests
     [InlineData(1, true)]
     [InlineData(0, false)]
     [InlineData(2, false)]
+    [InlineData(0, true)]
+    [InlineData(2, true)]
     public async Task Named_archive_uses_only_the_selected_games_single_installed_loader(int loaders, bool useInbox)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -254,11 +256,38 @@ public sealed class Ue4ssSourceIntakeTests
                 var metadata = new NexusMetadataService(db, snapshots, Path.Combine(home.FullName, "state"), game);
                 var inbox = new SmartInboxService(db, inspector, catalog, metadata,
                     new AutoCategoryService(db), paths.InboxRoot, paths.InstalledRoot);
+                var companion = Path.Combine(zipRoot, "Working outfit");
+                if (loaders != 1)
+                    await WriteAsync(companion, "WorkingOutfit.pak", "fixture", ct);
+
                 var result = await inbox.ProcessAsync(null, refreshMetadata: false, ct);
                 Assert.Equal(1, result.Imported);
+                if (loaders != 1)
+                {
+                    Assert.Equal(1, result.Skipped);
+                    var blocked = Assert.Single(result.Items, item => !item.Imported);
+                    Assert.Equal(zip, blocked.Source);
+                    Assert.Contains("exactly one installed loader", blocked.Message, StringComparison.Ordinal);
+                    Assert.True(File.Exists(zip));
+                    Assert.False(Directory.Exists(companion));
+                    var captured = Assert.Single(await db.GetModFilesAsync(ct));
+                    Assert.EndsWith("WorkingOutfit.pak", captured.Path, StringComparison.OrdinalIgnoreCase);
+                    return;
+                }
             }
             else
             {
+                var inspection = await inspector.InspectAsync(zip, ct);
+                const string sourceName = "Download-v1.0";
+                Assert.True(ModBoundaryDiscovery.Discover(
+                    inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key), sourceName).NeedsReview);
+                Assert.False(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, sourceName, game, hasFomod: false));
+                Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, sourceName,
+                    game with { AdapterId = "generic-folder" }, hasFomod: false));
+                Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection with
+                {
+                    Entries = [.. inspection.Entries, new ArchiveEntryInfo("Separate.zip", 1, false)]
+                }, sourceName, game, hasFomod: false));
                 await new ArchiveImportService(inspector, catalog, paths.InstalledRoot).ImportAsync(zip, ct);
             }
 

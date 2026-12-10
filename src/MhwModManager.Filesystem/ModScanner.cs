@@ -38,6 +38,16 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return game?.AdapterId == "unreal-paks" && HasNamedUe4ssLayout(directory);
     }
 
+    internal void ValidateStagedInboxPackage(string root, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (game?.AdapterId != "unreal-paks") return;
+        var children = new DirectoryInfo(root).EnumerateFileSystemInfos()
+            .Where(entry => entry is not FileInfo file || !IsIgnored(file)).Take(2).ToArray();
+        if (children is [DirectoryInfo child] && HasNamedUe4ssLayout(child))
+            ResolveRoots(root, game, boundSource: null, ct);
+    }
+
     private static bool HasNamedUe4ssLayout(DirectoryInfo directory)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();

@@ -63,6 +63,12 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         child.Delete();
     }
 
+    public void ValidateStagedInboxPackage(string root, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        scanner.ValidateStagedInboxPackage(root, ct);
+    }
+
     public async Task RefreshFoldersAsync(CancellationToken ct=default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
