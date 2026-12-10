@@ -28,6 +28,39 @@ public sealed class ModLayoutPreviewTests
         Assert.Equal(actual.Length, actual.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
+    [Theory]
+    [InlineData("unreal-paks", "unreal-container-members/v1", ModLayoutGroupKind.CompanionPattern)]
+    [InlineData("generic-folder", "generic/v1", ModLayoutGroupKind.Unclassified)]
+    public void Root_pak_pattern_is_recognized_only_with_unreal_game_context(
+        string adapter, string profileId, ModLayoutGroupKind kind)
+    {
+        string[] paths = ["Single.pak"];
+        var game = Game("wuchang") with { AdapterId = adapter };
+        var result = ModLayoutPreview.Inspect(
+            ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+
+        Assert.Equal(profileId, result.ProfileId);
+        Assert.Equal(kind, Assert.Single(result.Groups).Kind);
+        AssertConserved(paths, result);
+    }
+
+    [Fact]
+    public void Unreal_adapter_keeps_partial_containers_and_loader_groups_visible()
+    {
+        string[] paths = [
+            "Complete/Outfit.pak", "Complete/Outfit.utoc", "Complete/Outfit.ucas",
+            "Partial/Outfit.pak", "Partial/Outfit.utoc", "UE4SS/Mods/Shared.pak"];
+        var game = Game("wuchang") with { AdapterId = "unreal-paks" };
+        var result = ModLayoutPreview.Inspect(
+            ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+
+        Assert.Collection(result.Groups,
+            group => Assert.Equal(ModLayoutGroupKind.CompanionPattern, group.Kind),
+            group => Assert.Equal(ModLayoutGroupKind.PartialCompanionPattern, group.Kind),
+            group => Assert.Equal(ModLayoutGroupKind.PackageReview, group.Kind));
+        AssertConserved(paths, result);
+    }
+
     [Fact]
     public void Boundary_discovery_retains_even_files_omitted_from_automatic_candidates()
     {

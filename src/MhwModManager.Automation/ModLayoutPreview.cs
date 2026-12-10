@@ -56,6 +56,8 @@ public static class ModLayoutPreview
         var files = discovery.FileInventory ?? throw new InvalidOperationException(
             "The boundary result has no observed file inventory; inspection cannot claim completeness.");
         var profile = ResolveProfile(game);
+        var useUnrealAdapter = profile is null &&
+            string.Equals(game.AdapterId, "unreal-paks", StringComparison.OrdinalIgnoreCase);
         var scopes = ReviewScopes(files, ct);
         var buckets = new Dictionary<string, Bucket>(StringComparer.OrdinalIgnoreCase);
 
@@ -73,7 +75,9 @@ public static class ModLayoutPreview
             var leaf = file[(file.LastIndexOf('/') + 1)..];
             var dot = leaf.LastIndexOf('.');
             var extension = dot > 0 ? leaf[dot..] : string.Empty;
-            if (profile is not null && profile.Companions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            if (dot > 0 && (useUnrealAdapter
+                    ? UnrealPakLayout.IsMember(leaf)
+                    : profile?.Companions.Contains(extension, StringComparer.OrdinalIgnoreCase) == true))
             {
                 var stem = leaf[..dot];
                 var key = directory.Length == 0 ? stem : directory + "/" + stem;
@@ -108,6 +112,14 @@ public static class ModLayoutPreview
                     ? $"Complete filename companion pattern ({profile.Id}). This is not proof of an independently installable mod; variants, shared files and dependencies still require review."
                     : $"Partial filename companion pattern ({profile.Id}); this profile did not observe {string.Join(", ", missing)}. This is not proof that the package is invalid: other supported layouts may differ. Review without guessing or dropping files.";
             }
+            else if (kind == ModLayoutGroupKind.CompanionPattern && useUnrealAdapter)
+            {
+                var complete = UnrealPakLayout.Complete(bucket.Files, singleStem: true);
+                kind = complete ? ModLayoutGroupKind.CompanionPattern : ModLayoutGroupKind.PartialCompanionPattern;
+                reason = complete
+                    ? "The observed filenames form a complete Unreal container pattern. Check dependencies and variants before installing."
+                    : "The observed filenames form an incomplete Unreal container pattern. Check the source for the required companion files.";
+            }
             groups.Add(new ModLayoutGroup(
                 bucket.RelativePath.Length == 0 ? "." : bucket.RelativePath,
                 kind, Array.AsReadOnly(bucket.Files.Order(StringComparer.OrdinalIgnoreCase).ToArray()), reason));
@@ -115,7 +127,7 @@ public static class ModLayoutPreview
 
         if (groups.Sum(group => group.Files.Count) != files.Count)
             throw new InvalidOperationException("The layout preview did not account for every observed file.");
-        return new ModLayoutInspection(profile?.Id ?? "generic/v1", files.Count,
+        return new ModLayoutInspection(profile?.Id ?? (useUnrealAdapter ? "unreal-container-members/v1" : "generic/v1"), files.Count,
             Array.AsReadOnly(groups.OrderBy(group => group.RelativePath, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(group => group.Kind).ToArray()));
     }
