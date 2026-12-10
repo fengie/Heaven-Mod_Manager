@@ -1,4 +1,3 @@
-using System.Windows;
 using CommunityToolkit.Mvvm.Input;
 using MhwModManager.Core;
 
@@ -9,6 +8,7 @@ public sealed partial class MainWindowViewModel
     private async Task RefreshOverlaps(CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var generation = conflictPreviewGeneration;
         var heatmap=await s.Inspector.HeatmapAsync(CaptureStage(),ct);
         var choicePaths=Conflicts.SelectMany(conflict=>conflict.Paths).ToHashSet(PathRules.Comparer);
         var rows=heatmap.Select(item=>
@@ -28,11 +28,25 @@ public sealed partial class MainWindowViewModel
           .ThenBy(x=>x.DisplayName,StringComparer.OrdinalIgnoreCase)
           .Take(500)
           .ToArray();
-        await Application.Current.Dispatcher.InvokeAsync(()=>
+        await viewDispatcher.InvokeAsync(()=>
         {
+            if (generation != conflictPreviewGeneration || ct.IsCancellationRequested) return;
+            var selectedAssetKey = SelectedOverlap?.AssetKey;
+            SelectedOverlap = null;
             OverlapRows.ReplaceAll(rows);
+            if (selectedAssetKey is not null)
+                SelectedOverlap = rows.FirstOrDefault(row => PathRules.Comparer.Equals(row.AssetKey, selectedAssetKey));
             OnPropertyChanged(nameof(OverlapCount));
         });
+    }
+
+    partial void OnSelectedOverlapChanged(AssetOverlapRow? value)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        SelectedExplanation = null;
+        ExplainWhyStatus = value is null
+            ? "Select a shared file, then choose Why This Mod Wins to see the reason."
+            : "Choose Why This Mod Wins to check the selected file.";
     }
 
     private ConflictRow? FindSharedFileChoice(string path)
@@ -68,9 +82,12 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        var generation = conflictPreviewGeneration;
         await RunBusy("analysis.explain-why","Explaining File Choice","Checking the current mod setup and collecting the reason for this file choice…",true,async ct=>
         {
             var explanation=await s.Inspector.ExplainWhyAsync(selected.PrimaryPath,CaptureStage(),ct);
+            if (!ReferenceEquals(SelectedOverlap, selected) || generation != conflictPreviewGeneration || ct.IsCancellationRequested)
+                return;
             SelectedExplanation=explanation;
             ExplainWhyStatus=explanation is null
                 ?"No enabled mod currently supplies this file."
