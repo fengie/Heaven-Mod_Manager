@@ -84,26 +84,32 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Single(await catalog.GetModsAsync(ct), mod => mod.DisplayName == label).Enabled;
         bool PendingCleared() => FindButton(window, "Pending (0)") is not null &&
             FindButton(window, "Apply Mod Changes") is { } button && !button.Current.IsEnabled;
-        AutomationElement? Tab(string id) => Find(window, element =>
-            element.Current.ControlType == ControlType.TabItem && element.Current.AutomationId == id);
-        AutomationElement? ConflictGrid() => Find(window, item =>
-            item.Current.ControlType == ControlType.DataGrid && item.Current.Name == "Unresolved conflicts");
-        static bool HasProviders(AutomationElement row, string first, string second) =>
-            Find(row, cell => cell.Current.Name.Contains(first, StringComparison.Ordinal) &&
-                cell.Current.Name.Contains(second, StringComparison.Ordinal)) is not null;
-        async Task ExpectSecondChoiceAsync()
+        AutomationElement? Tab(string id) => window.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
+            new PropertyCondition(AutomationElement.AutomationIdProperty, id)));
+        AutomationElement? ConflictGrid() => window.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.NameProperty, "Unresolved conflicts"));
+        AutomationElement? SelectedConflictRow()
         {
-            await WaitForAsync(() =>
-            {
-                var attention = Tab("AttentionTab");
-                if (attention is null || !attention.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var tabPattern) ||
-                    tabPattern is not SelectionItemPattern selectedTab || !selectedTab.Current.IsSelected) return false;
-                var grid = ConflictGrid();
-                if (grid is null || !grid.TryGetCurrentPattern(SelectionPattern.Pattern, out var gridPattern) ||
-                    gridPattern is not SelectionPattern selectedGrid) return false;
-                var row = selectedGrid.Current.GetSelection().SingleOrDefault();
-                return row is not null && HasProviders(grid, amber, birch) && HasProviders(row, cobalt, dune);
-            }, UiTimeout, "Needs attention selected the matching Cobalt/Dune conflict", ct);
+            var grid = ConflictGrid();
+            return grid is not null && grid.TryGetCurrentPattern(SelectionPattern.Pattern, out var pattern) &&
+                pattern is SelectionPattern selection ? selection.Current.GetSelection().SingleOrDefault() : null;
+        }
+        bool HasChoiceCard(string provider) =>
+            window.FindFirst(TreeScope.Descendants, new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text),
+                new PropertyCondition(AutomationElement.NameProperty, provider))) is not null;
+        async Task ExpectChoiceAsync(string first, string second)
+        {
+            await WaitForAsync(() => Tab("AttentionTab") is { } tab &&
+                tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var pattern) &&
+                pattern is SelectionItemPattern selection && selection.Current.IsSelected,
+                UiTimeout, "Needs attention is selected", ct);
+            await WaitForElementAsync(SelectedConflictRow, UiTimeout, "a conflict row is selected", ct);
+            // The resolution cards expose the chosen providers. DataGrid text
+            // cells can omit their display text from the automation Name.
+            await WaitForAsync(() => HasChoiceCard(first) && HasChoiceCard(second),
+                UiTimeout, $"the selected conflict offers the {first} and {second} cards", ct);
             await WaitForElementAsync(() => FindButton(window, "Use This Mod", enabled: true),
                 UiTimeout, "the matching conflict offers a resolution action", ct);
         }
@@ -169,17 +175,18 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             await SearchModsAsync(cobalt);
             Invoke(await WaitForElementAsync(() => FindButton(window, "Review choices for " + cobalt, enabled: true),
                 UiTimeout, "planned effect button for the second conflict", ct));
-            await ExpectSecondChoiceAsync();
+            await ExpectChoiceAsync(cobalt, dune);
             passed.Add("Mods planned effect opens the matching choice when another conflict exists");
 
             // Start from the other selection so an unchanged selection cannot
             // accidentally pass the Shared Files navigation check.
-            var firstRow = await WaitForElementAsync(() => ConflictGrid() is { } grid ? Find(grid, item =>
-                item.Current.ControlType == ControlType.DataItem && HasProviders(item, amber, birch)) : null,
-                UiTimeout, "first conflict row", ct);
-            var firstSelection = (SelectionItemPattern)firstRow.GetCurrentPattern(SelectionItemPattern.Pattern);
-            firstSelection.Select();
-            await WaitForAsync(() => firstSelection.Current.IsSelected, UiTimeout, "first conflict selected", ct);
+            var otherRow = await WaitForElementAsync(() => ConflictGrid() is { } grid ? Find(grid, item =>
+                item.Current.ControlType == ControlType.DataItem &&
+                item.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var pattern) &&
+                pattern is SelectionItemPattern selection && !selection.Current.IsSelected) : null,
+                UiTimeout, "the other conflict row", ct);
+            ((SelectionItemPattern)otherRow.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            await ExpectChoiceAsync(amber, birch);
 
             var sharedFiles = await WaitForElementAsync(() => Tab("SharedFilesTab"),
                 UiTimeout, "Shared Files tab", ct);
@@ -187,7 +194,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             var asset = AssetBundles.DisplayNameForPath(@"nativePC\" + secondChoice);
             Invoke(await WaitForElementAsync(() => FindButton(window, "Review choice for " + asset, enabled: true),
                 UiTimeout, "Shared Files button for the second conflict", ct));
-            await ExpectSecondChoiceAsync();
+            await ExpectChoiceAsync(cobalt, dune);
             Assert.False(File.Exists(Path.Combine(run.FirstGame.LiveModRoot, firstChoice)));
             Assert.False(File.Exists(Path.Combine(run.FirstGame.LiveModRoot, secondChoice)));
             Assert.Equal(run.ModBytes, await File.ReadAllBytesAsync(existingSource, ct));
