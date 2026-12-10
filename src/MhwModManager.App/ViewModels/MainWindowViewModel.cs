@@ -409,6 +409,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         using var __mhwTrace = MasterDebugLog.BeginMethod($"tab={value}");
         if(RememberLastTab)s.Settings.Update(settings=>settings.LastSelectedTab=Math.Clamp(value,0,9));
         StartPageVisit(value);
+        ScheduleStagedEffectsRefresh();
     }
 
     private async Task RefreshSelectedPageAsync(int tab,CancellationToken ct)
@@ -974,7 +975,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 if(!row.Enabled){state=EffectiveModState.Disabled;reason="This mod is turned off in the pending setup.";}
                 else if(row.NeedsRevalidation){state=EffectiveModState.NeedsRevalidation;reason="The game was updated or changed, so this mod should be checked again before use.";}
                 else if(blockedLogical.Contains(row.Id)){state=EffectiveModState.NeedsChoice;reason="A pending file or family choice is unresolved. Review the exact planner evidence.";}
-                else if(total==0){state=EffectiveModState.NeedsRevalidation;reason="No indexed target files are available to prove this mod is effective.";}
+                else if(total==0){state=EffectiveModState.NeedsRevalidation;reason="No indexed target files are available. Use Preview Mod Changes to check the staged package.";}
                 else if(plan.IsBlocked&&wins+shadows<total){state=EffectiveModState.PlanBlocked;reason=blockedReason;}
                 else if(total>0&&wins==0){state=EffectiveModState.FullySuperseded;reason="Another enabled mod currently provides every game file from this mod.";}
                 else if(shadows>0){state=EffectiveModState.PartiallyOverridden;reason=$"{shadows} file(s) are replaced by another enabled add-on or update; the rest are still used.";}
@@ -2337,6 +2338,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             busyCts?.Dispose();busyCts=null;OnPropertyChanged(nameof(HeaderSummary));
             programUpdateHandoffGate.EndForeground();
             ScheduleAutomaticChanges();
+            ScheduleStagedEffectsRefresh();
         }
     }
 

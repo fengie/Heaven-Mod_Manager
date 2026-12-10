@@ -20,6 +20,8 @@ public sealed partial class MainWindowViewModel
     }
     private bool automaticChangesScheduled;
     private Task automaticChangeWork=Task.CompletedTask;
+    private bool stagedEffectsRefreshRequested;
+    private Task stagedEffectsRead=Task.CompletedTask;
 
     private Dictionary<string,(bool enabled,int priority)>? discoveryUserEdits;
 
@@ -54,6 +56,37 @@ public sealed partial class MainWindowViewModel
         if (suppressChanged) return;
         // A user choice is only staged. Do not dispatch a deployment or retry it on activation.
         OnPropertyChanged(nameof(HasPendingDeployment));
+        stagedEffectsRefreshRequested = true;
+        ScheduleStagedEffectsRefresh();
+    }
+
+    private void ScheduleStagedEffectsRefresh()
+    {
+        using var trace=MasterDebugLog.BeginMethod();
+        if (!stagedEffectsRefreshRequested || !stagedEffectsRead.IsCompleted ||
+            SelectedTab!=1 || busyCts is not null || disposed || backgroundCts.IsCancellationRequested) return;
+        stagedEffectsRead=viewDispatcher.InvokeAsync(RefreshStagedEffectsAsync,DispatcherPriority.Background).Task.Unwrap();
+    }
+
+    private async Task RefreshStagedEffectsAsync()
+    {
+        using var trace=MasterDebugLog.BeginMethod();
+        var token=backgroundCts.Token;
+        try
+        {
+            // Use the existing read-only planner on the latest indexed package data.
+            // Edits invalidate older reads, and any changes during a read collapse into one pass.
+            while (stagedEffectsRefreshRequested && SelectedTab==1 && busyCts is null && !token.IsCancellationRequested)
+            {
+                stagedEffectsRefreshRequested=false;
+                await RefreshAnalysis(token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception error)
+        {
+            s.Log.Warning(error,"Could not refresh staged mod effects. Preview Mod Changes can recheck the pending setup.");
+        }
     }
 
     private void PreserveDeniedAutomaticChange(string operationName)
