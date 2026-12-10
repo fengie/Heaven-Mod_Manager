@@ -84,21 +84,36 @@ public static class ImportWorkspaceMaintenance
     public static void ReleaseOwnLease(string workspaceRoot, string staging)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var leasePath = FindOwnLease(workspaceRoot, staging);
+        if (leasePath is null) return;
+        ImportPublicationWorkspace.RejectReparseAncestors(leasePath);
+        File.Delete(leasePath);
+    }
+
+    internal static void RequireOwnLease(string workspaceRoot, string staging)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (FindOwnLease(workspaceRoot, staging) is null)
+            throw new InvalidDataException("Import workspace does not have a lease held by this process.");
+    }
+
+    private static string? FindOwnLease(string workspaceRoot, string staging)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspaceRoot));
         var fullStage = Path.TrimEndingDirectorySeparator(Path.GetFullPath(staging));
         if (!string.Equals(Path.GetDirectoryName(fullStage), root, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Import workspace lease release escaped its root.");
+            throw new InvalidDataException("Import workspace lease escaped its root.");
 
         ImportPublicationWorkspace.RejectReparseAncestors(root);
         var leasePath = fullStage + LeaseSuffix;
-        if (!File.Exists(leasePath)) return;
+        if (!File.Exists(leasePath)) return null;
 
         var lease = ReadValidLease(root, leasePath);
         if (lease.OwnerProcessId != Environment.ProcessId
             || OwnerState(lease) != ImportOwnerState.Active)
             throw new InvalidDataException("Import workspace lease is not held by this process.");
-        ImportPublicationWorkspace.RejectReparseAncestors(leasePath);
-        File.Delete(leasePath);
+        return leasePath;
     }
 
     public static ImportWorkspaceCleanupResult Run(
