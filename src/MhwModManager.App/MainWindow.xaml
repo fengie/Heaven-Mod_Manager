@@ -1997,32 +1997,46 @@
             <Grid Margin="14,4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Margin="0,5,12,5" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
-                               TextWrapping="Wrap" MaxHeight="72" ToolTip="{Binding ApplyFeedback}"
-                               AutomationProperties.AutomationId="LastApplyResult" AutomationProperties.LiveSetting="Polite">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                    <Expander Foreground="{StaticResource Text}" FontSize="12"
+                              AutomationProperties.AutomationId="LastApplyResult" AutomationProperties.Name="Last apply result"
+                              AutomationProperties.HelpText="{Binding ApplyFeedback}">
+                        <Expander.Style>
+                            <Style TargetType="Expander">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ApplyFeedback}" Value="">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
-                               TextWrapping="Wrap" MaxHeight="72" ToolTip="{Binding LaunchFeedback}"
-                               AutomationProperties.AutomationId="LastLaunchResult" AutomationProperties.LiveSetting="Polite">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                        </Expander.Style>
+                        <Expander.Header>
+                            <TextBlock Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}"
+                                       TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+                        </Expander.Header>
+                        <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding ApplyFeedback,Mode=OneWay}"
+                                 AutomationProperties.Name="Apply result details"
+                                 MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                    </Expander>
+                    <Expander Foreground="{StaticResource Text}" FontSize="12"
+                              AutomationProperties.AutomationId="LastLaunchResult" AutomationProperties.Name="Last launch result"
+                              AutomationProperties.HelpText="{Binding LaunchFeedback}">
+                        <Expander.Style>
+                            <Style TargetType="Expander">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding LaunchFeedback}" Value="">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </Expander.Style>
+                        <Expander.Header>
+                            <TextBlock Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}"
+                                       TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+                        </Expander.Header>
+                        <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding LaunchFeedback,Mode=OneWay}"
+                                 AutomationProperties.Name="Launch result details"
+                                 MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                    </Expander>
                     <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding FooterText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

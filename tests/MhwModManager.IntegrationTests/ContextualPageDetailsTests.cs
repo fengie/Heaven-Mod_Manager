@@ -17,6 +17,63 @@ namespace MhwModManager.IntegrationTests;
 public sealed class ContextualPageDetailsTests
 {
     [Fact]
+    public Task LongApplyAndLaunchResultsCanBeExpandedScrolledAndSelected() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var lineStyle = theme.Descendants(w + "Style")
+            .Single(item => (string?)item.Attribute(x + "Key") == "ContextDetailLine");
+        var details = main.Descendants(w + "Expander")
+            .Where(item => (string?)item.Attribute("AutomationProperties.AutomationId") is "LastApplyResult" or "LastLaunchResult")
+            .ToArray();
+        Assert.Equal(2, details.Length);
+        var markup = new XElement(w + "StackPanel", new XAttribute(XNamespace.Xmlns + "x", x),
+            new XElement(w + "StackPanel.Resources",
+                new XElement(w + "SolidColorBrush", new XAttribute(x + "Key", "Text"), new XAttribute("Color", "White")),
+                lineStyle), details);
+        var panel = (StackPanel)XamlReader.Parse(markup.ToString());
+        var apply = string.Join("\n", Enumerable.Repeat("A very long synthetic apply result with a file path and a reason.", 30))
+            + "\nLast apply detail";
+        var launch = string.Join("\n", Enumerable.Repeat("A very long synthetic launch result with a different outcome.", 30))
+            + "\nLast launch detail";
+        panel.DataContext = new { ApplyFeedback = apply, LaunchFeedback = launch };
+        using var fixture = new HwndSource(new HwndSourceParameters("Operation result layout fixture")
+        {
+            Width = 420, Height = 320, WindowStyle = 0
+        });
+        fixture.RootVisual = panel;
+
+        foreach (var (expander, expected) in panel.Children.OfType<Expander>().Zip(new[] { apply, launch }))
+        {
+            Assert.False(expander.IsExpanded);
+            Assert.Equal(expected, AutomationProperties.GetHelpText(expander));
+            var peer = new ExpanderAutomationPeer(expander);
+            ((System.Windows.Automation.Provider.IExpandCollapseProvider)peer).Expand();
+            panel.Measure(new Size(420, 320));
+            panel.Arrange(new Rect(0, 0, 420, 320));
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var message = Assert.IsType<TextBox>(expander.Content);
+            Assert.True(message.IsReadOnly);
+            Assert.True(message.Focusable);
+            Assert.Equal(TextWrapping.Wrap, message.TextWrapping);
+            Assert.InRange(message.ActualHeight, 1, 112);
+            message.ScrollToEnd();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.True(message.VerticalOffset > 0);
+            message.SelectAll();
+            Assert.Equal(expected, message.SelectedText);
+            ((System.Windows.Automation.Provider.IExpandCollapseProvider)peer).Collapse();
+        }
+
+        panel.DataContext = new { ApplyFeedback = string.Empty, LaunchFeedback = launch };
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
+        Assert.Equal(Visibility.Collapsed, Assert.IsType<Expander>(panel.Children[0]).Visibility);
+        Assert.Equal(Visibility.Visible, Assert.IsType<Expander>(panel.Children[1]).Visibility);
+    });
+
+    [Fact]
     public Task ExpandedDetailsFollowTheCurrentPageAndItsSelectedItem() => RunStaAsync(VerifyPageDetails);
 
     [Fact]
