@@ -84,9 +84,26 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             Assert.Single(await catalog.GetModsAsync(ct), mod => mod.DisplayName == label).Enabled;
         bool PendingCleared() => FindButton(window, "Pending (0)") is not null &&
             FindButton(window, "Apply Mod Changes") is { } button && !button.Current.IsEnabled;
-        AutomationElement? Tab(string id) => window.FindFirst(TreeScope.Descendants, new AndCondition(
+        var mainTabs = await WaitForElementAsync(() => Find(window, element => element.Current.AutomationId == "MainTabs"),
+            UiTimeout, "main tab navigation", ct);
+        AutomationElement? Tab(string name) => mainTabs.FindFirst(TreeScope.Children, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
-            new PropertyCondition(AutomationElement.AutomationIdProperty, id)));
+            new PropertyCondition(AutomationElement.NameProperty, name)));
+        static bool TabSelected(AutomationElement? tab) =>
+            tab is not null && tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var pattern) &&
+            pattern is SelectionItemPattern selection && selection.Current.IsSelected;
+        string SelectedPage()
+        {
+            try
+            {
+                if (mainTabs.TryGetCurrentPattern(SelectionPattern.Pattern, out var pattern) &&
+                    pattern is SelectionPattern selection)
+                    return string.Join(", ", selection.Current.GetSelection().Select(tab =>
+                        $"{tab.Current.Name} ({tab.Current.AutomationId})").DefaultIfEmpty("none"));
+            }
+            catch (Exception ex) when (IsTransientAutomationQueryFailure(ex)) { }
+            return "unavailable";
+        }
         AutomationElement? ConflictGrid() => window.FindFirst(TreeScope.Descendants,
             new PropertyCondition(AutomationElement.NameProperty, "Unresolved conflicts"));
         AutomationElement? SelectedConflictRow()
@@ -101,10 +118,15 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                 new PropertyCondition(AutomationElement.NameProperty, provider))) is not null;
         async Task ExpectChoiceAsync(string first, string second)
         {
-            await WaitForAsync(() => Tab("AttentionTab") is { } tab &&
-                tab.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var pattern) &&
-                pattern is SelectionItemPattern selection && selection.Current.IsSelected,
-                UiTimeout, "Needs attention is selected", ct);
+            try
+            {
+                await WaitForAsync(() => TabSelected(Tab("Needs attention")), UiTimeout,
+                    "Needs attention is selected", ct);
+            }
+            catch (TimeoutException ex)
+            {
+                throw new TimeoutException($"{ex.Message}. Selected page: {SelectedPage()}.", ex);
+            }
             await WaitForElementAsync(SelectedConflictRow, UiTimeout, "a conflict row is selected", ct);
             // The resolution cards expose the chosen providers. DataGrid text
             // cells can omit their display text from the automation Name.
@@ -188,7 +210,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             ((SelectionItemPattern)otherRow.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
             await ExpectChoiceAsync(amber, birch);
 
-            var sharedFiles = await WaitForElementAsync(() => Tab("SharedFilesTab"),
+            var sharedFiles = await WaitForElementAsync(() => Tab("Shared Files"),
                 UiTimeout, "Shared Files tab", ct);
             ((SelectionItemPattern)sharedFiles.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
             var asset = AssetBundles.DisplayNameForPath(@"nativePC\" + secondChoice);
