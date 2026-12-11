@@ -75,7 +75,15 @@ public static class ModLayoutPreview
                 continue;
             }
 
-            if (CnsPackageLayout.IsSidecarTarget(game, @"root\" + gamePath))
+            var targetKey = @"root\" + gamePath;
+            if (CnsPackageLayout.IsLegacySidecarTarget(game, targetKey))
+            {
+                Add(buckets, Parent(file), ModLayoutGroupKind.PackageReview,
+                    "Legacy CNS companion data. Keep the original path and verify the installed CNS version; older definitions can conflict with newer layouts.", file);
+                continue;
+            }
+
+            if (CnsPackageLayout.IsSidecarTarget(game, targetKey))
             {
                 Add(buckets, wrapper + CnsPackageLayout.CategoryRoot(gamePath)!.TrimEnd('/'), ModLayoutGroupKind.PackageReview,
                     "CNS companion data for the selected Stellar Blade profile. Review it with its owning package, required runtime and asset companions.", file);

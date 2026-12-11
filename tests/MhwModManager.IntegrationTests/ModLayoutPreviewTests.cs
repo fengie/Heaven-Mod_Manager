@@ -18,14 +18,15 @@ public sealed class ModLayoutPreviewTests
         ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), Game(game), TestContext.Current.CancellationToken);
 
     [Theory]
-    [InlineData("")]
-    [InlineData("transport/")]
-    public void Mixed_stellar_review_explains_sidecars_and_shared_loader_settings(string wrapper)
+    [InlineData("", "Cosmetics/", "CNS companion data")]
+    [InlineData("transport/", "Cosmetics/", "CNS companion data")]
+    [InlineData("transport/", "", "Legacy CNS companion data")]
+    public void Mixed_stellar_review_explains_sidecars_and_shared_loader_settings(string wrapper, string category, string expected)
     {
         var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
         string[] paths =
         [
-            wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/example.dekcns.json",
+            wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/" + category + "example.dekcns.json",
             wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/fixture.pak",
             wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/fixture.utoc",
             wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/fixture.ucas",
@@ -37,7 +38,7 @@ public sealed class ModLayoutPreviewTests
         AssertConserved(paths, result);
         Assert.True(discovery.NeedsReview);
         Assert.Contains("shared UE4SS settings", Assert.Single(discovery.Candidates).Evidence, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("CNS companion data", Assert.Single(result.Groups, x => x.Files.Contains(paths[0])).Reason);
+        Assert.Contains(expected, Assert.Single(result.Groups, x => x.Files.Contains(paths[0])).Reason);
         Assert.Contains("Shared UE4SS settings", Assert.Single(result.Groups, x => x.Files.Contains(paths[5])).Reason);
         Assert.Contains(result.Groups, group => group.Kind == ModLayoutGroupKind.CompanionPattern && group.Files.Count == 3);
     }
