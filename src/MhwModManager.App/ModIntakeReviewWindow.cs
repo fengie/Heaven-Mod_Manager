@@ -23,7 +23,9 @@ public sealed class ModIntakeReviewWindow : Window
     private readonly StackPanel manualControls;
     private readonly ComboBox gameChoices;
     private readonly Button assignButton;
+    private readonly Button authorInstructionsButton;
     private Func<GameModIntakeItem, string, Task<GameModIntakeScan>>? assignCandidate;
+    private Func<GameModIntakeItem, string, Task<GameModIntakeScan>>? stageWithInstructions;
     private bool assigning;
 
     public ModIntakeReviewWindow(GameModIntakeScan report)
@@ -102,6 +104,15 @@ public sealed class ModIntakeReviewWindow : Window
         assignButton.Click += AssignButton_Click;
         actions.Children.Add(assignButton);
         manualControls.Children.Add(actions);
+        authorInstructionsButton = new Button
+        {
+            Content = "Add author instructions",
+            HorizontalAlignment = HorizontalAlignment.Left,
+            MinHeight = 32, Padding = new Thickness(12, 5, 12, 5),
+            Visibility = Visibility.Collapsed
+        };
+        authorInstructionsButton.Click += AuthorInstructionsButton_Click;
+        manualControls.Children.Add(authorInstructionsButton);
         DockPanel.SetDock(manualControls, Dock.Bottom);
         root.Children.Add(manualControls);
 
@@ -158,7 +169,8 @@ public sealed class ModIntakeReviewWindow : Window
 
     public void EnableManualAssignment(
         IReadOnlyList<GameProfile> registeredGames,
-        Func<GameModIntakeItem, string, Task<GameModIntakeScan>> onAssign)
+        Func<GameModIntakeItem, string, Task<GameModIntakeScan>> onAssign,
+        Func<GameModIntakeItem, string, Task<GameModIntakeScan>>? onAuthorInstructions = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ArgumentNullException.ThrowIfNull(registeredGames);
@@ -168,6 +180,7 @@ public sealed class ModIntakeReviewWindow : Window
             .OrderBy(game => game.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
         if (games.Length == 0) return;
         assignCandidate = onAssign;
+        stageWithInstructions = onAuthorInstructions;
         gameChoices.ItemsSource = games;
         manualControls.Visibility = Visibility.Visible;
         UpdateAssignmentAvailability();
@@ -185,7 +198,12 @@ public sealed class ModIntakeReviewWindow : Window
     private void UpdateAssignmentAvailability()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var shared = (grid.SelectedItem as GameModIntakeItem)?.SharedLoaderReview;
+        var selected = grid.SelectedItem as GameModIntakeItem;
+        var shared = selected?.SharedLoaderReview;
+        var needsInstructions = selected is { Status: GameModIntakeStatus.NeedsReview, AuthoredArchiveReview: not null };
+        authorInstructionsButton.Visibility = needsInstructions && stageWithInstructions is not null
+            ? Visibility.Visible : Visibility.Collapsed;
+        authorInstructionsButton.IsEnabled = !assigning;
         assignButton.Content = shared is null ? "Assign selected package to Inbox" : "Stage package files without shared settings";
         AutomationProperties.SetName(assignButton, shared is null
             ? "Confirm game assignment for selected review candidate"
@@ -193,9 +211,9 @@ public sealed class ModIntakeReviewWindow : Window
         assignButton.IsEnabled = !assigning && assignCandidate is not null &&
             gameChoices.SelectedItem is GameProfile game &&
             (shared is null || PathRules.Comparer.Equals(game.Id, shared.GameId)) &&
-            grid.SelectedItem is GameModIntakeItem item &&
+            selected is { } item &&
             item.Status == GameModIntakeStatus.NeedsReview &&
-            !item.RequiresLayoutReview &&
+            !item.RequiresLayoutReview && !needsInstructions &&
             (item.ArchiveReview is { } review ? File.Exists(review.ArchivePath) :
                 !item.SourcePath.Contains("!/", StringComparison.Ordinal) &&
                 (Directory.Exists(item.SourcePath) || File.Exists(item.SourcePath)));
@@ -217,7 +235,8 @@ public sealed class ModIntakeReviewWindow : Window
         if (assigning || assignCandidate is null ||
             grid.SelectedItem is not GameModIntakeItem candidate ||
             gameChoices.SelectedItem is not GameProfile game ||
-            candidate.Status != GameModIntakeStatus.NeedsReview || candidate.RequiresLayoutReview)
+            candidate.Status != GameModIntakeStatus.NeedsReview || candidate.RequiresLayoutReview ||
+            candidate.AuthoredArchiveReview is not null)
             return;
 
         var prompt = candidate.SharedLoaderReview is { } shared
@@ -254,6 +273,75 @@ public sealed class ModIntakeReviewWindow : Window
             assigning = false;
             UpdateAssignmentAvailability();
         }
+    }
+
+    private async void AuthorInstructionsButton_Click(object sender, RoutedEventArgs e)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (assigning || stageWithInstructions is null || grid.SelectedItem is not GameModIntakeItem
+            { Status: GameModIntakeStatus.NeedsReview, AuthoredArchiveReview: not null } candidate)
+            return;
+        var instructions = AskForAuthorInstructions();
+        if (string.IsNullOrWhiteSpace(instructions)) return;
+
+        assigning = true;
+        UpdateAssignmentAvailability();
+        try
+        {
+            var result = await stageWithInstructions(candidate, instructions);
+            RecordAssignment(candidate, result.Items.Single());
+        }
+        catch (OperationCanceledException)
+        {
+            MessageBox.Show(this, "Staging was cancelled.", "Author instructions", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Author instructions need review", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            assigning = false;
+            UpdateAssignmentAvailability();
+        }
+    }
+
+    private string? AskForAuthorInstructions()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var dialog = new Window
+        {
+            Owner = this, Title = "Author instructions", WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 550, Height = 345, MinWidth = 420, MinHeight = 255
+        };
+        var panel = new DockPanel { Margin = new Thickness(16) };
+        var explanation = new TextBlock
+        {
+            Text = "Paste the instructions for this version that explain how to use the optional files with the main package. " +
+                "Manager will check the layout and put the package in the game's Inbox.",
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+        };
+        DockPanel.SetDock(explanation, Dock.Top);
+        panel.Children.Add(explanation);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var stage = new Button { Content = "Stage with instructions", IsDefault = true, IsEnabled = false, Padding = new Thickness(10, 5, 10, 5) };
+        buttons.Children.Add(stage);
+        buttons.Children.Add(new Button { Content = "Cancel", IsCancel = true, Padding = new Thickness(10, 5, 10, 5),
+            Margin = new Thickness(8, 0, 0, 0) });
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        panel.Children.Add(buttons);
+        var input = new TextBox
+        {
+            AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxLength = 65536,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 0, 0, 10)
+        };
+        AutomationProperties.SetName(input, "Version-specific author instructions");
+        input.TextChanged += (_, _) => stage.IsEnabled = !string.IsNullOrWhiteSpace(input.Text);
+        stage.Click += (_, _) => dialog.DialogResult = true;
+        panel.Children.Add(input);
+        dialog.Content = panel;
+        dialog.Loaded += (_, _) => input.Focus();
+        return dialog.ShowDialog() == true ? input.Text : null;
     }
 
     internal void RecordAssignment(GameModIntakeItem candidate, GameModIntakeItem updated)

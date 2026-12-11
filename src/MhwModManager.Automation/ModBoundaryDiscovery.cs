@@ -17,6 +17,7 @@ public sealed record ModBoundaryCandidate(
 {
     public bool RequiresLayoutReview { get; init; }
     public IReadOnlyList<string> SharedDestinations { get; init; } = [];
+    public bool AcceptsAuthorInstructions { get; init; }
 }
 
 public sealed record ModBoundaryResult(IReadOnlyList<ModBoundaryCandidate> Candidates)
@@ -203,7 +204,15 @@ public static class ModBoundaryDiscovery
             // when every full entry path is unique. Check the original hierarchy.
             if (HasCaseCollidingDirectories(relative, authoredPartsOnly: true))
                 return Review(prefix, "Authored component directory names collide by case. Review the original package.");
-            return Review(prefix, "Main and optional files require authored relationship verification.", requiresSelection: true);
+            return
+            [
+                new(Display(prefix), ModBoundaryKind.Review,
+                    "Main and optional files require authored relationship verification.", RequiresSelection: true)
+                {
+                    AcceptsAuthorInstructions = directFiles.All(file =>
+                        PathRules.Comparer.Equals(file, "mod-intake.json") || AuthoredPackageFamily.IsPackageNote(file))
+                }
+            ];
         }
 
         var opposites = directories.Select(directory => (directory, option: UnrealPakLayout.ContrastOption(directory)))

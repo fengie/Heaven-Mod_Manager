@@ -18,6 +18,7 @@ public sealed record GameModIntakeItem(
 {
     public string? ArchivedSourcePath { get; init; }
     public ArchiveReviewIdentity? ArchiveReview { get; init; }
+    public ArchiveReviewIdentity? AuthoredArchiveReview { get; init; }
     public SharedLoaderArchiveReview? SharedLoaderReview { get; init; }
     public ModLayoutGroup? LayoutReview { get; init; }
     public bool RequiresLayoutReview { get { using var __mhwTrace = MasterDebugLog.BeginMethod(); return LayoutReview is not null; } }
@@ -377,14 +378,68 @@ public sealed class GameModIntakeService
             throw new InvalidDataException("Select a package that still requires review.");
         if (candidate.RequiresLayoutReview)
             throw new InvalidDataException("Resolve the shared loader package layout before assigning a game.");
+        if (candidate.AuthoredArchiveReview is not null)
+            throw new InvalidDataException("Review the author instructions before staging the main and optional files.");
         if (candidate.SharedLoaderReview is { } loaderReview)
             return await StageWithoutSharedSettingsAsync(loaderReview, gameId, ct).ConfigureAwait(false);
         if (candidate.ArchiveReview is not { } review)
             return await AssignReviewedPackageAsync(candidate.SourcePath, gameId, ct).ConfigureAwait(false);
 
         var reviewedGame = ReadManualAssignmentGame(gameId, out _);
+        return await WithReviewedArchivePackageAsync(review, false, async (member, budget) =>
+        {
+            var result = await AssignPhysicalPackageAsync(member, gameId, ct, budget, reviewedGame).ConfigureAwait(false);
+            return new GameModIntakeScan([result.Items.Single() with { SourcePath = candidate.SourcePath }]);
+        }, ct).ConfigureAwait(false);
+    }
+
+    public async Task<GameModIntakeScan> StageWithAuthorInstructionsAsync(
+        GameModIntakeItem candidate, string instructions, CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentNullException.ThrowIfNull(candidate);
+        ArgumentException.ThrowIfNullOrWhiteSpace(instructions);
+        if (candidate.Status != GameModIntakeStatus.NeedsReview || candidate.AuthoredArchiveReview is not { } review)
+            throw new InvalidDataException("Select an archive with main and optional files awaiting author instructions.");
+        if (instructions.Length > 65536 || instructions.Contains('\0'))
+            throw new InvalidDataException("Author instructions must be plain text up to 64 KiB.");
+        var note = Encoding.UTF8.GetBytes(instructions.Trim().ReplaceLineEndings("\n"));
+        if (note.Length > 65536)
+            throw new InvalidDataException("Author instructions must be plain text up to 64 KiB.");
+
+        return await WithReviewedArchivePackageAsync(review, true, async (member, budget) =>
+        {
+            var games = loadGames();
+            var paths = SnapshotFolderFiles(member, ct).Select(file => Path.GetRelativePath(member, file)).ToArray();
+            var detection = GameModIntakeClassifier.Classify(games, Path.GetFileName(review.ArchivePath) + " " +
+                review.Members[^1].RelativePath, paths, ReadFolderGameHint(member, games));
+            if (detection.Kind != GameModIntakeKind.Identified)
+                throw new InvalidDataException("The archive layout does not identify one registered game.");
+            var game = ReadManualAssignmentGame(detection.GameId!, out _);
+            var notePath = Path.Combine(member, "Manager supplied author instructions.txt");
+            await using (var output = new FileStream(notePath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                IoBufferSize, FileOptions.Asynchronous))
+                await output.WriteAsync(note, ct).ConfigureAwait(false);
+            if (AuthoredPackageFamily.Read(member, game, ct).Count < 2)
+                throw new InvalidDataException("The supplied instructions and file layout do not confirm how the optional files use the main package.");
+
+            var library = GameModStorage.Resolve(managerHome, game);
+            GameModStorage.EnsureDirectories(library);
+            var created = await CopyDirectoryIntoInboxAsync(member, library.InboxRoot, game.Id, LoadReceipts(),
+                budget, false, null, () => ConfirmManualGameRegistration(game), ct).ConfigureAwait(false);
+            return new GameModIntakeScan([new(candidate.SourcePath, game.Id,
+                created ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
+                "Main and optional files are available together in the game's Inbox.")]);
+        }, ct).ConfigureAwait(false);
+    }
+
+    private async Task<GameModIntakeScan> WithReviewedArchivePackageAsync(
+        ArchiveReviewIdentity review, bool authoredFamily,
+        Func<string, IntakeBudget, Task<GameModIntakeScan>> usePackage, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var source = Path.GetFullPath(review.ArchivePath);
-        ValidateManualSource(source);
+        ValidateManualSource(source, allowLibraryOriginal: authoredFamily);
         var members = review.Members.ToArray();
         if (!File.Exists(source) || !IsSupportedArchive(source) || members.Length is < 1 or > MaxNestedArchiveDepth)
             throw new InvalidDataException("The selected archive review no longer identifies an independent package.");
@@ -403,9 +458,13 @@ public sealed class GameModIntakeService
             {
                 ct.ThrowIfCancellationRequested();
                 var member = members[index];
-                if (!PathRules.IsSafeArchiveRelativePath(member.RelativePath) ||
-                    (index + 1 < members.Length && member.Kind != ModBoundaryKind.Archive) ||
-                    member.Kind is not (ModBoundaryKind.Archive or ModBoundaryKind.Folder))
+                var last = index == members.Length - 1;
+                var familyMember = authoredFamily && last;
+                var rootFamily = familyMember && member.RelativePath == ".";
+                if ((!rootFamily && !PathRules.IsSafeArchiveRelativePath(member.RelativePath)) ||
+                    (!last && member.Kind != ModBoundaryKind.Archive) ||
+                    (familyMember ? member.Kind != ModBoundaryKind.Review
+                        : member.Kind is not (ModBoundaryKind.Archive or ModBoundaryKind.Folder)))
                     throw new InvalidDataException("Invalid archive package identity. Rescan the outer archive.");
 
                 var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
@@ -415,25 +474,44 @@ public sealed class GameModIntakeService
                 var discovery = ModBoundaryDiscovery.Discover(inspection.Entries
                     .Where(entry => !entry.IsDirectory).Select(entry => entry.Key), Path.GetFileNameWithoutExtension(source));
                 if (discovery.Candidates.Count(row => row.Kind == member.Kind &&
-                    string.Equals(row.RelativePath, member.RelativePath, StringComparison.Ordinal)) != 1)
+                    string.Equals(row.RelativePath, member.RelativePath, StringComparison.Ordinal) &&
+                    (!familyMember || row.AcceptsAuthorInstructions)) != 1)
                     throw new InvalidDataException("The selected archive member is no longer an independent package.");
                 if (budget.RemainingActualBytes <= 0)
                     throw new InvalidDataException("Nested mod-pack output exhausted its cumulative byte budget.");
                 var extracted = Path.Combine(scratch, index.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                var decodedBytes = await archive.ExtractReviewedMemberAsync(source, extracted, trustedRoot,
-                    new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes),
-                    member.RelativePath, member.Kind == ModBoundaryKind.Folder, ct)
-                    .ConfigureAwait(false);
-                budget.AccountActual(decodedBytes);
-                source = Path.GetFullPath(Path.Combine(extracted, member.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                var limits = new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes);
+                var isDirectory = member.Kind != ModBoundaryKind.Archive;
+                if (rootFamily)
+                {
+                    await archive.ExtractSafelyAsync(source, extracted, trustedRoot, limits, ct).ConfigureAwait(false);
+                    var expanded = SnapshotFolderFiles(extracted, ct);
+                    budget.AccountActual(expanded.Sum(file => new FileInfo(file).Length));
+                }
+                else
+                {
+                    var decoded = await archive.ExtractReviewedMemberAsync(source, extracted, trustedRoot,
+                        limits, member.RelativePath, isDirectory, ct).ConfigureAwait(false);
+                    budget.AccountActual(decoded);
+                }
+                source = rootFamily ? extracted :
+                    Path.GetFullPath(Path.Combine(extracted, member.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
                 if (!ContainsPath(extracted, source) || (member.Kind == ModBoundaryKind.Archive
                     ? !File.Exists(source) || !IsSupportedArchive(source) : !Directory.Exists(source)))
                     throw new InvalidDataException("The reviewed archive member could not be materialized safely.");
                 RefuseReparseComponents(source);
+                if (familyMember)
+                {
+                    var prefix = rootFamily ? "" : member.RelativePath + "/";
+                    var expected = discovery.FileInventory!.Where(path => path.StartsWith(prefix, StringComparison.Ordinal))
+                        .Select(path => path[prefix.Length..]).ToHashSet(StringComparer.Ordinal);
+                    var observed = SnapshotFolderFiles(source, ct)
+                        .Select(file => Path.GetRelativePath(source, file).Replace('\\', '/'));
+                    if (!expected.SetEquals(observed))
+                        throw new InvalidDataException("The reviewed package files differ from the original archive.");
+                }
             }
-            var result = await AssignPhysicalPackageAsync(source, gameId, ct, budget, reviewedGame)
-                .ConfigureAwait(false);
-            return new GameModIntakeScan([result.Items.Single() with { SourcePath = candidate.SourcePath }]);
+            return await usePackage(source, budget).ConfigureAwait(false);
         }
         finally
         {
@@ -607,7 +685,7 @@ public sealed class GameModIntakeService
         throw new InvalidDataException("Archive review exceeds the source byte budget.");
     }
 
-    private void ValidateManualSource(string source)
+    private void ValidateManualSource(string source, bool allowLibraryOriginal = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (Directory.Exists(source))
@@ -616,7 +694,14 @@ public sealed class GameModIntakeService
             return;
         }
         RefuseReparseComponents(source);
-        if (ContainsPath(managerHome, source))
+        var inLibrary = ContainsPath(managerHome, source);
+        if (inLibrary && (!allowLibraryOriginal || !loadGames().Any(game =>
+        {
+            var library = GameModStorage.Resolve(managerHome, game);
+            var parent = Path.GetDirectoryName(source);
+            return PathRules.Comparer.Equals(parent, library.DownloadsRoot) ||
+                PathRules.Comparer.Equals(parent, library.InstalledRoot);
+        })))
             throw new InvalidDataException("Cannot assign a package from the manager's own library.");
         foreach (var registered in loadGames())
             if (ContainsPath(registered.GameRoot, source))
@@ -688,10 +773,11 @@ public sealed class GameModIntakeService
         return new GameModIntakeScan(output);
     }
 
-    private sealed class ArchiveReviewContext(string path)
+    private sealed class ArchiveReviewContext(string path, bool allowAuthoredInstructions = true)
     {
         public string Path { get; } = path;
         public FileStream? RootStream { get; set; }
+        public bool AllowAuthoredInstructions { get; } = allowAuthoredInstructions;
         private string? digest;
 
         public async Task<ArchiveReviewIdentity> BindAsync(
@@ -828,7 +914,7 @@ public sealed class GameModIntakeService
                 var stamp = eligible ? ReadSourceStamp(entry, isDirectory, ct) : null;
                 await ClassifyAndRouteAsync(root, entry, isDirectory, games, output, receipts, ct,
                     0, collectionBudget, gameContextHint: hint, skipArchivedSources: watchedScan,
-                    reviewArchive: isDirectory ? null : new ArchiveReviewContext(entry)).ConfigureAwait(false);
+                    reviewArchive: isDirectory ? null : new ArchiveReviewContext(entry, !watchedScan)).ConfigureAwait(false);
                 if (stamp is not null && output.Count > firstItem &&
                     output.Skip(firstItem).All(item => item.Status is GameModIntakeStatus.Routed or GameModIntakeStatus.AlreadyPresent))
                     ArchiveRoutedSource(root, entry, isDirectory, stamp, output, firstItem, ct);
@@ -1215,6 +1301,19 @@ public sealed class GameModIntakeService
         };
     }
 
+    private static async Task<GameModIntakeItem> ArchiveBoundaryReviewItemAsync(string source,
+        ModBoundaryCandidate candidate, ArchiveReviewContext? review, IReadOnlyList<ArchiveReviewMember>? members,
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var item = BoundaryReviewItem(source, candidate);
+        if (!candidate.AcceptsAuthorInstructions || review is not { AllowAuthoredInstructions: true })
+            return item;
+        var identity = await review.BindAsync([.. members ?? [], new(candidate.RelativePath, candidate.Kind)], ct)
+            .ConfigureAwait(false);
+        return item with { AuthoredArchiveReview = identity };
+    }
+
     private static string AppendArchiveMemberLabel(string source, string relativePath)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -1311,7 +1410,8 @@ public sealed class GameModIntakeService
                 {
                     var childProvenance = candidate.RelativePath == "." ? reportSource
                         : AppendArchiveMemberLabel(reportSource, candidate.RelativePath);
-                    output.Add(BoundaryReviewItem(childProvenance, candidate));
+                    output.Add(await ArchiveBoundaryReviewItemAsync(childProvenance, candidate, reviewArchive,
+                        reviewMembers, ct).ConfigureAwait(false));
                 }
                 return;
             }
@@ -1396,7 +1496,8 @@ public sealed class GameModIntakeService
                                     await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
                                     continue;
                                 }
-                                output.Add(BoundaryReviewItem(childProvenance, candidate));
+                                output.Add(await ArchiveBoundaryReviewItemAsync(childProvenance, candidate, reviewArchive,
+                                    reviewMembers, ct).ConfigureAwait(false));
                                 continue;
                             }
                             if (candidate.Kind == ModBoundaryKind.FileSet)
