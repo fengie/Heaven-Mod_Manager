@@ -1,4 +1,5 @@
 using MhwModManager.Core;
+using MhwModManager.Filesystem;
 
 namespace MhwModManager.Automation;
 
@@ -19,6 +20,7 @@ public sealed record ModBoundaryResult(IReadOnlyList<ModBoundaryCandidate> Candi
     /// <summary>All observed normalized files, including unresolved and supplementary files.
     /// Null means the caller supplied no inventory; an observed empty folder uses an empty list.</summary>
     public IReadOnlyList<string>? FileInventory { get; init; }
+    internal string? SourceName { get; init; }
 
     public bool NeedsReview
     {
@@ -59,6 +61,42 @@ public static class ModBoundaryDiscovery
         "manifest.toml", "thunderstore.toml", "modinfo.json", "dmm_pack.json"
     };
 
+    public static bool RequiresGlobalArchiveIntake(
+        ArchiveInspection inspection, string sourceName, GameProfile game, bool hasFomod)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
+        var boundaries = Discover(entries, sourceName);
+        return boundaries.Candidates.Count > 1 ||
+            boundaries.Candidates.Any(candidate => candidate.Kind == ModBoundaryKind.Archive) ||
+            (!hasFomod && boundaries.NeedsReview && !CanImportNamedUe4ssArchive(inspection, game, entries));
+    }
+
+    internal static bool CanImportNamedUe4ssArchive(
+        ArchiveInspection inspection, GameProfile game, string[] entries)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (inspection.HasSuspiciousPaths || game.AdapterId != "unreal-paks" || entries.Length == 0)
+            return false;
+
+        var files = entries.Select(path => path.Replace('\\', '/')).ToArray();
+        var separator = files[0].IndexOf('/');
+        if (separator <= 0) return false;
+        var root = files[0][..separator];
+        var prefix = root + "/";
+        if (LayoutRoots.Contains(root) || HasCaseCollidingDirectories(files) ||
+            inspection.Entries.Where(entry => entry.IsDirectory)
+                .Select(entry => entry.Key.Replace('\\', '/').TrimEnd('/'))
+                .Any(path => path != root && !path.StartsWith(prefix, StringComparison.Ordinal)) ||
+            files.Any(path => !path.StartsWith(prefix, StringComparison.Ordinal) ||
+                Ue4ssPackageLayout.IsSeparatePayload(path)))
+            return false;
+
+        var members = files.Select(path => path[prefix.Length..]).ToArray();
+        return members.Contains("enabled.txt", StringComparer.OrdinalIgnoreCase) &&
+            members.Any(path => Ue4ssPackageLayout.IsEntrypoint(root, path));
+    }
+
     public static ModBoundaryResult Discover(IEnumerable<string> relativeFilePaths, string? sourceName = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -79,7 +117,11 @@ public static class ModBoundaryDiscovery
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if (files.Length != paths.Count)
             throw new InvalidDataException("Duplicate or case-colliding mod file paths require review.");
-        return new(Analyze(files, "", 0, sourceName)) { FileInventory = Array.AsReadOnly(files) };
+        return new(Analyze(files, "", 0, sourceName))
+        {
+            FileInventory = Array.AsReadOnly(files),
+            SourceName = sourceName
+        };
     }
 
     private static IReadOnlyList<ModBoundaryCandidate> Analyze(string[] relative, string prefix, int depth, string? sourceName)

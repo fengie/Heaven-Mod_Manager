@@ -1,8 +1,10 @@
-# v8.8.169 - release acceptance pending
+# v8.8.171 - release acceptance pending
 
 Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. Prior verified immutable build 732 (v8.8.168) targets `6e82d118db79824193f941c2485eae3a9de9e496`; see the verification boundary.
 
-v8.8.169 preserves authored-main prerequisites, rejects malformed requirement lists, scopes native loader checks to the correct game, verifies original archive identities and publishes private reports atomically. Physical Heaven2 and real corpus acceptance remain open.
+v8.8.171 routes named UE4SS packages through the selected loader and validates mixed paths before Inbox publishes or archives the source. Exact v8.8.171 release and physical acceptance remain open.
+
+Published [build 735](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-735) (v8.8.170) targets exact source `ae5339d386cb85c3f98ada3eff9d61086ebd286f` and passed hosted Windows update and rollback. The latest physical Heaven2 observation found build 733 installed with Manager closed.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 

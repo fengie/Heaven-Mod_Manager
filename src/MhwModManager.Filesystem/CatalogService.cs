@@ -50,7 +50,8 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var folder = new DirectoryInfo(root);
         var children = folder.GetFileSystemInfos();
-        if (children.Length != 1 || children[0] is not DirectoryInfo child || scanner.IsArchiveTargetRoot(child.Name))
+        if (children.Length != 1 || children[0] is not DirectoryInfo child ||
+            scanner.IsArchiveTargetRoot(child.Name) || scanner.IsNamedUe4ssArchiveRoot(child))
             return;
 
         foreach (var entry in child.GetFileSystemInfos())
@@ -60,6 +61,12 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
             else ((FileInfo)entry).MoveTo(destination);
         }
         child.Delete();
+    }
+
+    public void ValidateStagedInboxPackage(string root, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        scanner.ValidateStagedInboxPackage(root, ct);
     }
 
     public async Task RefreshFoldersAsync(CancellationToken ct=default)

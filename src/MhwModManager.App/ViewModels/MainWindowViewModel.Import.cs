@@ -31,11 +31,8 @@ public sealed partial class MainWindowViewModel
             var originalHash=await s.Hashing.HashFileAsync(dlg.FileName,true,ct);
             var hasFomod=inspection.Entries.Any(entry =>
                 entry.Key.Replace('/','\\').EndsWith(@"fomod\ModuleConfig.xml",StringComparison.OrdinalIgnoreCase));
-            var boundaries = ModBoundaryDiscovery.Discover(
-                inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key), Path.GetFileNameWithoutExtension(dlg.FileName));
-            if (boundaries.Candidates.Count > 1 ||
-                boundaries.Candidates.Any(candidate => candidate.Kind == ModBoundaryKind.Archive) ||
-                (!hasFomod && boundaries.NeedsReview))
+            if (ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection,
+                Path.GetFileNameWithoutExtension(dlg.FileName), s.Paths.Game, hasFomod))
             {
                 EnsureGameIntake();
                 var report = await gameIntake!.ImportPathAsync(dlg.FileName, ct);

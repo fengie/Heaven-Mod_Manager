@@ -1,3 +1,15 @@
+# v8.8.171 — December 11, 2026
+
+- Route a named loose UE4SS package through the selected game's installed loader while preserving its authored folder structure.
+- Reject mixed payloads inside UE4SS source folders before Smart Inbox publishes the package or moves the original archive. Separately mirrored game content keeps its own destination.
+- Preserve the original archive and unrelated loader registrations. Actual Heaven2 and real-library acceptance remain open. [#1172](https://github.com/fengie/Heaven-Mod_Manager/pull/1172)
+
+# v8.8.170 — December 10, 2026
+
+- Group recognized Unreal PAK and IoStore containers in the layout preview, including a root-level WUCHANG PAK.
+- Recognize supported UE4SS entrypoints and preserve separate PAK, installer, and archive groups within mixed folders.
+- Keep ambiguous and incomplete package layouts visible for review. Exact installed behavior with the Heaven2 library remains open.
+
 # v8.8.169 — December 8, 2026
 
 - Persist verified authored-main evidence after a main package or its generated rule is removed. Preview and Auto Populate hold missing or ambiguous prerequisites without guessing an unrelated base. Preserve independently selectable helpers. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160)
