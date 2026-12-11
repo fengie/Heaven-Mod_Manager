@@ -398,9 +398,12 @@ public sealed class Ue4ssSourceIntakeTests
     }
 
     [Theory]
-    [InlineData("Outfit.PAK")]
-    [InlineData("Companion.7z")]
-    public async Task Named_ue4ss_inbox_and_capture_hold_independent_package_members(string member)
+    [InlineData("Outfit.PAK", false, false)]
+    [InlineData("Companion.7z", false, false)]
+    [InlineData("Outfit.PAK", true, false)]
+    [InlineData("Companion.7z", true, false)]
+    [InlineData("Outfit.PAK", true, true)]
+    public async Task Ue4ss_inbox_and_capture_validate_the_package_destination(string member, bool mirrored, bool separateRoot)
     {
         var ct = TestContext.Current.CancellationToken;
         var home = Directory.CreateTempSubdirectory("manager-ue4ss-mixed-inbox-");
@@ -419,15 +422,19 @@ public sealed class Ue4ssSourceIntakeTests
             var paths = GameModStorage.Resolve(home.FullName, game);
             Directory.CreateDirectory(paths.InboxRoot);
             var source = Directory.CreateDirectory(Path.Combine(home.FullName, "fixture")).FullName;
-            await WriteAsync(source, name + "/enabled.txt", "", ct);
-            await WriteAsync(source, name + "/Scripts/main.lua", "-- fixture", ct);
-            await WriteAsync(source, name + "/" + member, "independent fixture", ct);
+            var packageRoot = mirrored ? modsRoot + "/" + name : name;
+            await WriteAsync(source, packageRoot + "/enabled.txt", "", ct);
+            await WriteAsync(source, packageRoot + "/Scripts/main.lua", "-- fixture", ct);
+            Directory.CreateDirectory(game.LiveModRoot);
+            var memberRoot = separateRoot ? game.ModRootRelativePath : packageRoot;
+            await WriteAsync(source, memberRoot + "/" + member, "independent fixture", ct);
             var archive = Path.Combine(paths.InboxRoot, "Mixed.zip");
             ZipFile.CreateFromDirectory(source, archive);
             var original = await File.ReadAllBytesAsync(archive, ct);
             var inspector = new ArchiveInspector();
             var inspection = await inspector.InspectAsync(archive, ct);
-            Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, "Mixed", game, hasFomod: false));
+            if (!mirrored)
+                Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, "Mixed", game, hasFomod: false));
 
             await db.InitializeAsync(ct);
             var scanner = new ModScanner(db, new BlobStore(Path.Combine(home.FullName, "blobs"), db),
@@ -438,6 +445,15 @@ public sealed class Ue4ssSourceIntakeTests
                 new AutoCategoryService(db), paths.InboxRoot, paths.InstalledRoot);
             var result = await inbox.ProcessAsync(null, refreshMetadata: false, ct);
             var item = Assert.Single(result.Items);
+            if (separateRoot)
+            {
+                Assert.True(item.Imported, item.Message);
+                var captured = await db.GetModFilesAsync(ct);
+                Assert.Contains(captured, file => file.Path.EndsWith(@"Mods\Example\Scripts\main.lua", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(captured, file => file.Path.EndsWith(@"Content\Paks\~mods\Outfit.PAK", StringComparison.OrdinalIgnoreCase));
+                Assert.DoesNotContain(captured, file => file.Path.EndsWith(@"Mods\Example\Outfit.PAK", StringComparison.OrdinalIgnoreCase));
+                return;
+            }
             Assert.False(item.Imported);
             Assert.Contains("separate package payload", item.Message, StringComparison.Ordinal);
             Assert.Equal(original, await File.ReadAllBytesAsync(archive, ct));

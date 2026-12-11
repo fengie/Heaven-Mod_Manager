@@ -42,6 +42,14 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (game?.AdapterId != "unreal-paks") return;
+        // Resolve the same explicit loader layout before publishing as capture
+        // would resolve afterward. The project root may hide the UE4SS marker.
+        if (Ue4ssModRoots(game).Any(relative => Directory.Exists(Path.Combine(root, relative))))
+        {
+            ResolveRoots(root, game, boundSource: null, ct);
+            return;
+        }
+
         var children = new DirectoryInfo(root).EnumerateFileSystemInfos()
             .Where(entry => entry is not FileInfo file || !IsIgnored(file)).Take(2).ToArray();
         if (children is [DirectoryInfo child] && HasNamedUe4ssLayout(child))
