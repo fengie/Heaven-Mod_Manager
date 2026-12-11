@@ -1,6 +1,6 @@
-# v8.8.171 - release acceptance pending
+# v8.8.171 - immutable release verified
 
-Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Prior verified [build 732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732) targets `6e82d118db79824193f941c2485eae3a9de9e496` (v8.8.168).
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `21ab11e9622c5776f85931bfea34d14af185e990`. Public immutable [updater-main-736](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-736) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 v8.8.171 routes named UE4SS packages through the selected loader and validates mixed paths before Inbox publishes or archives the source. Exact v8.8.171 release and physical acceptance remain open.
 
@@ -31,9 +31,9 @@ Follow [Resuming release work](AGENTS.md#resuming-release-work), [current releas
 
 ## Verification boundary
 
-Predecessor v8.8.168 Windows Gate `48043469677` passed for `6e82d118db79824193f941c2485eae3a9de9e496` with 0 failed checks. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.168-heaven-windows-closure.log`.
+Windows Gate `48732248236` passed for `21ab11e9622c5776f85931bfea34d14af185e990`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.171-heaven-windows-closure.log`.
 
-Verified predecessor `updater-main-732`; [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). Hosted [update/rollback receipt](_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.168.log) passed for build 732.
+Verified release `updater-main-736`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
