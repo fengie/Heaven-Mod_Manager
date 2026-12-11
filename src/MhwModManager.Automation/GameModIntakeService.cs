@@ -296,7 +296,8 @@ public sealed class GameModIntakeService
                         await ScanSourceAsync(full, games, items, receipts, ct,
                             progressCandidate: (completed, total, candidate) =>
                                 progress?.Report(new(index, inputs.Length, candidate,
-                                    $"Scanning folder {completed}/{total}"))).ConfigureAwait(false);
+                                    $"Scanning folder {completed}/{total}")),
+                            independentSelectedArchives: independentArchiveFolder).ConfigureAwait(false);
                     }
                 }
                 else
@@ -606,7 +607,7 @@ public sealed class GameModIntakeService
         string root, IReadOnlyList<GameProfile> games, List<GameModIntakeItem> output,
         HashSet<string> receipts, CancellationToken ct, bool requireMultipleBoundaries = false,
         Action<int, int, string>? progressCandidate = null, bool watchedScan = false,
-        IReadOnlyList<string>? watchedRootsForCleanup = null)
+        IReadOnlyList<string>? watchedRootsForCleanup = null, bool independentSelectedArchives = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var paths = SnapshotFolderFiles(root, ct, watchedScan).Select(path => Path.GetRelativePath(root, path)).ToArray();
@@ -627,8 +628,9 @@ public sealed class GameModIntakeService
                 "The tracked source does not contain at least two independently identifiable mods."));
             return;
         }
-        // Share one inspection and physical-copy budget across every candidate from
-        // this selected collection. Nested archive recursion carries the same instance.
+        // Keep the collection inspection/copy budget for nested and unproven
+        // groups. Explicitly selected standalone root archives get their own
+        // existing per-download budget below; each nested recursion retains it.
         var collectionBudget = new IntakeBudget(collectionCopyBudget);
         var selectedScope = games.Any(game =>
             GameProfile.NormalizeId(rootName) == game.Id ||
@@ -666,8 +668,14 @@ public sealed class GameModIntakeService
                 var eligible = watchedRootsForCleanup is not null &&
                     watchedRootsForCleanup.All(watch => !ContainsPath(entry, watch));
                 var stamp = eligible ? ReadSourceStamp(entry, isDirectory, ct) : null;
+                // Explicit bulk selection treats a proven standalone root archive
+                // like a separately selected download even if loose files require
+                // review. Nested packs and watched/legacy collection paths retain
+                // their shared budget; every archive still has its own hard limits.
+                var candidateBudget = independentSelectedArchives && candidate.Kind == ModBoundaryKind.Archive
+                    && !candidate.RelativePath.Contains('/') ? new IntakeBudget(collectionCopyBudget) : collectionBudget;
                 await ClassifyAndRouteAsync(root, entry, isDirectory, games, output, receipts, ct,
-                    0, collectionBudget, gameContextHint: hint, skipArchivedSources: watchedScan,
+                    0, candidateBudget, gameContextHint: hint, skipArchivedSources: watchedScan,
                     reviewArchive: isDirectory ? null : new ArchiveReviewContext(entry)).ConfigureAwait(false);
                 if (stamp is not null && output.Count > firstItem &&
                     output.Skip(firstItem).All(item => item.Status is GameModIntakeStatus.Routed or GameModIntakeStatus.AlreadyPresent))

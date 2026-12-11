@@ -776,6 +776,69 @@ public sealed class AutoPopulateServiceTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData("files", @"\required.bin", false)]
+    [InlineData("files", "/required.bin", false)]
+    [InlineData("files", @"\\server\share\required.bin", false)]
+    [InlineData("textures", "//server/share/required.bin", false)]
+    [InlineData("files", @"C:\required.bin", false)]
+    [InlineData("files", "C:required.bin", false)]
+    [InlineData("files", "required.bin", true)]
+    [InlineData("files", @"root\required.bin", true)]
+    [InlineData("files", @"nativePC\required.bin", true)]
+    [InlineData("textures", "server/share/required.bin", true)]
+    public async Task RequirementPathsCannotAliasRootedPathsIntoTheGame(string field, string path, bool valid)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var db = await CreateDbAsync("requirement-paths.db");
+        var gameRoot = Path.Combine(root, "game-requirements");
+        Directory.CreateDirectory(gameRoot);
+        // Each plausible game-relative translation exists. A rooted declaration
+        // must still be rejected, rather than satisfied by a different file.
+        string[] livePaths =
+        [
+            Path.Combine(gameRoot, "required.bin"),
+            Path.Combine(gameRoot, "server", "share", "required.bin"),
+            Path.Combine(gameRoot, "nativePC", "required.bin")
+        ];
+        foreach (var live in livePaths)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(live)!);
+            await File.WriteAllTextAsync(live, "unchanged", ct);
+        }
+
+        var dependent = await AddModAsync(db, "dependent", "Dependent mod", 200);
+        await AddModAsync(db, "independent", "Independent mod", 100);
+        await db.ReplaceModFilesAsync("dependent",
+            [ModFile("dependent", @"nativePC\dependent\payload.bin", "dependent-hash", FileClass.GameData)], ct);
+        await db.ReplaceModFilesAsync("independent",
+            [ModFile("independent", @"nativePC\independent\payload.bin", "independent-hash", FileClass.GameData)], ct);
+        var sidecar = System.Text.Json.JsonSerializer.Serialize(
+            new Dictionary<string, string[]> { [field] = [path] });
+        await File.WriteAllTextAsync(Path.Combine(dependent.SourcePath, "mod-manager.requirements.json"), sidecar, ct);
+
+        var game = GameProfile.MonsterHunterWorld(gameRoot);
+        var snapshots = new PlannerSnapshotRepository(db);
+        var dependencies = new DependencyDoctorService(db, gameRoot, game);
+        var planner = new DeploymentPlanner(new ConflictEngine(game), game);
+        var result = await new AutoPopulateService(snapshots, planner, dependencies, gameRoot, game).BuildAsync(ct);
+        Assert.True(result.State["independent"].Enabled);
+        Assert.Equal(valid, result.State["dependent"].Enabled);
+        var statuses = await dependencies.ScanStageAsync(
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "dependent", "independent" }, ct);
+        if (valid)
+            Assert.DoesNotContain(statuses, status => !status.Ready);
+        else
+        {
+            var failure = Assert.Single(statuses, status => status.ModId == "dependent" && !status.Ready);
+            Assert.Contains(failure.Missing, reason => reason.Contains("Unsafe requirement path", StringComparison.OrdinalIgnoreCase));
+        }
+        Assert.All(await db.GetModsAsync(ct), mod => Assert.False(mod.Enabled));
+        Assert.Empty((await snapshots.LoadAsync([], ct)).CurrentManifest);
+        foreach (var live in livePaths)
+            Assert.Equal("unchanged", await File.ReadAllTextAsync(live, ct));
+    }
+
+    [Theory]
     [InlineData("missing", false)]
     [InlineData("retired", false)]
     [InlineData("ambiguous", false)]

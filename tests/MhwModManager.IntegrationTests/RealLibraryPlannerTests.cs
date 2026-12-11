@@ -16,6 +16,12 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter<ModBoundaryKind>(allowIntegerValues: false) }
     };
+    private static readonly JsonSerializerOptions StageJson = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNameCaseInsensitive = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+    private const int MaxStageBytes = 16 * 1024 * 1024;
     private static string? StateDirectory => Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_STATE");
     public static bool HasRealLibrary => !string.IsNullOrWhiteSpace(StateDirectory);
 
@@ -35,11 +41,18 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
             Path.Combine(state, "Games", gameId, "Next");
         var path = Path.Combine(next, "manager.db");
         Assert.True(File.Exists(path), "The registered game is missing its existing Manager database.");
-        var snapshot = await ReadDatabaseSnapshotAsync(path, ct);
-        Assert.True(snapshot.Mods.Count > 0 && snapshot.Files.Count > 0,
+        var stageDirectory = Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_STAGES");
+        var stage = string.IsNullOrWhiteSpace(stageDirectory) ? null :
+            await ReadPrivateStageAsync(Path.Combine(Path.GetFullPath(stageDirectory), gameId + ".json"), gameId, ct);
+        var (catalog, snapshot) = await ReadDatabaseSnapshotsAsync(path, stage, ct);
+        Assert.True(catalog.Mods.Count > 0 && catalog.Files.Count > 0,
             "The registered library has no indexed mod corpus for planning.");
 
         var plan = VerifyStablePlan(game, snapshot);
+        // Emit aggregate coverage even when an independent answer subsequently fails.
+        output.WriteLine($"[real-library-input] game={gameId} selection={(stage is null ? "persisted" : "private-staged-replay")} " +
+            $"catalogMods={catalog.Mods.Count} catalogFiles={catalog.Files.Count} stagedOverrides={stage?.Entries.Length ?? 0}");
+        output.WriteLine(DescribePlanCoverage(gameId, snapshot, plan));
         var answerDirectory = Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_ANSWER_KEYS");
         if (!string.IsNullOrWhiteSpace(answerDirectory))
         {
@@ -56,13 +69,13 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
                 var home = Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_HOME");
                 Assert.False(string.IsNullOrWhiteSpace(home), "Collection checks require the installed Manager home.");
                 var intake = new GameModIntakeService(home!, state, registry.Load);
-                var verified = VerifyCollectionAnswers(game, snapshot.Mods, intake, collectionAnswers, ct);
+                var verified = VerifyCollectionAnswers(game, catalog.Mods, intake, collectionAnswers, ct);
                 output.WriteLine($"[real-library-collection-key] game={gameId} checkedCollections={collectionAnswers.Length} " +
                     $"checkedFiles={verified.Files} checkedBoundaries={verified.Boundaries}");
             }
             if (answers.Families is { Length: > 0 } familyAnswers)
             {
-                var families = LogicalModFamilies.Build(snapshot.Mods, snapshot.Files, game);
+                var families = LogicalModFamilies.Build(catalog.Mods, catalog.Files, game);
                 var coverage = VerifyFamilyAnswers(families, familyAnswers);
                 output.WriteLine($"[real-library-family-key] game={gameId} checkedFamilies={familyAnswers.Length} " +
                     $"checkedPackages={coverage.Checked} uncheckedActivePackages={coverage.Unchecked}");
@@ -74,9 +87,6 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
                     $"uncheckedIndexedTargets={verified.Unchecked}");
             }
         }
-        output.WriteLine($"[real-library-plan] game={gameId} mods={snapshot.Mods.Count} indexedFiles={snapshot.Files.Count} " +
-            $"enabled={snapshot.Mods.Count(mod => mod.Enabled)} blocked={plan.IsBlocked} " +
-            $"blockingDecisions={plan.Conflicts.Count(decision => decision.Blocking)} plannedWrites={plan.Changes.Count}");
     }
 
     [Fact]
@@ -94,7 +104,7 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
             await db.ReplaceModFilesAsync("fixture", [
                 new("fixture", @"root\mods\example.bin", new string('a', 64), null, 7, DateTimeOffset.UnixEpoch, FileClass.Other)
             ], ct);
-            var snapshot = await ReadDatabaseSnapshotAsync(path, ct);
+            var (snapshot, _) = await ReadDatabaseSnapshotsAsync(path, null, ct);
             Assert.Equal("fixture", Assert.Single(snapshot.Mods).Id);
             Assert.Equal(@"root\mods\example.bin", Assert.Single(snapshot.Files).Path);
             var game = GameProfile.Generic("local-fixture", "Local fixture", root.FullName, "fixture.exe", "mods");
@@ -123,6 +133,106 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
             db.ClearConnectionPool();
             root.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task PrivateStageReplayUsesTheSameCatalogProjectionAndDoesNotChangeTheSource()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("manager-staged-replay-");
+        var path = Path.Combine(root.FullName, "manager.db");
+        var db = new ManagerDatabase(path);
+        try
+        {
+            await db.InitializeAsync(ct);
+            foreach (var id in new[] { "retained", "staged-on", "staged-off" })
+            {
+                await db.UpsertModAsync(new(id, id, id, Path.Combine(root.FullName, id),
+                    id != "staged-on", 1), ct);
+                await db.ReplaceModFilesAsync(id, [
+                    new(id, @"root\mods\" + id + ".bin", new string('a', 64), null,
+                        7, DateTimeOffset.UnixEpoch, FileClass.Other)
+                ], ct);
+            }
+            var stagePath = Path.Combine(root.FullName, "stage.json");
+            await File.WriteAllTextAsync(stagePath,
+                """{"gameId":"local-fixture","entries":[{"modId":"STAGED-ON","enabled":true,"priority":12},{"modId":"staged-off","enabled":false,"priority":1}]}""", ct);
+            var stage = await ReadPrivateStageAsync(stagePath, "local-fixture", ct);
+            var (catalog, snapshot) = await ReadDatabaseSnapshotsAsync(path, stage, ct);
+            Assert.Equal(3, catalog.Files.Count);
+            Assert.Equal(new[] { "retained", "staged-on" }, snapshot.Files.Select(file => file.ModId).Order().ToArray());
+            Assert.Equal(12, Assert.Single(snapshot.Mods, mod => mod.Id == "staged-on").Priority);
+            var game = GameProfile.Generic("local-fixture", "Local fixture", root.FullName, "fixture.exe", "mods");
+            var plan = VerifyStablePlan(game, snapshot);
+            Assert.False(plan.IsBlocked);
+            Assert.Equal(2, plan.Changes.Count);
+            var receipt = DescribePlanCoverage(game.Id, snapshot, plan);
+            Assert.Contains("enabledIndexedTargets=2", receipt, StringComparison.Ordinal);
+            Assert.Contains("undecidedTargets=0", receipt, StringComparison.Ordinal);
+            Assert.DoesNotContain("staged-on", receipt, StringComparison.Ordinal);
+            Assert.DoesNotContain(root.FullName, receipt, StringComparison.Ordinal);
+            var persisted = await db.GetModsAsync(ct);
+            Assert.False(Assert.Single(persisted, mod => mod.Id == "staged-on").Enabled);
+            Assert.True(Assert.Single(persisted, mod => mod.Id == "staged-off").Enabled);
+            Assert.Equal(1, Assert.Single(persisted, mod => mod.Id == "staged-on").Priority);
+            Assert.Empty((await new PlannerSnapshotRepository(db).LoadAsync(ct)).CurrentManifest);
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"gameId":"another-game","entries":[]}""")]
+    [InlineData("""{"gameId":"fixture","entries":[{"modId":"x","priority":1}]}""")]
+    [InlineData("""{"gameId":"fixture","entries":[{"modId":"x","enabled":true,"enabled":false,"priority":1}]}""")]
+    [InlineData("""{"gameId":"fixture","entries":null}""")]
+    public async Task PrivateStageRejectsInvalidOrWrongGameRecords(string json)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("manager-stage-invalid-");
+        try
+        {
+            var path = Path.Combine(root.FullName, "stage.json");
+            await File.WriteAllTextAsync(path, json, ct);
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() => ReadPrivateStageAsync(path, "fixture", ct));
+            Assert.DoesNotContain(root.FullName, error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("FIXTURE")]
+    public void PrivateStageRejectsUnknownAndDuplicateCatalogIdentities(string secondId)
+    {
+        var catalog = new[] { new ModDescriptor("fixture", "Fixture", "Fixture", "private-source", false, 1) };
+        var stage = new PrivateStage("fixture", [new("fixture", true, 1), new(secondId, false, 2)]);
+        Assert.Throws<InvalidDataException>(() => ValidateStage(stage, catalog));
+    }
+
+    [Fact]
+    public void PlannerReceiptCountsGlobalBlockersWithoutExposingPrivateExplanations()
+    {
+        var catalog = new PlannerSnapshot(
+            [new("private-package", "Private name", "Private display", @"C:\private\source", true, 1)],
+            [new("private-package", @"root\mods\private.bin", new string('a', 64), null, 7, DateTimeOffset.UnixEpoch, FileClass.Other)],
+            [], new Dictionary<string, string>(), new Dictionary<string, string>(),
+            new Dictionary<string, DeploymentManifestEntry>(), new Dictionary<string, string?>());
+        var plan = new DeploymentPlan("private-operation", DateTimeOffset.UnixEpoch, [],
+            [new("<family>", ConflictKind.Incompatible, true, null, "required-package-base",
+                @"Private package at C:\private\source", Confidence.Explicit)], []);
+        var receipt = DescribePlanCoverage("fixture", catalog, plan);
+        Assert.Contains("enabledIndexedTargets=1", receipt, StringComparison.Ordinal);
+        Assert.Contains("undecidedTargets=1", receipt, StringComparison.Ordinal);
+        Assert.Contains("required-package-base:1", receipt, StringComparison.Ordinal);
+        Assert.DoesNotContain("private", receipt, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(new string('a', 64), receipt, StringComparison.Ordinal);
     }
 
     private static (int Checked, int Unchecked) VerifyTargetAnswers(
@@ -283,6 +393,75 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         return (checkedFiles, checkedBoundaries);
     }
 
+    private sealed record PrivateStage(
+        [property: JsonRequired] string GameId,
+        [property: JsonRequired] StageEntry[] Entries);
+    private sealed record StageEntry(
+        [property: JsonRequired] string ModId,
+        [property: JsonRequired] bool Enabled,
+        [property: JsonRequired] int Priority);
+
+    private static async Task<PrivateStage> ReadPrivateStageAsync(string path, string gameId, CancellationToken ct)
+    {
+        if (!File.Exists(path))
+            throw new InvalidDataException("The selected game is missing its private staged selection record.");
+        await using var stream = File.OpenRead(path);
+        if (stream.Length > MaxStageBytes)
+            throw new InvalidDataException("The private staged selection exceeds the inspection budget.");
+        try
+        {
+            using var document = await JsonDocument.ParseAsync(stream,
+                new JsonDocumentOptions { AllowDuplicateProperties = false }, ct);
+            var stage = document.RootElement.Deserialize<PrivateStage>(StageJson);
+            if (stage is null || !StringComparer.Ordinal.Equals(stage.GameId, gameId) ||
+                stage.Entries is null)
+                throw new InvalidDataException("The staged selection does not identify the requested game and entries.");
+            return stage;
+        }
+        catch (JsonException)
+        {
+            // The parser's path may contain private input. Keep the test output aggregate-only.
+            throw new InvalidDataException("The private staged selection is not a valid stage record.");
+        }
+    }
+
+    private static Dictionary<string, (bool enabled, int priority)> ValidateStage(
+        PrivateStage stage, IReadOnlyList<ModDescriptor> catalog)
+    {
+        var ids = catalog.Select(mod => mod.Id).ToHashSet(PathRules.Comparer);
+        var result = new Dictionary<string, (bool enabled, int priority)>(PathRules.Comparer);
+        foreach (var entry in stage.Entries)
+        {
+            if (entry is null || string.IsNullOrWhiteSpace(entry.ModId) || !ids.Contains(entry.ModId) ||
+                !result.TryAdd(entry.ModId, (entry.Enabled, entry.Priority)))
+                throw new InvalidDataException("The private stage contains an unknown, blank or duplicate catalog identity.");
+        }
+        return result;
+    }
+
+    private static string DescribePlanCoverage(string gameId, PlannerSnapshot snapshot, DeploymentPlan plan)
+    {
+        var enabled = snapshot.Mods.Where(mod => mod.Enabled && !mod.IsSuperseded)
+            .Select(mod => mod.Id).ToHashSet(PathRules.Comparer);
+        var indexed = snapshot.Files.Where(file => enabled.Contains(file.ModId)).ToArray();
+        var targets = indexed.Select(file => file.Path).ToHashSet(PathRules.Comparer);
+        var decided = plan.Conflicts.Select(decision => decision.Path).ToHashSet(PathRules.Comparer);
+        var indexedMods = indexed.Select(file => file.ModId).ToHashSet(PathRules.Comparer);
+        // Planner reason codes are stable machine tokens, not free-form explanations.
+        // Never emit a path, provider ID, rule ID, hash or exception message here.
+        var blockers = plan.Conflicts.Where(decision => decision.Blocking)
+            .GroupBy(decision => decision.ReasonCode is { Length: > 0 and <= 64 } code &&
+                code.All(ch => ch is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')
+                ? code : "unclassified", StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => $"{group.Key}:{group.Count()}");
+        return $"[real-library-plan] game={gameId} mods={snapshot.Mods.Count} indexedFiles={snapshot.Files.Count} " +
+            $"enabled={enabled.Count} enabledWithoutIndexedFiles={enabled.Count(id => !indexedMods.Contains(id))} " +
+            $"enabledIndexedTargets={targets.Count} undecidedTargets={targets.Count(path => !decided.Contains(path))} " +
+            $"blocked={plan.IsBlocked} blockingDecisions={plan.Conflicts.Count(decision => decision.Blocking)} " +
+            $"plannedWrites={plan.Changes.Count} blockerCodes={string.Join(",", blockers)}";
+    }
+
     private sealed record PlanAnswerKey(string GameId, PlanTargetAnswer[]? Targets, FamilyAnswer[]? Families,
         CollectionAnswer[]? Collections);
     private sealed record CollectionAnswer(string ModId, string Evidence, string[] Inventory, CollectionBoundaryAnswer[] Boundaries);
@@ -313,7 +492,8 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         return plan;
     }
 
-    private static async Task<PlannerSnapshot> ReadDatabaseSnapshotAsync(string path, CancellationToken ct)
+    private static async Task<(PlannerSnapshot Catalog, PlannerSnapshot PlanInput)> ReadDatabaseSnapshotsAsync(
+        string path, PrivateStage? stage, CancellationToken ct)
     {
         var scratch = Directory.CreateTempSubdirectory("manager-library-plan-");
         var copyPath = Path.Combine(scratch.FullName, "snapshot.db");
@@ -334,7 +514,11 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
                 source.BackupDatabase(target);
             }
             await copy.InitializeAsync(ct);
-            return await new PlannerSnapshotRepository(copy).LoadAsync(ct);
+            var repository = new PlannerSnapshotRepository(copy);
+            var catalog = await repository.LoadAsync(ct);
+            var planInput = stage is null ? catalog :
+                await repository.LoadStagedAsync(ValidateStage(stage, catalog.Mods), ct);
+            return (catalog, planInput);
         }
         finally
         {

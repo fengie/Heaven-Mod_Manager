@@ -77,6 +77,41 @@ public sealed class PlannerSnapshotRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Staged_snapshot_keeps_enabled_catalog_entries_outside_partial_ui_state()
+    {
+        var db = await CreateSeededAsync("partial-stage");
+        var repository = new PlannerSnapshotRepository(db);
+        var stage = new Dictionary<string, (bool enabled, int priority)>
+        {
+            ["A"] = (false, 99),
+            ["missing"] = (true, 100)
+        };
+
+        var snapshot = await repository.LoadStagedAsync(stage, TestToken);
+
+        Assert.Equal(2, snapshot.Mods.Count);
+        var a = Assert.Single(snapshot.Mods, mod => mod.Id == "a");
+        Assert.False(a.Enabled);
+        Assert.Equal(99, a.Priority);
+        var retained = Assert.Single(snapshot.Mods, mod => mod.Id == "b");
+        Assert.True(retained.Enabled);
+        Assert.Equal(20, retained.Priority);
+        Assert.Equal(2, snapshot.Files.Count);
+        Assert.All(snapshot.Files, file => Assert.Equal("b", file.ModId));
+        Assert.Equal("b", snapshot.CurrentManifest[SharedPath].ProviderModId);
+        Assert.Equal("b", snapshot.ExactWinners[SharedPath]);
+
+        stage["A"] = (true, 42);
+        var enabled = await repository.LoadStagedAsync(stage, TestToken);
+        Assert.Equal(4, enabled.Files.Count);
+        Assert.Equal(42, Assert.Single(enabled.Mods, mod => mod.Id == "a").Priority);
+        // Planning must not change any persisted activation or priority.
+        var persisted = Assert.Single(await db.GetModsAsync(TestToken), mod => mod.Id == "a");
+        Assert.True(persisted.Enabled);
+        Assert.Equal(10, persisted.Priority);
+    }
+
+    [Fact]
     public async Task Extracted_snapshot_preserves_representative_planner_output()
     {
         var db = await CreateSeededAsync("planner");

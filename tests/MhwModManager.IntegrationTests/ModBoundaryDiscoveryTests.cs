@@ -377,6 +377,52 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Equal(1, replay.NeedsReview);
     }
 
+    [Theory]
+    [InlineData(true, false, 2, 1)]
+    [InlineData(true, true, 1, 2)]
+    [InlineData(false, false, 1, 2)]
+    public async Task Explicit_bulk_folder_preserves_independent_direct_archive_budgets(
+        bool bulk, bool nested, int expectedRouted, int expectedReview)
+    {
+        var input = Path.Combine(home, "mixed-downloads");
+        var downloads = nested ? Path.Combine(input, "Collection") : input;
+        Directory.CreateDirectory(downloads);
+        var armor = Path.Combine(downloads, "MHW Armor.zip");
+        var outfit = Path.Combine(downloads, "NieR Automata Outfit.zip");
+        var unknown = Path.Combine(downloads, "unknown.bin");
+        CreateZip(armor, "nativePC/pl/armor/armor.tex");
+        CreateZip(outfit, "mods/outfit.dds");
+        await File.WriteAllTextAsync(unknown, "unattributed", TestToken);
+        var armorBytes = await File.ReadAllBytesAsync(armor, TestToken);
+        var outfitBytes = await File.ReadAllBytesAsync(outfit, TestToken);
+        // Either standalone archive fits, but the two cannot fit the same
+        // collection budget. Use small real archives instead of GiB fixtures.
+        var budget = Math.Max(armorBytes.LongLength, outfitBytes.LongLength);
+        var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
+        var service = new GameModIntakeService(manager, state, () => Games,
+            collectionCopyBudget: budget);
+
+        var first = bulk ? await service.ImportPathsAsync([input], ct: TestToken)
+            : await service.ImportPathAsync(input, TestToken);
+        Assert.Equal(expectedRouted, first.Routed);
+        Assert.Equal(expectedReview, first.NeedsReview);
+        Assert.Equal(armorBytes, await File.ReadAllBytesAsync(armor, TestToken));
+        Assert.Equal(outfitBytes, await File.ReadAllBytesAsync(outfit, TestToken));
+        Assert.Equal("unattributed", await File.ReadAllTextAsync(unknown, TestToken));
+
+        if (bulk && !nested)
+        {
+            Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox")));
+            Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "nier-automata", "Inbox")));
+            var replay = await new GameModIntakeService(manager, state, () => Games,
+                collectionCopyBudget: budget).ImportPathsAsync([input], ct: TestToken);
+            Assert.Equal(0, replay.Routed);
+            Assert.Equal(2, replay.AlreadyPresent);
+            Assert.Equal(1, replay.NeedsReview);
+        }
+    }
+
     [Fact]
     public async Task Mixed_folder_routes_unpacked_mod_and_archive_while_holding_loose_files()
     {
