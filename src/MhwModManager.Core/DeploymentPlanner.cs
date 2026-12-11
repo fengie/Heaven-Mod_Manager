@@ -1,7 +1,8 @@
 namespace MhwModManager.Core;
 
 public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile? game = null,
-    Func<ModFileDescriptor, IReadOnlyList<string>>? cnsIdentityReader = null)
+    Func<ModFileDescriptor, IReadOnlyList<string>>? cnsIdentityReader = null,
+    Func<ModFileDescriptor, IReadOnlyDictionary<string, string>?>? pakAssets = null)
 {
     public DeploymentPlan Build(PlannerSnapshot snapshot)
     {
@@ -344,6 +345,15 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
             decisions.AddRange(cnsBlockers);
             return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], decisions,
                 ["Resolve CNS record identity collisions or recover the exact captured data before deployment."]);
+        }
+
+        if (game?.AdapterId == "unreal-paks" && pakAssets is not null)
+        {
+            var assetDecisions = UnrealPakAssetConflicts.Evaluate(desired.Values, snapshot.CurrentManifest, pakAssets);
+            decisions.AddRange(assetDecisions);
+            if (assetDecisions.Any(decision => decision.Blocking))
+                return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], decisions,
+                    ["Resolve competing internal Unreal assets before deployment."]);
         }
 
         var changes = new List<DeploymentChange>(Math.Max(desired.Count, snapshot.CurrentManifest.Count));

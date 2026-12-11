@@ -1,0 +1,170 @@
+using System.Security.Cryptography;
+using System.Text;
+using MhwModManager.Core;
+using MhwModManager.Filesystem;
+using MhwModManager.Storage;
+using Xunit;
+
+namespace MhwModManager.IntegrationTests;
+
+public sealed class UnrealPakAssetCompatibilityTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PlannerLooksPastDifferentContainerNames(bool differentPayload)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var game = GameProfile.Generic("sifu", "Sifu", root.FullName, "Sifu.exe",
+                "Sifu/Content/Paks", "unreal-paks");
+            ModDescriptor left = new("left", "left", "Left pak", root.FullName, true, 0);
+            ModDescriptor right = new("right", "right", "Right pak", root.FullName, true, 1);
+            var blobRoot = root.CreateSubdirectory("blobs");
+            var blobs = new BlobStore(blobRoot.FullName, new ManagerDatabase(Path.Combine(root.FullName, "catalog.db")));
+            ModFileDescriptor Capture(ModDescriptor owner, string label, byte[] bytes)
+            {
+                var digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
+                File.WriteAllBytes(blobs.PathFor(digest), bytes);
+                return new(owner.Id, @"root\Sifu\Content\Paks\~mods\" + label + ".pak",
+                    digest, null, bytes.Length, DateTimeOffset.UnixEpoch, FileClass.Other);
+            }
+            var sourceBytes = WritePak("Sifu/Content/", "Test/Thing.uasset", [1, 2, 3]);
+            var equivalentOrChanged = WritePak("Sifu/Content/Test/", "Thing.uasset",
+                differentPayload ? [1, 2, 4] : [1, 2, 3]);
+            var a = Capture(left, "alpha", sourceBytes);
+            var b = Capture(right, "beta", equivalentOrChanged);
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game,
+                pakAssets: new CapturedUnrealPakAssets(blobs).Read);
+            var snapshot = new PlannerSnapshot([left, right], [a, b], [],
+                new Dictionary<string, string>(), new Dictionary<string, string>(),
+                new Dictionary<string, DeploymentManifestEntry>(), new Dictionary<string, string?>());
+            var candidate = planner.Build(snapshot);
+            Assert.Equal(differentPayload, candidate.IsBlocked);
+            Assert.DoesNotContain(candidate.Conflicts, decision => decision.ReasonCode == "unreal-pak-coverage-incomplete");
+            if (differentPayload)
+            {
+                Assert.Empty(candidate.Changes);
+                var choice = Assert.Single(candidate.Conflicts, decision => decision.Blocking);
+                Assert.Equal("unreal-pak-asset-conflict", choice.ReasonCode);
+                Assert.Contains("Sifu/Content/Test/Thing.uasset", choice.Explanation);
+            }
+            else
+            {
+                Assert.Equal(2, candidate.Changes.Count);
+                Assert.DoesNotContain(candidate.Conflicts, choice => choice.ReasonCode == "unreal-pak-asset-conflict");
+            }
+
+            // An already present pair can be removed, and unrelated work needs no
+            // new Pak decision when the selected container bytes are unchanged.
+            var baseline = new[] { a, b }.ToDictionary(file => file.Path, file =>
+                new DeploymentManifestEntry(file.Path, file.ModId, file.BlobSha256, file.BlobSha256,
+                    null, DateTimeOffset.UnixEpoch), PathRules.Comparer);
+            var keep = planner.Build(snapshot with { CurrentManifest = baseline });
+            Assert.False(keep.IsBlocked);
+            var remove = planner.Build(snapshot with { CurrentManifest = baseline, Mods = [left, right with { Enabled = false }] });
+            Assert.False(remove.IsBlocked);
+            Assert.Equal(ChangeKind.Remove, Assert.Single(remove.Changes).Kind);
+
+            // An unsupported container reports missing coverage without pretending
+            // that the remainder proves compatibility.
+            var opaque = Capture(right, "beta", [1, 2, 3]);
+            var partial = planner.Build(snapshot with { Files = [a, opaque] });
+            Assert.False(partial.IsBlocked);
+            Assert.Contains(DeploymentReview.Project(partial, [left, right]), row =>
+                row.Action == "Coverage incomplete" && row.ReasonCode == "unreal-pak-coverage-incomplete");
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void ReaderRejectsEncryptedIndexesAndInvalidIndexDigest()
+    {
+        var bytes = WritePak("Sifu/Content/", "Test/Asset.uasset", [1, 2, 3]);
+        var hash = Convert.ToHexStringLower(SHA256.HashData(new byte[] {1,2,3}));
+        var ct = TestContext.Current.CancellationToken;
+        using var correct = new MemoryStream(bytes);
+        Assert.Equal(hash, Assert.Single(UnrealPakAssetReader.Read(correct, ct)!).Value);
+
+        var footerStart = bytes.Length - 221;
+        var encrypted = bytes.ToArray();
+        encrypted[footerStart + 16] = 1;
+        Assert.Null(UnrealPakAssetReader.Read(new MemoryStream(encrypted), ct));
+        var corrupt = bytes.ToArray();
+        corrupt[footerStart + 41] ^= 0xff;
+        Assert.Null(UnrealPakAssetReader.Read(new MemoryStream(corrupt), ct));
+    }
+
+    private static byte[] WritePak(string mount, string relative, byte[] payload)
+    {
+        // Independent fixture writer for the uncompressed version 11 data header,
+        // compact entry offset, directory list and footer. Assets are inert bytes.
+        static void FString(BinaryWriter writer, string value)
+        {
+            var bytes = Encoding.UTF8.GetBytes(value + "\0");
+            writer.Write(bytes.Length);
+            writer.Write(bytes);
+        }
+        static byte[] Encode(Action<BinaryWriter> body)
+        {
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            body(writer);
+            return stream.ToArray();
+        }
+
+        var directory = Encode(writer =>
+        {
+            var split = relative.LastIndexOf('/');
+            writer.Write(1);
+            FString(writer, split < 0 ? "/" : "/" + relative[..(split + 1)]);
+            writer.Write(1);
+            FString(writer, relative[(split + 1)..]);
+            writer.Write(0);
+        });
+        return Encode(writer =>
+        {
+            writer.Write(0L);
+            writer.Write((long)payload.Length);
+            writer.Write((long)payload.Length);
+            writer.Write(0);
+#pragma warning disable CA5350 // Unreal requires SHA-1 fields in the PAK format.
+            writer.Write(SHA1.HashData(payload));
+            writer.Write((byte)0);
+            writer.Write(0);
+            writer.Write(payload);
+            var directoryOffset = writer.BaseStream.Position;
+            writer.Write(directory);
+            var indexOffset = writer.BaseStream.Position;
+            var index = Encode(primary =>
+            {
+                FString(primary, "../../../" + mount);
+                primary.Write(1);
+                primary.Write(0UL);
+                primary.Write(0);
+                primary.Write(1);
+                primary.Write(directoryOffset);
+                primary.Write((long)directory.Length);
+                primary.Write(SHA1.HashData(directory));
+                primary.Write(12);
+                primary.Write(0xc0000000u);
+                primary.Write(0);
+                primary.Write(payload.Length);
+                primary.Write(0);
+            });
+            writer.Write(index);
+            writer.Write(new byte[17]);
+            writer.Write(0x5a6f12e1u);
+            writer.Write(11);
+            writer.Write(indexOffset);
+            writer.Write((long)index.Length);
+            writer.Write(SHA1.HashData(index));
+#pragma warning restore CA5350
+            writer.Write(new byte[160]);
+        });
+    }
+}
