@@ -105,7 +105,7 @@ public static class AuthoredPackageFamily
         return statements.Any(statement => statement is
             "install the main file first" or "install main file first" or "requires the main file" or
             "requires main file" or "main file required" or "the main file is required" or
-            "this optional file requires the main file" or
+            "this optional file requires the main file" or "the optional file requires the main file" or
             "use this add-on together with the main files" or
             "use this add-on together with the main files to activate it") &&
             !statements.Any(statement => statement is

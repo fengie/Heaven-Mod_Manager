@@ -732,6 +732,8 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     [InlineData("README.md", false, false, "Install the main file first. Optional files do not require the main file.")]
     [InlineData("README.md", false, false, "Install the main file first. Do not use with the main file.")]
     [InlineData("README.md", true, false, "- Requires the main file.")]
+    [InlineData("README.md", true, false, "The optional file requires the main file.")]
+    [InlineData("README.md", false, false, "The optional file requires the main file. Do not use with the main file.")]
     [InlineData("Main File.txt", false, false, "")]
     [InlineData("Main File.txt", true, false, "Install the main file first.")]
     [InlineData("Installation Instructions.txt", true, false, "Install the main file first.")]
