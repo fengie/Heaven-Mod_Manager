@@ -344,7 +344,7 @@ public sealed class UnrealPakAssetCompatibilityTests
         return stream.ToArray();
     }
 
-    private static byte[] WritePak(string mount, string relative, byte[] payload)
+    internal static byte[] WritePak(string mount, string relative, byte[] payload)
     {
         // Independent fixture writer for the uncompressed version 11 data header,
         // compact entry offset, directory list and footer. Assets are inert bytes.

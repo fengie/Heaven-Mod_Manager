@@ -35,7 +35,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             var folder = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, $"Outfit {index:D3}"));
             var filename = $"outfit_{index:D3}_P.pak";
-            byte[] payload = [31, (byte)index, 90];
+            var payload = WarmPackagePayload(index, 1000);
             File.WriteAllBytes(Path.Combine(folder.FullName, filename), payload);
             expected.Add(Path.Combine(run.FirstGame.LiveModRoot, "~mods", filename), payload);
         }
@@ -60,9 +60,9 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var second = Directory.CreateDirectory(Path.Combine(wrapper, "Deeper", "Gold Outfit")).FullName;
         var files = new Dictionary<string, byte[]>
         {
-            [Path.Combine(first, "blue_P.pak")] = [1, 2, 3],
+            [Path.Combine(first, "blue_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Blue", [1, 2, 3]),
             [Path.Combine(first, "blue_P.sig")] = [9],
-            [Path.Combine(second, "gold_P.pak")] = [4, 5, 6],
+            [Path.Combine(second, "gold_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Gold", [4, 5, 6]),
             [Path.Combine(second, "gold_P.sig")] = [9]
         };
         foreach (var choice in new[] { "Low", "High" })
@@ -76,7 +76,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         {
             var source = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, name));
             Directory.CreateDirectory(Path.Combine(source.FullName, "Extras"));
-            files[Path.Combine(source.FullName, "costume_P.pak")] = [11, 12, 13];
+            files[Path.Combine(source.FullName, "costume_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Costume", [11, 12, 13]);
             files[Path.Combine(source.FullName, "README.txt")] = [65, 66];
         }
         foreach (var (path, bytes) in files) File.WriteAllBytes(path, bytes);
@@ -454,7 +454,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             string[] members = index == 0 ? ["first.pak", "first.utoc", "first.ucas"] : [$"outfit{index}.pak"];
             for (int member = 0; member < members.Length; member++)
             {
-                byte[] payload = [(byte)(index + 1), (byte)(member + 1), 37];
+                var payload = UnrealPackageFixtures.NestedMember(index, member);
                 // A flat Unreal container identifies no game. These payloads carry the registered game ID.
                 var filename = mixed ? run.FirstGame.Id + "-" + members[member] : members[member];
                 sources.Add(Path.Combine(folder, filename), payload);
@@ -995,6 +995,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                 if (FirstGame.SavePath is not null) Directory.CreateDirectory(FirstGame.SavePath);
             }
             if (FirstGame.SupportsSemanticCoverage) ModBytes = FixtureTexture(ModBytes);
+            if (FirstGame.AdapterId == "unreal-paks")
+                ModBytes = UnrealPackageFixtures.Pak("Acceptance/Inbox", ModBytes);
             if (FirstGame.SteamAppId is { } steamId)
             {
                 if (!uint.TryParse(steamId, out _)) throw new InvalidDataException("Invalid Steam app ID.");

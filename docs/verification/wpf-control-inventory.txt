@@ -130,7 +130,7 @@ MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mo
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedCatalogItem.Provider, FallbackValue='Select a catalog item to see its source and install options.', TargetNullValue='Select a catalog item to see its source and install options.', StringFormat='Catalog provider: {0}'}
 MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding LayoutReviewLabel} ; Command={Binding ShowLibraryReviewsCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Add Folder ; Command={Binding AddAutoSortFolderCommand} ; AutomationProperties.Name=Add automatic mod sorting folder
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Apply Mod Changes ; Command={Binding ApplyCommand} ; IsEnabled={Binding HasPendingDeployment}
+MainWindow.xaml | TabItem:Dashboard | Button | IsEnabled={Binding HasPendingDeployment}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose a folder ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Import ZIP/RAR/7z Folder
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose archives ; Command={Binding ImportArchiveCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Import Folder Once ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Separate and import mods from a selected folder without monitoring it
@@ -216,7 +216,7 @@ MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryCategori
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryFrameworks} ; SelectedItem={Binding FrameworkFilter,Mode=TwoWay} ; AutomationProperties.Name=Framework filter
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding SavedLibraryViews} ; SelectedItem={Binding SelectedSavedLibraryView,Mode=TwoWay} ; AutomationProperties.Name=Saved library views
 MainWindow.xaml | TabItem:Mods | ComboBox | Name=ModDetailsDockChoice ; AutomationProperties.Name=Mod details position ; SelectionChanged=OnModDetailsDockChanged
-MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Details inline
+MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Details below list
 MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details left
 MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details right
 MainWindow.xaml | TabItem:Mods | ContentControl | Name=DockedModDetails ; Content={Binding SelectedLibraryItem} ; parent=Collapsed
@@ -239,7 +239,7 @@ MainWindow.xaml | TabItem:Mods | KeyBinding | Key=Enter ; Command={Binding Submi
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector |
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector.ExternalStyle |
 MainWindow.xaml | TabItem:Mods | ScrollViewer |
-MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Docked mod details ; parent=Collapsed
+MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Selected mod details ; parent=Collapsed
 MainWindow.xaml | TabItem:Mods | TextBox | Name=ModSearchBox ; Text={Binding SearchText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search mods
 MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding CustomCategoryText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Custom category
 MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding NewSavedViewName,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=New library view name

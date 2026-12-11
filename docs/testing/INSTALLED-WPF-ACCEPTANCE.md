@@ -1,5 +1,13 @@
 # Installed WPF mod lifecycle acceptance
 
+Positive Unreal automatic-install fixtures use indexed, inert PAKs and supported
+IoStore tables through `UnrealPackageFixtures`. Tiny opaque files belong in
+explicit incomplete-coverage or review tests, since different container names
+do not prove compatible contents. Run `PackagedUnrealFixtureTests` before the
+hosted workflow to verify complete, nonconflicting planner coverage for nested
+collections and the 104/1,000-package libraries. These checks do not replace the
+packaged UI or real-library receiving tests.
+
 InstalledWpfModLifecycleE2ETests is an xUnit v3 suite using real Windows UI Automation on a runnable WPF application published from an exact source revision. It does not call view-model commands as a substitute for UI testing.
 
 ## Exploratory audit on the owning host

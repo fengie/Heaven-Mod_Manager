@@ -176,9 +176,9 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
     }
 
     internal static byte[] WarmPackagePayload(int index, int packageCount) =>
-        packageCount == 100
+        UnrealPackageFixtures.Pak($"Acceptance/Outfit{index:D4}", packageCount == 100
             ? [31, (byte)index, 90]
-            : [31, (byte)(index >> 8), (byte)(index & byte.MaxValue), 90];
+            : [31, (byte)(index >> 8), (byte)(index & byte.MaxValue), 90]);
 
     private static object Percentiles(IEnumerable<double> samples)
     {

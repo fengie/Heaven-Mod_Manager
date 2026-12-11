@@ -180,7 +180,7 @@ public sealed class UnrealIoStoreCompatibilityTests
             }
         }, DiscoveredGameProfiles.Load().Single(game => game.Id == "stellar-blade"));
 
-    private static byte[] WriteTable(byte chunkIndex, byte hash)
+    internal static byte[] WriteTable(byte chunkIndex, byte hash)
     {
         // Version 2 header, one export ID, offset/length, one compression
         // block and one metadata record storing the declared digest.

@@ -1,5 +1,7 @@
 using System.Xml.Linq;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using MhwModManager.Filesystem;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -167,12 +169,16 @@ public sealed class InstalledWpfAcceptanceContractTests
     [Fact]
     public void WarmLibraryFixtureKeepsDistinctPayloadsAcrossTheByteBoundary()
     {
-        Assert.Equal(new byte[] { 31, 99, 90 },
-            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(99, 100));
-        Assert.Equal(new byte[] { 31, 0, 255, 90 },
-            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(255, 1000));
-        Assert.Equal(new byte[] { 31, 1, 0, 90 },
-            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(256, 1000));
+        void AssertAsset(int index, int count, byte[] expected)
+        {
+            using var pak = new MemoryStream(InstalledWpfModLifecycleE2ETests.WarmPackagePayload(index, count));
+            var assets = UnrealPakAssetReader.Read(pak, TestContext.Current.CancellationToken);
+            Assert.NotNull(assets);
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(expected)), Assert.Single(assets).Value);
+        }
+        AssertAsset(99, 100, [31, 99, 90]);
+        AssertAsset(255, 1000, [31, 0, 255, 90]);
+        AssertAsset(256, 1000, [31, 1, 0, 90]);
         Assert.Equal(1000, Enumerable.Range(0, 1000)
             .Select(index => Convert.ToHexString(InstalledWpfModLifecycleE2ETests.WarmPackagePayload(index, 1000)))
             .Distinct(StringComparer.Ordinal)

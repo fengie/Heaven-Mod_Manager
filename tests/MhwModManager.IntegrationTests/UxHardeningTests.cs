@@ -55,14 +55,14 @@ public sealed class UxHardeningTests
     }
 
     [Fact]
-    public void Mods_details_can_reuse_one_template_inline_or_in_a_resizable_dock()
+    public void Mods_details_use_a_separate_resizable_pane_instead_of_expanding_rows()
     {
         var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(FindRepositoryRoot(),
             "src", "MhwModManager.App", "MainWindow.xaml"));
         System.Xml.Linq.XElement Named(string name) => xaml.Descendants().Single(element =>
             element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == name));
 
-        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)Named("ModLibraryGrid").Attribute("RowDetailsTemplate"));
+        Assert.Null(Named("ModLibraryGrid").Attribute("RowDetailsTemplate"));
         var pane = Named("DockedModDetails");
         Assert.Equal("{Binding SelectedLibraryItem}", (string?)pane.Attribute("Content"));
         Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)pane.Attribute("ContentTemplate"));
