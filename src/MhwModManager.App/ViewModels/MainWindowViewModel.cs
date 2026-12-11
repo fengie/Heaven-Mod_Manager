@@ -168,6 +168,22 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     public int FullyEffectiveCount=>Mods.Count(x=>x.EffectiveState==EffectiveModState.FullyEffective);
     public int ComposedCount=>Mods.Count(x=>x.EffectiveState==EffectiveModState.PartiallyOverridden);
     public int RevalidationCount=>Mods.Count(x=>x.EffectiveState==EffectiveModState.NeedsRevalidation);
+    public int LayoutReviewCount
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return Mods.Count(row => row.Members.Any(member => member.RequiresLayoutReview));
+        }
+    }
+    public string LayoutReviewLabel
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return $"Review mod layouts ({LayoutReviewCount})";
+        }
+    }
     public int IssueCount=>IssueSuspects.Count;
     public int UpdateCount=>Mods.Count(x=>x.HasUpdate);
     public string FamilySuggestionsViewLabel
@@ -635,6 +651,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             "FamilyLinks"=>m.HasSuggestedParents,
             "Issues"=>m.HasIssue,
             "Revalidate"=>m.EffectiveState==EffectiveModState.NeedsRevalidation,
+            "LayoutReview"=>m.Members.Any(member=>member.RequiresLayoutReview),
             "Superseded"=>m.EffectiveState==EffectiveModState.FullySuperseded,
             _=>true
         };
@@ -684,6 +701,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         OnPropertyChanged(nameof(PendingActionsHelp));
         OnPropertyChanged(nameof(UpdateCount));
         OnPropertyChanged(nameof(AllViewLabel));
+        OnPropertyChanged(nameof(LayoutReviewCount));
+        OnPropertyChanged(nameof(LayoutReviewLabel));
         OnPropertyChanged(nameof(EnabledViewLabel));
         OnPropertyChanged(nameof(DisabledViewLabel));
         NotifyBulkSelection();
@@ -1065,6 +1084,14 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         using var __mhwTrace = MasterDebugLog.BeginMethod($"mode={mode}");
         ModViewMode=string.IsNullOrWhiteSpace(mode)?"All":mode;
         SelectedTab=1;
+    }
+
+    [RelayCommand]
+    private void ShowLibraryReviews()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        ClearModFilters();
+        SetModView("LayoutReview");
     }
 
     [RelayCommand]

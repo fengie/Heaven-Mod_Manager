@@ -71,6 +71,50 @@ public sealed class ManagedLayoutPreviewWiringTests : IDisposable
         Assert.Contains("No original files are changed", window);
     }
 
+    [Theory]
+    [InlineData("Dashboard", "ShowLibraryReviewsCommand")]
+    [InlineData("Mods", "ReanalyzeManagedCollectionsCommand")]
+    [InlineData("Needs attention", "AutoDiagnoseCrashCommand")]
+    [InlineData("Profiles", "ExportRecipeCommand")]
+    [InlineData("Settings", "AddGameCommand")]
+    public void Workspace_actions_live_with_their_task(string tab, string command)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "MhwModManager.sln")))
+            root = root.Parent;
+        Assert.NotNull(root);
+        var layout = System.Xml.Linq.XDocument.Load(Path.Combine(root.FullName, "src", "MhwModManager.App", "MainWindow.xaml"));
+        var button = Assert.Single(layout.Descendants(), element => element.Name.LocalName == "Button" &&
+            (string?)element.Attribute("Command") == "{Binding " + command + "}");
+        Assert.Equal(tab, (string?)button.Ancestors().First(element => element.Name.LocalName == "TabItem").Attribute("Header"));
+    }
+
+    [Fact]
+    public Task Dashboard_layout_action_opens_only_flagged_library_rows() =>
+        IsolatedWpfSession.RunAsync((services, _) =>
+        {
+            using var vm = new MhwModManager.App.ViewModels.MainWindowViewModel(services);
+            var held = new ModDescriptor("held", "held", "Held source", Path.Combine(home, "held"), false, 17)
+            {
+                RequiresLayoutReview = true
+            };
+            var ordinary = new ModDescriptor("ordinary", "ordinary", "Other mod", Path.Combine(home, "ordinary"), true, 11);
+            foreach (var mod in new[] { held, ordinary })
+                vm.Mods.Add(new MhwModManager.App.ViewModels.ModRowViewModel(
+                    Assert.Single(LogicalModFamilies.Build([mod])), () => { }));
+            vm.SearchText = "old search";
+
+            Assert.Equal(1, vm.LayoutReviewCount);
+            vm.ShowLibraryReviewsCommand.Execute(null);
+
+            Assert.Equal(1, vm.SelectedTab);
+            Assert.Equal("LayoutReview", vm.ModViewMode);
+            var row = Assert.IsType<MhwModManager.App.ViewModels.ModRowViewModel>(Assert.Single(vm.ModsView.Cast<object>()));
+            Assert.Equal("held", Assert.Single(row.Members).Id);
+            Assert.All(vm.Mods, item => Assert.False(item.HasStagedChanges));
+            return Task.CompletedTask;
+        });
+
     public void Dispose()
     {
         if (Directory.Exists(home)) Directory.Delete(home, recursive: true);
