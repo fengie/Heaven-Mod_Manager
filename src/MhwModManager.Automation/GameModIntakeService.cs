@@ -11,12 +11,14 @@ public enum GameModIntakeStatus { Routed, AlreadyPresent, NeedsReview, Skipped }
 
 public sealed record ArchiveReviewMember(string RelativePath, ModBoundaryKind Kind);
 public sealed record ArchiveReviewIdentity(string ArchivePath, string Sha256, IReadOnlyList<ArchiveReviewMember> Members);
+public sealed record SharedLoaderArchiveReview(string ArchivePath, string Sha256, string GameId, int IncludedFiles);
 
 public sealed record GameModIntakeItem(
     string SourcePath, string? GameId, GameModIntakeStatus Status, string Reason)
 {
     public string? ArchivedSourcePath { get; init; }
     public ArchiveReviewIdentity? ArchiveReview { get; init; }
+    public SharedLoaderArchiveReview? SharedLoaderReview { get; init; }
 }
 
 public sealed record GameModIntakeProgress(int Completed, int Total, string CurrentPath, string Stage);
@@ -371,6 +373,8 @@ public sealed class GameModIntakeService
         ArgumentNullException.ThrowIfNull(candidate);
         if (candidate.Status != GameModIntakeStatus.NeedsReview)
             throw new InvalidDataException("Select a package that still requires review.");
+        if (candidate.SharedLoaderReview is { } loaderReview)
+            return await StageWithoutSharedSettingsAsync(loaderReview, gameId, ct).ConfigureAwait(false);
         if (candidate.ArchiveReview is not { } review)
             return await AssignReviewedPackageAsync(candidate.SourcePath, gameId, ct).ConfigureAwait(false);
 
@@ -435,6 +439,142 @@ public sealed class GameModIntakeService
                 Directory.Delete(scratch, recursive: true);
             }
         }
+    }
+
+
+    private async Task<GameModIntakeScan> StageWithoutSharedSettingsAsync(
+        SharedLoaderArchiveReview review, string gameId, CancellationToken ct)
+    {
+        var game = ReadManualAssignmentGame(gameId, out var games);
+        if (!PathRules.Comparer.Equals(game.Id, review.GameId))
+            throw new InvalidDataException("Choose the game identified in this archive review.");
+        var source = Path.GetFullPath(review.ArchivePath);
+        var library = GameModStorage.Resolve(managerHome, game);
+        var sourceParent = Path.GetDirectoryName(source);
+        // An explicitly selected original can already belong to this game's
+        // Downloads or Installed collection. Inbox and scratch are never inputs.
+        if (PathRules.Comparer.Equals(sourceParent, library.DownloadsRoot) ||
+            PathRules.Comparer.Equals(sourceParent, library.InstalledRoot))
+        {
+            RefuseReparseComponents(source);
+            if (games.Any(registered => ContainsPath(registered.GameRoot, source)))
+                throw new InvalidDataException("Cannot read this package directly from a live game installation.");
+        }
+        else ValidateManualSource(source);
+        await using var input = OpenReviewArchive(source);
+        if (input.Length > MaxComponentArchiveBytes ||
+            !string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(input, ct).ConfigureAwait(false)),
+                review.Sha256, StringComparison.Ordinal))
+            throw new InvalidDataException("The archive changed. Scan it again before staging the package files.");
+
+        var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
+        var subset = InspectSharedLoaderSubset(inspection, Path.GetFileName(source), games,
+            ReadArchiveGameHint(source, games));
+        if (subset is null || subset.Game != game || subset.IncludedFiles != review.IncludedFiles)
+            throw new InvalidDataException("The archive layout or selected game changed since review.");
+
+        var loader = Path.Combine(game.GameRoot, subset.LoaderRoot.Replace('/', Path.DirectorySeparatorChar));
+        RefuseReparseComponents(loader);
+        foreach (var file in new[] { "UE4SS.dll", "UE4SS-settings.ini" })
+        {
+            var target = Path.Combine(loader, file);
+            RefuseReparseComponents(target);
+            if (!File.Exists(target))
+                throw new InvalidDataException("The selected game needs its matching UE4SS loader and existing settings before staging this package.");
+        }
+        var mods = Path.Combine(loader, "Mods");
+        RefuseReparseComponents(mods);
+        if (!Directory.Exists(mods)) throw new InvalidDataException("The selected game has no matching UE4SS Mods folder.");
+
+        var budget = new IntakeBudget(collectionCopyBudget);
+        budget.Account(inspection);
+        var scratch = CreateScratchPath();
+        try
+        {
+            var expanded = Path.Combine(scratch, SafePackageName(Path.GetFileNameWithoutExtension(source)));
+            await archive.ExtractSafelyAsync(source, expanded, Path.GetDirectoryName(scratch)!,
+                new ArchiveExtractionLimits(MaxComponentExpandedBytes, Math.Min(MaxComponentExpandedBytes, budget.RemainingActualBytes)),
+                ct).ConfigureAwait(false);
+            var observed = SnapshotFolderFiles(expanded, ct).ToDictionary(
+                file => Path.GetRelativePath(expanded, file).Replace('\\', '/'), PathRules.Comparer);
+            if (observed.Count != subset.Members.Count ||
+                subset.Members.Any(member => !observed.TryGetValue(member.Key, out var file) ||
+                    !Path.GetRelativePath(expanded, file).Replace('\\', '/').Equals(member.Key, StringComparison.Ordinal) ||
+                    new FileInfo(file).Length != member.Value))
+                throw new InvalidDataException("Extracted files differ from the reviewed archive.");
+            budget.AccountActual(observed.Values.Sum(file => new FileInfo(file).Length));
+            // Only remove the withheld copy in our scratch. Its bytes stay in the held original ZIP.
+            File.Delete(observed[subset.Settings]);
+            var package = subset.Wrapper.Length == 0 ? expanded : Path.Combine(expanded, subset.Wrapper);
+            GameModStorage.EnsureDirectories(library);
+            var created = await CopyDirectoryIntoInboxAsync(package, library.InboxRoot, game.Id, LoadReceipts(),
+                budget, false, null, () => ConfirmManualGameRegistration(game), ct).ConfigureAwait(false);
+            return new([new(source, game.Id, created ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
+                $"Staged {subset.IncludedFiles} package files. Shared UE4SS settings remain in the original ZIP.")]);
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                SafeRecursiveTraversal.EnsureNoReparsePoints(scratch, CancellationToken.None);
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    private const long MaxComponentArchiveBytes = 128L * 1024 * 1024;
+    private const long MaxComponentExpandedBytes = 256L * 1024 * 1024;
+
+    private sealed record SharedLoaderSubset(GameProfile Game, string Wrapper, string Settings,
+        string LoaderRoot, Dictionary<string,long> Members)
+    {
+        public int IncludedFiles => Members.Count - 1;
+    }
+
+    private static SharedLoaderSubset? InspectSharedLoaderSubset(ArchiveInspection inspection,
+        string archiveName, IReadOnlyList<GameProfile> games, string? declaredGame)
+    {
+        if (!archiveName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+            inspection.HasSuspiciousPaths || inspection.Entries.Count > 2048 ||
+            inspection.ExpandedBytes > MaxComponentExpandedBytes) return null;
+        var entries = inspection.Entries.Where(entry => !entry.IsDirectory).ToArray();
+        var keys = entries.Select(entry => entry.Key.Replace('\\', '/')).ToArray();
+        if (keys.Length < 3 || keys.Distinct(PathRules.Comparer).Count() != keys.Length) return null;
+        var detection = GameModIntakeClassifier.Classify(games, archiveName, keys, declaredGame);
+        if (detection.Kind != GameModIntakeKind.Identified) return null;
+        var game = games.Single(item => item.Id == detection.GameId);
+        if (!game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase) ||
+            UnrealPakLayout.ProjectMount(game.ModRootRelativePath) is not { } mount) return null;
+        var project = mount[..mount.IndexOf('/')];
+        var wrapper = keys.All(path => path.StartsWith(project + "/", StringComparison.OrdinalIgnoreCase))
+            ? string.Empty : keys[0].Split('/')[0];
+        var prefix = wrapper.Length == 0 ? string.Empty : wrapper + "/";
+        if (!keys.All(path=>path.StartsWith(prefix + project + "/", StringComparison.OrdinalIgnoreCase) &&
+            PathRules.IsSafeArchiveRelativePath(path))) return null;
+        var settings = keys.Where(path => Ue4ssPackageLayout.IsProjectSharedSettingsPath(path[prefix.Length..], project)).ToArray();
+        if (settings.Length != 1) return null;
+        var settingsPath = settings[0][prefix.Length..];
+        var loaderRoot = settingsPath[..settingsPath.LastIndexOf('/')];
+        var modRoot = loaderRoot + "/Mods/";
+        var pakRoot = mount.TrimEnd('/') + "/";
+        var retained = keys.Where(path => !PathRules.Comparer.Equals(path, settings[0]))
+            .Select(path => path[prefix.Length..]).ToArray();
+        var scripts = retained.Where(path => path.StartsWith(modRoot, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var paks = retained.Except(scripts, PathRules.Comparer).ToArray();
+        if (scripts.Length == 0 || paks.Length == 0 ||
+            !paks.All(path => path.StartsWith(pakRoot, StringComparison.OrdinalIgnoreCase) &&
+                (UnrealPakLayout.IsMember(path) || CnsPackageLayout.IsSidecarTarget(game, @"root\" + path))) ||
+            !UnrealPakLayout.Complete(paks.Where(UnrealPakLayout.IsMember))) return null;
+
+        var relativeScripts = scripts.Select(path => path[modRoot.Length..]).ToArray();
+        var modName = relativeScripts[0].Split('/')[0];
+        var modPrefix = modName + "/";
+        if (!relativeScripts.All(path => path.StartsWith(modPrefix, StringComparison.Ordinal) &&
+                !Ue4ssPackageLayout.IsSeparatePayload(path)) ||
+            !relativeScripts.Any(path => Ue4ssPackageLayout.IsEntrypoint(modName, path[modPrefix.Length..])))
+            return null;
+        var sizes = entries.ToDictionary(entry => entry.Key.Replace('\\', '/'), entry => entry.Size, PathRules.Comparer);
+        return new(game, wrapper, settings[0], loaderRoot, sizes);
     }
 
     private static FileStream OpenReviewArchive(string source)
@@ -1107,6 +1247,18 @@ public sealed class GameModIntakeService
             paths = info.Entries.Take(MaxFolderFiles).Select(entry => entry.Key).ToArray();
             var entries = info.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
             var discovery = ModBoundaryDiscovery.Discover(entries, Path.GetFileNameWithoutExtension(source));
+            if (nestedDepth == 0 && reviewSource is not null && reviewSource.Length <= MaxComponentArchiveBytes &&
+                InspectSharedLoaderSubset(info, Path.GetFileName(source), games, ReadArchiveGameHint(source, games)) is { } subset)
+            {
+                reviewSource.Position = 0;
+                var digest = Convert.ToHexString(await SHA256.HashDataAsync(reviewSource, ct).ConfigureAwait(false));
+                output.Add(new GameModIntakeItem(reportSource, subset.Game.Id, GameModIntakeStatus.NeedsReview,
+                    $"Stage {subset.IncludedFiles} package files separately. Keep the shared UE4SS settings in the original ZIP.")
+                {
+                    SharedLoaderReview = new(source, digest, subset.Game.Id, subset.IncludedFiles)
+                });
+                return;
+            }
             var soleBoundary = discovery.Candidates.Count == 1 ? discovery.Candidates[0] : null;
             var singlePackage = soleBoundary is { Kind: ModBoundaryKind.Folder, RelativePath: "." };
             if (!singlePackage && soleBoundary is

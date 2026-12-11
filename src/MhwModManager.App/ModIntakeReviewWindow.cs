@@ -175,7 +175,10 @@ public sealed class ModIntakeReviewWindow : Window
     private void UpdateAssignmentAvailability()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var shared = (grid.SelectedItem as GameModIntakeItem)?.SharedLoaderReview;
+        assignButton.Content = shared is null ? "Assign selected package to Inbox" : "Stage package files without shared settings";
         assignButton.IsEnabled = !assigning && assignCandidate is not null &&
+            (shared is null || gameChoices.SelectedItem is GameProfile chosen && PathRules.Comparer.Equals(chosen.Id, shared.GameId)) &&
             gameChoices.SelectedItem is GameProfile &&
             grid.SelectedItem is GameModIntakeItem item &&
             item.Status == GameModIntakeStatus.NeedsReview &&
@@ -193,9 +196,12 @@ public sealed class ModIntakeReviewWindow : Window
             candidate.Status != GameModIntakeStatus.NeedsReview)
             return;
 
+        var prompt = candidate.SharedLoaderReview is { } shared
+            ? $"Stage {shared.IncludedFiles} mod files in {game.DisplayName}'s Inbox? The shared UE4SS settings stay in the original ZIP. The installed loader settings are unchanged."
+            : $"Copy this one reviewed package to {game.DisplayName}'s Inbox?\n\n" +
+                $"{candidate.SourcePath}\n\nThis will not install the mod or change the original source.";
         var confirm = MessageBox.Show(this,
-            $"Copy this one reviewed package to {game.DisplayName}'s Inbox?\n\n" +
-            $"{candidate.SourcePath}\n\nThis will not install the mod or change the original source.",
+            prompt,
             "Confirm manual game assignment", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 

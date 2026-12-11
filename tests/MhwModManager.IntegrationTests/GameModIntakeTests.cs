@@ -636,6 +636,68 @@ public sealed class GameModIntakeTests : IDisposable
         Assert.Contains("Multiselect=true", importer);
     }
 
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Explicit_mixed_zip_staging_preserves_shared_settings_and_the_original_zip(bool loaderPresent)
+    {
+        Directory.CreateDirectory(home);
+        var game = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+            "SB/Binaries/Win64/SB-Win64-Shipping.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+        var loader = Path.Combine(game.GameRoot, "SB", "Binaries", "Win64", "ue4ss");
+        var settings = Path.Combine(loader, "UE4SS-settings.ini");
+        if (loaderPresent)
+        {
+            Directory.CreateDirectory(Path.Combine(loader, "Mods"));
+            await File.WriteAllTextAsync(Path.Combine(loader, "UE4SS.dll"), "inert test reference", TestToken);
+            await File.WriteAllTextAsync(settings, "preserve it", TestToken);
+        }
+        var downloads = MhwModManager.Filesystem.GameModStorage.Resolve(home, game).DownloadsRoot;
+        Directory.CreateDirectory(downloads);
+        var path = Path.Combine(downloads, "Mixed.zip");
+        string[] kept = [
+            "SB/Binaries/Win64/ue4ss/Mods/Example/Scripts/main.lua",
+            "SB/Content/Paks/~mods/CustomNanosuitSystem/definition.dekcns.json",
+            "SB/Content/Paks/~mods/CustomNanosuitSystem/example.pak"
+        ];
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            foreach (var member in kept.Append("SB/Binaries/Win64/ue4ss/UE4SS-settings.ini"))
+                using (var output = zip.CreateEntry("transport/" + member).Open())
+                    output.WriteByte(42);
+        var original = await File.ReadAllBytesAsync(path, TestToken);
+
+        var intake = new GameModIntakeService(home, Path.Combine(home, "State"), () => [game]);
+        var review = Assert.Single((await intake.ImportPathAsync(path, TestToken)).Items);
+        var evidence = Assert.IsType<SharedLoaderArchiveReview>(review.SharedLoaderReview);
+        Assert.Equal(kept.Length, evidence.IncludedFiles);
+        Assert.Equal(GameModIntakeStatus.NeedsReview, review.Status);
+        var inbox = MhwModManager.Filesystem.GameModStorage.Resolve(home, game).InboxRoot;
+        Assert.False(Directory.Exists(inbox));
+        if (!loaderPresent)
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => intake.AssignReviewedPackageAsync(review, game.Id, TestToken));
+            Assert.False(Directory.Exists(inbox));
+            Assert.Equal(original, await File.ReadAllBytesAsync(path, TestToken));
+            return;
+        }
+
+        var stage = Assert.Single((await intake.AssignReviewedPackageAsync(review, game.Id, TestToken)).Items);
+        Assert.Equal(GameModIntakeStatus.Routed, stage.Status);
+        var directory = Assert.Single(Directory.EnumerateDirectories(inbox));
+        var published = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(directory, file).Replace('\\', '/')).Order().ToArray();
+        Assert.Equal(kept.Order(), published);
+        Assert.Equal("preserve it", await File.ReadAllTextAsync(settings, TestToken));
+        var again = Assert.Single((await intake.AssignReviewedPackageAsync(review, game.Id, TestToken)).Items);
+        Assert.Equal(GameModIntakeStatus.AlreadyPresent, again.Status);
+        Assert.Equal(original, await File.ReadAllBytesAsync(path, TestToken));
+
+        await using (var stream = File.Open(path, FileMode.Append)) stream.WriteByte(0);
+        await Assert.ThrowsAsync<InvalidDataException>(() => intake.AssignReviewedPackageAsync(review, game.Id, TestToken));
+        Assert.Single(Directory.EnumerateDirectories(inbox));
+    }
+
     private sealed class ImmediateProgress<T> : IProgress<T>
     {
         public List<T> Reports { get; } = [];
