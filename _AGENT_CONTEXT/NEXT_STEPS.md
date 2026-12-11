@@ -4,7 +4,9 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify and publish exact v8.8.171, then verify its packaged update and rollback and normal Heaven2 use.
+Verify and publish exact v8.8.172, then verify its packaged update and rollback and normal Heaven2 use.
+
+Version 8.8.171 integrated at `21ab11e9622c5776f85931bfea34d14af185e990`. [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48732248236) owns its separate publication evidence.
 
 Published [build 735](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-735) (v8.8.170) targets exact source `ae5339d386cb85c3f98ada3eff9d61086ebd286f` and passed hosted Windows update and rollback. The latest physical Heaven2 observation found build 733 installed with Manager closed.
 

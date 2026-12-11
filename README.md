@@ -1,14 +1,20 @@
-# v8.8.171 — MHW Manual Mod Manager
+# v8.8.172 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 1:03:32 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 2:09:29 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.171**.
+Current product version: **8.8.172**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.172 — Verify import workspace ownership
+
+- Require the current process's import workspace lease before publishing or removing a scratch directory.
+- Preserve missing, malformed, or foreign lease workspaces for the existing maintenance and recovery path.
+- Keep normal owned cleanup and import publication available. [#1174](https://github.com/fengie/Heaven-Mod_Manager/pull/1174)
 
 ## v8.8.171 — Preserve named UE4SS package routing
 
@@ -21,14 +27,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Group recognized Unreal PAK and IoStore containers in the layout preview, including a root-level WUCHANG PAK.
 - Recognize supported UE4SS entrypoints and preserve separate PAK, installer, and archive groups within mixed folders.
 - Keep ambiguous and incomplete package layouts visible for review. Exact installed behavior with the Heaven2 library remains open.
-
-## v8.8.169 — Preserve authored prerequisites and original source evidence
-
-- Persist verified authored-main evidence after a main package or its generated rule is removed. Preview and Auto Populate hold missing or ambiguous prerequisites without guessing an unrelated base. Preserve independently selectable helpers. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160)
-- Reject malformed explicit requirement lists, preserve unrelated eligible mods, and scope native loader requirements to the correct game. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160) [#1162](https://github.com/fengie/Heaven-Mod_Manager/pull/1162)
-- Verify original archive member identity before promoting an extracted authored family; preserve independent siblings and review ambiguous source paths. [#1159](https://github.com/fengie/Heaven-Mod_Manager/pull/1159)
-- Publish private source-inspection reports and INI previews atomically without replacing existing files. [#1161](https://github.com/fengie/Heaven-Mod_Manager/pull/1161)
-- Physical Heaven2 and actual source-corpus acceptance remain separate.
 
 ## Current plans & progress
 
