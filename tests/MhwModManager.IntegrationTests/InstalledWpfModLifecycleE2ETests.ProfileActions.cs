@@ -453,6 +453,12 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.Exists(alternateLive),UiTimeout,"Undo restored both installed mods",ct);
         passed.Add("Stage bulk changes, verify separate Dashboard applied and pending states, explicitly apply, then undo");
 
+        const string toolsLabel = "Library organization and range selection";
+        var tools = await WaitForElementAsync(() => Find(window, item => item.Current.Name == toolsLabel &&
+            item.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out _)), UiTimeout, toolsLabel, ct);
+        var expansion = (ExpandCollapsePattern)tools.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        if (expansion.Current.ExpandCollapseState == ExpandCollapseState.Collapsed) expansion.Expand();
+
         const string review = "Existing mod layouts — read-only preview";
         var inspect = await Button("Inspect nested mod package layouts without making changes");
         var inspectInvocation = Task.Run(() => Invoke(inspect), ct);

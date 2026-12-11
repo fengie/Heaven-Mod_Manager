@@ -18,8 +18,9 @@ internal sealed class DeploymentDirectoryJournal(ManagerDatabase db, string game
 
         // A filesystem that cannot supply stable directory identities can still deploy
         // files. It cannot authorize removing directories during recovery.
-        if (!Directory.Exists(gameRoot))
-            throw new DirectoryNotFoundException("The configured deployment game root is missing.");
+        // Honor the executor's existing contract for an unmaterialized game root.
+        // Journal only its descendants so recovery cannot retire the configured root.
+        if (!Directory.Exists(gameRoot)) Directory.CreateDirectory(gameRoot);
         var volume = Path.GetPathRoot(gameRoot);
         if (!OperatingSystem.IsWindows() || volume is not { Length: 3 } || volume[1] != Path.VolumeSeparatorChar)
         {
