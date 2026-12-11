@@ -67,14 +67,25 @@ public static class ModBoundaryDiscovery
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
         var boundaries = Discover(entries, sourceName);
-        if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ] &&
-            (candidate.RelativePath != "." || !game.IsMonsterHunterWorld))
+        if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ])
         {
             var prefix = candidate.RelativePath == "." ? "" : candidate.RelativePath + "/";
             var payload = entries.Select(path => path.Replace('\\', '/'))
                 .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !IsSupplementary(path))
-                .Select(path => path[prefix.Length..]);
-            if (MhwNativePcArmorLayout.IsPackage(payload)) return true;
+                .Select(path => path[prefix.Length..]).ToArray();
+            // The ordinary archive importer removes one wrapper and assumes the
+            // active game. Use the discovered boundary for recognized layouts
+            // whenever that shortcut would retain wrappers or choose the wrong game.
+            var wrapped = prefix.Length != 0;
+            if (payload.Any(path => path.StartsWith("nativePC/", StringComparison.OrdinalIgnoreCase)) ||
+                MhwNativePcArmorLayout.IsPackage(payload))
+                return wrapped || !game.IsMonsterHunterWorld;
+
+            var projectMount = payload.Where(UnrealPakLayout.IsMember)
+                .Select(UnrealPakLayout.ProjectMount).FirstOrDefault(mount => mount is not null);
+            if (projectMount is not null)
+                return wrapped || !PathRules.Comparer.Equals(projectMount,
+                    UnrealPakLayout.ProjectMount(game.ModRootRelativePath));
         }
         return boundaries.Candidates.Count > 1 ||
             boundaries.Candidates.Any(candidate => candidate.Kind == ModBoundaryKind.Archive) ||

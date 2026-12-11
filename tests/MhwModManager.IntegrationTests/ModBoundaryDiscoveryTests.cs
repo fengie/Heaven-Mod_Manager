@@ -84,6 +84,45 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Equal(GameModIntakeKind.Unknown, detection.Kind);
     }
 
+    [Theory]
+    [InlineData("Project_Plague/Content/Paks/~mods/costume.pak", "wuchang-fallen-feathers")]
+    [InlineData("nativePC/pl/armor/costume.tex", "monster-hunter-world")]
+    public async Task Single_rooted_package_uses_its_own_game_and_strips_only_transport_wrappers(
+        string target, string gameId)
+    {
+        Directory.CreateDirectory(home);
+        var wuchang = GameProfile.Generic("wuchang-fallen-feathers", "WUCHANG: Fallen Feathers",
+            Path.Combine(home, "Wuchang"), "Project_Plague.exe", @"Project_Plague\Content\Paks\~mods", "unreal-paks");
+        var games = Games.Append(wuchang).ToArray();
+        var intended = games.Single(game => game.Id == gameId);
+        var wrong = games.Single(game => game.Id == "nier-automata");
+        const string name = "Collection";
+        var file = Path.Combine(home, name + ".zip");
+        CreateZip(file, "uploads/season/archive/" + target);
+        var original = await File.ReadAllBytesAsync(file, TestToken);
+        var inspector = new ArchiveInspector();
+        var info = await inspector.InspectAsync(file, TestToken);
+
+        Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(info, name, intended, hasFomod: false));
+        Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(info, name, wrong, hasFomod: false));
+
+        var manager = Path.Combine(home, "Manager");
+        var intake = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => games, inspector);
+        var report = await intake.ImportPathAsync(file, TestToken);
+        Assert.Equal(1, report.Routed);
+        Assert.Equal(gameId, Assert.Single(report.Items).GameId);
+        var inbox = GameModStorage.Resolve(manager, intended).InboxRoot;
+        var package = Assert.Single(Directory.GetDirectories(inbox));
+        var staged = Assert.Single(Directory.GetFiles(package, "*", SearchOption.AllDirectories));
+        Assert.Equal(target, Path.GetRelativePath(package, staged).Replace('\\', '/'));
+        Assert.Equal(original, await File.ReadAllBytesAsync(file, TestToken));
+        Assert.False(Directory.Exists(GameModStorage.Resolve(manager, wrong).InboxRoot));
+
+        var unwrapped = info with { Entries = [new ArchiveEntryInfo(target, 1, false)] };
+        Assert.False(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(unwrapped, name, intended, hasFomod: false));
+        Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(unwrapped, name, wrong, hasFomod: false));
+    }
+
     [Fact]
     public void Authored_alternative_parameters_keep_companions_and_situational_choices_together()
     {
