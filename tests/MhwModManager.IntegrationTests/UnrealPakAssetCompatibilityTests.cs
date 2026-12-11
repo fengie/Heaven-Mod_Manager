@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using MhwModManager.App.ViewModels;
@@ -193,23 +194,107 @@ public sealed class UnrealPakAssetCompatibilityTests
         Assert.Null(UnrealPakAssetReader.Read(new MemoryStream(corrupt), ct));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadsLegacyAssetBytesAndRejectsDamagedBlocks(bool compressed)
+    {
+        byte[] payload = [2, 4, 6, 8, 10];
+        var (archive, dataStart) = WriteLegacyPak(payload, compressed);
+        var ct = TestContext.Current.CancellationToken;
+        using var input = new MemoryStream(archive);
+        var asset = Assert.Single(UnrealPakAssetReader.Read(input, ct)!);
+        Assert.Equal("Sifu/Content/Test/Legacy.uasset", asset.Key);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(payload)), asset.Value);
+
+        archive[dataStart] ^= 0xff;
+        Assert.Null(UnrealPakAssetReader.Read(input, ct));
+    }
+
+    [Fact]
+    public void LegacyReaderRejectsOutputBeyondDeclaredSize()
+    {
+        var (archive, _) = WriteLegacyPak([2, 4, 6, 8, 10], compressed: true, declaredLength: 4);
+        using var input = new MemoryStream(archive);
+        Assert.Null(UnrealPakAssetReader.Read(input, TestContext.Current.CancellationToken));
+    }
+
+    private static (byte[] Archive, int DataStart) WriteLegacyPak(byte[] payload, bool compressed,
+        int? declaredLength = null)
+    {
+        const int blockSize = 3;
+        var blocks = compressed ? payload.Chunk(blockSize).Select(block =>
+        {
+            using var output = new MemoryStream();
+            using (var codec = new ZLibStream(output, CompressionLevel.Fastest, leaveOpen: true))
+                codec.Write(block);
+            return output.ToArray();
+        }).ToArray() : [];
+        var stored = compressed ? blocks.SelectMany(block => block).ToArray() : payload;
+        var dataStart = 53 + (compressed ? 4 + 16 * blocks.Length : 0);
+        void Entry(BinaryWriter writer)
+        {
+            writer.Write(0L);
+            writer.Write((long)stored.Length);
+            writer.Write((long)(declaredLength ?? payload.Length));
+            writer.Write(compressed ? 1 : 0);
+#pragma warning disable CA5350 // Unreal requires SHA-1 fields in the PAK format.
+            writer.Write(SHA1.HashData(stored));
+            if (compressed)
+            {
+                writer.Write(blocks.Length);
+                var position = (long)dataStart;
+                foreach (var block in blocks)
+                {
+                    writer.Write(position);
+                    position += block.Length;
+                    writer.Write(position);
+                }
+            }
+            writer.Write((byte)0);
+            writer.Write(compressed ? blockSize : 0);
+        }
+        var index = Encode(writer =>
+        {
+            FString(writer, "../../../Sifu/Content/");
+            writer.Write(1);
+            FString(writer, "Test/Legacy.uasset");
+            Entry(writer);
+        });
+        return (Encode(writer =>
+        {
+            Entry(writer);
+            writer.Write(stored);
+            var indexOffset = writer.BaseStream.Position;
+            writer.Write(index);
+            writer.Write(0x5a6f12e1u);
+            writer.Write(3);
+            writer.Write(indexOffset);
+            writer.Write((long)index.Length);
+            writer.Write(SHA1.HashData(index));
+#pragma warning restore CA5350
+        }), dataStart);
+    }
+
+    private static void FString(BinaryWriter writer, string value)
+    {
+        var bytes = Encoding.UTF8.GetBytes(value + "\0");
+        writer.Write(bytes.Length);
+        writer.Write(bytes);
+    }
+
+    private static byte[] Encode(Action<BinaryWriter> body)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        body(writer);
+        return stream.ToArray();
+    }
+
     private static byte[] WritePak(string mount, string relative, byte[] payload)
     {
         // Independent fixture writer for the uncompressed version 11 data header,
         // compact entry offset, directory list and footer. Assets are inert bytes.
-        static void FString(BinaryWriter writer, string value)
-        {
-            var bytes = Encoding.UTF8.GetBytes(value + "\0");
-            writer.Write(bytes.Length);
-            writer.Write(bytes);
-        }
-        static byte[] Encode(Action<BinaryWriter> body)
-        {
-            using var stream = new MemoryStream();
-            using var writer = new BinaryWriter(stream);
-            body(writer);
-            return stream.ToArray();
-        }
 
         var directory = Encode(writer =>
         {
