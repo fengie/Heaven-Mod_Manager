@@ -6,6 +6,26 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class ModRowCompositionTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnavailableSourceIsVisibleWithoutChangingSavedActivation(bool enabled)
+    {
+        var mod = new ModDescriptor("unavailable", "Fixture", "Fixture", "missing", enabled, 10);
+        var row = new ModRowViewModel(
+            new LogicalModFamily("fixture", "Fixture", "Fixture", [mod], "Armor"), () => { })
+        { HasUnavailableSource = true };
+
+        Assert.Equal("Source unavailable", row.EffectLabel);
+        Assert.Contains("restore the source folder or reconnect its drive", row.FamilyHint);
+        Assert.Equal(enabled, row.AppliedEnabled);
+        Assert.False(row.HasStagedChanges);
+        Assert.True(row.CanStage);
+        row.StagedEnabled = !enabled;
+        Assert.Equal(enabled, row.AppliedEnabled);
+        Assert.True(row.HasStagedChanges);
+    }
+
     [Fact]
     public void AppliedLabelStaysStableUntilPendingChangesAreCommitted()
     {

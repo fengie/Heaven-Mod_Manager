@@ -116,6 +116,7 @@ public partial class ModRowViewModel:ObservableObject
             };
         }
     }
+    public bool HasUnavailableSource { get; init; }
     public string SourcePath{get;}
     public string SourceSummary{get;}
     public string SourceName{get;}
@@ -142,7 +143,8 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            var hint = !CanStage ? "Needs layout review" : HasSuggestedParents
+            var hint = HasUnavailableSource ? "Source unavailable · restore the source folder or reconnect its drive" :
+                !CanStage ? "Needs layout review" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
                 : IdentityHint;
             if (string.IsNullOrWhiteSpace(SourceContext)) return hint;
@@ -243,6 +245,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if (HasUnavailableSource) return "Source unavailable";
             return EffectiveState switch
             {
                 EffectiveModState.FullyEffective=>"Working",
