@@ -134,6 +134,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if (!CanStage) return "Needs layout review";
             return HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
                 : IdentityHint;

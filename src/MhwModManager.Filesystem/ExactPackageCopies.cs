@@ -11,7 +11,7 @@ namespace MhwModManager.Filesystem;
 
 // Source trees include metadata, documentation and empty folders; deployed-file indexes alone
 // cannot prove that two editable packages are interchangeable.
-public sealed class ExactPackageCopies(ManagerDatabase? database = null)
+public sealed class ExactPackageCopies(ManagerDatabase? database = null, string? unrealGameId = null)
 {
     private sealed record Source(string Shape, FileInfo[] Files);
     private readonly record struct Stamp(ulong Volume, ulong Low, ulong High, long Changed, long Length);
@@ -58,8 +58,9 @@ public sealed class ExactPackageCopies(ManagerDatabase? database = null)
             if (overlaps.Contains(group.Key) || PathRules.Comparer.Equals(Path.GetPathRoot(group.Key), group.Key)) continue;
             try
             {
-                var source = Inspect(group.Key, ct);
-                if (source != null) sources.Add((group.First().Id, group.First().RequiresLayoutReview, source));
+                var mod = group.First();
+                var source = Inspect(group.Key, ct, mod.RequiresLayoutReview ? unrealGameId : null);
+                if (source != null) sources.Add((mod.Id, mod.RequiresLayoutReview, source));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
@@ -98,7 +99,7 @@ public sealed class ExactPackageCopies(ManagerDatabase? database = null)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    private static Source? Inspect(string root, CancellationToken ct)
+    private static Source? Inspect(string root, CancellationToken ct, string? reviewGameId = null)
     {
         using var trace = MasterDebugLog.BeginMethod();
         if (!Directory.Exists(root)) return null;
@@ -107,6 +108,11 @@ public sealed class ExactPackageCopies(ManagerDatabase? database = null)
         var tree = SafeRecursiveTraversal.Snapshot(root, ct);
         if (tree.Files.Count == 0) return null;
         var files = tree.Files.Order(StringComparer.Ordinal).Select(file => new FileInfo(file)).ToArray();
+        if (reviewGameId is not null && files.FirstOrDefault(file =>
+            PathRules.Comparer.Equals(file.FullName, Path.Combine(root, "mod-intake.json"))) is { } receipt &&
+            files.Length > 1 && files.All(file => file == receipt || UnrealPakLayout.IsMember(file.Name)) &&
+            IsReviewReceipt(receipt, reviewGameId))
+            files = files.Where(file => file != receipt).ToArray();
         using var shape = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var dir in tree.Directories.Order(StringComparer.Ordinal))
             Append(shape, "D" + Path.GetRelativePath(root, dir));
@@ -118,6 +124,25 @@ public sealed class ExactPackageCopies(ManagerDatabase? database = null)
             shape.AppendData(size);
         }
         return new(Convert.ToHexString(shape.GetHashAndReset()), files);
+    }
+
+    // The game binding and human review note are intake bookkeeping. Ignore them
+    // only when comparing two held Unreal packages. The originals and hold survive.
+    private static bool IsReviewReceipt(FileInfo receipt, string gameId)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        using var stream = receipt.Open(FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (stream.Length is <= 0 or > 16 * 1024) return false;
+        try
+        {
+            using var doc = JsonDocument.Parse(stream);
+            var root = doc.RootElement;
+            return root.ValueKind == JsonValueKind.Object && root.EnumerateObject().Count() == 2 &&
+                root.TryGetProperty("gameId", out var game) && game.ValueKind == JsonValueKind.String &&
+                PathRules.Comparer.Equals(game.GetString(), gameId) &&
+                root.TryGetProperty("review", out var review) && review.ValueKind == JsonValueKind.String;
+        }
+        catch (JsonException) { return false; }
     }
 
     private static void Append(IncrementalHash hash, string name)

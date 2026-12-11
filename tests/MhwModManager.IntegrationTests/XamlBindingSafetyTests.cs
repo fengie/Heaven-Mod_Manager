@@ -36,6 +36,16 @@ public sealed partial class XamlBindingSafetyTests
         var docked = Assert.Single(document.Descendants(wpf + "ContentControl"),
             content => (string?)content.Attribute(xaml + "Name") == "DockedModDetails");
         Assert.Equal((string?)library.Attribute("RowDetailsTemplate"), (string?)docked.Attribute("ContentTemplate"));
+
+        var title = Assert.Single(details.Descendants(wpf + "TextBlock"),
+            text => (string?)text.Attribute("Text") == "{Binding DisplayName}");
+        var inline = Assert.Single(title.Descendants(wpf + "DataTrigger"),
+            trigger => (string?)trigger.Attribute("Binding") ==
+                "{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}");
+        Assert.Equal("True", (string?)inline.Attribute("Value"));
+        var visibility = Assert.Single(inline.Elements(wpf + "Setter"));
+        Assert.Equal("Visibility", (string?)visibility.Attribute("Property"));
+        Assert.Equal("Collapsed", (string?)visibility.Attribute("Value"));
     }
 
     [Fact]
