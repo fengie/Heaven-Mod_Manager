@@ -98,7 +98,6 @@ public sealed class ModIntakeReviewWindow : Window
             Content = "Assign selected package to Inbox", MinWidth = 220,
             MinHeight = 32, IsEnabled = false, Padding = new Thickness(12, 5, 12, 5)
         };
-        AutomationProperties.SetName(assignButton, "Confirm game assignment for selected review candidate");
         assignButton.Click += AssignButton_Click;
         actions.Children.Add(assignButton);
         manualControls.Children.Add(actions);
@@ -177,9 +176,12 @@ public sealed class ModIntakeReviewWindow : Window
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var shared = (grid.SelectedItem as GameModIntakeItem)?.SharedLoaderReview;
         assignButton.Content = shared is null ? "Assign selected package to Inbox" : "Stage package files without shared settings";
+        AutomationProperties.SetName(assignButton, shared is null
+            ? "Confirm game assignment for selected review candidate"
+            : "Stage package files without shared settings");
         assignButton.IsEnabled = !assigning && assignCandidate is not null &&
-            (shared is null || gameChoices.SelectedItem is GameProfile chosen && PathRules.Comparer.Equals(chosen.Id, shared.GameId)) &&
-            gameChoices.SelectedItem is GameProfile &&
+            gameChoices.SelectedItem is GameProfile game &&
+            (shared is null || PathRules.Comparer.Equals(game.Id, shared.GameId)) &&
             grid.SelectedItem is GameModIntakeItem item &&
             item.Status == GameModIntakeStatus.NeedsReview &&
             (item.ArchiveReview is { } review ? File.Exists(review.ArchivePath) :
