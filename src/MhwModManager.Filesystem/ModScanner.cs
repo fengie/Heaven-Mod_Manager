@@ -21,10 +21,17 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         }
     }
 
-    internal bool IsArchiveTargetRoot(string name)
+    internal bool IsArchiveTargetRoot(DirectoryInfo directory)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var name = directory.Name;
         if (PathRules.Comparer.Equals(name, "GameRoot")) return true;
+        if ((game is null || game.IsMonsterHunterWorld) && PathRules.Comparer.Equals(name, "pl"))
+        {
+            var files = SafeRecursiveTraversal.Snapshot(directory.FullName, CancellationToken.None).Files;
+            if (MhwNativePcArmorLayout.IsPackage(files.Select(file => "pl/" + Path.GetRelativePath(directory.FullName, file))))
+                return true;
+        }
         var target = game?.ModRootRelativePath ?? "";
         var separator = target.IndexOfAny(['/', '\\']);
         // For a one-component mount the scanner reconstructs the whole target from the

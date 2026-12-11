@@ -98,7 +98,6 @@ public sealed class ModIntakeReviewWindow : Window
             Content = "Assign selected package to Inbox", MinWidth = 220,
             MinHeight = 32, IsEnabled = false, Padding = new Thickness(12, 5, 12, 5)
         };
-        AutomationProperties.SetName(assignButton, "Confirm game assignment for selected review candidate");
         assignButton.Click += AssignButton_Click;
         actions.Children.Add(assignButton);
         manualControls.Children.Add(actions);
@@ -175,8 +174,14 @@ public sealed class ModIntakeReviewWindow : Window
     private void UpdateAssignmentAvailability()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var shared = (grid.SelectedItem as GameModIntakeItem)?.SharedLoaderReview;
+        assignButton.Content = shared is null ? "Assign selected package to Inbox" : "Stage package files without shared settings";
+        AutomationProperties.SetName(assignButton, shared is null
+            ? "Confirm game assignment for selected review candidate"
+            : "Stage package files without shared settings");
         assignButton.IsEnabled = !assigning && assignCandidate is not null &&
-            gameChoices.SelectedItem is GameProfile &&
+            gameChoices.SelectedItem is GameProfile game &&
+            (shared is null || PathRules.Comparer.Equals(game.Id, shared.GameId)) &&
             grid.SelectedItem is GameModIntakeItem item &&
             item.Status == GameModIntakeStatus.NeedsReview &&
             (item.ArchiveReview is { } review ? File.Exists(review.ArchivePath) :
@@ -193,9 +198,12 @@ public sealed class ModIntakeReviewWindow : Window
             candidate.Status != GameModIntakeStatus.NeedsReview)
             return;
 
+        var prompt = candidate.SharedLoaderReview is { } shared
+            ? $"Stage {shared.IncludedFiles} mod files in {game.DisplayName}'s Inbox? The shared UE4SS settings stay in the original ZIP. The installed loader settings are unchanged."
+            : $"Copy this one reviewed package to {game.DisplayName}'s Inbox?\n\n" +
+                $"{candidate.SourcePath}\n\nThis will not install the mod or change the original source.";
         var confirm = MessageBox.Show(this,
-            $"Copy this one reviewed package to {game.DisplayName}'s Inbox?\n\n" +
-            $"{candidate.SourcePath}\n\nThis will not install the mod or change the original source.",
+            prompt,
             "Confirm manual game assignment", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 

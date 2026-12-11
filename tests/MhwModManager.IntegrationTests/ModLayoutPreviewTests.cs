@@ -17,6 +17,42 @@ public sealed class ModLayoutPreviewTests
     private static ModLayoutInspection Inspect(string game, params string[] paths) =>
         ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), Game(game), TestContext.Current.CancellationToken);
 
+    [Theory]
+    [InlineData("", "Cosmetics/", "CNS companion data")]
+    [InlineData("transport/", "Cosmetics/", "CNS companion data")]
+    [InlineData("transport/", "", "Legacy CNS companion data")]
+    public void Mixed_stellar_review_explains_sidecars_and_shared_loader_settings(string wrapper, string category, string expected)
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] paths =
+        [
+            wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/" + category + "example.dekcns.json",
+            wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/fixture.pak",
+            wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/fixture.utoc",
+            wrapper + "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/fixture.ucas",
+            wrapper + "SB/Binaries/Win64/ue4ss/Mods/Example/Scripts/main.lua",
+            wrapper + "SB/Binaries/Win64/ue4ss/UE4SS-settings.ini"
+        ];
+        var discovery = ModBoundaryDiscovery.Discover(paths.Reverse());
+        var result = ModLayoutPreview.Inspect(discovery, game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.True(discovery.NeedsReview);
+        Assert.Contains("shared UE4SS settings", Assert.Single(discovery.Candidates).Evidence, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(expected, Assert.Single(result.Groups, x => x.Files.Contains(paths[0])).Reason);
+        Assert.Contains("Shared UE4SS settings", Assert.Single(result.Groups, x => x.Files.Contains(paths[5])).Reason);
+        Assert.Contains(result.Groups, group => group.Kind == ModLayoutGroupKind.CompanionPattern && group.Files.Count == 3);
+    }
+
+    [Fact]
+    public void Similar_settings_and_sidecar_names_outside_registered_project_stay_unclassified()
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] files = ["Other/UE4SS-settings.ini", "Other/loose.dekcns.json"];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(files), game, TestContext.Current.CancellationToken);
+        AssertConserved(files, result);
+        Assert.All(result.Groups, x => Assert.Equal(ModLayoutGroupKind.Unclassified, x.Kind));
+    }
+
     private static void AssertConserved(string[] paths, ModLayoutInspection inspection)
     {
         var expected = paths.Select(path => path.Replace('\\', '/'))

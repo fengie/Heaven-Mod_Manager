@@ -114,7 +114,7 @@ public static partial class PathRules
         return ext switch
         {
             ".tex" or ".dds" or ".tga" or ".ktx" or ".ktx2" => FileClass.Texture,
-            ".mod3" or ".mrl3" or ".ctc" or ".ccl" or ".evbd" or ".evhl" or ".nif" or ".mesh" or ".hkx" or ".gr2" => FileClass.Structural,
+            ".mod3" or ".mrl3" or ".ctc" or ".ccl" or ".evam" or ".evbd" or ".evhl" or ".nif" or ".mesh" or ".hkx" or ".gr2" => FileClass.Structural,
             ".lmt" or ".timl" or ".efx" or ".epv3" or ".gmd" or ".sobj" or ".em" or ".col" or ".pak" or ".ucas" or ".utoc" or ".archive" or ".bundle" or ".ba2" or ".bsa" or ".bin" or ".dat" or ".json" or ".xml" or ".yaml" or ".yml" => FileClass.GameData,
             ".dll" or ".asi" or ".esp" or ".esm" or ".esl" or ".pex" or ".lua" => FileClass.Plugin,
             ".exe" => FileClass.Executable,

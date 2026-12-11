@@ -30,7 +30,24 @@ public static class CnsPackageLayout
                 : path.EndsWith(".dekani.json", StringComparison.OrdinalIgnoreCase));
     }
 
+    public static bool IsLegacySidecarTarget(GameProfile profile, string key)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!HasCnsTarget(profile, key)) return false;
+        var path = key[5..].Replace('\\', '/');
+        if (!path.StartsWith(Root, StringComparison.OrdinalIgnoreCase)) return false;
+        var leaf = path[Root.Length..];
+        return !leaf.Contains('/') && leaf.Length > ".dekcns.json".Length &&
+            leaf.EndsWith(".dekcns.json", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsSidecarTarget(GameProfile profile, string key)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return (HasCnsTarget(profile, key) && IsSidecarPath(key[5..])) || IsLegacySidecarTarget(profile, key);
+    }
+
+    private static bool HasCnsTarget(GameProfile profile, string key)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var mount = profile.ModRootRelativePath.Replace('\\', '/');
@@ -40,6 +57,6 @@ public static class CnsPackageLayout
                 string.Equals(profile.NexusGameDomain, "stellarblade", StringComparison.OrdinalIgnoreCase)) &&
             (mount.Equals("SB/Content/Paks", StringComparison.OrdinalIgnoreCase) ||
                 mount.Equals("SB/Content/Paks/~mods", StringComparison.OrdinalIgnoreCase)) &&
-            key.StartsWith("root\\", StringComparison.OrdinalIgnoreCase) && IsSidecarPath(key[5..]);
+            key.StartsWith("root\\", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -4,7 +4,7 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify and publish exact v8.8.173, then verify its packaged update, conflict winner recovery and Undo, and normal Heaven2 use.
+Verify and publish exact v8.8.174, then verify its installed archive picker, nested folders, and ZIP intake on Heaven2. Reconcile v8.8.173 release evidence separately.
 
 Version 8.8.171 integrated at `21ab11e9622c5776f85931bfea34d14af185e990`. [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48732248236) owns its separate publication evidence.
 

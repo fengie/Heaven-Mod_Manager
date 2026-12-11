@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO.Compression;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using MhwModManager.App;
 using MhwModManager.Automation;
@@ -55,6 +56,42 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
                 Assert.Collection(grid.Items.Cast<GameModIntakeItem>(),
                     first => Assert.Same(assigned, first), second => Assert.Same(unrelated, second));
                 Assert.Same(assigned, grid.SelectedItem);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task Shared_loader_package_can_be_staged_in_its_reviewed_game_only() =>
+        IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            Directory.CreateDirectory(home);
+            var source = Path.Combine(home, "Mixed.zip");
+            using (ZipFile.Open(source, ZipArchiveMode.Create)) { }
+            var candidate = new GameModIntakeItem(source, null, GameModIntakeStatus.NeedsReview, "Shared settings")
+            {
+                SharedLoaderReview = new(source, new string('0', 64), Games[1].Id, 2)
+            };
+            var window = new ModIntakeReviewWindow(new GameModIntakeScan([candidate]));
+            try
+            {
+                window.EnableManualAssignment(Games, (_, _) => throw new InvalidOperationException());
+                var panel = Assert.IsType<DockPanel>(window.Content);
+                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var controls = Assert.Single(panel.Children.OfType<StackPanel>());
+                var actions = Assert.Single(controls.Children.OfType<WrapPanel>());
+                var games = Assert.Single(actions.Children.OfType<ComboBox>());
+                var assign = Assert.Single(actions.Children.OfType<Button>());
+                grid.SelectedItem = candidate;
+
+                const string label = "Stage package files without shared settings";
+                Assert.Equal(label, assign.Content);
+                Assert.Equal(label, AutomationProperties.GetName(assign));
+                Assert.False(assign.IsEnabled);
+                games.SelectedItem = Assert.Single(games.Items.OfType<GameProfile>(), game => game.Id == Games[0].Id);
+                Assert.False(assign.IsEnabled);
+                games.SelectedItem = Assert.Single(games.Items.OfType<GameProfile>(), game => game.Id == Games[1].Id);
+                Assert.True(assign.IsEnabled);
             }
             finally { window.Close(); }
             return Task.CompletedTask;

@@ -67,6 +67,26 @@ public static class ModBoundaryDiscovery
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
         var boundaries = Discover(entries, sourceName);
+        if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ])
+        {
+            var prefix = candidate.RelativePath == "." ? "" : candidate.RelativePath + "/";
+            var payload = entries.Select(path => path.Replace('\\', '/'))
+                .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !IsSupplementary(path))
+                .Select(path => path[prefix.Length..]).ToArray();
+            // The ordinary archive importer removes one wrapper and assumes the
+            // active game. Use the discovered boundary for recognized layouts
+            // whenever that shortcut would retain wrappers or choose the wrong game.
+            var wrapped = prefix.Length != 0;
+            if (payload.Any(path => path.StartsWith("nativePC/", StringComparison.OrdinalIgnoreCase)) ||
+                MhwNativePcArmorLayout.IsPackage(payload))
+                return wrapped || !game.IsMonsterHunterWorld;
+
+            var projectMount = payload.Where(UnrealPakLayout.IsMember)
+                .Select(UnrealPakLayout.ProjectMount).FirstOrDefault(mount => mount is not null);
+            if (projectMount is not null)
+                return wrapped || !PathRules.Comparer.Equals(projectMount,
+                    UnrealPakLayout.ProjectMount(game.ModRootRelativePath));
+        }
         return boundaries.Candidates.Count > 1 ||
             boundaries.Candidates.Any(candidate => candidate.Kind == ModBoundaryKind.Archive) ||
             (!hasFomod && boundaries.NeedsReview && !CanImportNamedUe4ssArchive(inspection, game, entries));
@@ -194,6 +214,11 @@ public static class ModBoundaryDiscovery
         var archived = directFiles.Where(IsArchive).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var otherFiles = directFiles.Where(file => !IsArchive(file) && !IsSupplementary(file)).ToArray();
 
+        if (children.ContainsKey("pl") && MhwNativePcArmorLayout.IsPackage(relative.Where(path => !IsSupplementary(path))))
+            return HasCaseCollidingDirectories(relative)
+                ? Review(prefix, "Monster Hunter: World armor directories collide by case.")
+                : [new(Display(prefix), ModBoundaryKind.Folder, "One Monster Hunter: World armor package relative to nativePC.")];
+
         // A project-qualified shared Paks folder can contain several complete
         // pak/utoc/ucas bundles. Carry the exact members as virtual package boundaries.
         // Never apply this split inside a named mod's own deployment layout.
@@ -236,7 +261,7 @@ public static class ModBoundaryDiscovery
         // rather than installing a partial nativePC/BepInEx/UE4SS payload.
         if (directories.Any(StrongLoaderRoots.Contains))
         {
-            if (archived.Length > 0 || directories.Where(d => !StrongLoaderRoots.Contains(d))
+            if (relative.Any(IsArchive) || directories.Where(d => !StrongLoaderRoots.Contains(d))
                 .Any(d => HasExplicitChildPackageEvidence(relative, d)))
                 return Review(prefix, "Independent packages conflict with a shared loader root.");
 
@@ -274,7 +299,7 @@ public static class ModBoundaryDiscovery
 
         if (directFiles.Any(file => IsPackageManifest(file)))
         {
-            if (archived.Length > 0)
+            if (relative.Any(IsArchive))
                 return Review(prefix, "Package manifest with nested archives needs review.");
             if (directFiles.Any(UnrealPakLayout.IsMember) &&
                 relative.Any(path => path.Contains('/') && UnrealPakLayout.IsMember(path)))
@@ -294,28 +319,17 @@ public static class ModBoundaryDiscovery
         // root beside it must count toward the same collection boundary.
         var reviewUnattributedFiles = otherFiles.Length > 0 && directories.Length > 0
             && (independentRoots || (archived.Length > 0 && hasPackageRootEvidence));
-        if (otherFiles.Length > 0 && !reviewUnattributedFiles)
+        var discoverArchivesOnly = otherFiles.Length > 0 && !reviewUnattributedFiles;
+        if (discoverArchivesOnly && directories.Length == 0 && archived.Length == 0)
         {
-            if (directories.Length == 0 && archived.Length == 0 && otherFiles.Any(UnrealPakLayout.IsMember))
+            if (otherFiles.Any(UnrealPakLayout.IsMember))
                 return UnrealPakLayout.Complete(otherFiles, singleStem: true)
                     ? [new(Display(prefix), ModBoundaryKind.Folder, "One complete Unreal container set.")]
                     : Review(prefix, "Unreal container companions are incomplete or ambiguous.");
 
-            if (otherFiles.Length == 1 && directories.Length == 0 && archived.Length == 0)
+            if (otherFiles.Length == 1)
                 return [new(Display(prefix), ModBoundaryKind.Folder, "One root-level payload.")];
 
-            // A separate documentation or unproven nested folder does not make
-            // standalone archive downloads inseparable. Hold the loose files
-            // and unproven folder content for review while retaining safe archive
-            // boundaries. Manifest and strong-loader conflicts were rejected above.
-            if (archived.Length > 0)
-            {
-                var separate = archived.Select(archive => new ModBoundaryCandidate(
-                    Join(prefix, archive), ModBoundaryKind.Archive, "Independent nested archive.")).ToList();
-                separate.AddRange(Review(prefix,
-                    "Unattributed loose files and unproven nested folders remain outside automatic import."));
-                return separate;
-            }
             return Review(prefix, "Loose files have no proven independent mod boundaries.");
         }
 
@@ -352,6 +366,8 @@ public static class ModBoundaryDiscovery
             var examples = string.Join(", ", otherFiles.Take(3).Select(file => file.Length <= 100 ? file : file[..100] + "..."));
             candidates.AddRange(Review(prefix, $"Unattributed collection-level loose files ({otherFiles.Length}): {examples}. Review their intended package."));
         }
+        if (discoverArchivesOnly)
+            candidates.AddRange(Review(prefix, "Unattributed loose files and unproven nested folders remain outside automatic import."));
         foreach (var archive in archived)
             candidates.Add(new(Join(prefix, archive), ModBoundaryKind.Archive, "Independent nested archive."));
 
@@ -359,6 +375,10 @@ public static class ModBoundaryDiscovery
         {
             var child = Join(prefix, directory);
             var inventory = children[directory];
+            // A nested archive has its own byte boundary. Continue through
+            // wrappers while keeping unresolved loose and extracted files in review.
+            if (discoverArchivesOnly && !inventory.Files.Any(IsArchive))
+                continue;
             if (inventory.HasCaseVariants)
             {
                 candidates.AddRange(Review(child, "Sibling package directory names collide by case. Review the original files."));
@@ -372,7 +392,9 @@ public static class ModBoundaryDiscovery
             var found = Analyze(inventory.Files.ToArray(), child, depth + 1, sourceName);
             // Preserve independent siblings when one child needs review. The review
             // candidate is reported separately and never auto-installed.
-            candidates.AddRange(found);
+            candidates.AddRange(discoverArchivesOnly
+                ? found.Where(candidate => candidate.Kind is ModBoundaryKind.Archive or ModBoundaryKind.Review)
+                : found);
         }
 
         // A collection is only separated when each candidate is structurally independent.
@@ -716,6 +738,9 @@ public static class ModBoundaryDiscovery
         var root = roots[0];
         var rootPrefix = root + "/";
         var project = root[..root.IndexOf('/')];
+        if (relativePaths.Any(path => Ue4ssPackageLayout.IsProjectSharedSettingsPath(path, project)))
+            return Review(prefix, "This package includes shared UE4SS settings. Compare them with the installed loader settings before importing; other mods can use the same file.");
+
         var scriptFiles = payload.Where(path => path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)).ToArray();
         var other = payload.Where(path => !path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) &&
             !IsPackageManifest(path)).ToArray();

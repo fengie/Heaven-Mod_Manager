@@ -96,6 +96,31 @@ public sealed class CnsSourcePackageTests
             @"root\SB\Content\Paks\~mods\CustomNanosuitSystem\Cosmetics\Outfit\definition.dekcns.json");
     }
 
+
+    [Fact]
+    public async Task Flat_legacy_CNS_data_is_captured_with_its_original_target()
+    {
+        const string manifest = Mount + "/CustomNanosuitSystem/definition.dekcns.json";
+        var files = await CaptureAsync(new Dictionary<string, string>
+        {
+            [manifest] = ValidOutfit,
+            [Mount + "/CustomNanosuitSystem/fixture.pak"] = "fixture"
+        }, automatic: false);
+        Assert.Equal(2, files.Count);
+        Assert.Contains(files, file => file.Path.Equals(
+            @"root\SB\Content\Paks\~mods\CustomNanosuitSystem\definition.dekcns.json", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Flat_and_categorized_CNS_data_do_not_bypass_duplicate_identity_validation()
+    {
+        await Assert.ThrowsAsync<InvalidDataException>(() => CaptureAsync(new Dictionary<string, string>
+        {
+            [Mount + "/CustomNanosuitSystem/definition.dekcns.json"] = ValidOutfit,
+            [Cosmetics + "Fixture/definition.dekcns.json"] = ValidOutfit
+        }, automatic: false));
+    }
+
     [Fact]
     public async Task Documented_data_only_animation_and_outfit_packages_can_be_captured()
     {

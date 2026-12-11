@@ -51,7 +51,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         var folder = new DirectoryInfo(root);
         var children = folder.GetFileSystemInfos();
         if (children.Length != 1 || children[0] is not DirectoryInfo child ||
-            scanner.IsArchiveTargetRoot(child.Name) || scanner.IsNamedUe4ssArchiveRoot(child))
+            scanner.IsArchiveTargetRoot(child) || scanner.IsNamedUe4ssArchiveRoot(child))
             return;
 
         foreach (var entry in child.GetFileSystemInfos())

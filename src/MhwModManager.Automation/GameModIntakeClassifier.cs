@@ -41,7 +41,7 @@ public static class GameModIntakeClassifier
         // Documentation and screenshots may quote another game's directory layout.
         // They are not deployable payload evidence for automatic game routing.
         var payloadPaths = relativePaths.Where(IsDeployablePayloadEvidencePath).ToArray();
-        var hasNativePcSignature = payloadPaths.Any(HasNativePcSegment);
+        var hasNativePcSignature = payloadPaths.Any(HasNativePcSegment) || MhwNativePcArmorLayout.IsPackage(payloadPaths);
         var hasStellarBladeSignature = payloadPaths.Any(HasStellarBladeSignature);
         var mounts = payloadPaths.Where(UnrealPakLayout.IsMember)
             .Select(UnrealPakLayout.ProjectMount).OfType<string>()
