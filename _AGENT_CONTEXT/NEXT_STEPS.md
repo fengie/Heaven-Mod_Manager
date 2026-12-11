@@ -4,17 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify the exact signed v8.8.175 build on Heaven2 using existing-library refresh, nested imports, dashboard navigation, and Apply + Undo in a disposable game and library.
+Current v8.8.175 Windows verification: source `267cd8009bbf130e484b53b17902ff16a363921b`; run `48860297644` (0 failures).
 
-v8.8.174 [build 739](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-739) targets exact source `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. It passed the [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48816284404) and [hosted updater acceptance](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48818613707). The installed binary was verified on Heaven2.
+Verified immutable GitHub release: [updater-main-740](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-740), exact source `267cd8009bbf130e484b53b17902ff16a363921b`, ZIP SHA-256 `7b51517c5a0bc76b8ba19f8cc78c66bd19abbb6c34b116a1db320f070054aa91` and manifest SHA-256 `4cdeb314d6ef43ab8d699c9dbfd8deffc83963cbe28e1b63f985a6f2ab2965d3`. Public release and tag ref independently match the built artifact.
 
-Version 8.8.171 integrated at `21ab11e9622c5776f85931bfea34d14af185e990`. [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48732248236) owns its separate publication evidence.
-
-Published [build 735](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-735) (v8.8.170) targets exact source `ae5339d386cb85c3f98ada3eff9d61086ebd286f` and passed hosted Windows update and rollback. See the later build 739 receipt above.
-
-Verified immutable GitHub release: [updater-main-732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732), exact source `6e82d118db79824193f941c2485eae3a9de9e496`, ZIP SHA-256 `fe96597d5fc11cd28b9f64c699517d30b5b7a750d0261a5068dae1511083de07` and manifest SHA-256 `78576a772edfecb5957077473583a3b8556dc845475503ce1c1bdea523c1cdc1`. Public release and tag ref independently match the built artifact.
-
-Build 732 also passed hosted update/rollback ([receipt](EVIDENCE/updater-installed-client-e2e-v8.8.168.log), run 48045366360). These receipts do not establish physical installation on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
