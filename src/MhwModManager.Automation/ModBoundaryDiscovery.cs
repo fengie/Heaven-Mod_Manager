@@ -89,7 +89,7 @@ public static class ModBoundaryDiscovery
                 .Select(entry => entry.Key.Replace('\\', '/').TrimEnd('/'))
                 .Any(path => path != root && !path.StartsWith(prefix, StringComparison.Ordinal)) ||
             files.Any(path => !path.StartsWith(prefix, StringComparison.Ordinal) ||
-                IsArchive(path) || IsFomodConfiguration(path) || UnrealPakLayout.IsMember(path)))
+                Ue4ssPackageLayout.IsSeparatePayload(path)))
             return false;
 
         var members = files.Select(path => path[prefix.Length..]).ToArray();

@@ -524,6 +524,8 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             if (!identities.TryAdd(mod, mod) && !identities[mod].Equals(mod, StringComparison.Ordinal))
                 throw new InvalidDataException("Case-colliding UE4SS mod identities require review.");
             var member = relative[(separator + 1)..];
+            if (Ue4ssPackageLayout.IsSeparatePayload(member))
+                throw new InvalidDataException("This UE4SS package contains a separate package payload. Review its layout before import or deployment.");
             if (Ue4ssPackageLayout.IsEntrypoint(mod, member))
                 entrypoints.Add(mod);
         }

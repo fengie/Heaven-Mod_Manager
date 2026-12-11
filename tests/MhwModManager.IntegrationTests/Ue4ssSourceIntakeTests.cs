@@ -397,6 +397,67 @@ public sealed class Ue4ssSourceIntakeTests
         }
     }
 
+    [Theory]
+    [InlineData("Outfit.PAK")]
+    [InlineData("Companion.7z")]
+    public async Task Named_ue4ss_inbox_and_capture_hold_independent_package_members(string member)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-ue4ss-mixed-inbox-");
+        var state = Path.Combine(home.FullName, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "catalog.db"));
+        try
+        {
+            const string project = "Project_Plague";
+            const string name = "Example";
+            var game = Profile(project, home.FullName);
+            var modsRoot = ModsRoot(project, true);
+            var loader = modsRoot[..modsRoot.LastIndexOf('/')];
+            await WriteAsync(game.GameRoot, loader + "/UE4SS.dll", "fixture", ct);
+            await WriteAsync(game.GameRoot, loader + "/UE4SS-settings.ini", "[General]", ct);
+            await WriteAsync(game.GameRoot, modsRoot + "/mods.txt", "Unmanaged : 1", ct);
+            var paths = GameModStorage.Resolve(home.FullName, game);
+            Directory.CreateDirectory(paths.InboxRoot);
+            var source = Directory.CreateDirectory(Path.Combine(home.FullName, "fixture")).FullName;
+            await WriteAsync(source, name + "/enabled.txt", "", ct);
+            await WriteAsync(source, name + "/Scripts/main.lua", "-- fixture", ct);
+            await WriteAsync(source, name + "/" + member, "independent fixture", ct);
+            var archive = Path.Combine(paths.InboxRoot, "Mixed.zip");
+            ZipFile.CreateFromDirectory(source, archive);
+            var original = await File.ReadAllBytesAsync(archive, ct);
+            var inspector = new ArchiveInspector();
+            var inspection = await inspector.InspectAsync(archive, ct);
+            Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, "Mixed", game, hasFomod: false));
+
+            await db.InitializeAsync(ct);
+            var scanner = new ModScanner(db, new BlobStore(Path.Combine(home.FullName, "blobs"), db),
+                new HashingService(), game);
+            var catalog = new CatalogService(db, scanner, paths.InstalledRoot);
+            var metadata = new NexusMetadataService(db, new PlannerSnapshotRepository(db), state, game);
+            var inbox = new SmartInboxService(db, new ArchiveInspector(), catalog, metadata,
+                new AutoCategoryService(db), paths.InboxRoot, paths.InstalledRoot);
+            var result = await inbox.ProcessAsync(null, refreshMetadata: false, ct);
+            var item = Assert.Single(result.Items);
+            Assert.False(item.Imported);
+            Assert.Contains("separate package payload", item.Message, StringComparison.Ordinal);
+            Assert.Equal(original, await File.ReadAllBytesAsync(archive, ct));
+            Assert.False(Directory.Exists(Path.Combine(paths.InstalledRoot, "Mixed")));
+            Assert.Empty(await db.GetModsAsync(ct));
+
+            var direct = new ModDescriptor(name, name, name, source, false, 0);
+            await db.UpsertModAsync(direct, ct);
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() => scanner.CaptureAsync(direct, ct));
+            Assert.Contains("separate package payload", error.Message, StringComparison.Ordinal);
+            Assert.Empty(await db.GetModFilesAsync(ct));
+            Assert.Equal("Unmanaged : 1", await File.ReadAllTextAsync(Path.Combine(game.GameRoot, modsRoot, "mods.txt"), ct));
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
     private static GameProfile Profile(string project, string home) =>
         GameProfile.Generic(project == "SB" ? "stellar-blade" : "wuchang-fallen-feathers", project,
             Path.Combine(home, project + "-game"), project + "/Binaries/Win64/Game.exe",
