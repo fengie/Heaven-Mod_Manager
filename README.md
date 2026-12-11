@@ -1,14 +1,18 @@
-# v8.8.172 — MHW Manual Mod Manager
+# v8.8.173 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 2:09:29 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 8:14:56 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.172**.
+Current product version: **8.8.173**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.173 — Preserve the previous conflict winner on recovery and Undo
+
+- Keep the previous winner's rule when Undo restores its files or an interrupted Apply rolls back. Older journals can still recover without inventing missing rule history. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)
 
 ## v8.8.172 — Verify import workspace ownership
 
@@ -21,12 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Route a named loose UE4SS package through the selected game's installed loader while preserving its authored folder structure.
 - Reject mixed payloads inside UE4SS source folders before Smart Inbox publishes the package or moves the original archive. Separately mirrored game content keeps its own destination.
 - Preserve the original archive and unrelated loader registrations. Actual Heaven2 and real-library acceptance remain open. [#1172](https://github.com/fengie/Heaven-Mod_Manager/pull/1172)
-
-## v8.8.170 — Recognize Unreal containers and mixed loader packages
-
-- Group recognized Unreal PAK and IoStore containers in the layout preview, including a root-level WUCHANG PAK.
-- Recognize supported UE4SS entrypoints and preserve separate PAK, installer, and archive groups within mixed folders.
-- Keep ambiguous and incomplete package layouts visible for review. Exact installed behavior with the Heaven2 library remains open.
 
 ## Current plans & progress
 
