@@ -1,3 +1,7 @@
+# v8.8.173 — December 11, 2026
+
+- Keep the previous winner's rule when Undo restores its files or an interrupted Apply rolls back. Older journals can still recover without inventing missing rule history. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)
+
 # v8.8.172 — December 11, 2026
 
 - Require the current process's import workspace lease before publishing or removing a scratch directory.
