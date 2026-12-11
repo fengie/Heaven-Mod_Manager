@@ -48,6 +48,11 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     internal void ValidateStagedInboxPackage(string root, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (game is not null && SideloaderZipmod.SupportsProfile(game) && Directory.Exists(Path.Combine(root, "mods")))
+        {
+            ResolveRoots(root, game, boundSource: null, ct);
+            return;
+        }
         if (PlatinumPlayerPairLayout.IsNierLooseDataProfile(game))
         {
             if (!Directory.Exists(Path.Combine(root, "GameRoot"))) ReadNierPlayerPair(root, ct);
@@ -448,7 +453,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         // this game's own root. Otherwise refuse the package instead of quietly
         // nesting its payload under an unrelated loader path.
         var ue4ssRoots = Ue4ssModRoots(gameProfile);
-        var additional = KnownAdditionalLoaderRoots.Concat(ue4ssRoots)
+        var sideloader = SideloaderZipmod.SupportsProfile(gameProfile) &&
+            VerifySideloaderDirectory(Path.Combine(folder, "mods"), gameProfile, ct);
+        var additional = KnownAdditionalLoaderRoots.Concat(ue4ssRoots).Concat(sideloader ? ["mods"] : [])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(relative => !relative.Equals(target, StringComparison.OrdinalIgnoreCase) &&
                 // Never scan both a configured nested target and its ancestor
@@ -469,7 +476,8 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
             foreach (var relative in additional)
             {
-                if (!Directory.Exists(Path.Combine(gameProfile.GameRoot, relative)))
+                if (!(sideloader && PathRules.Comparer.Equals(relative, "mods")) &&
+                    !Directory.Exists(Path.Combine(gameProfile.GameRoot, relative)))
                     throw new InvalidDataException(
                         $"Package targets '{relative}', but the registered game does not expose that loader root. Review the game/loader assignment.");
             }
@@ -531,6 +539,25 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
         list.Add((folder,"root\\"+GameProfile.NormalizeRelative(target,true)+"\\"));
         return list;
+    }
+
+    private static bool VerifySideloaderDirectory(string folder, GameProfile profile, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!Directory.Exists(folder)) return false;
+        var files = SafeRecursiveTraversal.Snapshot(folder, 50_000, ct).Files
+            .Where(file => !IsIgnored(new FileInfo(file))).ToArray();
+        if (!files.Any(SideloaderZipmod.IsContainerPath)) return false;
+        if (!files.All(SideloaderZipmod.IsContainerPath))
+            throw new InvalidDataException("The Sideloader directory mixes intact zipmods with other payloads.");
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            using var input = File.OpenRead(file);
+            if (!SideloaderZipmod.Read(input).Matches(profile))
+                throw new InvalidDataException("The Sideloader manifest does not support this registered game.");
+        }
+        return true;
     }
 
     /// <summary>

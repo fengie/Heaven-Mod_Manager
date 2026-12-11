@@ -230,6 +230,11 @@ public static class ModBoundaryDiscovery
 
         var archived = directFiles.Where(IsArchive).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var otherFiles = directFiles.Where(file => !IsArchive(file) && !IsSupplementary(file)).ToArray();
+        if (relative.Any(SideloaderZipmod.IsContainerPath) &&
+            relative.All(path => SideloaderZipmod.IsContainerPath(path) || IsSupplementary(path)))
+            return relative.Where(SideloaderZipmod.IsContainerPath)
+                .Select(path => new ModBoundaryCandidate(Join(prefix, path),
+                    ModBoundaryKind.Archive, "One intact Sideloader package.")).ToArray();
 
         if (PlatinumPlayerPairLayout.Read(relative) is not null)
             return [new(Display(prefix), ModBoundaryKind.Folder, "One paired Platinum player-asset package.")];
@@ -1007,7 +1012,7 @@ public static class ModBoundaryDiscovery
         var extension = Path.GetExtension(path);
         return extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".rar", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".7z", StringComparison.OrdinalIgnoreCase);
+            || extension.Equals(".7z", StringComparison.OrdinalIgnoreCase) || SideloaderZipmod.IsContainerPath(path);
     }
 
     private static bool IsFomodConfiguration(string path)

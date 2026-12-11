@@ -10,6 +10,97 @@ namespace MhwModManager.IntegrationTests;
 public sealed class ArchiveWrapperAcceptanceTests
 {
     [Theory]
+    [InlineData("direct")]
+    [InlineData("folder")]
+    [InlineData("nested")]
+    public async Task ReviewedSideloaderContentStaysIntactThroughApplyAndUndo(string transport)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory();
+        var manager = Path.Combine(root.FullName, "manager");
+        var state = Path.Combine(manager, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "catalog.db"));
+        try
+        {
+            var game = GameProfile.Generic("one", "Honey Select 2", Path.Combine(root.FullName, "game"),
+                "HoneySelect2.exe", @"BepInEx\plugins", "bepinex");
+            var other = GameProfile.Generic("other", "Another BepInEx game", Path.Combine(root.FullName, "other"),
+                "Other.exe", @"BepInEx\plugins", "bepinex");
+            var wrapper = Directory.CreateDirectory(Path.Combine(root.FullName, "downloads", "mods"));
+            const string name = "sample.zipmod";
+            var zipmod = Path.Combine(wrapper.FullName, name);
+            using (var zip = ZipFile.Open(zipmod, ZipArchiveMode.Create))
+            {
+                using (var writer = new StreamWriter(zip.CreateEntry("manifest.xml").Open()))
+                    writer.Write("<manifest schema-ver=\"1\"><guid>test.sample</guid><version>1.0</version></manifest>");
+                using var content = zip.CreateEntry("abdata/test.unity3d").Open();
+                content.Write([1, 2, 3]);
+            }
+            var expected = await File.ReadAllBytesAsync(zipmod, ct);
+            var input = zipmod;
+            if (transport == "folder") input = wrapper.Parent!.FullName;
+            if (transport == "nested")
+            {
+                var inner = Path.Combine(root.FullName, "inner.zip");
+                using (var archive = ZipFile.Open(inner, ZipArchiveMode.Create))
+                    archive.CreateEntryFromFile(zipmod, "collection/mods/" + name);
+                input = Path.Combine(root.FullName, "outer.zip");
+                using var outer = ZipFile.Open(input, ZipArchiveMode.Create);
+                outer.CreateEntryFromFile(inner, "wrapper/inner.zip");
+            }
+
+            var inspector = new ArchiveInspector();
+            var intake = new GameModIntakeService(manager, state, () => [game, other], inspector);
+            var initial = await intake.ImportPathAsync(input, ct);
+            Assert.Equal(0, initial.Routed);
+            Assert.Equal(1, initial.NeedsReview);
+            var review = Assert.Single(initial.Items);
+            await Assert.ThrowsAsync<InvalidDataException>(() => intake.AssignReviewedPackageAsync(review, other.Id, ct));
+            Assert.Equal(1, (await intake.AssignReviewedPackageAsync(review, game.Id, ct)).Routed);
+            var paths = GameModStorage.Resolve(manager, game);
+            Assert.False(Directory.Exists(GameModStorage.Resolve(manager, other).InboxRoot));
+
+            await db.InitializeAsync(ct);
+            var blobs = new BlobStore(Path.Combine(manager, "blobs"), db);
+            var hashing = new HashingService();
+            var catalog = new CatalogService(db, new ModScanner(db, blobs, hashing, game), paths.InstalledRoot);
+            var snapshots = new PlannerSnapshotRepository(db);
+            var inbox = new SmartInboxService(db, inspector, catalog, new NexusMetadataService(db, snapshots, state, game),
+                new AutoCategoryService(db), paths.InboxRoot, paths.InstalledRoot);
+            Assert.Equal(1, (await inbox.ProcessAsync(null, refreshMetadata: false, ct)).Imported);
+            var mod = Assert.Single(await db.GetModsAsync(ct));
+            Assert.False(mod.Enabled);
+            await catalog.EnsureCapturedAsync([mod], ct);
+            var snapshot = await snapshots.LoadAsync(ct);
+            Assert.Equal(PathRules.Normalize("root/mods/" + name), Assert.Single(snapshot.Files).Path);
+
+            var plan = new DeploymentPlanner(new ConflictEngine(game), game).Build(snapshot with
+                { Mods = [mod with { Enabled = true }] });
+            Assert.False(plan.IsBlocked);
+            Assert.Single(plan.Changes);
+            Directory.CreateDirectory(game.GameRoot);
+            var marker = Path.Combine(game.GameRoot, "unrelated.txt");
+            await File.WriteAllTextAsync(marker, "unaffected", ct);
+            var executor = new DeploymentExecutor(db, blobs, hashing, game.GameRoot);
+            var deployed = Path.Combine(game.GameRoot, "mods", name);
+            Assert.False(File.Exists(deployed));
+            Assert.True((await executor.ApplyAsync(plan, "Enable Sideloader content", ct: ct)).Success);
+            Assert.Equal(expected, await File.ReadAllBytesAsync(deployed, ct));
+            Assert.False(Directory.Exists(Path.Combine(game.GameRoot, "BepInEx")));
+            Assert.True((await executor.UndoLastAsync(ct)).Success);
+            Assert.Equal(marker, Assert.Single(Directory.GetFileSystemEntries(game.GameRoot)));
+            Assert.Equal("unaffected", await File.ReadAllTextAsync(marker, ct));
+            Assert.Equal(expected, await File.ReadAllBytesAsync(zipmod, ct));
+        }
+        finally
+        {
+            await using (var connection = await db.OpenAsync(CancellationToken.None))
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(connection);
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ReviewedPlayerPairUsesSelectedNierInstallationAndUndoesBothFiles(bool nestedZip)

@@ -322,7 +322,7 @@ public sealed class GameModIntakeService
                     foreach (var game in games)
                         if (ContainsPath(game.GameRoot, full))
                             throw new InvalidDataException("Cannot import directly from a live game installation.");
-                    if (IsSupportedArchive(full))
+                    if (IsSupportedArchive(full) || SideloaderZipmod.IsContainerPath(full))
                         await ClassifyAndRouteAsync(Path.GetDirectoryName(full)!, full, false,
                             games, items, receipts, ct,
                             copyProgress: (copied, length) => progress?.Report(new(
@@ -539,7 +539,8 @@ public sealed class GameModIntakeService
                 source = rootFamily ? extracted :
                     Path.GetFullPath(Path.Combine(extracted, member.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
                 if (!ContainsPath(extracted, source) || (member.Kind == ModBoundaryKind.Archive
-                    ? !File.Exists(source) || !IsSupportedArchive(source) : !Directory.Exists(source)))
+                    ? !File.Exists(source) || !(IsSupportedArchive(source) || last && SideloaderZipmod.IsContainerPath(source))
+                    : !Directory.Exists(source)))
                     throw new InvalidDataException("The reviewed archive member could not be materialized safely.");
                 RefuseReparseComponents(source);
                 if (familyMember)
@@ -773,12 +774,16 @@ public sealed class GameModIntakeService
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var isDirectory = Directory.Exists(source);
-        if (!isDirectory && (!File.Exists(source) || !IsSupportedArchive(source)))
+        var isZipmod = !isDirectory && SideloaderZipmod.IsContainerPath(source);
+        if (!isDirectory && (!File.Exists(source) || !(IsSupportedArchive(source) || isZipmod)))
             throw new InvalidDataException("Manual assignment requires one existing folder or ZIP/RAR/7z package.");
 
         var game = ReadManualAssignmentGame(gameId, out var games);
         if (reviewedGame is not null && game != reviewedGame)
             throw new InvalidDataException("The selected game registration changed during archive review. Select the game again.");
+        if (isZipmod)
+            return new GameModIntakeScan([await RouteZipmodAsync(source, source, games, game.Id, LoadReceipts(),
+                budget ?? new IntakeBudget(collectionCopyBudget), null, null, ct).ConfigureAwait(false)]);
 
         // Reinspect the selected physical source at confirmation time. A report
         // row is not a trusted filesystem capability and may have become stale.
@@ -1467,6 +1472,12 @@ public sealed class GameModIntakeService
                 "Nested mod archives exceed the safe depth limit."));
             return;
         }
+        if (!isDirectory && SideloaderZipmod.IsContainerPath(source))
+        {
+            output.Add(await RouteZipmodAsync(source, reportSource, games, manualGameId, receipts, budget,
+                reviewArchive, reviewMembers, ct).ConfigureAwait(false));
+            return;
+        }
 
         var context = Path.GetRelativePath(sourceRoot, source);
         if (Path.IsPathRooted(context) || context.StartsWith(".." + Path.DirectorySeparatorChar,
@@ -1690,6 +1701,58 @@ public sealed class GameModIntakeService
                 ? manualGameId is null ? detection.Reason
                     : "Manually assigned to the selected registered game after explicit review; original source preserved."
                 : "Identical mod already exists in this game's Inbox or processed receipts."));
+    }
+
+    private async Task<GameModIntakeItem> RouteZipmodAsync(string source, string reportSource,
+        IReadOnlyList<GameProfile> games, string? selectedId, HashSet<string> receipts, IntakeBudget budget,
+        ArchiveReviewContext? reviewArchive, IReadOnlyList<ArchiveReviewMember>? reviewMembers, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        RefuseReparseComponents(source);
+        await using var input = File.OpenRead(source);
+        var manifest = SideloaderZipmod.Read(input);
+        var candidates = games.Where(manifest.Matches).ToArray();
+        var selected = selectedId is not null
+            ? candidates.SingleOrDefault(game => PathRules.Comparer.Equals(game.Id, selectedId))
+            : manifest.Games.Count > 0 && candidates.Length == 1 ? candidates[0] : null;
+        if (selected is null)
+        {
+            if (selectedId is not null)
+                throw new InvalidDataException("The selected game is incompatible with this Sideloader manifest.");
+            var review = reviewArchive is not null && reviewMembers is { Count: > 0 }
+                ? await reviewArchive.BindAsync(reviewMembers, ct).ConfigureAwait(false) : null;
+            return new GameModIntakeItem(reportSource, null, GameModIntakeStatus.NeedsReview,
+                "Select the registered Sideloader game for this intact zipmod.")
+                { ArchiveReview = review };
+        }
+
+        if (input.Length > budget.RemainingActualBytes / 2)
+            throw new InvalidDataException(CollectionCopyLimitError);
+        var library = GameModStorage.Resolve(managerHome, selected);
+        GameModStorage.EnsureDirectories(library);
+        var scratch = CreateScratchPath();
+        var package = Path.Combine(scratch, SafeDisplayStem(source));
+        try
+        {
+            var mods = Directory.CreateDirectory(Path.Combine(package, "mods"));
+            input.Position = 0;
+            var target = Path.Combine(mods.FullName, Path.GetFileName(source));
+            await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
+                await input.CopyToAsync(output, ct).ConfigureAwait(false);
+            budget.AccountActual(input.Length);
+            var created = await CopyDirectoryIntoInboxAsync(package, library.InboxRoot, selected.Id, receipts,
+                budget, false, null, () => ConfirmManualGameRegistration(selected), ct).ConfigureAwait(false);
+            return new(reportSource, selected.Id, created ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
+                "Sideloader archive staged intact for the selected game.");
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                SafeRecursiveTraversal.EnsureNoReparsePoints(scratch, CancellationToken.None);
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
     }
 
     private async Task<bool> CopyArchiveIntoInboxAsync(string source, string inboxRoot, string gameId,

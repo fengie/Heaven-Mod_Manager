@@ -401,7 +401,7 @@ public partial class MainWindow:Window
             return [];
         return paths.Where(path => !string.IsNullOrWhiteSpace(path)
             && (Directory.Exists(path) || (File.Exists(path)
-                && Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".rar" or ".7z")))
+                && Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".rar" or ".7z" or ".zipmod")))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(2049).ToArray();
     }
 
