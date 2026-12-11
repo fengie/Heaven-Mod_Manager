@@ -136,6 +136,20 @@ public sealed class UnrealIoStoreCompatibilityTests
                 Assert.True(originalGame.SequenceEqual(CaptureGame()), "Preview changed the disposable game files.");
 
                 await vm.ApplyCommand.ExecuteAsync(null);
+                Assert.NotNull(vm.IoStoreReviewDetail);
+                Assert.True(originalGame.SequenceEqual(CaptureGame()), "Direct Apply bypassed review.");
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+
+                var changed = Assert.Single(vm.Mods, row => row.Members.Any(member => member.Name == "second"));
+                changed.StagedEnabled = false;
+                await vm.ApplyReviewedIoStoreCommand.ExecuteAsync(null);
+                Assert.True(originalGame.SequenceEqual(CaptureGame()), "An earlier review authorized a changed selection.");
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+
+                changed.StagedEnabled = true;
+                await vm.ApplyCommand.ExecuteAsync(null);
+                Assert.NotNull(vm.IoStoreReviewDetail);
+                await vm.ApplyReviewedIoStoreCommand.ExecuteAsync(null);
                 var applied = CaptureGame();
                 Assert.Equal(originalGame.Length + expectedDeployment.Count, applied.Length);
                 Assert.True(originalGame.All(applied.Contains), "Apply changed an unrelated baseline file.");

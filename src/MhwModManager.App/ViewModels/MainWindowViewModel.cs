@@ -54,6 +54,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     [ObservableProperty]private bool hasPendingReview;
     [ObservableProperty]private IReadOnlyList<DeploymentReviewRow> pendingReviewRows=[];
     private int pendingReviewGeneration;
+    [ObservableProperty] private string? ioStoreReviewDetail;
+    private (DeploymentPlan Plan, Dictionary<string, (bool enabled, int priority)> Stage)? pendingIoStoreReview;
     [ObservableProperty]private string statusText="Ready.";
     [ObservableProperty]private string footerText="Ready";
     [ObservableProperty]private string applyFeedback=string.Empty;
@@ -1157,6 +1159,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         pendingReviewGeneration = unchecked(pendingReviewGeneration + 1);
+        pendingIoStoreReview = null;
+        IoStoreReviewDetail = null;
         if (!HasPendingReview) return;
         HasPendingReview = false;
         PendingReviewRows = [];
@@ -1169,6 +1173,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         // No new plan has been certified. Clear the previous interactive
         // choices and publish only the current capture blockers, not stale
         // file winners or an executable partial deployment.
+        InvalidatePendingReview();
         Conflicts.ReplaceAll([]);
         PendingReviewRows = blockers.Select(blocker => new DeploymentReviewRow(
             "Source capture blocked", blocker.ModName, blocker.ModId, "Not evaluated",
@@ -1235,6 +1240,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                         "unreal-iostore-coverage-incomplete" or "unreal-iostore-export-overlap");
                 StatusText = coverage is null ? "Dry run passed. " + PlanPreviewText + "." : PlanPreviewText + ". " + coverage.Explanation;
             }
+            if (!analysis.plan.IsBlocked && dependencyBlockers.Length == 0 &&
+                analysis.plan.Conflicts.FirstOrDefault(IsIoStoreReview) is { } ioStoreWarning)
+            {
+                foreach (var mod in current) stage.TryAdd(mod.Id, (mod.Enabled, mod.Priority));
+                PresentIoStoreReview(analysis.plan, stage, current, ioStoreWarning);
+                return;
+            }
             PendingReviewRows=rows;
             HasPendingReview=true;
             SelectedTab=0;
@@ -1267,7 +1279,26 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         return ApplyStagedChangesAsync(confirm:true);
     }
 
-    private async Task ApplyStagedChangesAsync(bool confirm, bool forceConfirm = false)
+    private static bool IsIoStoreReview(ConflictDecision decision) =>
+        decision.ReasonCode is "unreal-iostore-export-overlap" or "unreal-iostore-coverage-incomplete";
+
+    private void PresentIoStoreReview(DeploymentPlan plan, Dictionary<string, (bool enabled, int priority)> stage,
+        IReadOnlyList<ModDescriptor> current, ConflictDecision warning)
+    {
+        pendingIoStoreReview = (plan, stage);
+        IoStoreReviewDetail = warning.Explanation;
+        PendingReviewRows = DeploymentReview.Project(plan, current);
+        HasPendingReview = true;
+        PlanPreviewText = "Review required • no game files have changed";
+        SelectedTab = 0;
+        StatusText = "Review the IoStore files before applying the pending changes.";
+    }
+
+    [RelayCommand]
+    private Task ApplyReviewedIoStore() =>
+        pendingIoStoreReview is null ? Task.CompletedTask : ApplyStagedChangesAsync(confirm: true, fromIoStoreReview: true);
+
+    private async Task ApplyStagedChangesAsync(bool confirm, bool forceConfirm = false, bool fromIoStoreReview = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
 
@@ -1278,7 +1309,9 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             else StatusText=message;
         }
 
-        if(confirm&&(ConfirmBeforeApply||forceConfirm)&&HasPendingDeployment&&MessageBox.Show(
+        var reviewed = fromIoStoreReview ? pendingIoStoreReview : null;
+        var reviewGeneration = pendingReviewGeneration;
+        if(confirm&&!fromIoStoreReview&&(ConfirmBeforeApply||forceConfirm)&&HasPendingDeployment&&MessageBox.Show(
             $"Apply all {StagedCount} pending mod change(s) and saved overwrite choices to {s.Paths.Game.DisplayName}?",
             "Apply mod changes",
             MessageBoxButton.YesNo,
@@ -1306,7 +1339,6 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         // inventing a pending activation or removing their existing files.
         foreach(var id in stage.Keys.Where(id=>!currentIds.Contains(id)).ToArray())stage.Remove(id);
         foreach(var mod in current)stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
-        if(explicitIds.Length>0)await s.Database.FinishDiscoveryAsync(explicitIds,ct);
         var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
         var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
         if(captureBlockers.Count>0)
@@ -1322,6 +1354,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         await viewDispatcher.InvokeAsync(()=>Conflicts.ReplaceAll(displayRows));
         if(analysis.plan.IsBlocked)
         {
+            InvalidatePendingReview();
             var blockingCount=analysis.plan.Conflicts.Count(x=>x.Blocking);
             if(analysis.rows.Length>0)
             {
@@ -1345,9 +1378,32 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         var dependencyBlockers=await GetDependencyBlockersAsync(stage,analysis.plan,ct);
         if(dependencyBlockers.Length>0)
         {
+            InvalidatePendingReview();
             ReportOutcome("Apply blocked. Your changes are still pending. "+DescribeDependencyBlockers(dependencyBlockers));
             MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: dependency preflight.");
             SelectedTab=1;
+            return;
+        }
+
+        var ioStoreWarning = analysis.plan.Conflicts.FirstOrDefault(IsIoStoreReview);
+        if (fromIoStoreReview && (reviewed is null || reviewGeneration != pendingReviewGeneration))
+        {
+            ReportOutcome("The setup changed during review. Preview the pending changes again.");
+            return;
+        }
+        if (ioStoreWarning is not null && (reviewed is not { } acknowledged ||
+            !analysis.plan.Changes.SequenceEqual(acknowledged.Plan.Changes) ||
+            !analysis.plan.Conflicts.Where(IsIoStoreReview).SequenceEqual(acknowledged.Plan.Conflicts.Where(IsIoStoreReview)) ||
+            stage.Count != acknowledged.Stage.Count ||
+            stage.Any(entry => !acknowledged.Stage.TryGetValue(entry.Key, out var choice) || choice != entry.Value)))
+        {
+            PresentIoStoreReview(analysis.plan, stage, current, ioStoreWarning);
+            return;
+        }
+        if (fromIoStoreReview && ioStoreWarning is null)
+        {
+            InvalidatePendingReview();
+            ReportOutcome("The IoStore review changed. Preview the pending changes again.");
             return;
         }
 
@@ -1365,6 +1421,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply had no deployment changes to commit.");
             return;
         }
+        if(explicitIds.Length>0)await s.Database.FinishDiscoveryAsync(explicitIds,ct);
         var audits=analysis.plan.Conflicts.Where(d=>d.Inferred&&d.ResolverScore>0)
             .Select(d=>new ResolverAudit(d.Path,d.WinnerModId,d.ResolverScore,d.ReasonCode,d.Explanation,d.Evidence??string.Empty)).ToArray();
         if(audits.Length>0)await s.Database.RecordResolverAuditAsync(audits,ct);

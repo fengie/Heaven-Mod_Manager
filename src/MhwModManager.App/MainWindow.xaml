@@ -198,6 +198,17 @@
                                 <TextBlock Text="Pending deployment review" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Text="{Binding PlanPreviewText}" Margin="0,5,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                 <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Text="Read-only snapshot. Apply always checks the current setup again. Resolved overlaps do not require action; blockers must be resolved before any files change."/>
+                                <TextBlock Text="{Binding IoStoreReviewDetail}" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{StaticResource Warn}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IoStoreReviewDetail}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <DataGrid ItemsSource="{Binding PendingReviewRows}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" Height="270" EnableRowVirtualization="True" EnableColumnVirtualization="True" AutomationProperties.Name="Pending deployment review">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="ACTION" Binding="{Binding Action,Mode=OneWay}" Width="150"/>
@@ -211,7 +222,20 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <WrapPanel Margin="0,8,0,0">
-                                    <Button Content="Apply Mod Changes" Command="{Binding ApplyCommand}" IsEnabled="{Binding HasPendingDeployment}" Style="{StaticResource PrimaryButton}"/>
+                                    <Button IsEnabled="{Binding HasPendingDeployment}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                                <Setter Property="Content" Value="Apply Reviewed Changes"/>
+                                                <Setter Property="Command" Value="{Binding ApplyReviewedIoStoreCommand}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IoStoreReviewDetail}" Value="{x:Null}">
+                                                        <Setter Property="Content" Value="Apply Mod Changes"/>
+                                                        <Setter Property="Command" Value="{Binding ApplyCommand}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                     <Button Content="Open Mod Library" Command="{Binding SetModViewCommand}" CommandParameter="All" Style="{StaticResource QuietButton}" Margin="8,0,0,0"/>
                                 </WrapPanel>
                             </StackPanel>
