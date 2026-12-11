@@ -432,7 +432,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         using var __mhwTrace = MasterDebugLog.BeginMethod($"tab={tab}");
         if (!refreshingPages.Add(tab))
         {
-            if (tab==1) managedVisitRequested=true;
+            if (tab==1)
+            {
+                // The inner shelf read can finish before the outer page visit
+                // releases this tab. Join a running read or start the next one.
+                managedVisitRequested=true;
+                await ReconcileManagedPageAsync(ct);
+            }
             return;
         }
         try
