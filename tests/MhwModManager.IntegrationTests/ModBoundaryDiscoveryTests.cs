@@ -37,6 +37,8 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         ];
         var input = Path.Combine(home, "armor.zip");
         CreateZip(input, assets.Select(path => prefix + path).ToArray());
+        using (var archive = ZipFile.Open(input, ZipArchiveMode.Update))
+            archive.CreateEntry(prefix + "pl/f_equip/");
         var original = await File.ReadAllBytesAsync(input, TestToken);
         var game = Games[0];
         var manager = Path.Combine(home, "Manager");

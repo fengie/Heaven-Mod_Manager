@@ -1251,9 +1251,8 @@ public sealed class GameModIntakeService
             if (info.HasSuspiciousPaths)
                 throw new InvalidDataException("Unsafe archive paths require manual review.");
             budget.Account(info);
-            paths = info.Entries.Take(MaxFolderFiles).Select(entry => entry.Key).ToArray();
-            var entries = info.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
-            var discovery = ModBoundaryDiscovery.Discover(entries, Path.GetFileNameWithoutExtension(source));
+            paths = info.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
+            var discovery = ModBoundaryDiscovery.Discover(paths, Path.GetFileNameWithoutExtension(source));
             if (nestedDepth == 0 && reviewSource is not null && reviewSource.Length <= MaxComponentArchiveBytes &&
                 InspectSharedLoaderSubset(info, Path.GetFileName(source), games, () => ReadArchiveGameHint(source, games)) is { } subset)
             {
@@ -1277,7 +1276,7 @@ public sealed class GameModIntakeService
                     : null;
                 // The authored directory is the loader identity. Splitting would remove it.
                 singlePackage = identifiedGame is not null &&
-                    ModBoundaryDiscovery.CanImportNamedUe4ssArchive(info, identifiedGame, entries);
+                    ModBoundaryDiscovery.CanImportNamedUe4ssArchive(info, identifiedGame, paths);
             }
             // No extraction is necessary when every candidate requires review.
             // Preserve each incomplete group as a separate evidence-bearing row.
