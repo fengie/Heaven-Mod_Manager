@@ -4,12 +4,12 @@
   "canonicalRepository": "fengie/Heaven-Mod_Manager",
   "canonicalBranch": "main",
   "workingBranch": "main",
-  "currentVersion": "8.8.174",
+  "currentVersion": "8.8.175",
   "companyTrainingRoot": "fengie/heaven-toolbox@main:_AGENT_TRAINING",
   "companyTrainingStatus": "external-canonical",
-  "status": "v8.8.174-release-acceptance-pending",
-  "nextMilestone": "Verify exact v8.8.174 nested package discovery, then publish and verify the installed candidate.",
-  "nextRequiredAction": "Verify nested archive and folder intake on physical Heaven2 after signed publication.",
+  "status": "v8.8.175-release-acceptance-pending",
+  "nextMilestone": "Publish the exact reviewed v8.8.175 candidate and verify the normal installed workflows.",
+  "nextRequiredAction": "Verify the exact signed v8.8.175 build on Heaven2 using existing-library refresh, nested imports, dashboard navigation, and Apply + Undo in a disposable game and library.",
   "verificationAppliesToCommit": "6e82d118db79824193f941c2485eae3a9de9e496",
   "lastClosedVerificationCommit": "6e82d118db79824193f941c2485eae3a9de9e496",
   "lastClosedVerificationRun": "v8.8.168 source 6e82d118db79824193f941c2485eae3a9de9e496: hosted Windows verification run 48043469677 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.168-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
@@ -50,12 +50,12 @@
     "evidence": "_AGENT_CONTEXT/EVIDENCE/v8.8.168-heaven-windows-closure.log"
   },
   "publishedRelease": {
-    "tag": "updater-main-732",
-    "version": "8.8.168",
-    "sourceSha": "6e82d118db79824193f941c2485eae3a9de9e496",
-    "buildNumber": 732,
-    "artifactName": "MHW-Manual-Mod-Manager-v8.8.168-win-x64.zip",
-    "artifactSha256": "fe96597d5fc11cd28b9f64c699517d30b5b7a750d0261a5068dae1511083de07",
-    "manifestSha256": "78576a772edfecb5957077473583a3b8556dc845475503ce1c1bdea523c1cdc1"
+    "tag": "updater-main-739",
+    "version": "8.8.174",
+    "sourceSha": "180cdf54fd3aa47af8b6fa34c1acf81dc685d695",
+    "buildNumber": 739,
+    "artifactName": "MHW-Manual-Mod-Manager-v8.8.174-win-x64.zip",
+    "artifactSha256": "da9047a7d05c2aae289e571ab61cf83e5e42717af41fd65e932e78e05dbf9abf",
+    "manifestSha256": "164370e93a553435ee7572f2f0bb29fe580461b485736fb47950432dc54d8b09"
   }
 }

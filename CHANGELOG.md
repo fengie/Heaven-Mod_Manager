@@ -1,3 +1,10 @@
+# v8.8.175 — December 11, 2026
+
+- Resolve byte-identical copies in managed Unreal loader folders during library refresh and keep unresolved packages in Library Review.
+- Carry verified author instructions into nested archive and extracted folder import, including optional files and bundled armor effects.
+- Remove empty game directories created by Manager when Undo or recovery restores the baseline.
+- Group dashboard actions around adding mods, game settings and troubleshooting.
+
 # v8.8.174 — December 11, 2026
 
 - Find independent mods in deeply nested folders and ZIPs, including collections with unrelated loose files.

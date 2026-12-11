@@ -1,14 +1,21 @@
-# v8.8.174 — MHW Manual Mod Manager
+# v8.8.175 — MHW Manual Mod Manager
 
 > ⏱️ Last README update: **December 11, 2026 · 9:26:35 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.174**.
+Current product version: **8.8.175**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.175 — Resolve library copies and simplify the dashboard
+
+- Resolve byte-identical copies in managed Unreal loader folders during library refresh and keep unresolved packages in Library Review.
+- Carry verified author instructions into nested archive and extracted folder import, including optional files and bundled armor effects.
+- Remove empty game directories created by Manager when Undo or recovery restores the baseline.
+- Group dashboard actions around adding mods, game settings and troubleshooting.
 
 ## v8.8.174 — Discover nested mod packages and preserve their install layouts
 
@@ -19,12 +26,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.173 — Preserve the previous conflict winner on recovery and Undo
 
 - Keep the previous winner's rule when Undo restores its files or an interrupted Apply rolls back. Older journals can still recover without inventing missing rule history. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)
-
-## v8.8.172 — Verify import workspace ownership
-
-- Require the current process's import workspace lease before publishing or removing a scratch directory.
-- Preserve missing, malformed, or foreign lease workspaces for the existing maintenance and recovery path.
-- Keep normal owned cleanup and import publication available. [#1174](https://github.com/fengie/Heaven-Mod_Manager/pull/1174)
 
 ## Current plans & progress
 
