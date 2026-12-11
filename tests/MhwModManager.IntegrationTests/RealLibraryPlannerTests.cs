@@ -18,27 +18,53 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
     };
     private static string? StateDirectory => Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_STATE");
     public static bool HasRealLibrary => !string.IsNullOrWhiteSpace(StateDirectory);
+    private static readonly string[] RequiredProfiles =
+        ["wuchang-fallen-feathers", "sifu", "stellar-blade", "monster-hunter-world"];
+
+    public static TheoryData<string> RealLibraryProfiles
+    {
+        get
+        {
+            if (!HasRealLibrary || Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_ALL_PROFILES") != "1")
+                return new(RequiredProfiles);
+
+            var registry = new GameProfileRegistry(StateDirectory!);
+            GameModIntakeService.RefuseReparseComponents(registry.RegistryPath);
+            if (new FileInfo(registry.RegistryPath).Length > 2 * 1024 * 1024)
+                throw new InvalidDataException("The installed registry exceeds the real-library verification size limit.");
+            return new(RequiredProfiles.Concat(registry.Load().Select(profile => profile.Id))
+                .Distinct(PathRules.Comparer).Order(PathRules.Comparer));
+        }
+    }
 
     [Theory(Skip = "Run on the owning host with its real Manager State directory", SkipUnless = nameof(HasRealLibrary))]
-    [InlineData("wuchang-fallen-feathers")]
-    [InlineData("sifu")]
-    [InlineData("stellar-blade")]
-    [InlineData("monster-hunter-world")]
+    [MemberData(nameof(RealLibraryProfiles))]
     public async Task RegisteredLibraryProducesTheSamePlanWhenInventoryOrderChanges(string gameId)
     {
         var ct = TestContext.Current.CancellationToken;
         var state = Path.GetFullPath(StateDirectory!);
         var registry = new GameProfileRegistry(state);
+        GameModIntakeService.RefuseReparseComponents(registry.RegistryPath);
         var game = registry.Load().SingleOrDefault(game => game.Id == gameId);
         Assert.True(game is not null, "The selected game is missing from the installed Manager registry.");
         var next = game.IsMonsterHunterWorld ? Path.Combine(state, "Next") :
             Path.Combine(state, "Games", gameId, "Next");
         var path = Path.Combine(next, "manager.db");
-        Assert.True(File.Exists(path), "The registered game is missing its existing Manager database.");
+        var required = RequiredProfiles.Contains(gameId, PathRules.Comparer);
+        if (!File.Exists(path))
+        {
+            Assert.False(required, "The registered game is missing its existing Manager database.");
+            output.WriteLine($"[real-library-gap] game={gameId} reason=missing-database");
+            return;
+        }
         GameModIntakeService.RefuseReparseComponents(path);
         var snapshot = await ReadDatabaseSnapshotAsync(path, ct);
-        Assert.True(snapshot.Mods.Count > 0 && snapshot.Files.Count > 0,
-            "The registered library has no indexed mod corpus for planning.");
+        if (snapshot.Mods.Count == 0 || snapshot.Files.Count == 0)
+        {
+            Assert.False(required, "The registered library has no indexed mod corpus for planning.");
+            output.WriteLine($"[real-library-gap] game={gameId} reason=no-indexed-files mods={snapshot.Mods.Count}");
+            return;
+        }
 
         // The planner reads captured bytes for supported container families. Use the
         // application factory to keep this replay on the same verification path.
