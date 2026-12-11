@@ -290,6 +290,71 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Single(discovery.Candidates, x => x.Kind == ModBoundaryKind.Review);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_deep_archive_remains_discoverable_beside_unattributed_files(bool zippedCollection)
+    {
+        var input = Path.Combine(home, "Collection" + (zippedCollection ? ".zip" : ""));
+        const string member = "Downloads/Backup/Batch/MHW Armor.zip";
+        var payload = CreateZipBytes("nativePC/pl/armor/armor.tex");
+        byte[]? original = null;
+        if (zippedCollection)
+        {
+            Directory.CreateDirectory(home);
+            using (var collection = ZipFile.Open(input, ZipArchiveMode.Create))
+            {
+                collection.CreateEntry("unknown.bin");
+                collection.CreateEntry("Loose/unverified.dll");
+                using var stream = collection.CreateEntry(member).Open();
+                await stream.WriteAsync(payload, TestToken);
+            }
+            original = await File.ReadAllBytesAsync(input, TestToken);
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.Combine(input, "Downloads", "Backup", "Batch"));
+            Directory.CreateDirectory(Path.Combine(input, "Loose"));
+            await File.WriteAllBytesAsync(Path.Combine(input, "unknown.bin"), [1], TestToken);
+            await File.WriteAllBytesAsync(Path.Combine(input, "Loose", "unverified.dll"), [2], TestToken);
+            await File.WriteAllBytesAsync(Path.Combine(input, member), payload, TestToken);
+        }
+
+        var manager = Path.Combine(home, "Manager");
+        var state = Path.Combine(manager, "State");
+        var service = new GameModIntakeService(manager, state, () => Games);
+        var report = await service.ImportPathAsync(input, TestToken);
+
+        Assert.Equal(1, report.Routed);
+        Assert.Equal(1, report.NeedsReview);
+        var routed = Assert.Single(report.Items, item => item.Status == GameModIntakeStatus.Routed);
+        Assert.EndsWith(member, routed.SourcePath.Replace('\\', '/'), StringComparison.Ordinal);
+        var staged = Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox")));
+        Assert.Equal(payload, await File.ReadAllBytesAsync(staged, TestToken));
+        var replay = await new GameModIntakeService(manager, state, () => Games).ImportPathAsync(input, TestToken);
+        Assert.Equal(1, replay.AlreadyPresent);
+        Assert.Equal(1, replay.NeedsReview);
+        if (zippedCollection)
+            Assert.Equal(original, await File.ReadAllBytesAsync(input, TestToken));
+        else
+        {
+            Assert.Equal(payload, await File.ReadAllBytesAsync(Path.Combine(input, member), TestToken));
+            Assert.True(File.Exists(Path.Combine(input, "Loose", "unverified.dll")));
+            Assert.True(File.Exists(Path.Combine(input, "unknown.bin")));
+        }
+    }
+
+    [Theory]
+    [InlineData("manifest.json")]
+    [InlineData("fomod/ModuleConfig.xml")]
+    [InlineData("nativePC/pl/armor/base.tex")]
+    public void Collection_fallback_does_not_split_a_deep_archive_from_a_known_package_boundary(string outerMember)
+    {
+        var discovery = ModBoundaryDiscovery.Discover(
+            [outerMember, "unknown.bin", "Downloads/Backup/Batch/MHW Armor.zip"]);
+        Assert.Equal(ModBoundaryKind.Review, Assert.Single(discovery.Candidates).Kind);
+    }
+
     [Fact]
     public void Direct_package_manifest_or_loader_root_still_blocks_unsafe_archive_splitting()
     {

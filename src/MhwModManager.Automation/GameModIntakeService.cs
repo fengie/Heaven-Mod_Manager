@@ -469,7 +469,7 @@ public sealed class GameModIntakeService
 
         var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
         var subset = InspectSharedLoaderSubset(inspection, Path.GetFileName(source), games,
-            ReadArchiveGameHint(source, games));
+            () => ReadArchiveGameHint(source, games));
         if (subset is null || subset.Game != game || subset.IncludedFiles != review.IncludedFiles)
             throw new InvalidDataException("The archive layout or selected game changed since review.");
 
@@ -532,7 +532,7 @@ public sealed class GameModIntakeService
     }
 
     private static SharedLoaderSubset? InspectSharedLoaderSubset(ArchiveInspection inspection,
-        string archiveName, IReadOnlyList<GameProfile> games, string? declaredGame)
+        string archiveName, IReadOnlyList<GameProfile> games, Func<string?> readDeclaredGame)
     {
         if (!archiveName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
             inspection.HasSuspiciousPaths || inspection.Entries.Count > 2048 ||
@@ -540,19 +540,26 @@ public sealed class GameModIntakeService
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).ToArray();
         var keys = entries.Select(entry => entry.Key.Replace('\\', '/')).ToArray();
         if (keys.Length < 3 || keys.Distinct(PathRules.Comparer).Count() != keys.Length) return null;
-        var detection = GameModIntakeClassifier.Classify(games, archiveName, keys, declaredGame);
+        // Only read metadata as one package after excluding multi-package
+        // archives. A sibling's manifest must be interpreted in its own scope.
+        const string settingsSuffix = "/Binaries/Win64/ue4ss/UE4SS-settings.ini";
+        var settings = keys.Where(path => path.EndsWith(settingsSuffix, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (settings.Length != 1) return null;
+        var projectScope = settings[0][..^settingsSuffix.Length];
+        var scopeParts = projectScope.Split('/');
+        if (scopeParts.Length is < 1 or > 2 ||
+            !keys.All(path => path.StartsWith(projectScope + "/", StringComparison.OrdinalIgnoreCase) &&
+                PathRules.IsSafeArchiveRelativePath(path)))
+            return null;
+        var detection = GameModIntakeClassifier.Classify(games, archiveName, keys, readDeclaredGame());
         if (detection.Kind != GameModIntakeKind.Identified) return null;
         var game = games.Single(item => item.Id == detection.GameId);
         if (!game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase) ||
             UnrealPakLayout.ProjectMount(game.ModRootRelativePath) is not { } mount) return null;
         var project = mount[..mount.IndexOf('/')];
-        var wrapper = keys.All(path => path.StartsWith(project + "/", StringComparison.OrdinalIgnoreCase))
-            ? string.Empty : keys[0].Split('/')[0];
+        if (!PathRules.Comparer.Equals(project, scopeParts[^1])) return null;
+        var wrapper = scopeParts.Length == 1 ? string.Empty : scopeParts[0];
         var prefix = wrapper.Length == 0 ? string.Empty : wrapper + "/";
-        if (!keys.All(path=>path.StartsWith(prefix + project + "/", StringComparison.OrdinalIgnoreCase) &&
-            PathRules.IsSafeArchiveRelativePath(path))) return null;
-        var settings = keys.Where(path => Ue4ssPackageLayout.IsProjectSharedSettingsPath(path[prefix.Length..], project)).ToArray();
-        if (settings.Length != 1) return null;
         var settingsPath = settings[0][prefix.Length..];
         var loaderRoot = settingsPath[..settingsPath.LastIndexOf('/')];
         var modRoot = loaderRoot + "/Mods/";
@@ -1248,7 +1255,7 @@ public sealed class GameModIntakeService
             var entries = info.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
             var discovery = ModBoundaryDiscovery.Discover(entries, Path.GetFileNameWithoutExtension(source));
             if (nestedDepth == 0 && reviewSource is not null && reviewSource.Length <= MaxComponentArchiveBytes &&
-                InspectSharedLoaderSubset(info, Path.GetFileName(source), games, ReadArchiveGameHint(source, games)) is { } subset)
+                InspectSharedLoaderSubset(info, Path.GetFileName(source), games, () => ReadArchiveGameHint(source, games)) is { } subset)
             {
                 reviewSource.Position = 0;
                 var digest = Convert.ToHexString(await SHA256.HashDataAsync(reviewSource, ct).ConfigureAwait(false));

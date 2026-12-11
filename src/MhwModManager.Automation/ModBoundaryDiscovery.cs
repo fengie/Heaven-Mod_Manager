@@ -236,7 +236,7 @@ public static class ModBoundaryDiscovery
         // rather than installing a partial nativePC/BepInEx/UE4SS payload.
         if (directories.Any(StrongLoaderRoots.Contains))
         {
-            if (archived.Length > 0 || directories.Where(d => !StrongLoaderRoots.Contains(d))
+            if (relative.Any(IsArchive) || directories.Where(d => !StrongLoaderRoots.Contains(d))
                 .Any(d => HasExplicitChildPackageEvidence(relative, d)))
                 return Review(prefix, "Independent packages conflict with a shared loader root.");
 
@@ -274,7 +274,7 @@ public static class ModBoundaryDiscovery
 
         if (directFiles.Any(file => IsPackageManifest(file)))
         {
-            if (archived.Length > 0)
+            if (relative.Any(IsArchive))
                 return Review(prefix, "Package manifest with nested archives needs review.");
             if (directFiles.Any(UnrealPakLayout.IsMember) &&
                 relative.Any(path => path.Contains('/') && UnrealPakLayout.IsMember(path)))
@@ -294,28 +294,17 @@ public static class ModBoundaryDiscovery
         // root beside it must count toward the same collection boundary.
         var reviewUnattributedFiles = otherFiles.Length > 0 && directories.Length > 0
             && (independentRoots || (archived.Length > 0 && hasPackageRootEvidence));
-        if (otherFiles.Length > 0 && !reviewUnattributedFiles)
+        var discoverArchivesOnly = otherFiles.Length > 0 && !reviewUnattributedFiles;
+        if (discoverArchivesOnly && directories.Length == 0 && archived.Length == 0)
         {
-            if (directories.Length == 0 && archived.Length == 0 && otherFiles.Any(UnrealPakLayout.IsMember))
+            if (otherFiles.Any(UnrealPakLayout.IsMember))
                 return UnrealPakLayout.Complete(otherFiles, singleStem: true)
                     ? [new(Display(prefix), ModBoundaryKind.Folder, "One complete Unreal container set.")]
                     : Review(prefix, "Unreal container companions are incomplete or ambiguous.");
 
-            if (otherFiles.Length == 1 && directories.Length == 0 && archived.Length == 0)
+            if (otherFiles.Length == 1)
                 return [new(Display(prefix), ModBoundaryKind.Folder, "One root-level payload.")];
 
-            // A separate documentation or unproven nested folder does not make
-            // standalone archive downloads inseparable. Hold the loose files
-            // and unproven folder content for review while retaining safe archive
-            // boundaries. Manifest and strong-loader conflicts were rejected above.
-            if (archived.Length > 0)
-            {
-                var separate = archived.Select(archive => new ModBoundaryCandidate(
-                    Join(prefix, archive), ModBoundaryKind.Archive, "Independent nested archive.")).ToList();
-                separate.AddRange(Review(prefix,
-                    "Unattributed loose files and unproven nested folders remain outside automatic import."));
-                return separate;
-            }
             return Review(prefix, "Loose files have no proven independent mod boundaries.");
         }
 
@@ -352,6 +341,8 @@ public static class ModBoundaryDiscovery
             var examples = string.Join(", ", otherFiles.Take(3).Select(file => file.Length <= 100 ? file : file[..100] + "..."));
             candidates.AddRange(Review(prefix, $"Unattributed collection-level loose files ({otherFiles.Length}): {examples}. Review their intended package."));
         }
+        if (discoverArchivesOnly)
+            candidates.AddRange(Review(prefix, "Unattributed loose files and unproven nested folders remain outside automatic import."));
         foreach (var archive in archived)
             candidates.Add(new(Join(prefix, archive), ModBoundaryKind.Archive, "Independent nested archive."));
 
@@ -359,6 +350,10 @@ public static class ModBoundaryDiscovery
         {
             var child = Join(prefix, directory);
             var inventory = children[directory];
+            // A nested archive has its own byte boundary. Continue through
+            // wrappers while keeping unresolved loose and extracted files in review.
+            if (discoverArchivesOnly && !inventory.Files.Any(IsArchive))
+                continue;
             if (inventory.HasCaseVariants)
             {
                 candidates.AddRange(Review(child, "Sibling package directory names collide by case. Review the original files."));
@@ -372,7 +367,9 @@ public static class ModBoundaryDiscovery
             var found = Analyze(inventory.Files.ToArray(), child, depth + 1, sourceName);
             // Preserve independent siblings when one child needs review. The review
             // candidate is reported separately and never auto-installed.
-            candidates.AddRange(found);
+            candidates.AddRange(discoverArchivesOnly
+                ? found.Where(candidate => candidate.Kind is ModBoundaryKind.Archive or ModBoundaryKind.Review)
+                : found);
         }
 
         // A collection is only separated when each candidate is structurally independent.
