@@ -7,8 +7,10 @@ App.xaml | Style:ScrollBar/ControlTemplate:ScrollBar | Thumb |
 App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | Button | Content=Health ; Command={Binding HealthCommand}
 App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | Button | Content=Undo ; Command={Binding UndoCommand}
 App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | Expander | Header=More info ; AutomationProperties.Name=More info about this page or selection
+App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | GridSplitter | Name=PART_NavigationSplitter ; AutomationProperties.Name=Resize navigation pane
 App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | ScrollViewer |
 App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | ScrollViewer |
+App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | WorkspaceTabPanel | Name=PART_NavigationHeaderPanel
 App.xaml | Style:TextBox/ControlTemplate:TextBox | ScrollViewer | Name=PART_ContentHost
 App.xaml.cs | DiscoverForGame | MessageBox.Show | "Game installation moved"
 App.xaml.cs | DiscoverForGame | OpenFileDialog dialog |
@@ -48,6 +50,7 @@ MainWindow.xaml |  | Border | Name=BusyOverlay ; Visibility={Binding BusyVisibil
 MainWindow.xaml |  | Button | Content=Cancel ; Command={Binding CancelBusyCommand} ; Visibility={Binding CancelVisibility} ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | Button | Content=Install Mod ; Command={Binding ImportArchiveCommand}
 MainWindow.xaml |  | Button | Content=Launch Game ; Command={Binding LaunchModdedCommand}
+MainWindow.xaml |  | Button | Content=Reset Layout ; Click=OnResetWorkspaceLayout ; AutomationProperties.Name=Reset workspace layout
 MainWindow.xaml |  | Button | Content=Settings ; Command={Binding ConfigureGameCommand}
 MainWindow.xaml |  | Button | Content=View Log ; Command={Binding OpenMasterLogCommand} ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | GameChoiceMenu | ItemsSource={Binding Games} ; Header={Binding ActiveGameDisplayName} ; AutomationProperties.Name=Active game ; AutomationProperties.AutomationId=ActiveGameSelector
@@ -61,7 +64,6 @@ MainWindow.xaml |  | Menu |
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Completed package progress ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Current package file and byte progress ; parent={Binding BusyVisibility}, {Binding BusyItemProgressVisibility}
 MainWindow.xaml |  | ProgressBar | Visibility={Binding BusyVisibility}
-MainWindow.xaml |  | WorkspaceNavigationTabs | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
 MainWindow.xaml |  | TabItem | Header={Binding CoverageTabLabel}
 MainWindow.xaml |  | TabItem | Header=Browse Mods
 MainWindow.xaml |  | TabItem | Header=Dashboard
@@ -73,6 +75,7 @@ MainWindow.xaml |  | TabItem | Header=Profiles
 MainWindow.xaml |  | TabItem | Header=Settings
 MainWindow.xaml |  | TabItem | Header=Shared Files
 MainWindow.xaml |  | Window | AllowDrop=True ; PreviewDragOver=OnWindowPreviewDragOver ; PreviewDrop=OnWindowPreviewDrop
+MainWindow.xaml |  | WorkspaceNavigationTabs | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | Button | Content=See shared files ; Command={Binding ShowOverlapsCommand}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | Button | Content=View mod options ; Command={Binding SetModViewCommand} ; CommandParameter=All
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGrid | ItemsSource={Binding OutfitRows} ; SelectedItem={Binding SelectedOutfit,Mode=TwoWay} ; IsReadOnly=True
@@ -99,13 +102,12 @@ MainWindow.xaml | TabItem:Browse Mods | Button | Content=Load More ; Command={Bi
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=More Cached ; Command={Binding LoadMoreCachedCatalogCommand} ; Visibility={Binding CatalogLoadMoreCachedVisibility} ; AutomationProperties.Name=Show more cached catalog results
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Nexus website ; Command={Binding OpenNexusBrowseCommand} ; AutomationProperties.Name={Binding SelectedGame.DisplayName,StringFormat='Browse {0} mods on Nexus Mods'} ; parent={Binding CatalogProviderWebLinksVisibility}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Open Provider Page ; Command={Binding OpenCatalogSourceCommand}
+MainWindow.xaml | TabItem:Browse Mods | Button | Content=Reset Filters ; Command={Binding ResetCatalogFiltersCommand} ; IsEnabled={Binding HasCatalogFilters} ; AutomationProperties.Name=Reset catalog provider and category filters
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Retry Loading Files ; Command={Binding LoadCatalogFilesCommand} ; Visibility={Binding CatalogFileRetryVisibility} ; AutomationProperties.Name=Retry loading exact provider files ; parent={Binding CatalogFileStateVisibility}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Retry Providers ; Command={Binding RefreshCatalogCommand} ; Visibility={Binding CatalogProviderRetryVisibility} ; AutomationProperties.Name=Retry failed catalog providers
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Search ; Command={Binding SearchCatalogCommand}
-MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogSortChoices} ; AutomationProperties.Name=Sort cached catalog results
-MainWindow.xaml | TabItem:Browse Mods | Button | Content=Reset Filters ; Command={Binding ResetCatalogFiltersCommand} ; IsEnabled={Binding HasCatalogFilters} ; AutomationProperties.Name=Reset catalog provider and category filters
 MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogProviderChoices} ; AutomationProperties.Name=Filter cached mods by provider
-MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Category contains
+MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogSortChoices} ; AutomationProperties.Name=Sort cached catalog results
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogItems} ; SelectedItem={Binding SelectedCatalogItem,Mode=TwoWay} ; IsReadOnly=True ; Visibility={Binding CatalogResultsVisibility} ; AutomationProperties.Name=Provider catalog results
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogOriginStatuses} ; IsReadOnly=True ; AutomationProperties.Name=Installed catalog origin status
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | Visibility={Binding CatalogFilesVisibility} ; ItemsSource={Binding CatalogFiles} ; SelectedItem={Binding SelectedCatalogFile,Mode=TwoWay} ; IsReadOnly=True ; AutomationProperties.Name=Exact provider files
@@ -120,33 +122,35 @@ MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=SOURCE ; Bin
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=STATE ; Binding={Binding State}
 MainWindow.xaml | TabItem:Browse Mods | Expander | Header=Installed catalog origin checks
 MainWindow.xaml | TabItem:Browse Mods | KeyBinding | Key=Enter ; Command={Binding SearchCatalogCommand}
+MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Category contains
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search provider catalog
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | Button | Content=Show provider files ; Command={Binding LoadCatalogFilesCommand}
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=CatalogInstallGuidance, StringFormat='Install options: {0}'}
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedCatalogItem.Name, StringFormat='Mod: {0}'}
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedCatalogItem.Provider, FallbackValue='Select a catalog item to see its source and install options.', TargetNullValue='Select a catalog item to see its source and install options.', StringFormat='Catalog provider: {0}'}
+MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding LayoutReviewLabel} ; Command={Binding ShowLibraryReviewsCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Add Folder ; Command={Binding AddAutoSortFolderCommand} ; AutomationProperties.Name=Add automatic mod sorting folder
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Add Game ; Command={Binding AddGameCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Advanced Tools & Diagnostics ; Command={Binding OpenWorkflowsCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Export Mod List ; Command={Binding ExportRecipeCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Find Mod Causing Startup Crash ; Command={Binding AutoDiagnoseCrashCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Game Settings ; Command={Binding ConfigureGameCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Apply Mod Changes ; Command={Binding ApplyCommand} ; IsEnabled={Binding HasPendingDeployment}
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose a folder ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Import ZIP/RAR/7z Folder
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose archives ; Command={Binding ImportArchiveCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Import Folder Once ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Separate and import mods from a selected folder without monitoring it
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Import ZIP/RAR/7z Folder ; Command={Binding ImportModFolderCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Inspect Existing Mod Layouts ; Command={Binding InspectExistingModCollectionsCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Install a Mod ; Command={Binding ImportArchiveCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Game ; Command={Binding LaunchModdedCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Without Mods ; Command={Binding LaunchSafeModeCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Open Downloaded Mod Archives ; Command={Binding OpenGameDownloadsFolderCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Open Heaven.gg Game Hub ; Command={Binding OpenHeavenGameGuideCommand} ; AutomationProperties.Name=Open public Heaven.gg game guide
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Open This Game's Mod Folder ; Command={Binding OpenGameModFolderCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Open Mod Library ; Command={Binding SetModViewCommand} ; CommandParameter=All
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Preview Mod Changes ; Command={Binding PreviewApplyCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Remove Selected ; Command={Binding RemoveAutoSortFolderCommand} ; AutomationProperties.Name=Stop monitoring selected mod folder without deleting data
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Restore Last Working Setup ; Command={Binding RestoreLastGoodCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Review Shared Files ; Command={Binding ShowOverlapsCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Separate Existing Mod Collections ; Command={Binding ReanalyzeManagedCollectionsCommand}
 MainWindow.xaml | TabItem:Dashboard | ComboBox | ItemsSource={Binding AutoSortFolders} ; SelectedItem={Binding SelectedAutoSortFolder,Mode=TwoWay} ; AutomationProperties.Name=Monitored mod download folders
-MainWindow.xaml | TabItem:Dashboard | Expander | Header=More tools
+MainWindow.xaml | TabItem:Dashboard | DataGrid | ItemsSource={Binding PendingReviewRows} ; IsReadOnly=True ; AutomationProperties.Name=Pending deployment review
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=ACTION ; Binding={Binding Action,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=AFTER SHA-256 ; Binding={Binding AfterDigest,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=BEFORE SHA-256 ; Binding={Binding BeforeDigest,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=CURRENT PROVIDER ; Binding={Binding BeforeProvider,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=PLANNED PROVIDER ; Binding={Binding AfterProvider,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON ; Binding={Binding Detail,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON CODE ; Binding={Binding ReasonCode,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=TARGET ; Binding={Binding Path,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | ScrollViewer | Name=DashboardScroll
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GameDownloadsPathText, StringFormat='Downloads: {0}'}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GamePathText, StringFormat='Game folder: {0}'}
@@ -178,6 +182,7 @@ MainWindow.xaml | TabItem:Mods | Button | Content={Binding AllViewLabel} ; Comma
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding DisabledViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=Disabled
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding EnabledViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=Enabled
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding FamilySuggestionsViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=FamilyLinks
+MainWindow.xaml | TabItem:Mods | Button | Content={Binding FavoriteActionLabel} ; Command={Binding ToggleFavoriteCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding IssuesViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=Issues
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding RefreshVisibleLabel} ; Command={Binding ReindexVisibleCommand} ; IsEnabled={Binding HasVisibleMods}
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding RevalidateViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=Revalidate
@@ -189,35 +194,66 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Auto Select Mods ; Command={Bi
 MainWindow.xaml | TabItem:Mods | Button | Content=Bring In Manual Mods ; Command={Binding AdoptManualFilesCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Bring In Manual Mods ; Command={Binding AdoptManualFilesCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Clear filters ; Command={Binding ClearModFiltersCommand}
+MainWindow.xaml | TabItem:Mods | Button | Content=Delete view ; Command={Binding DeleteSavedLibraryViewCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Deselect All ; Click=OnDeselectAllMods ; IsEnabled={Binding HasBulkSelection} ; AutomationProperties.Name=Deselect all selected mods
-MainWindow.xaml | TabItem:Mods | Button | Content=Stage disable selected ; Command={Binding DisableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
 MainWindow.xaml | TabItem:Mods | Button | Content=Discard Pending Changes ; Command={Binding DiscardStagedCommand} ; IsEnabled={Binding HasStagedChanges}
-MainWindow.xaml | TabItem:Mods | Button | Content=Stage enable selected ; Command={Binding EnableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
+MainWindow.xaml | TabItem:Mods | Button | Content=Favorites ; Command={Binding SetModViewCommand} ; CommandParameter=Favorites
 MainWindow.xaml | TabItem:Mods | Button | Content=Inspect Existing Mod Layouts ; Command={Binding InspectExistingModCollectionsCommand} ; AutomationProperties.Name=Inspect nested mod package layouts without making changes
 MainWindow.xaml | TabItem:Mods | Button | Content=Install Mod ; Command={Binding ImportArchiveCommand}
+MainWindow.xaml | TabItem:Mods | Button | Content=Open downloaded archives ; Command={Binding OpenGameDownloadsFolderCommand}
+MainWindow.xaml | TabItem:Mods | Button | Content=Open mod folder ; Command={Binding OpenGameModFolderCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Preview Mod Changes ; Command={Binding PreviewApplyCommand} ; IsEnabled={Binding HasPendingDeployment}
 MainWindow.xaml | TabItem:Mods | Button | Content=Review and retry ; Command={Binding ApplyCommand} ; Visibility={Binding ReviewRetryVisibility}
+MainWindow.xaml | TabItem:Mods | Button | Content=Save or update view ; Command={Binding SaveLibraryViewCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Select All ; Click=OnSelectAllVisibleMods ; IsEnabled={Binding HasVisibleMods} ; AutomationProperties.Name=Select all visible mods
+MainWindow.xaml | TabItem:Mods | Button | Content=Separate Existing Mod Collections ; Command={Binding ReanalyzeManagedCollectionsCommand}
+MainWindow.xaml | TabItem:Mods | Button | Content=Set category ; Command={Binding AssignCustomCategoryCommand}
+MainWindow.xaml | TabItem:Mods | Button | Content=Stage disable selected ; Command={Binding DisableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
+MainWindow.xaml | TabItem:Mods | Button | Content=Stage enable selected ; Command={Binding EnableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
 MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoCommand} ; AutomationProperties.Name=Undo Last Applied Change
+MainWindow.xaml | TabItem:Mods | Button | Content=Use view ; Command={Binding UseSavedLibraryViewCommand}
+MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryCategories} ; SelectedItem={Binding CategoryFilter,Mode=TwoWay} ; AutomationProperties.Name=Category filter
+MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding SavedLibraryViews} ; SelectedItem={Binding SelectedSavedLibraryView,Mode=TwoWay} ; AutomationProperties.Name=Saved library views
+MainWindow.xaml | TabItem:Mods | ComboBox | Name=ModDetailsDockChoice ; AutomationProperties.Name=Mod details position ; SelectionChanged=OnModDetailsDockChanged
+MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Details inline
+MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details left
+MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details right
+MainWindow.xaml | TabItem:Mods | ContentControl | Name=DockedModDetails ; Content={Binding SelectedLibraryItem} ; parent=Collapsed
 MainWindow.xaml | TabItem:Mods | DataGrid | Name=ModLibraryGrid ; ItemsSource={Binding LibraryView} ; SelectedItem={Binding SelectedLibraryItem,Mode=TwoWay} ; SelectionChanged=OnModLibrarySelectionChanged ; IsReadOnly=True ; AutomationProperties.Name=Mod library
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header= ; AutomationProperties.AutomationId=LibraryThumbnail
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON ; AutomationProperties.AutomationId=LibraryStaged
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT ; AutomationProperties.AutomationId=LibraryPlannedEffect
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=APPLIED STATE ; AutomationProperties.AutomationId=LibraryStatus
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=INSTALLED FROM ; AutomationProperties.AutomationId=LibrarySource
 MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=MOD ; AutomationProperties.AutomationId=LibraryMod
-MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=APPLIED STATE ; AutomationProperties.AutomationId=LibraryStatus
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=PLANNED EFFECT ; AutomationProperties.AutomationId=LibraryPlannedEffect
+MainWindow.xaml | TabItem:Mods | DataGridTemplateColumn | Header=STAGED ON ; AutomationProperties.AutomationId=LibraryStaged
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=CATEGORY ; Binding={Binding DisplayCategory,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryCategory
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=DATE ADDED ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryDateAdded ; Binding={Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=INDEXED SIZE ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryIndexedSize ; Binding={Binding IndexedSizeText,Mode=OneWay}
 MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=LOAD ORDER ; Binding={Binding Priority} ; IsReadOnly=True ; AutomationProperties.AutomationId=LibraryLoadOrder
+MainWindow.xaml | TabItem:Mods | Expander | Header=Library organization and range selection ; IsExpanded=False
+MainWindow.xaml | TabItem:Mods | Grid | Name=ModDockGrid ; SizeChanged=OnModDockSizeChanged
+MainWindow.xaml | TabItem:Mods | GridSplitter | AutomationProperties.Name=Resize mod tools and library ; KeyUp=OnWorkspaceSplitterKeyUp
+MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModDetailsSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize mod details pane ; KeyUp=OnWorkspaceSplitterKeyUp
 MainWindow.xaml | TabItem:Mods | KeyBinding | Key=Enter ; Command={Binding SubmitModSearchCommand}
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector |
 MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector.ExternalStyle |
+MainWindow.xaml | TabItem:Mods | ScrollViewer |
+MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Docked mod details ; parent=Collapsed
 MainWindow.xaml | TabItem:Mods | TextBox | Name=ModSearchBox ; Text={Binding SearchText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search mods
+MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding CustomCategoryText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Custom category
+MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding NewSavedViewName,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=New library view name
+MainWindow.xaml | TabItem:Mods/DataGridTemplateColumn:PLANNED EFFECT/DataTemplate: | Button | Content={Binding EffectLabel} ; Command={Binding DataContext.ReviewModChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Review choices for {0}'}
 MainWindow.xaml | TabItem:Mods/DataGridTemplateColumn:STAGED ON/DataTemplate: | CheckBox | IsEnabled={Binding CanStage} ; IsChecked={Binding StagedEnabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding DisplayName}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedLibraryItem.DisplayName, FallbackValue='Select a mod to see its sources and components.', TargetNullValue='Select a mod to see its sources and components.'}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedLibraryItem.SourceSummary, StringFormat='Package sources: {0}'}
 MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedMod.PartsLabel, StringFormat='Components: {0}'}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | Expander | Header=Preview gallery ; AutomationProperties.Name=Preview gallery ; IsExpanded={Binding IsPreviewGalleryExpanded,Mode=TwoWay}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding GalleryPaths} ; AutomationProperties.Name=Mod preview gallery
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanStage}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title, StringFormat='Attach as add-on to {0}'}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanStage}
+MainWindow.xaml | TabItem:Needs attention | Button | Content=Find Mod Causing Startup Crash ; Command={Binding AutoDiagnoseCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report game crash ; Command={Binding ReportGameCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report GPU/graphics crash ; Command={Binding ReportGpuGraphicsCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | DataGrid | ItemsSource={Binding Conflicts} ; SelectedItem={Binding SelectedConflict} ; IsReadOnly=True ; AutomationProperties.Name=Unresolved conflicts
@@ -230,6 +266,7 @@ MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=WHAT'S H
 MainWindow.xaml | TabItem:Needs attention | Expander | Header=Technical details
 MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding IssueSuspects}
 MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding SelectedConflict.Options}
+MainWindow.xaml | TabItem:Needs attention | ScrollViewer | Name=AttentionScroll
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Clear mark ; Command={Binding DataContext.ClearIssueSuspectCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding ModId} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Clear problem mark for {0}'}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Separate from this group ; AutomationProperties.Name={Binding DisplayName,StringFormat='Separate {0} from incorrect family'} ; Command={Binding DataContext.SeparateConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding Token}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Treat as Main Mod + Add-ons ; Command={Binding DataContext.ChainConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding Token}
@@ -237,6 +274,7 @@ MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Use T
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedConflict.Evidence, StringFormat='Evidence: {0}'}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedConflict.Providers, StringFormat='Providers: {0}'}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedConflict.Scope, FallbackValue='Select a conflict to see its evidence.', TargetNullValue='Select a conflict to see its evidence.', StringFormat='Affected files: {0}'}
+MainWindow.xaml | TabItem:Profiles | Button | Content=Export Mod List ; Command={Binding ExportRecipeCommand}
 MainWindow.xaml | TabItem:Profiles | Button | Content=Save Current Setup ; Command={Binding SaveProfileCommand}
 MainWindow.xaml | TabItem:Profiles | Button | Content=Use Selected Profile ; Command={Binding StageProfileCommand}
 MainWindow.xaml | TabItem:Profiles | DataGrid | ItemsSource={Binding Profiles} ; SelectedItem={Binding SelectedProfile} ; IsReadOnly=True ; AutomationProperties.Name=Saved profiles
@@ -247,10 +285,14 @@ MainWindow.xaml | TabItem:Profiles | TextBox | Text={Binding NewProfileName} ; A
 MainWindow.xaml | TabItem:Profiles/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedProfile.EnabledMods, StringFormat='Enabled mods: {0}'}
 MainWindow.xaml | TabItem:Profiles/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedProfile.Name, FallbackValue='Select a saved profile to see its details.', TargetNullValue='Select a saved profile to see its details.', StringFormat='Profile: {0}'}
 MainWindow.xaml | TabItem:Profiles/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedProfile.UpdatedAt, StringFormat='Last updated: {0}'}
+MainWindow.xaml | TabItem:Settings | Button | Content=Add Game ; Command={Binding AddGameCommand}
+MainWindow.xaml | TabItem:Settings | Button | Content=Advanced Tools & Diagnostics ; Command={Binding OpenWorkflowsCommand}
 MainWindow.xaml | TabItem:Settings | Button | Content=Check for updates now ; Command={Binding CheckForProgramUpdatesCommand}
 MainWindow.xaml | TabItem:Settings | Button | Content=Cookie policy ; Command={Binding OpenCookiePolicyCommand} ; AutomationProperties.Name=Open cookie policy
 MainWindow.xaml | TabItem:Settings | Button | Content=Data deletion instructions ; Command={Binding OpenDataDeletionGuideCommand} ; AutomationProperties.Name=Open data deletion instructions
+MainWindow.xaml | TabItem:Settings | Button | Content=Game Settings ; Command={Binding ConfigureGameCommand}
 MainWindow.xaml | TabItem:Settings | Button | Content=Open app data folder ; Command={Binding OpenAppDataFolderCommand} ; AutomationProperties.Name=Open manager data folder
+MainWindow.xaml | TabItem:Settings | Button | Content=Open Heaven.gg Game Hub ; Command={Binding OpenHeavenGameGuideCommand} ; AutomationProperties.Name=Open public Heaven.gg game guide
 MainWindow.xaml | TabItem:Settings | Button | Content=Privacy policy ; Command={Binding OpenPrivacyPolicyCommand} ; AutomationProperties.Name=Open privacy policy
 MainWindow.xaml | TabItem:Settings | Button | Content=Project & support details ; Command={Binding OpenSupportDetailsCommand} ; AutomationProperties.Name=Open project and support details
 MainWindow.xaml | TabItem:Settings | Button | Content=Reclaim disposable storage ; Command={Binding ReclaimDisposableStorageCommand} ; AutomationProperties.Name=Reclaim disposable storage
@@ -260,9 +302,11 @@ MainWindow.xaml | TabItem:Settings | Button | Content=Third-party notices ; Comm
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Ask before applying pending mod changes ; IsChecked={Binding ConfirmBeforeApply,Mode=TwoWay} ; AutomationProperties.Name=Confirm before apply
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Ask before discarding pending changes ; IsChecked={Binding ConfirmBeforeDiscardStaged,Mode=TwoWay} ; AutomationProperties.Name=Confirm before discard
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Automatically check for and install verified program updates ; IsChecked={Binding AutoUpdateEnabled,Mode=TwoWay} ; AutomationProperties.Name=Automatic program updates
+MainWindow.xaml | TabItem:Settings | CheckBox | Content=Automatically enable safe newly discovered mods ; IsChecked={Binding AutoEnableDiscoveredMods,Mode=TwoWay} ; AutomationProperties.Name=Automatically enable discovered mods
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Refresh mod metadata periodically in the background ; IsChecked={Binding BackgroundMetadataRefreshEnabled,Mode=TwoWay} ; AutomationProperties.Name=Background metadata refresh
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Remember the last tab I used ; IsChecked={Binding RememberLastTab,Mode=TwoWay} ; AutomationProperties.Name=Remember last tab
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Use interface animations and transitions ; IsChecked={Binding UiAnimationsEnabled,Mode=TwoWay} ; AutomationProperties.Name=Interface animations
+MainWindow.xaml | TabItem:Settings | Expander | Header=Guides and diagnostics
 MainWindow.xaml | TabItem:Settings | ItemsControl | ItemsSource={Binding StorageCategories} ; AutomationProperties.Name=Manager storage categories
 MainWindow.xaml | TabItem:Settings | ScrollViewer |
 MainWindow.xaml | TabItem:Settings/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=CurrentProgramBuildText, StringFormat='Installed build: {0}'}
@@ -273,6 +317,7 @@ MainWindow.xaml | TabItem:Shared Files | DataGrid | ItemsSource={Binding Overlap
 MainWindow.xaml | TabItem:Shared Files | DataGrid | ItemsSource={Binding SelectedExplanation.Providers} ; IsReadOnly=True
 MainWindow.xaml | TabItem:Shared Files | DataGridCheckBoxColumn | Header=IN USE ; Binding={Binding AppliedProvider}
 MainWindow.xaml | TabItem:Shared Files | DataGridCheckBoxColumn | Header=WILL USE ; Binding={Binding PlannedWinner}
+MainWindow.xaml | TabItem:Shared Files | DataGridTemplateColumn | Header=RESULT
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=DETAILS ; Binding={Binding Detail}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=FAMILY ; Binding={Binding FamilyId}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=GAME FILE ; Binding={Binding DisplayName}
@@ -283,22 +328,36 @@ MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=MODS ; Bind
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=NEXUS MOD ; Binding={Binding NexusModId}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=ROLE ; Binding={Binding FamilyRole}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=SOURCE ; Binding={Binding ProvenanceSource}
+MainWindow.xaml | TabItem:Shared Files | ScrollViewer | Name=SharedFilesScroll
+MainWindow.xaml | TabItem:Shared Files/DataGridTemplateColumn:RESULT/DataTemplate: | Button | Content=Review choice ; Command={Binding DataContext.ReviewSharedFileChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Review choice for {0}'}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | Button | Content=Explain selected file ; Command={Binding ExplainSelectedOverlapCommand}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedOverlap.Detail, StringFormat='Result: {0}'}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedOverlap.PrimaryPath, FallbackValue='Select a shared file to see its path and providers.', TargetNullValue='Select a shared file to see its path and providers.', StringFormat='File: {0}'}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedOverlap.Providers, StringFormat='Providers: {0}'}
 MainWindow.xaml.cs | event | Closing | OnClosing
 MainWindow.xaml.cs | event | PreviewKeyDown | OnPreviewKeyDown
+MainWindow.xaml.cs | event | workspaceHeaderPanel.OrderChanged | OnWorkspaceOrderChanged
+MainWindow.xaml.cs | event | workspaceSidebarSplitter.KeyUp | OnWorkspaceSplitterKeyUp
 MainWindow.xaml.cs | keyboard | Key.F
 MainWindow.xaml.cs | OnClosing | MessageBox.Show | "Operation in progress"
+ModIntakeReviewWindow.cs | AskForAuthorInstructions | Button  | Content = "Cancel" ; IsCancel = true
+ModIntakeReviewWindow.cs | AskForAuthorInstructions | Button stage | Content = "Stage with instructions" ; IsDefault = true ; IsEnabled = false
+ModIntakeReviewWindow.cs | AskForAuthorInstructions | TextBox input |
+ModIntakeReviewWindow.cs | AskForAuthorInstructions | Window dialog |
 ModIntakeReviewWindow.cs | AssignButton_Click | MessageBox.Show | "Confirm manual game assignment"
 ModIntakeReviewWindow.cs | AssignButton_Click | MessageBox.Show | "Mod assignment cancelled"
 ModIntakeReviewWindow.cs | AssignButton_Click | MessageBox.Show | "Mod assignment needs review"
+ModIntakeReviewWindow.cs | AuthorInstructionsButton_Click | MessageBox.Show | "Author instructions need review"
+ModIntakeReviewWindow.cs | AuthorInstructionsButton_Click | MessageBox.Show | "Author instructions"
 ModIntakeReviewWindow.cs | event | assignButton.Click | AssignButton_Click
+ModIntakeReviewWindow.cs | event | authorInstructionsButton.Click | AuthorInstructionsButton_Click
 ModIntakeReviewWindow.cs | event | close.Click | inline
 ModIntakeReviewWindow.cs | event | gameChoices.SelectionChanged | inline
 ModIntakeReviewWindow.cs | event | grid.SelectionChanged | inline
+ModIntakeReviewWindow.cs | event | input.TextChanged | inline
+ModIntakeReviewWindow.cs | event | stage.Click | inline
 ModIntakeReviewWindow.cs | ModIntakeReviewWindow | Button assignButton | Content = "Assign selected package to Inbox" ; IsEnabled = false
+ModIntakeReviewWindow.cs | ModIntakeReviewWindow | Button authorInstructionsButton | Content = "Add author instructions"
 ModIntakeReviewWindow.cs | ModIntakeReviewWindow | Button close | Content = "Close review" ; IsCancel = true
 ModIntakeReviewWindow.cs | ModIntakeReviewWindow | ComboBox gameChoices |
 ModIntakeReviewWindow.cs | ModIntakeReviewWindow | DataGrid grid | IsReadOnly = true ; SelectionMode = DataGridSelectionMode.Single
@@ -306,6 +365,7 @@ ModIntakeReviewWindow.cs | ModIntakeReviewWindow | DataGridTextColumn  | Header 
 ModIntakeReviewWindow.cs | ModIntakeReviewWindow | DataGridTextColumn  | Header = "SOURCE / ARCHIVE CHILD"
 ModIntakeReviewWindow.cs | ModIntakeReviewWindow | DataGridTextColumn  | Header = "TARGET GAME"
 ModIntakeReviewWindow.cs | ModIntakeReviewWindow | DataGridTextColumn  | Header = "WHY / NEXT REVIEW"
+ModIntakeReviewWindow.cs | ModIntakeReviewWindow | ListBox layoutDetails |
 ModLayoutReviewWindow.cs | event | close.Click | inline
 ModLayoutReviewWindow.cs | event | grid.SelectionChanged | inline
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | Button close | Content = "Close preview" ; IsCancel = true
@@ -418,56 +478,7 @@ WorkflowWindow.xaml.cs | ExportRecipe | SaveFileDialog dialog |
 WorkflowWindow.xaml.cs | ExportVortexHandoff | SaveFileDialog dialog |
 WorkflowWindow.xaml.cs | OpenRecipe | OpenFileDialog dialog |
 WorkflowWindow.xaml.cs | OpenVortexHandoff | OpenFileDialog dialog |
-MainWindow.xaml | TabItem:Dashboard | DataGrid | ItemsSource={Binding PendingReviewRows} ; IsReadOnly=True ; AutomationProperties.Name=Pending deployment review
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=ACTION ; Binding={Binding Action,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=TARGET ; Binding={Binding Path,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=CURRENT PROVIDER ; Binding={Binding BeforeProvider,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=PLANNED PROVIDER ; Binding={Binding AfterProvider,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON ; Binding={Binding Detail,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON CODE ; Binding={Binding ReasonCode,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=BEFORE SHA-256 ; Binding={Binding BeforeDigest,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=AFTER SHA-256 ; Binding={Binding AfterDigest,Mode=OneWay}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Apply Mod Changes ; Command={Binding ApplyCommand} ; IsEnabled={Binding HasPendingDeployment}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Open Mod Library ; Command={Binding SetModViewCommand} ; CommandParameter=All
-MainWindow.xaml | TabItem:Settings | CheckBox | Content=Automatically enable safe newly discovered mods ; IsChecked={Binding AutoEnableDiscoveredMods,Mode=TwoWay} ; AutomationProperties.Name=Automatically enable discovered mods
-MainWindow.xaml | TabItem:Mods | Button | Content=Favorites ; Command={Binding SetModViewCommand} ; CommandParameter=Favorites
-MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryCategories} ; SelectedItem={Binding CategoryFilter,Mode=TwoWay} ; AutomationProperties.Name=Category filter
-MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding SavedLibraryViews} ; SelectedItem={Binding SelectedSavedLibraryView,Mode=TwoWay} ; AutomationProperties.Name=Saved library views
-MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding NewSavedViewName,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=New library view name
-MainWindow.xaml | TabItem:Mods | Button | Content=Use view ; Command={Binding UseSavedLibraryViewCommand}
-MainWindow.xaml | TabItem:Mods | Button | Content=Delete view ; Command={Binding DeleteSavedLibraryViewCommand}
-MainWindow.xaml | TabItem:Mods | Button | Content=Save or update view ; Command={Binding SaveLibraryViewCommand}
-MainWindow.xaml | TabItem:Mods | Button | Content={Binding FavoriteActionLabel} ; Command={Binding ToggleFavoriteCommand}
-MainWindow.xaml | TabItem:Mods | TextBox | Text={Binding CustomCategoryText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Custom category
-MainWindow.xaml | TabItem:Mods | Button | Content=Set category ; Command={Binding AssignCustomCategoryCommand}
-MainWindow.xaml | TabItem:Mods | Expander | Header=Library organization and range selection ; IsExpanded=False
-App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | WorkspaceTabPanel | Name=PART_NavigationHeaderPanel
-App.xaml | Style:TabControlMainNavigationTabs/ControlTemplate:TabControl | GridSplitter | Name=PART_NavigationSplitter ; AutomationProperties.Name=Resize navigation pane
-MainWindow.xaml | TabItem:Mods | ScrollViewer |
-MainWindow.xaml | TabItem:Mods | GridSplitter | AutomationProperties.Name=Resize mod tools and library ; KeyUp=OnWorkspaceSplitterKeyUp
-MainWindow.xaml |  | Button | Content=Reset Layout ; Click=OnResetWorkspaceLayout ; AutomationProperties.Name=Reset workspace layout
-MainWindow.xaml.cs | event | workspaceSidebarSplitter.KeyUp | OnWorkspaceSplitterKeyUp
-MainWindow.xaml.cs | event | workspaceHeaderPanel.OrderChanged | OnWorkspaceOrderChanged
-WorkspaceTabPanel.cs | keyboard | Key.Up
-WorkspaceTabPanel.cs | keyboard | Key.Up
 WorkspaceTabPanel.cs | keyboard | Key.Down
 WorkspaceTabPanel.cs | keyboard | Key.Down
-MainWindow.xaml | TabItem:Mods | ComboBox | Name=ModDetailsDockChoice ; AutomationProperties.Name=Mod details position ; SelectionChanged=OnModDetailsDockChanged
-MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Details inline
-MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details left
-MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Dock details right
-MainWindow.xaml | TabItem:Mods | ContentControl | Name=DockedModDetails ; Content={Binding SelectedLibraryItem} ; parent=Collapsed
-MainWindow.xaml | TabItem:Mods | Grid | Name=ModDockGrid ; SizeChanged=OnModDockSizeChanged
-MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModDetailsSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize mod details pane ; KeyUp=OnWorkspaceSplitterKeyUp
-MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Docked mod details ; parent=Collapsed
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | Expander | Header=Preview gallery ; AutomationProperties.Name=Preview gallery ; IsExpanded={Binding IsPreviewGalleryExpanded,Mode=TwoWay}
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding GalleryPaths} ; AutomationProperties.Name=Mod preview gallery
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanStage}
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title, StringFormat='Attach as add-on to {0}'}
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanStage}
-MainWindow.xaml | TabItem:Mods/DataGridTemplateColumn:PLANNED EFFECT/DataTemplate: | Button | Content={Binding EffectLabel} ; Command={Binding DataContext.ReviewModChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Review choices for {0}'}
-MainWindow.xaml | TabItem:Needs attention | ScrollViewer | Name=AttentionScroll
-MainWindow.xaml | TabItem:Shared Files | DataGridTemplateColumn | Header=RESULT
-MainWindow.xaml | TabItem:Shared Files | ScrollViewer | Name=SharedFilesScroll
-MainWindow.xaml | TabItem:Shared Files/DataGridTemplateColumn:RESULT/DataTemplate: | Button | Content=Review choice ; Command={Binding DataContext.ReviewSharedFileChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Review choice for {0}'}
+WorkspaceTabPanel.cs | keyboard | Key.Up
+WorkspaceTabPanel.cs | keyboard | Key.Up

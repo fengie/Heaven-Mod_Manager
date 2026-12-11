@@ -13,6 +13,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
     Func<string,CancellationToken,ManagedCollectionLayout>? inspectShelf=null)
 {
     private readonly ExactPackageCopies exactCopies = new(db);
+    private readonly ExactPackageCopies shelfCopyHashes = new();
     private readonly SemaphoreSlim folderRefresh = new(1,1);
     private HashSet<string>? reconciledTopLevelFolders;
 
@@ -121,6 +122,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         }
         var inspectedFamilyRoots = new HashSet<string>(PathRules.Comparer);
         var savedShelves = inspectShelf is null ? null : await db.ReadShelfEntriesAsync(ct);
+        var protectedSourceIds = current.Where(row => row.HasSavedReferences).Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
         var priority=100000;
         foreach(var (dir,mayHaveFamily) in directories)
         {
@@ -149,7 +151,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
                     var layout = await Task.Run(() => inspectShelf(dir, ct), ct);
                     if (layout.FullyAccounted && layout.Units.Count > 0)
                     {
-                        await ReconcileShelfAsync(dir, layout.Units, tracked ?? [], savedShelves![dir], priority, verifiedFamilyRoots, inspectedFamilyRoots, ct);
+                        await ReconcileShelfAsync(dir, layout.Units, tracked ?? [], savedShelves![dir], priority, verifiedFamilyRoots, inspectedFamilyRoots, protectedSourceIds, ct);
                         priority += layout.Units.Count;
                         continue;
                     }
@@ -222,7 +224,8 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
 
     private async Task ReconcileShelfAsync(string shelf, IReadOnlyList<ManagedCollectionUnit> units,
         IReadOnlyList<ModCatalogSourceIdentity> wrappers, IEnumerable<(string Id,string Role,string? Canonical)> previous,
-        int priority, HashSet<string> verifiedFamilyRoots, HashSet<string> inspectedFamilyRoots, CancellationToken ct)
+        int priority, HashSet<string> verifiedFamilyRoots, HashSet<string> inspectedFamilyRoots, HashSet<string> protectedSourceIds,
+        CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var all = await db.GetModsAsync(true, ct);
@@ -237,6 +240,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         var files = (await db.GetModFilesAsync(ct)).ToLookup(file => file.ModId);
         var enabled = all.Where(mod => mod.Enabled && files.Contains(mod.Id) && Directory.Exists(mod.SourcePath) &&
             (File.GetAttributes(mod.SourcePath) & FileAttributes.ReparsePoint) == 0).ToArray();
+        var redundantReviews = await Task.Run(() => FindCoveredShelfReviewsAsync(shelf, units, all, ct), ct);
         var entries = new List<(string Id, string Role, string? Canonical)>();
         foreach (var unit in units)
         {
@@ -259,7 +263,8 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
                 if (mod.Enabled) continue;
                 if (unit.NeedsReview)
                 {
-                    entries.Add((mod.Id, "review", null));
+                    var covered = redundantReviews.Contains(unit.SourcePath) && !protectedSourceIds.Contains(mod.Id);
+                    entries.Add((mod.Id, covered ? "wrapper" : "review", null));
                     continue;
                 }
                 var indexed = files[mod.Id].ToArray();

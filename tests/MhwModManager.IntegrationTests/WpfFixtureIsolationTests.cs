@@ -25,22 +25,29 @@ public sealed class WpfFixtureIsolationTests
         });
     }
 
-    [Fact]
-    public async Task ConcurrentDefaultSessionsHaveDistinctGameProcessNames()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConcurrentSessionsHaveDistinctGameProcessNames(bool useRegisteredProfile)
     {
-        static async Task<string> GetProcessNameAsync()
+        var profile = useRegisteredProfile
+            ? DiscoveredGameProfiles.Load().Single(game => game.IsMonsterHunterWorld)
+            : null;
+        async Task<string> GetProcessNameAsync()
         {
             var name = string.Empty;
             await IsolatedWpfSession.RunAsync((services, _) =>
             {
                 name = services.Paths.Game.ProcessName;
                 return Task.CompletedTask;
-            });
+            }, profile);
             return name;
         }
 
         var names = await Task.WhenAll(GetProcessNameAsync(), GetProcessNameAsync());
         Assert.All(names, name => Assert.False(string.IsNullOrWhiteSpace(name)));
+        if (profile is not null)
+            Assert.All(names, name => Assert.NotEqual(profile.ProcessName, name, StringComparer.OrdinalIgnoreCase));
         Assert.NotEqual(names[0], names[1], StringComparer.OrdinalIgnoreCase);
     }
 }

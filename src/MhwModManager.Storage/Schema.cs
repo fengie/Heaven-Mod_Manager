@@ -153,6 +153,15 @@ CREATE TABLE IF NOT EXISTS operation_metadata(operation_id TEXT PRIMARY KEY REFE
 CREATE INDEX IF NOT EXISTS ix_operations_state_started ON operations(state,started_at);
 CREATE TABLE IF NOT EXISTS operation_journal(operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,seq INTEGER NOT NULL,path TEXT NOT NULL COLLATE NOCASE,change_kind TEXT NOT NULL,before_sha256 TEXT NULL,after_sha256 TEXT NULL,provider_before TEXT NULL,provider_after TEXT NULL,status TEXT NOT NULL,error TEXT NULL,PRIMARY KEY(operation_id,seq));
 CREATE INDEX IF NOT EXISTS ix_journal_status ON operation_journal(operation_id,status);
+CREATE TABLE IF NOT EXISTS operation_created_directories(
+    operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+    relative_path TEXT NOT NULL COLLATE NOCASE,
+    stage_name TEXT NOT NULL,
+    identity TEXT NULL,
+    cleanup_after_operation TEXT NULL REFERENCES operations(id) ON DELETE SET NULL,
+    PRIMARY KEY(operation_id,relative_path)
+);
+CREATE INDEX IF NOT EXISTS ix_created_directories_path ON operation_created_directories(relative_path);
 -- Additive: older operation journals remain readable without invented winner evidence.
 CREATE TABLE IF NOT EXISTS operation_manifest_before(
     operation_id TEXT NOT NULL, seq INTEGER NOT NULL, expected_live_sha256 TEXT NULL,

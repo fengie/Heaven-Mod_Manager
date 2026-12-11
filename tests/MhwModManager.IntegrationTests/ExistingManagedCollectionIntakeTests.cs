@@ -22,6 +22,56 @@ public sealed class ExistingManagedCollectionIntakeTests : IAsyncDisposable
         Path.Combine(home, "Game"), "StellarBlade.exe", "SB/Content/Paks/~mods",
         nexusGameDomain: "stellarblade");
 
+    [Theory]
+    [InlineData("wuchang-fallen-feathers", "Project_Plague/Content/Paks")]
+    [InlineData("sifu", "Sifu/Content/Paks")]
+    public async Task Mixed_loader_shelf_hides_only_complete_copies_with_verified_existing_targets(string id, string mount)
+    {
+        var game = GameProfile.Generic(id, id, Path.Combine(home, "game"), "game.exe", mount, "unreal-paks");
+        var installed = GameModStorage.Resolve(Manager, game).InstalledRoot;
+        var shelf = Path.Combine(installed, "~mods");
+        string Write(string root, string relative, string contents)
+        {
+            var path = Path.Combine(root, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, contents);
+            return path;
+        }
+        var canonical = Write(installed, "Existing loose/loose.pak", "same");
+        Write(shelf, "loose.pak", "same");
+        Write(installed, "Existing jade/jade.pak", "jade");
+        Write(installed, "Existing gold/gold.pak", "gold");
+        Write(shelf, "Backups/jade.pak", "jade");
+        Write(shelf, "Backups/gold.pak", "gold");
+        Write(shelf, "Mixed/jade.pak", "jade");
+        Write(shelf, "Mixed/unknown.pak", "different");
+        Write(shelf, "Separately named/coat.pak", "coat");
+        var db = catalogDatabase = new ManagerDatabase(Path.Combine(home, "state", "manager.db"));
+        await db.InitializeAsync(TestToken);
+        await db.UpsertModAsync(new("original-shelf", "~mods", "~mods", shelf, false, 40), TestToken);
+        var scanner = new ModScanner(db, new BlobStore(Path.Combine(home, "blobs"), db), new HashingService(), game);
+        var intake = new GameModIntakeService(Manager, Path.Combine(Manager, "State"), () => [game]);
+        var catalog = new CatalogService(db, scanner, installed, inspectShelf: (folder, ct) => intake.InspectManagedShelf(folder, game, ct));
+        Assert.NotEmpty(intake.InspectManagedShelf(shelf, game, TestToken).Units.Single(unit => unit.SourcePath == shelf).PakCopyCandidates);
+        for (var pass = 0; pass < 2; pass++)
+        {
+            await catalog.RefreshFoldersAsync(TestToken);
+            var all = await db.GetModsAsync(true, TestToken);
+            Assert.Equal("wrapper", await db.ShelfRoleAsync("original-shelf", TestToken));
+            Assert.Equal("wrapper", await db.ShelfRoleAsync(all.Single(row => row.Name == "Backups").Id, TestToken));
+            Assert.Equal("review", await db.ShelfRoleAsync(all.Single(row => row.Name == "Mixed").Id, TestToken));
+            Assert.Equal(7, all.Count);
+            Assert.All(all, row => Assert.False(row.Enabled));
+        }
+        var prior = File.GetLastWriteTimeUtc(canonical);
+        File.WriteAllText(canonical, "edit");
+        File.SetLastWriteTimeUtc(canonical, prior);
+        await catalog.RefreshFoldersAsync(TestToken);
+        Assert.Equal("review", await db.ShelfRoleAsync("original-shelf", TestToken));
+        Assert.Equal("same", File.ReadAllText(Path.Combine(shelf, "loose.pak")));
+        Assert.False(Directory.Exists(game.GameRoot));
+    }
+
     [Fact]
     public async Task Exact_review_copies_share_one_guarded_entry_and_different_metadata_retains_separate_identity()
     {

@@ -94,6 +94,7 @@ public sealed class DeploymentExecutor(
             : new Dictionary<string,(bool enabled,int priority)>(targetModState,StringComparer.OrdinalIgnoreCase);
 
         var prepared=await PrepareChangesAsync(plan.Changes,ct);
+        var directories=new DeploymentDirectoryJournal(db,gameRoot,EnsureNoReparseTraversal);
         var journalDurable=false;
         var filesChanged=0;
         string? activePath=null;
@@ -111,6 +112,9 @@ public sealed class DeploymentExecutor(
             await WritePreparedJournalAsync(plan.Id,description,parentOperationId,beforeState,afterState,prepared,ct);
             journalDurable=true;
             Inject("after-journal",0);
+            await directories.ScheduleEmptyParentsAsync(plan.Id,prepared
+                .Where(change => change.Kind == ChangeKind.Remove && !ManagedIniTarget.IsManagedKey(change.Path))
+                .Select(change => Destination(change.Path)),ct);
 
             // Revalidate each touched path immediately before mutation to
             // narrow the window after the preflight and durable journal.
@@ -130,10 +134,11 @@ public sealed class DeploymentExecutor(
                 if(ch.Kind==ChangeKind.Remove)
                 {
                     if(File.Exists(dest))File.Delete(dest);
-                    PruneEmpty(Path.GetDirectoryName(dest)!,StopRootFor(ch.Path));
                 }
                 else if(ch.AfterBlobSha256 is not null)
                 {
+                    if(!ManagedIniTarget.IsManagedKey(ch.Path))
+                        await directories.CreateParentsAsync(plan.Id,dest,phase=>Inject(phase,ch.Sequence),ct);
                     await blobs.RestoreAsync(ch.AfterBlobSha256,dest,ct);
                 }
 
@@ -155,6 +160,14 @@ public sealed class DeploymentExecutor(
             if (prepared.Count > 0) Interlocked.Increment(ref committedFileRevision);
             Inject("after-db-commit",0);
             Inject("before-cleanup",0);
+            if(prepared.Any(change => change.Kind == ChangeKind.Remove) || parentOperationId is not null)
+            {
+                try { await directories.CleanupAsync(null,CancellationToken.None); }
+                catch(Exception ex) when(ex is IOException or InvalidDataException or SqliteException or UnauthorizedAccessException)
+                {
+                    MasterDebugLog.Write("DEPLOYMENT-DIRECTORY", "Committed directory cleanup will be retried.", ex);
+                }
+            }
 
             return new(true,$"Applied {prepared.Count} file change(s).",plan.Id,null,null,false,filesChanged);
         }
@@ -293,6 +306,7 @@ public sealed class DeploymentExecutor(
                 throw new IOException($"Startup recovery stopped safely for transaction {id}: {ex.Message}",ex);
             }
         }
+        await new DeploymentDirectoryJournal(db,gameRoot,EnsureNoReparseTraversal).CleanupAsync(null,ct);
     }
 
     private async Task<DeploymentLease> AcquireDeploymentLeaseAsync(CancellationToken ct)
@@ -639,6 +653,7 @@ public sealed class DeploymentExecutor(
             Inject("during-rollback",row.Sequence);
             await SetJournalStatusAsync(operationId,row.Sequence,"RolledBack",ct);
         }
+        await new DeploymentDirectoryJournal(db,gameRoot,EnsureNoReparseTraversal).CleanupAsync(operationId,ct);
 
         var restoredState=beforeState is null?null:DeserializeState(beforeState);
         await db.InTransactionAsync<object?>(async(c,tx,token)=>
@@ -711,7 +726,6 @@ public sealed class DeploymentExecutor(
         if(row.BeforeSha256 is null)
         {
             if(File.Exists(dest))File.Delete(dest);
-            PruneEmpty(Path.GetDirectoryName(dest)!,StopRootFor(row.Path));
         }
         else await blobs.RestoreAsync(row.BeforeSha256,dest,ct);
     }
@@ -761,14 +775,6 @@ public sealed class DeploymentExecutor(
         }
     }
 
-    private string StopRootFor(string key)
-    {
-        using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var normalized = PathRules.Normalize(key);
-        if (ManagedIniTarget.IsManagedKey(normalized))
-            return Path.GetDirectoryName(Destination(normalized))!;
-        return normalized.StartsWith("root\\",StringComparison.OrdinalIgnoreCase)?gameRoot:Path.Combine(gameRoot,"nativePC");
-    }
     private static bool HashEquals(string? left,string? right)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -824,21 +830,6 @@ public sealed class DeploymentExecutor(
     private sealed record StateDto(bool Enabled,int Priority);
     private sealed record JournalRow(int Sequence,string Path,string? BeforeSha256,string? AfterSha256,string? ProviderBefore,string? ProviderAfter,string Status,string? PriorExpectedLiveSha256,string? PriorRuleId,string? PriorDeployedAt);
 
-    private void PruneEmpty(string dir,string stopRoot)
-    {
-        using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var stop=Path.GetFullPath(stopRoot).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
-        var current=Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
-        while(!PathRules.Comparer.Equals(current,stop)&&current.StartsWith(stop+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
-        {
-            EnsureNoReparseTraversal(current);
-            if(!Directory.Exists(current)||Directory.EnumerateFileSystemEntries(current).Any())break;
-            var parent=Directory.GetParent(current)?.FullName;
-            Directory.Delete(current);
-            if(parent is null)break;
-            current=parent.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
-        }
-    }
 }
 
 /// <summary>Test-only exception used to emulate abrupt process death without in-process rollback.</summary>

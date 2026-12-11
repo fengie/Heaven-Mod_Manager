@@ -101,6 +101,19 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             item.Cached is not null && File.Exists(blobs.PathFor(item.Cached.BlobSha256)));
     }
 
+    internal FileInfo[] ReadStandalonePakPayload(ModDescriptor mod, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (game?.AdapterId != "unreal-paks" || UnrealPakLayout.ProjectMount(game.ModRootRelativePath) is not { } mount)
+            return [];
+        var prefix = PathRules.Normalize("root/" + mount + "/~mods/").TrimEnd('\\') + "\\";
+        var candidates = EnumerateCandidates(mod, new(PathRules.Comparer), true, ct);
+        if (candidates.Any(candidate => !PathRules.Comparer.Equals(candidate.Key, prefix + Path.GetFileName(candidate.File))) ||
+            !UnrealPakLayout.Complete(candidates.Select(candidate => candidate.Key), singleStem: true))
+            return [];
+        return candidates.Select(candidate => new FileInfo(candidate.File)).OrderBy(file => file.Name, PathRules.Comparer).ToArray();
+    }
+
     private async Task<IReadOnlyList<ModFileDescriptor>> CaptureAsync(ModDescriptor mod, bool managedPackage, bool automatic, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"modId={mod.Id}; source={mod.SourcePath}");

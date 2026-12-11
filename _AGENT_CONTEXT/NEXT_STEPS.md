@@ -4,11 +4,13 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Verify and publish exact v8.8.174, then verify its installed archive picker, nested folders, and ZIP intake on Heaven2. Reconcile v8.8.173 release evidence separately.
+Verify the exact signed v8.8.175 build on Heaven2 using existing-library refresh, nested imports, dashboard navigation, and Apply + Undo in a disposable game and library.
+
+v8.8.174 [build 739](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-739) targets exact source `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. It passed the [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48816284404) and [hosted updater acceptance](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48818613707). The installed binary was verified on Heaven2.
 
 Version 8.8.171 integrated at `21ab11e9622c5776f85931bfea34d14af185e990`. [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48732248236) owns its separate publication evidence.
 
-Published [build 735](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-735) (v8.8.170) targets exact source `ae5339d386cb85c3f98ada3eff9d61086ebd286f` and passed hosted Windows update and rollback. The latest physical Heaven2 observation found build 733 installed with Manager closed.
+Published [build 735](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-735) (v8.8.170) targets exact source `ae5339d386cb85c3f98ada3eff9d61086ebd286f` and passed hosted Windows update and rollback. See the later build 739 receipt above.
 
 Verified immutable GitHub release: [updater-main-732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732), exact source `6e82d118db79824193f941c2485eae3a9de9e496`, ZIP SHA-256 `fe96597d5fc11cd28b9f64c699517d30b5b7a750d0261a5068dae1511083de07` and manifest SHA-256 `78576a772edfecb5957077473583a3b8556dc845475503ce1c1bdea523c1cdc1`. Public release and tag ref independently match the built artifact.
 

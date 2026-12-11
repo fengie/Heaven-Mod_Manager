@@ -146,6 +146,38 @@ public sealed class SafeLaunchTests
         });
 
     [Fact]
+    public Task RefreshClearsTheApplyRequirementWhenGameFilesAlreadyMatch() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
+            try
+            {
+                var source = Directory.CreateDirectory(Path.Combine(services.Paths.ToolRoot, "saved choice"));
+                await File.WriteAllTextAsync(Path.Combine(source.FullName, "choice.bin"), "saved bytes", ct);
+                var mod = new ModDescriptor("saved-choice", "SavedChoice", "Saved choice", source.FullName, true, 1);
+                await services.Database.UpsertModAsync(mod, ct);
+                var file = Assert.Single(await services.Scanner.CaptureAsync(mod, ct));
+                vm.Mods.Add(new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { }));
+
+                await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingDeployment);
+                Assert.False(vm.HasStagedChanges);
+                await vm.LaunchModdedCommand.ExecuteAsync(null);
+                Assert.Contains("apply pending deployment choices", vm.LaunchFeedback);
+                Assert.False(File.Exists(services.Executor.Destination(file.Path)));
+                var plan = services.Planner.Build(await services.PlannerSnapshots.LoadAsync(ct));
+                Assert.Single(plan.Changes);
+                var result = await services.Executor.ApplyAsync(plan, "Complete saved deployment", ct: ct);
+                Assert.True(result.Success, result.Message);
+
+                await vm.RefreshAnalysisNowCommand.ExecuteAsync(null);
+                Assert.False(vm.HasPendingDeployment, vm.PendingActionsHelp);
+                Assert.Equal("saved bytes", await File.ReadAllTextAsync(services.Executor.Destination(file.Path), ct));
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        });
+
+    [Fact]
     public Task MissingExecutableReportsActionableLaunchResultOutsideDashboard() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
