@@ -1,3 +1,9 @@
+# v8.8.172 — December 11, 2026
+
+- Require the current process's import workspace lease before publishing or removing a scratch directory.
+- Preserve missing, malformed, or foreign lease workspaces for the existing maintenance and recovery path.
+- Keep normal owned cleanup and import publication available. [#1174](https://github.com/fengie/Heaven-Mod_Manager/pull/1174)
+
 # v8.8.171 — December 11, 2026
 
 - Route a named loose UE4SS package through the selected game's installed loader while preserving its authored folder structure.

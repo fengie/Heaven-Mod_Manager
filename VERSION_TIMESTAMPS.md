@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.172 | December 11, 2026 · 2:09:29 AM EST | Version metadata prepared for import workspace ownership |
 | 8.8.171 | December 11, 2026 · 1:03:32 AM EST | Version metadata prepared for named UE4SS source intake |
 | 8.8.170 | December 10, 2026 · 9:53:25 PM EST | Version metadata prepared for Unreal container and mixed loader preview |
 | 8.8.169 | December 8, 2026 · 6:27:52 AM EST | Version metadata prepared for authored prerequisites, archive identity and private report repairs |

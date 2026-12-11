@@ -67,6 +67,7 @@ public static class ImportPublicationWorkspace
         if (!StringComparer.OrdinalIgnoreCase.Equals(Path.GetPathRoot(stagingFull), Path.GetPathRoot(destinationFull)))
             throw new IOException("Import staging and destination must be on the same volume.");
 
+        ImportWorkspaceMaintenance.RequireOwnLease(workspaceRoot, stagingFull);
         SafeRecursiveTraversal.EnsureNoReparsePoints(stagingFull);
         Directory.CreateDirectory(fullModsRoot);
         RejectReparseAncestors(fullModsRoot);
@@ -143,6 +144,7 @@ public static class ImportPublicationWorkspace
                 MasterDebugLog.Write("IMPORT-CLEANUP", $"Refusing recursive cleanup of reparse import workspace: {candidate}");
                 return;
             }
+            ImportWorkspaceMaintenance.RequireOwnLease(workspaceRoot, candidate);
             SafeRecursiveTraversal.EnsureNoReparsePoints(candidate);
             RejectReparseAncestors(candidate);
             Directory.Delete(candidate, true);

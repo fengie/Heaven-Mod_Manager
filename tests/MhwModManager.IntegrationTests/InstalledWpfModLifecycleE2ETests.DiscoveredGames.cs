@@ -445,9 +445,29 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             e.Current.Name == "Dashboard"), UiTimeout, "Dashboard launch status", ct);
         ((SelectionItemPattern)dashboard.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
         await ExerciseWatchedFolderPickerAsync(run, window, passed, ct);
-        await Click("Launch Game");
-        await WaitForAsync(() => File.Exists(run.LaunchReceipt) && File.ReadAllLines(run.LaunchReceipt).Length == 3,
-            UiTimeout, "fixture game launch receipt", ct);
+        // The monitored-folder workflow can finish persisting its setting while
+        // a foreground operation is still unwinding. Invoke Launch once from
+        // the idle UI rather than racing the operation gate behind the overlay.
+        Invoke(await WaitForElementAsync(() =>
+        {
+            if (!window.Current.IsEnabled || Find(window, element =>
+                element.Current.Name == "Current operation phase" && !element.Current.IsOffscreen) is not null)
+                return null;
+            return Find(window, element => element.Current.ControlType == ControlType.Button &&
+                element.Current.Name == "Launch Game" && element.Current.IsEnabled && !element.Current.IsOffscreen);
+        }, UiTimeout, "visible launch control after monitored-folder work", ct));
+        try
+        {
+            await WaitForAsync(() => File.Exists(run.LaunchReceipt) && File.ReadAllLines(run.LaunchReceipt).Length == 3,
+                UiTimeout, "fixture game launch receipt", ct);
+        }
+        catch (TimeoutException error)
+        {
+            var feedback = Find(window, element => element.Current.AutomationId == "LastLaunchResult" &&
+                !element.Current.IsOffscreen)?.Current.Name;
+            throw new TimeoutException(error.Message + "; Manager last launch status: " +
+                (string.IsNullOrWhiteSpace(feedback) ? "unavailable" : feedback), error);
+        }
         var launched = File.ReadAllLines(run.LaunchReceipt);
         Assert.True(PathRules.Comparer.Equals(run.FirstGame.ExecutablePath, launched[0]), "Unexpected game executable.");
         Assert.True(PathRules.Comparer.Equals(run.FirstGame.GameRoot, launched[1]), "Unexpected working directory.");
