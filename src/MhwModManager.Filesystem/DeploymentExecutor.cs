@@ -225,14 +225,18 @@ public sealed class DeploymentExecutor(
         }
         if(id is null)return new(false,"There is no committed v8 operation to undo.");
 
-        var rows=new List<(int seq,string path,string? before,string? after,string? pb,string? pa)>();
+        var rows=new List<(int seq,string path,string? before,string? after,string? pb,string? pa,string? priorRule)>();
         await using(var c=await db.OpenAsync(ct))
         {
             await using var cmd=c.CreateCommand();
-            cmd.CommandText="SELECT seq,path,before_sha256,after_sha256,provider_before,provider_after FROM operation_journal WHERE operation_id=$o ORDER BY seq DESC";
+            cmd.CommandText="""
+                SELECT j.seq,j.path,j.before_sha256,j.after_sha256,j.provider_before,j.provider_after,m.rule_id
+                FROM operation_journal j LEFT JOIN operation_manifest_before m ON m.operation_id=j.operation_id AND m.seq=j.seq
+                WHERE j.operation_id=$o ORDER BY j.seq DESC
+                """;
             cmd.Parameters.AddWithValue("$o",id);
             await using var r=await cmd.ExecuteReaderAsync(ct);
-            while(await r.ReadAsync(ct))rows.Add((r.GetInt32(0),r.GetString(1),r.IsDBNull(2)?null:r.GetString(2),r.IsDBNull(3)?null:r.GetString(3),r.IsDBNull(4)?null:r.GetString(4),r.IsDBNull(5)?null:r.GetString(5)));
+            while(await r.ReadAsync(ct))rows.Add((r.GetInt32(0),r.GetString(1),r.IsDBNull(2)?null:r.GetString(2),r.IsDBNull(3)?null:r.GetString(3),r.IsDBNull(4)?null:r.GetString(4),r.IsDBNull(5)?null:r.GetString(5),r.IsDBNull(6)?null:r.GetString(6)));
         }
 
         var inverse=new List<DeploymentChange>(rows.Count);
@@ -243,7 +247,7 @@ public sealed class DeploymentExecutor(
             if(row.before is null)kind=ChangeKind.Remove;
             else if(row.pb is null)kind=ChangeKind.RestoreOriginal;
             else kind=row.after is null?ChangeKind.Add:ChangeKind.Replace;
-            inverse.Add(new DeploymentChange(++seq,kind,row.path,row.after,row.before,row.pa,row.pb,row.after,null)
+            inverse.Add(new DeploymentChange(++seq,kind,row.path,row.after,row.before,row.pa,row.pb,row.after,row.priorRule)
                 { RequireAbsent = row.after is null });
         }
         var state=beforeJson is null?null:DeserializeState(beforeJson);
@@ -530,6 +534,20 @@ public sealed class DeploymentExecutor(
             journal.CommandText="INSERT INTO operation_journal(operation_id,seq,path,change_kind,before_sha256,after_sha256,provider_before,provider_after,status) VALUES($o,$s,$p,$k,$b,$a,$pb,$pa,'Pending')";
             var jo=journal.Parameters.Add("$o",SqliteType.Text);var js=journal.Parameters.Add("$s",SqliteType.Integer);var jp=journal.Parameters.Add("$p",SqliteType.Text);var jk=journal.Parameters.Add("$k",SqliteType.Text);var jb=journal.Parameters.Add("$b",SqliteType.Text);var ja=journal.Parameters.Add("$a",SqliteType.Text);var jpb=journal.Parameters.Add("$pb",SqliteType.Text);var jpa=journal.Parameters.Add("$pa",SqliteType.Text);journal.Prepare();
 
+            await using var beforeManifest=c.CreateCommand();
+            beforeManifest.Transaction=tx;
+            beforeManifest.CommandText="""
+                INSERT INTO operation_manifest_before(operation_id,seq,expected_live_sha256,rule_id,deployed_at)
+                SELECT $o,$s,expected_live_sha256,rule_id,deployed_at FROM deployment_manifest
+                WHERE path=$p AND provider_mod_id IS $m AND blob_sha256 IS $b
+                """;
+            var mo=beforeManifest.Parameters.Add("$o",SqliteType.Text);
+            var ms=beforeManifest.Parameters.Add("$s",SqliteType.Integer);
+            var mp=beforeManifest.Parameters.Add("$p",SqliteType.Text);
+            var mm=beforeManifest.Parameters.Add("$m",SqliteType.Text);
+            var mb=beforeManifest.Parameters.Add("$b",SqliteType.Text);
+            beforeManifest.Prepare();
+
             await using var original=c.CreateCommand();
             original.Transaction=tx;
             original.CommandText="INSERT OR REPLACE INTO original_files(path,blob_sha256,captured_at) VALUES($p,$b,$u)";
@@ -540,6 +558,12 @@ public sealed class DeploymentExecutor(
             {
                 jo.Value=operationId;js.Value=ch.Sequence;jp.Value=ch.Path;jk.Value=ch.Kind.ToString();jb.Value=(object?)ch.BeforeBlobSha256??DBNull.Value;ja.Value=(object?)ch.AfterBlobSha256??DBNull.Value;jpb.Value=(object?)ch.ProviderBefore??DBNull.Value;jpa.Value=(object?)ch.ProviderAfter??DBNull.Value;
                 await journal.ExecuteNonQueryAsync(token);
+                if(ch.ProviderBefore is not null && ch.BeforeBlobSha256 is not null)
+                {
+                    mo.Value=operationId; ms.Value=ch.Sequence; mp.Value=ch.Path;
+                    mm.Value=ch.ProviderBefore; mb.Value=ch.BeforeBlobSha256;
+                    await beforeManifest.ExecuteNonQueryAsync(token);
+                }
                 if(ch.ProviderBefore is null&&ch.ProviderAfter is not null&&
                     (ch.BeforeBlobSha256 is not null || ManagedIniTarget.IsManagedKey(ch.Path)))
                 {
@@ -598,10 +622,15 @@ public sealed class DeploymentExecutor(
         {
             await using(var state=c.CreateCommand()){state.CommandText="SELECT state_before_json FROM operations WHERE id=$o";state.Parameters.AddWithValue("$o",operationId);beforeState=(string?)await state.ExecuteScalarAsync(ct);}
             await using var cmd=c.CreateCommand();
-            cmd.CommandText="SELECT seq,path,before_sha256,after_sha256,provider_before,provider_after,status FROM operation_journal WHERE operation_id=$o ORDER BY seq DESC";
+            cmd.CommandText="""
+                SELECT j.seq,j.path,j.before_sha256,j.after_sha256,j.provider_before,j.provider_after,j.status,
+                       m.expected_live_sha256,m.rule_id,m.deployed_at
+                FROM operation_journal j LEFT JOIN operation_manifest_before m ON m.operation_id=j.operation_id AND m.seq=j.seq
+                WHERE j.operation_id=$o ORDER BY j.seq DESC
+                """;
             cmd.Parameters.AddWithValue("$o",operationId);
             await using var r=await cmd.ExecuteReaderAsync(ct);
-            while(await r.ReadAsync(ct))rows.Add(new(r.GetInt32(0),r.GetString(1),r.IsDBNull(2)?null:r.GetString(2),r.IsDBNull(3)?null:r.GetString(3),r.IsDBNull(4)?null:r.GetString(4),r.IsDBNull(5)?null:r.GetString(5),r.GetString(6)));
+            while(await r.ReadAsync(ct))rows.Add(new(r.GetInt32(0),r.GetString(1),r.IsDBNull(2)?null:r.GetString(2),r.IsDBNull(3)?null:r.GetString(3),r.IsDBNull(4)?null:r.GetString(4),r.IsDBNull(5)?null:r.GetString(5),r.GetString(6),r.IsDBNull(7)?null:r.GetString(7),r.IsDBNull(8)?null:r.GetString(8),r.IsDBNull(9)?null:r.GetString(9)));
         }
 
         foreach(var row in rows)
@@ -623,7 +652,27 @@ public sealed class DeploymentExecutor(
                 }
                 else if(row.BeforeSha256 is not null)
                 {
-                    await ExecuteTxAsync(c,tx,"INSERT OR REPLACE INTO deployment_manifest(path,provider_mod_id,blob_sha256,expected_live_sha256,rule_id,deployed_at) VALUES($p,$m,$b,$b,NULL,$u)",new Dictionary<string,object?>{{"$p",row.Path},{"$m",row.ProviderBefore},{"$b",row.BeforeSha256},{"$u",DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)}},token);
+                    // New journals preserve the exact before-image. With an older journal, an
+                    // unchanged row remains better evidence than reconstructed ownership alone.
+                    await ExecuteTxAsync(c,tx,"""
+                        INSERT INTO deployment_manifest(path,provider_mod_id,blob_sha256,expected_live_sha256,rule_id,deployed_at)
+                        VALUES($p,$m,$b,$e,$r,$u)
+                        ON CONFLICT(path) DO UPDATE SET
+                            provider_mod_id=excluded.provider_mod_id,blob_sha256=excluded.blob_sha256,
+                            expected_live_sha256=excluded.expected_live_sha256,rule_id=excluded.rule_id,
+                            deployed_at=excluded.deployed_at
+                        WHERE deployment_manifest.provider_mod_id IS NOT excluded.provider_mod_id
+                           OR deployment_manifest.blob_sha256 IS NOT excluded.blob_sha256
+                           OR ($known AND (deployment_manifest.expected_live_sha256 IS NOT excluded.expected_live_sha256
+                               OR deployment_manifest.rule_id IS NOT excluded.rule_id
+                               OR deployment_manifest.deployed_at IS NOT excluded.deployed_at))
+                        """,new Dictionary<string,object?>
+                        {
+                            ["$p"]=row.Path, ["$m"]=row.ProviderBefore, ["$b"]=row.BeforeSha256,
+                            ["$e"]=row.PriorDeployedAt is null ? row.BeforeSha256 : row.PriorExpectedLiveSha256,
+                            ["$r"]=row.PriorRuleId, ["$known"]=row.PriorDeployedAt is not null,
+                            ["$u"]=row.PriorDeployedAt??DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)
+                        },token);
                     if(row.ProviderAfter is null&&(row.AfterSha256 is not null || ManagedIniTarget.IsManagedKey(row.Path)))
                         await ExecuteTxAsync(c,tx,"INSERT OR REPLACE INTO original_files(path,blob_sha256,captured_at) VALUES($p,$b,$u)",new Dictionary<string,object?>{{"$p",row.Path},{"$b",row.AfterSha256},{"$u",DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture)}},token);
                 }
@@ -773,7 +822,7 @@ public sealed class DeploymentExecutor(
     }
 
     private sealed record StateDto(bool Enabled,int Priority);
-    private sealed record JournalRow(int Sequence,string Path,string? BeforeSha256,string? AfterSha256,string? ProviderBefore,string? ProviderAfter,string Status);
+    private sealed record JournalRow(int Sequence,string Path,string? BeforeSha256,string? AfterSha256,string? ProviderBefore,string? ProviderAfter,string Status,string? PriorExpectedLiveSha256,string? PriorRuleId,string? PriorDeployedAt);
 
     private void PruneEmpty(string dir,string stopRoot)
     {

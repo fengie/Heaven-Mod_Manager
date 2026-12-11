@@ -107,6 +107,49 @@ public sealed class DeploymentTests : IDisposable
         Assert.DoesNotContain(@"nativePC\x.tex", snap.Originals.Keys);
     }
 
+
+    [Theory]
+    [InlineData("after-file-write", 1)]
+    [InlineData("before-db-commit", 0)]
+    public async Task Interrupted_replacement_preserves_the_committed_winner_manifest(string phase, int sequence)
+    {
+        var (game, db, hashing, blobs) = await CreateAsync("preserve-winner-manifest");
+        const string target = @"nativePC\winner.tex";
+        var live = Path.Combine(game, target);
+        var previous = await BlobAsync(blobs, "prior-provider", "PREVIOUS");
+        var replacement = await BlobAsync(blobs, "next-provider", "NEXT");
+        var executor = new DeploymentExecutor(db, blobs, hashing, game);
+        var original = new DeploymentPlan("recorded-winner", DateTimeOffset.UtcNow,
+            [new(1, ChangeKind.Add, target, null, previous, null, "prior-provider", null, "recorded-rule")], [], []);
+        Assert.True((await executor.ApplyAsync(original, "record previous winner", ct: TestToken)).Success);
+        var snapshots = new PlannerSnapshotRepository(db);
+        var baseline = (await snapshots.LoadAsync(TestToken)).CurrentManifest[target];
+        Assert.Equal("recorded-rule", baseline.RuleId);
+
+        var change = new DeploymentPlan("interrupted-replacement", DateTimeOffset.UtcNow,
+            [new(1, ChangeKind.Replace, target, previous, replacement, "prior-provider", "next-provider", previous, "new-rule")], [], []);
+        var interrupted = new DeploymentExecutor(db, blobs, hashing, game, (stage, seq) =>
+        {
+            if (stage == phase && seq == sequence) throw new SimulatedCrashException("fixture interruption");
+        });
+        await Assert.ThrowsAsync<SimulatedCrashException>(() => interrupted.ApplyAsync(change, "replace winner", ct: TestToken));
+        Assert.Equal("NEXT", await File.ReadAllTextAsync(live, TestToken));
+
+        await new DeploymentExecutor(db, blobs, hashing, game).RecoverIncompleteAsync(TestToken);
+
+        Assert.Equal("PREVIOUS", await File.ReadAllTextAsync(live, TestToken));
+        Assert.Equal(baseline, (await snapshots.LoadAsync(TestToken)).CurrentManifest[target]);
+
+        Assert.True((await executor.ApplyAsync(change with { Id = "committed-replacement" }, "replace winner", ct: TestToken)).Success);
+        Assert.Equal("new-rule", (await snapshots.LoadAsync(TestToken)).CurrentManifest[target].RuleId);
+        Assert.True((await executor.UndoLastAsync(TestToken)).Success);
+        Assert.Equal("PREVIOUS", await File.ReadAllTextAsync(live, TestToken));
+        var undone = (await snapshots.LoadAsync(TestToken)).CurrentManifest[target];
+        Assert.Equal(baseline.RuleId, undone.RuleId);
+        Assert.Equal(baseline.ProviderModId, undone.ProviderModId);
+        Assert.Equal(baseline.BlobSha256, undone.BlobSha256);
+    }
+
     [Fact]
     public async Task Startup_recovery_handles_crash_after_journal_before_any_write()
     {

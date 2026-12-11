@@ -153,6 +153,13 @@ CREATE TABLE IF NOT EXISTS operation_metadata(operation_id TEXT PRIMARY KEY REFE
 CREATE INDEX IF NOT EXISTS ix_operations_state_started ON operations(state,started_at);
 CREATE TABLE IF NOT EXISTS operation_journal(operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,seq INTEGER NOT NULL,path TEXT NOT NULL COLLATE NOCASE,change_kind TEXT NOT NULL,before_sha256 TEXT NULL,after_sha256 TEXT NULL,provider_before TEXT NULL,provider_after TEXT NULL,status TEXT NOT NULL,error TEXT NULL,PRIMARY KEY(operation_id,seq));
 CREATE INDEX IF NOT EXISTS ix_journal_status ON operation_journal(operation_id,status);
+-- Additive: older operation journals remain readable without invented winner evidence.
+CREATE TABLE IF NOT EXISTS operation_manifest_before(
+    operation_id TEXT NOT NULL, seq INTEGER NOT NULL, expected_live_sha256 TEXT NULL,
+    rule_id TEXT NULL, deployed_at TEXT NOT NULL,
+    PRIMARY KEY(operation_id,seq),
+    FOREIGN KEY(operation_id,seq) REFERENCES operation_journal(operation_id,seq) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS external_changes(path TEXT PRIMARY KEY COLLATE NOCASE,kind TEXT NOT NULL,observed_sha256 TEXT NULL,detected_at TEXT NOT NULL,acknowledged INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS ix_external_changes_ack ON external_changes(acknowledged,detected_at);
 CREATE TABLE IF NOT EXISTS armor_catalog(series_id INTEGER NOT NULL,name TEXT NOT NULL,model_id TEXT NOT NULL COLLATE NOCASE,PRIMARY KEY(series_id,model_id));
