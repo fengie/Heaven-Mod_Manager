@@ -1,10 +1,10 @@
-# v8.8.173 - release acceptance pending
+# v8.8.174 - release acceptance pending
 
 Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Prior verified [build 732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732) targets `6e82d118db79824193f941c2485eae3a9de9e496` (v8.8.168).
 
-v8.8.173 preserves the prior winner rule through interrupted Apply and Undo. Exact release and physical acceptance remain open. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)
+v8.8.174 improves nested folder and archive intake. Exact release and physical acceptance remain open. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
 
-Version 8.8.171 integrated at `21ab11e9622c5776f85931bfea34d14af185e990`. [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48732248236) owns its separate publication evidence.
+v8.8.173 integrated conflict winner recovery on tested main tree `2c1b06c`. Its separate [release run](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48802199532) owns publication evidence.
 
 Published [build 735](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-735) (v8.8.170) targets exact source `ae5339d386cb85c3f98ada3eff9d61086ebd286f` and passed hosted Windows update and rollback. Physical Heaven2 is running build 736; the recovery release remains pending.
 

@@ -1,3 +1,9 @@
+# v8.8.174 — December 11, 2026
+
+- Find independent mods in deeply nested folders and ZIPs, including collections with unrelated loose files.
+- Preserve the detected game's deployment paths, including MHW armor effects and older Stellar Blade CNS files.
+- Let reviewed mixed UE4SS packages stage their mod files while keeping shared settings in the original ZIP. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
+
 # v8.8.173 — December 11, 2026
 
 - Keep the previous winner's rule when Undo restores its files or an interrupted Apply rolls back. Older journals can still recover without inventing missing rule history. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)

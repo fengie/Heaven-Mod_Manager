@@ -1,14 +1,20 @@
-# v8.8.173 — MHW Manual Mod Manager
+# v8.8.174 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 8:14:56 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 9:26:35 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.173**.
+Current product version: **8.8.174**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.174 — Discover nested mod packages and preserve their install layouts
+
+- Find independent mods in deeply nested folders and ZIPs, including collections with unrelated loose files.
+- Preserve the detected game's deployment paths, including MHW armor effects and older Stellar Blade CNS files.
+- Let reviewed mixed UE4SS packages stage their mod files while keeping shared settings in the original ZIP. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
 
 ## v8.8.173 — Preserve the previous conflict winner on recovery and Undo
 
@@ -19,12 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Require the current process's import workspace lease before publishing or removing a scratch directory.
 - Preserve missing, malformed, or foreign lease workspaces for the existing maintenance and recovery path.
 - Keep normal owned cleanup and import publication available. [#1174](https://github.com/fengie/Heaven-Mod_Manager/pull/1174)
-
-## v8.8.171 — Preserve named UE4SS package routing
-
-- Route a named loose UE4SS package through the selected game's installed loader while preserving its authored folder structure.
-- Reject mixed payloads inside UE4SS source folders before Smart Inbox publishes the package or moves the original archive. Separately mirrored game content keeps its own destination.
-- Preserve the original archive and unrelated loader registrations. Actual Heaven2 and real-library acceptance remain open. [#1172](https://github.com/fengie/Heaven-Mod_Manager/pull/1172)
 
 ## Current plans & progress
 
