@@ -102,6 +102,26 @@ public sealed class AuthoredFamilyCatalogTests
     }
 
     [Fact]
+    public async Task ReferencedNoteTitleCannotEstablishUnrealAlternativeChoices()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("family-title-contrast-");
+        try
+        {
+            var game = DiscoveredGameProfiles.Load().First(profile => profile.AdapterId == "unreal-paks");
+            foreach (var label in new[] { "WITH_Cape", "NO_Cape" })
+            {
+                var folder = root.CreateSubdirectory(label);
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, "outfit.pak"), label, ct);
+            }
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "Do not choose one.txt"),
+                "title says it all", ct);
+            Assert.Empty(AuthoredPackageFamily.Read(root.FullName, game, ct));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public async Task NestedChoicesShareTheirExistingShelfOwnershipAcrossRefreshes()
     {
         var ct=TestContext.Current.CancellationToken;

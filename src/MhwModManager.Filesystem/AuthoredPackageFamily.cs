@@ -46,14 +46,7 @@ public static class AuthoredPackageFamily
             return game?.AdapterId=="unreal-paks" && labels.Count(name=>name is {Length:>0} && char.IsAsciiDigit(name[0]))>1
                 ? ParameterFamilyReader.Read(root,ct) : [];
 
-        // Some authors explicitly put the instruction in the note title and
-        // refer to it from the body. A filename alone supplies no relationship.
-        var text = string.Join("\n", notes.Where(IsInstructionNote).Select(path =>
-        {
-            var body = ReadBoundedNote(path);
-            var refersToTitle = body.Trim().TrimEnd('.', '!').Equals("title says it all", StringComparison.OrdinalIgnoreCase);
-            return refersToTitle ? Path.GetFileNameWithoutExtension(path) + "\n" + body : body;
-        })).ToLowerInvariant();
+        var text = string.Join("\n", notes.Where(IsInstructionNote).Select(ReadBoundedNote)).ToLowerInvariant();
         if (alternatives)
         {
             var feature = contrast[0]!.Value.Feature;
@@ -66,6 +59,14 @@ public static class AuthoredPackageFamily
             }
             return dirs.Select(dir => new AuthoredPart(Path.GetFileName(dir), dir, "Option", feature)).ToArray();
         }
+        // Some authors explicitly put the instruction in the note title and
+        // refer to it from the body. A filename alone supplies no relationship.
+        text = string.Join("\n", notes.Where(IsInstructionNote).Select(path =>
+        {
+            var body = ReadBoundedNote(path);
+            var refersToTitle = body.Trim().TrimEnd('.', '!').Equals("title says it all", StringComparison.OrdinalIgnoreCase);
+            return refersToTitle ? Path.GetFileNameWithoutExtension(path) + "\n" + body : body;
+        })).ToLowerInvariant();
         var statements = text.Split(['.', '!', '?', ';', '\n', '\r'],
                 StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(statement => statement.TrimStart('-', '*', ' ')).ToArray();
