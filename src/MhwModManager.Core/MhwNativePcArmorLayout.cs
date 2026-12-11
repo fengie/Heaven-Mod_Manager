@@ -5,6 +5,7 @@ public static class MhwNativePcArmorLayout
 {
     public static bool IsPackage(IEnumerable<string> payloadPaths)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var hasPrimaryAsset = false;
         foreach (var path in payloadPaths)
         {
@@ -27,6 +28,7 @@ public static class MhwNativePcArmorLayout
 
     private static bool IsArmorAsset(string extension, string component, string directory)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         return extension switch
         {
             ".mod3" or ".mrl3" or ".ccl" or ".ctc" or ".tex" => directory is "mod" or "tex",
