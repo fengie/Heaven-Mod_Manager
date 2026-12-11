@@ -18,6 +18,7 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Preserve main/optional author instructions explicitly delegated to a package title, while keeping Unreal alternative instructions tied to the note body.
 - Improve framework/category evidence, nested package intake and Unreal asset-conflict review.
 - Show unavailable source files with restore or reconnect guidance while retaining safe disable operations.
+- Avoid blocking a package on overlapping assets in its own PAK files while retaining conflicts between different mods.
 
 ## v8.8.175 — Resolve library copies and simplify the dashboard
 

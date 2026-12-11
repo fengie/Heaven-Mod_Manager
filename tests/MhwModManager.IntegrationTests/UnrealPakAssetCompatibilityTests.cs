@@ -12,6 +12,59 @@ namespace MhwModManager.IntegrationTests;
 public sealed class UnrealPakAssetCompatibilityTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void OnePackageCannotConflictWithItsOwnPaks(bool includeOtherMod, bool matchesFirstPak)
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var game = GameProfile.Generic("sifu", "Sifu", root.FullName, "Sifu.exe",
+                "Sifu/Content/Paks", "unreal-paks");
+            ModDescriptor bundle = new("bundle", "bundle", "Multi-pak package", root.FullName, true, 0);
+            ModDescriptor other = new("other", "other", "Other package", root.FullName, includeOtherMod, 1);
+            var blobRoot = root.CreateSubdirectory("blobs");
+            var blobs = new BlobStore(blobRoot.FullName, new ManagerDatabase(Path.Combine(root.FullName, "catalog.db")));
+            ModFileDescriptor Capture(ModDescriptor owner, string label, byte value)
+            {
+                var bytes = WritePak("Sifu/Content/", "Test/Thing.uasset", [value]);
+                var digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
+                File.WriteAllBytes(blobs.PathFor(digest), bytes);
+                return new(owner.Id, @"root\Sifu\Content\Paks\~mods\" + label + ".pak",
+                    digest, null, bytes.Length, DateTimeOffset.UnixEpoch, FileClass.Other);
+            }
+            var files = new[] { Capture(bundle, "alpha", 1), Capture(bundle, "beta", 2),
+                Capture(other, "gamma", matchesFirstPak ? (byte)1 : (byte)2) };
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game,
+                pakAssets: new CapturedUnrealPakAssets(blobs).Read);
+            var snapshot = new PlannerSnapshot([bundle, other], files, [],
+                new Dictionary<string, string>(), new Dictionary<string, string>(),
+                new Dictionary<string, DeploymentManifestEntry>(), new Dictionary<string, string?>());
+            var plan = planner.Build(snapshot);
+            Assert.Equal(includeOtherMod, plan.IsBlocked);
+            Assert.DoesNotContain(plan.Conflicts, decision => decision.ReasonCode == "unreal-pak-coverage-incomplete");
+            if (includeOtherMod)
+            {
+                Assert.Empty(plan.Changes);
+                var decision = Assert.Single(plan.Conflicts, item => item.Blocking);
+                Assert.Equal("unreal-pak-asset-conflict", decision.ReasonCode);
+                Assert.Contains(bundle.Name, decision.Explanation);
+                Assert.Contains(other.Name, decision.Explanation);
+            }
+            else
+            {
+                Assert.Equal(2, plan.Changes.Count);
+                Assert.DoesNotContain(plan.Conflicts, decision => decision.ReasonCode == "unreal-pak-asset-conflict");
+            }
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void PlannerLooksPastDifferentContainerNames(bool differentPayload)
