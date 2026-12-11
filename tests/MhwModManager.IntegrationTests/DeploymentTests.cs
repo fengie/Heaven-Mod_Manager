@@ -31,6 +31,87 @@ public sealed class DeploymentTests : IDisposable
         return await blobs.CaptureAsync(file, TestToken);
     }
 
+    [Theory]
+    [InlineData(false, null)]
+    [InlineData(true, null)]
+    [InlineData(false, "after-directory-reservation")]
+    [InlineData(false, "after-directory-intent")]
+    [InlineData(true, "after-file-write")]
+    [InlineData(false, "before-db-commit")]
+    public async Task Undo_and_recovery_preserve_the_exact_directory_baseline(bool keepExisting, string? interruption)
+    {
+        var (game, db, hashing, blobs) = await CreateAsync("directory-ownership");
+        if (keepExisting)
+            Directory.CreateDirectory(Path.Combine(game, "nativePC", "existing", "empty"));
+        else
+            Directory.Delete(Path.Combine(game, "nativePC"));
+        var baseline = Directory.GetDirectories(game, "*", SearchOption.AllDirectories).Order().ToArray();
+        var hash = await BlobAsync(blobs, "directory-mod", "PAYLOAD");
+        var plan = new DeploymentPlan("directory-test", DateTimeOffset.UtcNow,
+            [new(1, ChangeKind.Add, @"nativePC\existing\empty\file.tex", null, hash, null, "m", null, null),
+             new(2, ChangeKind.Add, @"nativePC\fresh\nested\new.tex", null, hash, null, "m", null, null)], [], []);
+        var executor = new DeploymentExecutor(db, blobs, hashing, game, (phase, _) =>
+        {
+            if (phase == interruption) throw new SimulatedCrashException("directory ownership test");
+        });
+        if (interruption is null)
+        {
+            Assert.True((await executor.ApplyAsync(plan, "Apply", ct: TestToken)).Success);
+            Assert.True((await executor.UndoLastAsync(TestToken)).Success);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<SimulatedCrashException>(() => executor.ApplyAsync(plan, "Apply", ct: TestToken));
+            await new DeploymentExecutor(db, blobs, hashing, game).RecoverIncompleteAsync(TestToken);
+        }
+        Assert.Empty(Directory.GetFiles(game, "*", SearchOption.AllDirectories));
+        Assert.Equal(baseline, Directory.GetDirectories(game, "*", SearchOption.AllDirectories).Order().ToArray());
+    }
+
+    [Fact]
+    public async Task Undo_does_not_remove_a_replaced_directory_even_if_its_managed_file_still_matches()
+    {
+        var (game, db, hashing, blobs) = await CreateAsync("directory-replacement");
+        const string target = @"nativePC\new\file.tex";
+        var live = Path.Combine(game, target);
+        var directory = Path.GetDirectoryName(live)!;
+        var hash = await BlobAsync(blobs, "directory-swap", "PAYLOAD");
+        var executor = new DeploymentExecutor(db, blobs, hashing, game);
+        var plan = new DeploymentPlan("directory-swap", DateTimeOffset.UtcNow,
+            [new(1, ChangeKind.Add, target, null, hash, null, "m", null, null)], [], []);
+        Assert.True((await executor.ApplyAsync(plan, "Apply", ct: TestToken)).Success);
+        var outside = Path.Combine(root, "renamed-original-directory");
+        Directory.Move(directory, outside);
+        Directory.CreateDirectory(directory);
+        File.Copy(Path.Combine(outside, "file.tex"), live);
+        Assert.True((await executor.UndoLastAsync(TestToken)).Success);
+        Assert.True(Directory.Exists(directory));
+        Assert.False(File.Exists(live));
+        Assert.True(File.Exists(Path.Combine(outside, "file.tex")));
+    }
+
+    [Fact]
+    public async Task Startup_finishes_directory_cleanup_after_committed_undo()
+    {
+        var (game, db, hashing, blobs) = await CreateAsync("committed-undo-directories");
+        Directory.Delete(Path.Combine(game, "nativePC"));
+        var hash = await BlobAsync(blobs, "undo-directory", "PAYLOAD");
+        var plan = new DeploymentPlan("undo-directory", DateTimeOffset.UtcNow,
+            [new(1, ChangeKind.Add, @"nativePC\nested\file.tex", null, hash, null, "m", null, null)], [], []);
+        var executor = new DeploymentExecutor(db, blobs, hashing, game);
+        Assert.True((await executor.ApplyAsync(plan, "Apply", ct: TestToken)).Success);
+
+        var crashing = new DeploymentExecutor(db, blobs, hashing, game, (phase, _) =>
+        {
+            if (phase == "before-cleanup") throw new SimulatedCrashException("committed undo");
+        });
+        await Assert.ThrowsAsync<SimulatedCrashException>(() => crashing.UndoLastAsync(TestToken));
+        Assert.True(Directory.Exists(Path.Combine(game, "nativePC", "nested")));
+        Assert.Empty(Directory.GetFiles(game, "*", SearchOption.AllDirectories));
+        await executor.RecoverIncompleteAsync(TestToken);
+        Assert.Empty(Directory.GetFileSystemEntries(game));
+    }
+
     [Fact]
     public async Task ARecoveryExpectingAnAbsentFileLeavesANewUnmanagedFileUntouched()
     {
@@ -206,15 +287,23 @@ public sealed class DeploymentTests : IDisposable
         var modHash = await BlobAsync(blobs, "prune-mod", "MOD");
         var executor = new DeploymentExecutor(db, blobs, hashing, game);
         var path = @"nativePC\nested\deeper\x.tex";
+        var second = @"nativePC\nested\deeper\y.tex";
         var add = new DeploymentPlan("p-add", DateTimeOffset.UtcNow,
-            [new(1, ChangeKind.Add, path, null, modHash, null, "m", null, null)], [], []);
+            [new(1, ChangeKind.Add, path, null, modHash, null, "m", null, null),
+             new(2, ChangeKind.Add, second, null, modHash, null, "m", null, null)], [], []);
         Assert.True((await executor.ApplyAsync(add, "add", ct: TestToken)).Success);
         var remove = new DeploymentPlan("p-remove", DateTimeOffset.UtcNow,
             [new(1, ChangeKind.Remove, path, modHash, null, "m", null, modHash, null)], [], []);
         Assert.True((await executor.ApplyAsync(remove, "remove", ct: TestToken)).Success);
+        Assert.True(File.Exists(Path.Combine(game, second)));
+        var removeLast = new DeploymentPlan("p-remove-last", DateTimeOffset.UtcNow,
+            [new(1, ChangeKind.Remove, second, modHash, null, "m", null, modHash, null)], [], []);
+        Assert.True((await executor.ApplyAsync(removeLast, "remove last", ct: TestToken)).Success);
         Assert.True(Directory.Exists(game));
         Assert.True(Directory.Exists(Path.Combine(game, "nativePC")));
         Assert.False(Directory.Exists(Path.Combine(game, "nativePC", "nested")));
+        Assert.True((await executor.UndoLastAsync(TestToken)).Success);
+        Assert.True(File.Exists(Path.Combine(game, second)));
     }
 
     [Fact]
