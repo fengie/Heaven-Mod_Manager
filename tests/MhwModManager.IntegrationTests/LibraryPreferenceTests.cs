@@ -9,6 +9,30 @@ namespace MhwModManager.IntegrationTests;
 public sealed class LibraryPreferenceTests
 {
     [Fact]
+    public void RepeatedTitlesUseTheShortestDistinctSourceContext()
+    {
+        ModRowViewModel Row(string id, string label, string source)
+        {
+            var mod = new ModDescriptor(id, label, label, source, true, 1);
+            return new(Assert.Single(LogicalModFamilies.Build([mod])), () => { });
+        }
+
+        var first = Row("first", "Add-ons", "Installed/Amber/Optional/Add-ons");
+        var second = Row("second", "Add-ons", "Installed/Coral/Optional/Add-ons");
+        var third = Row("third", "Add-ons", "Installed/Slate/Add-ons");
+        var unrelated = Row("unrelated", "Different title", "Installed/Slate/Different title");
+        ModRowViewModel.DisambiguateSources([first, second, third, unrelated]);
+
+        Assert.Equal("Amber / Optional", first.FamilyHint);
+        Assert.Equal("Coral / Optional", second.FamilyHint);
+        Assert.Equal("Slate", third.FamilyHint);
+        Assert.Equal("Single package", unrelated.FamilyHint);
+        Assert.Equal(first.DisplayName, second.DisplayName);
+        Assert.True(first.AppliedEnabled);
+        Assert.True(second.AppliedEnabled);
+    }
+
+    [Fact]
     public Task FrameworkFilterCombinesWithCategoryAndSurvivesSavingAView() =>
         IsolatedWpfSession.RunAsync(async (s, ct) =>
         {

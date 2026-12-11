@@ -133,15 +133,45 @@ public partial class ModRowViewModel:ObservableObject
             return SuggestedParents.Count>0;
         }
     }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FamilyHint))]
+    private string? sourceContext;
+
     public string FamilyHint
     {
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            if (!CanStage) return "Needs layout review";
-            return HasSuggestedParents
+            var hint = !CanStage ? "Needs layout review" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
                 : IdentityHint;
+            if (string.IsNullOrWhiteSpace(SourceContext)) return hint;
+            return hint == "Single package" ? SourceContext : $"{SourceContext} · {hint}";
+        }
+    }
+
+    public static void DisambiguateSources(IEnumerable<ModRowViewModel> rows)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        foreach (var group in rows.Where(row => !row.IsComposite)
+            .GroupBy(row => row.DisplayName, PathRules.Comparer).Where(group => group.Skip(1).Any()))
+        {
+            var sources = group.Select(row => (Row: row, Parts: row.SourcePath.Split(['\\', '/'],
+                StringSplitOptions.RemoveEmptyEntries).Select(ModDisplayNames.StripTransportDigest).ToArray())).ToArray();
+            var maxDepth = sources.Max(item => item.Parts.Length);
+            for (var depth = 1; depth <= maxDepth && sources.Any(item => item.Row.SourceContext is null); depth++)
+            {
+                var suffixes = sources.Where(item => item.Parts.Length >= depth)
+                    .ToLookup(item => string.Join(" / ", item.Parts[^depth..]), PathRules.Comparer);
+                foreach (var unique in suffixes.Where(label => label.Count() == 1))
+                {
+                    var (row, parts) = unique.Single();
+                    if (row.SourceContext is not null || PathRules.Comparer.Equals(unique.Key, row.DisplayName)) continue;
+                    // Use the shortest unique source suffix without repeating the displayed title.
+                    row.SourceContext = depth > 1 && PathRules.Comparer.Equals(parts[^1], row.DisplayName)
+                        ? string.Join(" / ", parts[^depth..^1]) : unique.Key;
+                }
+            }
         }
     }
     public ObservableRangeCollection<string> GalleryPaths{get;}=[];

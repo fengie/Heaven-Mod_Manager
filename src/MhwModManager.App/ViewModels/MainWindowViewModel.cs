@@ -774,6 +774,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 IndexedSizeBytes=m.Members.All(member=>packageSizes.ContainsKey(member.Id))
                     ? m.Members.Sum(member=>packageSizes[member.Id]) : null
             }).ToArray();
+            ModRowViewModel.DisambiguateSources(rows);
             var rowsByMember=rows.SelectMany(row=>row.Members.Select(member=>(member.Id,row)))
                 .ToDictionary(x=>x.Id,x=>x.row,StringComparer.OrdinalIgnoreCase);
             foreach(var group in suggestions.GroupBy(s=>s.ChildModId,StringComparer.OrdinalIgnoreCase))
