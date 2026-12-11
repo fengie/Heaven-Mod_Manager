@@ -200,7 +200,7 @@ public sealed class ModIntakeReviewWindow : Window
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var selected = grid.SelectedItem as GameModIntakeItem;
         var shared = selected?.SharedLoaderReview;
-        var needsInstructions = selected is { Status: GameModIntakeStatus.NeedsReview, AuthoredArchiveReview: not null };
+        var needsInstructions = selected is { Status: GameModIntakeStatus.NeedsReview, CanSupplyAuthorInstructions: true };
         authorInstructionsButton.Visibility = needsInstructions && stageWithInstructions is not null
             ? Visibility.Visible : Visibility.Collapsed;
         authorInstructionsButton.IsEnabled = !assigning;
@@ -236,7 +236,7 @@ public sealed class ModIntakeReviewWindow : Window
             grid.SelectedItem is not GameModIntakeItem candidate ||
             gameChoices.SelectedItem is not GameProfile game ||
             candidate.Status != GameModIntakeStatus.NeedsReview || candidate.RequiresLayoutReview ||
-            candidate.AuthoredArchiveReview is not null)
+            candidate.CanSupplyAuthorInstructions)
             return;
 
         var prompt = candidate.SharedLoaderReview is { } shared
@@ -279,7 +279,7 @@ public sealed class ModIntakeReviewWindow : Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (assigning || stageWithInstructions is null || grid.SelectedItem is not GameModIntakeItem
-            { Status: GameModIntakeStatus.NeedsReview, AuthoredArchiveReview: not null } candidate)
+            { Status: GameModIntakeStatus.NeedsReview, CanSupplyAuthorInstructions: true } candidate)
             return;
         var instructions = AskForAuthorInstructions();
         if (string.IsNullOrWhiteSpace(instructions)) return;
