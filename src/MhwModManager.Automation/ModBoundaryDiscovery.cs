@@ -716,6 +716,9 @@ public static class ModBoundaryDiscovery
         var root = roots[0];
         var rootPrefix = root + "/";
         var project = root[..root.IndexOf('/')];
+        if (relativePaths.Any(path => Ue4ssPackageLayout.IsProjectSharedSettingsPath(path, project)))
+            return Review(prefix, "This package includes shared UE4SS settings. Compare them with the installed loader settings before importing; other mods can use the same file.");
+
         var scriptFiles = payload.Where(path => path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)).ToArray();
         var other = payload.Where(path => !path.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) &&
             !IsPackageManifest(path)).ToArray();

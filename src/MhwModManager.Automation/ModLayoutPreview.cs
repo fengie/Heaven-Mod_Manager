@@ -60,10 +60,28 @@ public static class ModLayoutPreview
         var useUnrealAdapter = profile is null && unrealAdapter;
         var (scopes, looseUe4ssScopes) = ReviewScopes(files, discovery.SourceName, unrealAdapter, ct);
         var buckets = new Dictionary<string, Bucket>(StringComparer.OrdinalIgnoreCase);
+        var mount = unrealAdapter ? UnrealPakLayout.ProjectMount(game.ModRootRelativePath) : null;
+        var project = mount?[..mount.IndexOf('/')];
+        var wrapper = project is null ? string.Empty : SharedTransportWrapper(files, project);
 
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
+            var gamePath = wrapper.Length == 0 ? file : file[wrapper.Length..];
+            if (project is not null && Ue4ssPackageLayout.IsProjectSharedSettingsPath(gamePath, project))
+            {
+                Add(buckets, file, ModLayoutGroupKind.PackageReview,
+                    "Shared UE4SS settings. Compare with the installed loader's settings; other mods may share this file.", file);
+                continue;
+            }
+
+            if (CnsPackageLayout.IsSidecarTarget(game, @"root\" + gamePath))
+            {
+                Add(buckets, wrapper + CnsPackageLayout.CategoryRoot(gamePath)!.TrimEnd('/'), ModLayoutGroupKind.PackageReview,
+                    "CNS companion data for the selected Stellar Blade profile. Review it with its owning package, required runtime and asset companions.", file);
+                continue;
+            }
+
             var scope = FindReviewScope(file, scopes);
             if (scope is not null)
             {
@@ -134,6 +152,18 @@ public static class ModLayoutPreview
         return new ModLayoutInspection(profile?.Id ?? (useUnrealAdapter ? "unreal-container-members/v1" : "generic/v1"), files.Count,
             Array.AsReadOnly(groups.OrderBy(group => group.RelativePath, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(group => group.Kind).ToArray()));
+    }
+
+    private static string SharedTransportWrapper(IReadOnlyList<string> files, string project)
+    {
+        if (files.Count == 0) return string.Empty;
+        var firstSlash = files[0].IndexOf('/');
+        if (firstSlash <= 0 || files[0][..firstSlash].Equals(project, StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+
+        var prefix = files[0][..(firstSlash + 1)];
+        return files.All(path => path.StartsWith(prefix, StringComparison.Ordinal) && path.Length > prefix.Length)
+            ? prefix : string.Empty;
     }
 
     private static LayoutProfile? ResolveProfile(GameProfile game)

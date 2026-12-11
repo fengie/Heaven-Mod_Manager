@@ -18,6 +18,11 @@ public static class Ue4ssPackageLayout
         return count == 0 || !PathRules.IsSafeArchiveRelativePath(path) ? null : string.Join('/', parts.Take(count));
     }
 
+    public static bool IsProjectSharedSettingsPath(string path, string project) =>
+        !string.IsNullOrEmpty(project) && PathRules.IsSafeArchiveRelativePath(path) &&
+        path.Replace('\\', '/').Equals(project + "/Binaries/Win64/ue4ss/UE4SS-settings.ini",
+            StringComparison.OrdinalIgnoreCase);
+
     public static string[] ModRoots(GameProfile profile)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
