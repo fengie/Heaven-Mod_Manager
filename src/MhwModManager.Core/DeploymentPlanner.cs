@@ -64,7 +64,8 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 .Select(mod => mod.DisplayName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
             if (changedPackages.Length > 0)
                 familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null, "changed-package-layout",
-                    $"Review the changed authored package before deployment: {string.Join(", ", changedPackages)}.", Confidence.Explicit));
+                    $"Manager could not verify the saved layout for {string.Join(", ", changedPackages)}. Review the current package files and author instructions before applying.",
+                    Confidence.Explicit));
         }
         var conflictingChoices = enabled.Values.Where(mod => !string.IsNullOrWhiteSpace(mod.FamilyId) &&
                 !string.IsNullOrWhiteSpace(mod.ChoiceGroup)).GroupBy(mod => (mod.FamilyId, mod.ChoiceGroup))

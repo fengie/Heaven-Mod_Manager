@@ -147,7 +147,8 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             command.CommandText = "SELECT package_root,source_directory,files_json FROM authored_component_sources WHERE mod_id=$m AND verified=1";
             command.Parameters.AddWithValue("$m",mod.Id);
             await using var reader = await command.ExecuteReaderAsync(ct);
-            if (!await reader.ReadAsync(ct)) throw new InvalidDataException("Refresh this authored package before applying.");
+            if (!await reader.ReadAsync(ct))
+                throw new InvalidDataException("Manager could not verify this authored package. Refresh the library and review its instructions before applying.");
             var root = reader.GetString(0);
             var directory = reader.GetString(1);
             if (!PathRules.Comparer.Equals(root,directory) && !directory.StartsWith(root + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
@@ -162,7 +163,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             if (!currentParts.Any(part=>PathRules.Comparer.Equals(part.SourceDirectory,directory) && part.Role==mod.FamilyRole &&
                 part.ChoiceGroup==mod.ChoiceGroup && (part.Files is null ? declaredFiles is null :
                 declaredFiles is not null && part.Files.ToHashSet(PathRules.Comparer).SetEquals(declaredFiles))))
-                throw new InvalidDataException("The authored package layout changed. Refresh and review its components before applying.");
+                throw new InvalidDataException("Manager could not verify the saved component layout. Refresh and review the package before applying.");
             mod = mod with { SourcePath = directory };
             subset=declaredFiles?.ToHashSet(PathRules.Comparer);
         }
