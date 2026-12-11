@@ -2,6 +2,12 @@
 
 InstalledWpfModLifecycleE2ETests is an xUnit v3 suite using real Windows UI Automation on a runnable WPF application published from an exact source revision. It does not call view-model commands as a substitute for UI testing.
 
+## Exploratory audit on the owning host
+
+After the deterministic checks pass, open the exact installed build with the real library and make a separate exploratory pass. Start with the current view and choose what to inspect from what the app shows. Follow surprising rows, unclear labels, unavailable controls, and apparent duplicates back to the package folders, archive members, or indexed targets. Change search, filters, game selection, and view width when these help explain what a user sees. Use disposable game and library copies for changes that write files or deploy mods.
+
+Record the installed build, views and packages sampled, direct file evidence, and what remains unverified. An existing answer key can validate a discovered case after the exploration. Track newly found defects and add the smallest reproducible regression for each. Keep screenshots, source names and raw evidence on the owning host and publish sanitized findings. Keep the exploratory receipt alongside the deterministic results so a passing fixture cannot silently stand in for installed use.
+
 ## Running the discovered-profile checks
 
 From the repository root on Windows, run `dotnet test --project tests/MhwModManager.IntegrationTests -c Release --filter-class MhwModManager.IntegrationTests.DiscoveredGameLifecycleTests`. The default input is the checked-in, sanitized H2 inventory. For a live census set `MHW_DISCOVERED_GAME_REGISTRY` to the Manager home's `State` directory containing `games.json`, then run the same command. Other tests may temporarily change the process's Manager home. A dropped or duplicate registry entry fails discovery. Each case remaps executable, save, storage and deployment locations to a temporary directory.

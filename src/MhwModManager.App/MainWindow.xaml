@@ -508,6 +508,8 @@
                                        KeyboardNavigation.TabNavigation="Continue"
                                        AutomationProperties.Name="Mod list filters">
                                 <TextBlock Text="FILTERS" Style="{StaticResource Eyebrow}" VerticalAlignment="Center" Margin="0,2,8,2"/>
+                                <ComboBox Width="150" Margin="0,0,6,4" ItemsSource="{Binding LibraryCategories}" SelectedItem="{Binding CategoryFilter,Mode=TwoWay}" AutomationProperties.Name="Category filter"/>
+                                <ComboBox Width="145" Margin="0,0,6,4" ItemsSource="{Binding LibraryFrameworks}" SelectedItem="{Binding FrameworkFilter,Mode=TwoWay}" AutomationProperties.Name="Framework filter"/>
                                 <Button Content="{Binding AllViewLabel}" Command="{Binding SetModViewCommand}" CommandParameter="All" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Show every mod in this library."/>
                                 <Button Content="{Binding FamilySuggestionsViewLabel}" Command="{Binding SetModViewCommand}" CommandParameter="FamilyLinks" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Review possible parent/add-on relationships, including disabled mods. No package is linked or enabled automatically."/>
                                 <Button Content="{Binding EnabledViewLabel}" Command="{Binding SetModViewCommand}" CommandParameter="Enabled" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Show mods currently applied in the active game."/>
@@ -545,8 +547,6 @@
                                         <ComboBoxItem Content="Dock details left" Tag="Left"/>
                                         <ComboBoxItem Content="Dock details right" Tag="Right"/>
                                     </ComboBox>
-                                    <ComboBox Width="150" Margin="0,0,6,4" ItemsSource="{Binding LibraryCategories}" SelectedItem="{Binding CategoryFilter,Mode=TwoWay}" AutomationProperties.Name="Category filter"/>
-                                    <ComboBox Width="145" Margin="0,0,6,4" ItemsSource="{Binding LibraryFrameworks}" SelectedItem="{Binding FrameworkFilter,Mode=TwoWay}" AutomationProperties.Name="Framework filter"/>
                                     <ComboBox Width="170" Margin="0,0,6,4" ItemsSource="{Binding SavedLibraryViews}" SelectedItem="{Binding SelectedSavedLibraryView,Mode=TwoWay}" DisplayMemberPath="Name" AutomationProperties.Name="Saved library views"/>
                                     <Button Content="Use view" Command="{Binding UseSavedLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <Button Content="Delete view" Command="{Binding DeleteSavedLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
