@@ -1,8 +1,8 @@
-# v8.8.169 - release acceptance pending
+# v8.8.170 - release acceptance pending
 
 Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Prior verified [build 732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732) targets `6e82d118db79824193f941c2485eae3a9de9e496` (v8.8.168).
 
-v8.8.169 preserves authored-main prerequisites, rejects malformed requirement lists, scopes native loader checks to the correct game, verifies original archive identities and publishes private reports atomically. Physical Heaven2 and real corpus acceptance remain open.
+v8.8.170 improves Unreal container recognition and preserves separate package boundaries in mixed UE4SS folders. Physical Heaven2 and real-library acceptance remain open.
 
 Follow [Resuming release work](AGENTS.md#resuming-release-work), [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) and the [verification boundary](#verification-boundary). Reconcile canonical release evidence before claiming publication or physical adoption.
 

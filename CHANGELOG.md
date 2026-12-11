@@ -1,3 +1,9 @@
+# v8.8.170 — December 10, 2026
+
+- Group recognized Unreal PAK and IoStore containers in the layout preview, including a root-level WUCHANG PAK.
+- Recognize supported UE4SS entrypoints and preserve separate PAK, installer, and archive groups within mixed folders.
+- Keep ambiguous and incomplete package layouts visible for review. Exact installed behavior with the Heaven2 library remains open.
+
 # v8.8.169 — December 8, 2026
 
 - Persist verified authored-main evidence after a main package or its generated rule is removed. Preview and Auto Populate hold missing or ambiguous prerequisites without guessing an unrelated base. Preserve independently selectable helpers. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160)
