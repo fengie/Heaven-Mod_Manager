@@ -77,6 +77,40 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Equal(original, await File.ReadAllBytesAsync(archiveInput ? input : nested, TestToken));
     }
 
+    [Fact]
+    public async Task NativePc_layouts_with_shared_destinations_remain_separately_reviewable()
+    {
+        const string original = "nativePC/pl/armor/base.tex";
+        const string alternative = "alternate/nativePC/pl/armor/base.tex";
+        const string separate = "extra/nativePC/pl/armor/extra.tex";
+        Directory.CreateDirectory(home);
+        var path = Path.Combine(home, "layouts.zip");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            foreach (var member in new[] { original, alternative, separate })
+                using (var entry = new StreamWriter(zip.CreateEntry(member).Open()))
+                    entry.Write(member);
+
+        var boundaries = ModBoundaryDiscovery.Discover([original, alternative, separate]).Candidates;
+        Assert.Equal(3, boundaries.Count);
+        Assert.All(boundaries, boundary =>
+        {
+            Assert.Equal(ModBoundaryKind.Review, boundary.Kind);
+            Assert.True(boundary.RequiresLayoutReview);
+        });
+        Assert.Equal(new[] { original }, Assert.Single(boundaries, row => row.RelativePath == "nativePC").Files);
+        Assert.Equal(new[] { alternative }, Assert.Single(boundaries, row => row.RelativePath == "alternate/nativePC").Files);
+        Assert.Equal(new[] { separate }, Assert.Single(boundaries, row => row.RelativePath == "extra/nativePC").Files);
+        Assert.Equal(2, boundaries.Count(row => row.Evidence.Contains("1 shared destination", StringComparison.Ordinal)));
+
+        var manager = Path.Combine(home, "Manager");
+        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games);
+        var scan = await service.ImportPathAsync(path, TestToken);
+        Assert.Equal(3, scan.NeedsReview);
+        Assert.Equal(0, scan.Routed);
+        Assert.All(scan.Items, item => Assert.True(item.RequiresLayoutReview));
+        Assert.False(Directory.Exists(GameModStorage.Resolve(manager, Games[0]).InboxRoot));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("backups/collection/package/")]
