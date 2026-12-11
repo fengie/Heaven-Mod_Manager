@@ -141,6 +141,41 @@ public sealed class UnrealPakAssetCompatibilityTests
     }
 
     [Fact]
+    public Task AutomaticDiscoveryRequiresCompleteCoverageWhenAddingToAnExistingPak() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            async Task<string> Discover(string name, byte[] bytes)
+            {
+                var package = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, name));
+                await File.WriteAllBytesAsync(Path.Combine(package.FullName, name + ".pak"), bytes, ct);
+                await services.Catalog.RefreshFoldersAsync(ct);
+                return Assert.Single((await services.Database.GetSettingsByPrefixAsync("discovery.pending:", ct)).Values);
+            }
+
+            var first = await Discover("baseline", WritePak("Sifu/Content/", "Test/One.uasset", [1]));
+            Assert.Equal(1, await MainWindowViewModel.ApplyDiscoveredAsync(services, [first], ct));
+            var approved = await Discover("compatible", WritePak("Sifu/Content/", "Test/Two.uasset", [2]));
+            Assert.Equal(1, await MainWindowViewModel.ApplyDiscoveredAsync(services, [approved], ct));
+            var before = await services.PlannerSnapshots.LoadAsync(ct);
+            Assert.Equal(2, before.CurrentManifest.Count);
+
+            var opaque = await Discover("opaque", [1, 2, 3]);
+            Assert.Equal(0, await MainWindowViewModel.ApplyDiscoveredAsync(services, [opaque], ct));
+            var after = await services.PlannerSnapshots.LoadAsync(ct);
+            Assert.False(Assert.Single(after.Mods, mod => mod.Id == opaque).Enabled);
+            Assert.Empty(await services.Database.GetSettingsByPrefixAsync("discovery.pending:", ct));
+            Assert.Equal(before.CurrentManifest.OrderBy(entry => entry.Key), after.CurrentManifest.OrderBy(entry => entry.Key));
+
+            var explicitPlan = services.Planner.Build(after with
+            {
+                Mods = after.Mods.Select(mod => mod.Id == opaque ? mod with { Enabled = true } : mod).ToArray()
+            });
+            Assert.False(explicitPlan.IsBlocked);
+            Assert.Contains(explicitPlan.Conflicts, decision => decision.ReasonCode == "unreal-pak-coverage-incomplete");
+            Assert.Equal(ChangeKind.Add, Assert.Single(explicitPlan.Changes).Kind);
+        }, DiscoveredGameProfiles.Load().Single(game => game.Id == "sifu"));
+
+    [Fact]
     public void ReaderRejectsEncryptedIndexesAndInvalidIndexDigest()
     {
         var bytes = WritePak("Sifu/Content/", "Test/Asset.uasset", [1, 2, 3]);
