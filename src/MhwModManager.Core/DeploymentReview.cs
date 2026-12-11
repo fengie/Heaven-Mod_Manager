@@ -42,7 +42,8 @@ public static class DeploymentReview
         {
             if (decision.Kind == ConflictKind.None || changed.Contains(decision.Path)) continue;
             var winner = ProviderLabel(decision.WinnerModId, names, "No managed provider");
-            var action = decision.ReasonCode == "unreal-pak-coverage-incomplete" ? "Coverage incomplete" : "Resolved (no file change)";
+            var action = decision.ReasonCode is "unreal-pak-coverage-incomplete" or "sideloader-identity-coverage-incomplete"
+                ? "Coverage incomplete" : "Resolved (no file change)";
             rows.Add(new(action, decision.Path, winner, winner,
                 null, null, decision.ReasonCode, DescribeDecision(decision)));
         }

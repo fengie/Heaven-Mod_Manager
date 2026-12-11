@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using MhwModManager.App.ViewModels;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
@@ -9,6 +10,66 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class ArchiveWrapperAcceptanceTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task PreviewAndApplyCheckSideloaderIdentityAcrossDifferentNames(bool differ)
+    {
+        var game = GameProfile.Generic("sideloader-fixture", "Honey Select 2", Path.GetTempPath(),
+            "HoneySelect2.exe", @"BepInEx\plugins", "bepinex");
+        return IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            services.Settings.Update(settings => settings.BackgroundMetadataRefreshEnabled = false);
+            const string reason = "sideloader-duplicate-mod-id";
+            var first = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, "Original", "mods"));
+            var second = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, "Copy", "mods"));
+            var primary = Path.Combine(first.FullName, "original.zipmod");
+            var copy = Path.Combine(second.FullName, "renamed.zipmod");
+            WriteZipmod(primary, 4);
+            if (differ) WriteZipmod(copy, 7);
+            else File.Copy(primary, copy);
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var packages = await services.Database.GetModsAsync(ct);
+            Assert.Equal(2, packages.Count);
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false, ConfirmBeforeApply = false };
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build(packages, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingReview);
+                Assert.Equal(differ, vm.PendingReviewRows.Any(row => row.ReasonCode == reason));
+                await vm.ApplyCommand.ExecuteAsync(null);
+                if (differ)
+                {
+                    Assert.Equal(reason, Assert.Single(vm.PendingReviewRows).ReasonCode);
+                    Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
+                    Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+                    Assert.False(Directory.Exists(Path.Combine(services.Paths.GameRoot, "mods")));
+                    Assert.Single(vm.Mods, row => row.Members.Any(member => member.Name == "Copy")).StagedEnabled = false;
+                    await vm.ApplyCommand.ExecuteAsync(null);
+                }
+                var manifest = (await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest;
+                Assert.Equal(differ ? 1 : 2, manifest.Count);
+                Assert.All(manifest.Keys, relative => Assert.True(File.Exists(services.Executor.Destination(relative))));
+            }
+            finally
+            {
+                await vm.StopPageReadsAsync();
+            }
+        }, game);
+    }
+
+    private static void WriteZipmod(string path, byte content)
+    {
+        using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        using (var writer = new StreamWriter(archive.CreateEntry("manifest.xml").Open()))
+            writer.Write("<manifest schema-ver=\"1\"><guid>test.sample</guid><version>1.0</version></manifest>");
+        using var payload = archive.CreateEntry("abdata/test.unity3d").Open();
+        payload.WriteByte(content);
+    }
+
     [Theory]
     [InlineData("direct")]
     [InlineData("folder")]
@@ -29,13 +90,7 @@ public sealed class ArchiveWrapperAcceptanceTests
             var wrapper = Directory.CreateDirectory(Path.Combine(root.FullName, "downloads", "mods"));
             const string name = "sample.zipmod";
             var zipmod = Path.Combine(wrapper.FullName, name);
-            using (var zip = ZipFile.Open(zipmod, ZipArchiveMode.Create))
-            {
-                using (var writer = new StreamWriter(zip.CreateEntry("manifest.xml").Open()))
-                    writer.Write("<manifest schema-ver=\"1\"><guid>test.sample</guid><version>1.0</version></manifest>");
-                using var content = zip.CreateEntry("abdata/test.unity3d").Open();
-                content.Write([1, 2, 3]);
-            }
+            WriteZipmod(zipmod, 1);
             var expected = await File.ReadAllBytesAsync(zipmod, ct);
             var input = zipmod;
             if (transport == "folder") input = wrapper.Parent!.FullName;

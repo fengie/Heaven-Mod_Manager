@@ -9,7 +9,7 @@ namespace MhwModManager.Filesystem;
 public sealed record SideloaderZipmod(string Id, string? Version, IReadOnlyList<string> Games)
 {
     private const int MaximumManifestBytes = 64 * 1024;
-    private const long MaximumContainerBytes = 128L * 1024 * 1024;
+    public const long MaximumContainerBytes = 128L * 1024 * 1024;
 
     public static bool IsContainerPath(string path)
     {
@@ -60,12 +60,14 @@ public sealed record SideloaderZipmod(string Id, string? Version, IReadOnlyList<
         XElement? root;
         try { root = XDocument.Load(reader).Root; }
         catch (XmlException error) { throw new InvalidDataException("The Sideloader manifest XML is invalid.", error); }
+        if (root?.Attribute("schema-ver")?.Value != "1")
+            throw new InvalidDataException("This Sideloader manifest schema is unsupported.");
         var id = root?.Element("guid")?.Value.Trim();
         if (root?.Name != "manifest" || string.IsNullOrWhiteSpace(id) || id.Length > 512)
             throw new InvalidDataException("The Sideloader manifest needs a mod identifier.");
         return new(id, root.Element("version")?.Value.Trim(),
-            root.Elements("game").Select(game => NormalizeName(game.Value))
-                .Where(name => name.Length > 0).Distinct(PathRules.Comparer).ToArray());
+            root.Elements("game").Select(game => game.Value.Trim()).Where(name => name.Length > 0)
+                .Select(NormalizeName).Distinct(PathRules.Comparer).ToArray());
     }
 
     private static string? GameName(GameProfile game)
