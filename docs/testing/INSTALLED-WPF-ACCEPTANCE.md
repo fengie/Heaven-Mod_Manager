@@ -26,6 +26,12 @@ An answer key may include a `families` array alongside or in place of `targets`.
 
 To verify folder boundaries, set `MHW_REAL_LIBRARY_HOME` to the installed Manager's tool root containing its managed libraries. Add a `collections` array to the same private game key. Each entry contains the `modId` of a tracked folder, independent `evidence`, a complete `inventory` of source-relative file names, and a `boundaries` array. Each boundary has a `relativePath` and a string `kind` of `Folder`, `Archive`, `Review`, or `FileSet`. Include `files` for explicit file sets, `sourcePrefix` when a wrapper is removed, and `requiresSelection` when the operator must choose. Use forward slashes and preserve case. The probe runs the Manager's existing read-only folder preview and reports aggregate coverage. It checks tracked directory boundaries. Archive contents, untracked intake, installation, and restore require separate tests.
 
+### Replaying an independently verified IoStore overlap
+
+Set `MHW_REAL_IOSTORE_REPLAY` to a private directory with `first` and `second` subdirectories. Each holds one complete Stellar Blade `.pak` / `.utoc` / `.ucas` triplet with the original container basename and files up to 2 MiB each. Choose differently named triplets that independently supply the same exact export chunk ID with different bytes. Keep the local files and answer key private. Confirm the intended game-relative targets from the installed manifest or release instructions before freezing the fixture.
+
+Run `dotnet test --project tests/MhwModManager.IntegrationTests -c Release --filter-class MhwModManager.IntegrationTests.UnrealIoStoreCompatibilityTests --minimum-expected-tests 5`. The opt-in case drives Preview, Apply and Undo through the view model with a disposable Stellar Blade profile. It compares the destinations and all triplet bytes against the input, checks the unrelated baseline and verifies that Undo restores the original files and deployment manifest. Use installed UI Automation separately to verify the rendered controls and packaged build.
+
 ## Functional tests
 
 ### Independently sourced intake expectations

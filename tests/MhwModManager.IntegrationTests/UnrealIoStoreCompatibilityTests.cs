@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using MhwModManager.App.ViewModels;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
@@ -80,6 +82,89 @@ public sealed class UnrealIoStoreCompatibilityTests
         Assert.Null(UnrealIoStoreExportReader.Read(new MemoryStream(signed)));
         Assert.Null(UnrealIoStoreExportReader.Read(new MemoryStream(WriteTable(0, 0))));
     }
+
+    private static string? RealReplayDirectory => Environment.GetEnvironmentVariable("MHW_REAL_IOSTORE_REPLAY");
+    public static bool HasRealReplay => !string.IsNullOrWhiteSpace(RealReplayDirectory);
+
+    [Fact(Skip = "Provide two verified local Stellar Blade triplets on the owning host",
+        SkipUnless = nameof(HasRealReplay))]
+    public Task RealStellarBladeOverlapSurfacesInPreviewAndUndoRestoresOriginalBytes() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            services.Settings.Update(settings => settings.BackgroundMetadataRefreshEnabled = false);
+            var gameRoot = services.Paths.Game.GameRoot;
+            const string targetFolder = @"SB\Content\Paks\~mods";
+            var modsTarget = Directory.CreateDirectory(Path.Combine(gameRoot, targetFolder));
+            await File.WriteAllBytesAsync(Path.Combine(modsTarget.FullName, "unmanaged.txt"), [4, 7, 1], ct);
+            var originalGame = CaptureGame();
+
+            var expectedDeployment = new Dictionary<string, string>(PathRules.Comparer);
+            string[] labels = ["first", "second"];
+            foreach (var label in labels)
+            {
+                var source = Path.Combine(Path.GetFullPath(RealReplayDirectory!), label);
+                GameModIntakeService.RefuseReparseComponents(source);
+                var files = Directory.GetFiles(source, "*", SearchOption.TopDirectoryOnly);
+                Assert.Equal(3, files.Length);
+                Assert.Equal(3, files.Select(Path.GetExtension).Distinct(PathRules.Comparer).Count());
+                Assert.Single(files.Select(Path.GetFileNameWithoutExtension).Distinct(PathRules.Comparer));
+                var package = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, label));
+                foreach (var file in files)
+                {
+                    GameModIntakeService.RefuseReparseComponents(file);
+                    Assert.True(Path.GetExtension(file).ToLowerInvariant() is ".pak" or ".utoc" or ".ucas");
+                    Assert.InRange(new FileInfo(file).Length, 1, 2 * 1024 * 1024);
+                    var name = Path.GetFileName(file);
+                    expectedDeployment.Add(Path.Combine(targetFolder, name), HashFile(file));
+                    File.Copy(file, Path.Combine(package.FullName, name));
+                }
+            }
+
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var mods = await services.Database.GetModsAsync(ct);
+            Assert.Equal(2, mods.Count);
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false, ConfirmBeforeApply = false };
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.True(vm.HasPendingReview);
+                Assert.Contains(vm.PendingReviewRows, row => row.ReasonCode == "unreal-iostore-export-overlap" &&
+                    row.Action == "Review overlap");
+                Assert.True(originalGame.SequenceEqual(CaptureGame()), "Preview changed the disposable game files.");
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+                var applied = CaptureGame();
+                Assert.Equal(originalGame.Length + expectedDeployment.Count, applied.Length);
+                Assert.True(originalGame.All(applied.Contains), "Apply changed an unrelated baseline file.");
+                Assert.True(expectedDeployment.All(applied.Contains), "Apply omitted or changed a triplet member.");
+                var manifest = (await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest;
+                Assert.Equal(expectedDeployment.Count, manifest.Count);
+                Assert.All(await services.Database.GetModsAsync(ct), row => Assert.True(row.Enabled));
+
+                await vm.UndoCommand.ExecuteAsync(null);
+                Assert.True(originalGame.SequenceEqual(CaptureGame()), "Undo left files or changed the baseline.");
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+                Assert.All(await services.Database.GetModsAsync(ct), row => Assert.False(row.Enabled));
+            }
+            finally
+            {
+                await vm.StopPageReadsAsync();
+            }
+
+            KeyValuePair<string, string>[] CaptureGame() =>
+                Directory.GetFiles(gameRoot, "*", SearchOption.AllDirectories)
+                    .Select(path => KeyValuePair.Create(Path.GetRelativePath(gameRoot, path), HashFile(path)))
+                    .OrderBy(file => file.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+
+            static string HashFile(string path)
+            {
+                using var stream = File.OpenRead(path);
+                return Convert.ToHexStringLower(SHA256.HashData(stream));
+            }
+        }, DiscoveredGameProfiles.Load().Single(game => game.Id == "stellar-blade"));
 
     private static byte[] WriteTable(byte chunkIndex, byte hash)
     {
