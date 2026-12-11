@@ -105,6 +105,7 @@ public static class UnrealPakAssetReader
     private static Dictionary<string, string>? ReadLegacy(Stream input, ReadOnlySpan<byte> footer,
         CancellationToken ct)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         var indexStart = BinaryPrimitives.ReadInt64LittleEndian(footer[8..]);
         var indexSize = BinaryPrimitives.ReadInt64LittleEndian(footer[16..]);
         var footerStart = input.Length - LegacyFooterBytes;
@@ -197,6 +198,7 @@ public static class UnrealPakAssetReader
 
     private static string ReadMount(BinaryReader index)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         var mount = ReadUnrealString(index).Replace('\\', '/');
         // The prefix is part of the game's mount namespace.
         if (!mount.StartsWith("../../../", StringComparison.Ordinal) || !mount.EndsWith('/'))
@@ -209,6 +211,7 @@ public static class UnrealPakAssetReader
 
     private static BinaryReader ReadIndex(Stream input, long offset, long size, long limit, ReadOnlySpan<byte> expected)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         if (size is <= 0 or > MaximumIndexBytes || offset < 0 || offset > limit - size || expected.Length != 20)
             throw new InvalidDataException("Invalid PAK index bounds.");
         input.Position = offset;
@@ -226,6 +229,7 @@ public static class UnrealPakAssetReader
     private static string HashEntry(Stream input, BinaryReader entries, int entryOffset, long payloadLimit,
         ref long payloadBudget, IncrementalHash hasher, byte[] scratch, CancellationToken ct)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         entries.BaseStream.Position = entryOffset;
         var flags = entries.ReadUInt32();
         // Bits 6 through 28 encode compression blocks, entry encryption and compression method.
@@ -250,6 +254,7 @@ public static class UnrealPakAssetReader
     private static void AppendPayload(Stream input, long length, IncrementalHash hasher, byte[] scratch,
         CancellationToken ct)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         while (length > 0)
         {
             ct.ThrowIfCancellationRequested();
@@ -262,6 +267,7 @@ public static class UnrealPakAssetReader
 
     private static string ReadUnrealString(BinaryReader reader)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         var length = reader.ReadInt32();
         if (length is < -4096 or > 4096) throw new InvalidDataException("PAK string exceeds the path limit.");
         if (length == 0) return "";
@@ -278,6 +284,7 @@ public static class UnrealPakAssetReader
 
     private static void Skip(BinaryReader reader, int count)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         if (reader.ReadBytes(count).Length != count) throw new EndOfStreamException();
     }
 }
