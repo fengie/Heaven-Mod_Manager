@@ -42,6 +42,12 @@ internal static class ModRequirementReader
     private static readonly string[] SidecarNames = ["mod-manager.requirements.json", "mhw-manager.requirements.json"];
     private const int MaxSidecarBytes = 256 * 1024;
 
+    internal static string? FindSidecar(string source)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return SidecarNames.Select(name => Path.Combine(source, name)).FirstOrDefault(File.Exists);
+    }
+
     public static async Task<ModRequirementSpec> ReadAsync(
         ModDescriptor mod,
         IReadOnlyList<ModFileDescriptor> files,
@@ -61,7 +67,7 @@ internal static class ModRequirementReader
         if (requiresLoader)
             evidence.Add("Contains an MHW native plugin/DLL and therefore requires a native plugin loader.");
 
-        var sidecar = SidecarNames.Select(name => Path.Combine(mod.SourcePath, name)).FirstOrDefault(File.Exists);
+        var sidecar = FindSidecar(mod.SourcePath);
         if (sidecar is not null)
         {
             try

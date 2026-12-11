@@ -70,6 +70,12 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         scanner.ValidateStagedInboxPackage(root, ct);
     }
 
+    public void ValidateSideloaderArchive(Stream input)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        SideloaderZipmod.VerifyForProfile(input, scanner.Profile);
+    }
+
     public async Task RefreshFoldersAsync(CancellationToken ct=default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();

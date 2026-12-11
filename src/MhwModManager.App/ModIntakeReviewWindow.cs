@@ -54,9 +54,7 @@ public sealed class ModIntakeReviewWindow : Window
 
         var note = new TextBlock
         {
-            Text = "Routed mods are in the matching game's Inbox, not installed in a live game. " +
-                "Unknown and conflicting packages remain untouched until you choose how to handle them. " +
-                "Nested archive children and installer variants require separate review.",
+            Text = "Recognized packages go through their game's Inbox. Check the remaining review items below.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 14)
         };
@@ -216,7 +214,7 @@ public sealed class ModIntakeReviewWindow : Window
             !item.RequiresLayoutReview && !needsInstructions &&
             (item.ArchiveReview is { } review ? File.Exists(review.ArchivePath) :
                 !item.SourcePath.Contains("!/", StringComparison.Ordinal) &&
-                (Directory.Exists(item.SourcePath) || File.Exists(item.SourcePath)));
+                GameModIntakeService.IsManualAssignmentSource(item.SourcePath));
     }
 
     private void UpdateSelection()
@@ -232,7 +230,7 @@ public sealed class ModIntakeReviewWindow : Window
     private async void AssignButton_Click(object sender, RoutedEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (assigning || assignCandidate is null ||
+        if (assigning || !assignButton.IsEnabled || assignCandidate is null ||
             grid.SelectedItem is not GameModIntakeItem candidate ||
             gameChoices.SelectedItem is not GameProfile game ||
             candidate.Status != GameModIntakeStatus.NeedsReview || candidate.RequiresLayoutReview ||

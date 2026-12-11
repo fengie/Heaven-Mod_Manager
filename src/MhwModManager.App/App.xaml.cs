@@ -285,6 +285,14 @@ public sealed partial class App:Application, IDisposable
         }
     }
 
+    internal static DeploymentPlanner CreateDeploymentPlanner(GameProfile game, BlobStore blobs)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return new(new ConflictEngine(game), game,
+            new CnsCapturedContentReader(blobs).ReadIdentities, new CapturedUnrealPakAssets(blobs).Read,
+            SideloaderZipmod.SupportsProfile(game) ? new CapturedSideloaderIdentity(blobs).Read : null);
+    }
+
     private static async Task<AppServices> LoadGameSessionAsync(
         AppPaths paths,
         StartupDiagnosticSession startup,
@@ -314,8 +322,7 @@ public sealed partial class App:Application, IDisposable
             var catalog=startup.Run("services.catalog",()=>new CatalogService(db,scanner,paths.ModsRoot,paths.LegacyModsRoot,
                 inspectShelf: paths.Game.AdapterId == "unreal-paks" ? (dir, ct) => collectionIntake.InspectManagedShelf(dir, paths.Game, ct) : null,
                 discoverChildren: paths.Game.AdapterId == "unreal-paks" ? (dir, ct) => collectionIntake.SelectableManagedFolders(dir, paths.Game, ct) : null));
-            var planner=startup.Run("services.deployment-planner",()=>new DeploymentPlanner(new ConflictEngine(paths.Game),paths.Game,
-                new CnsCapturedContentReader(blobs).ReadIdentities));
+            var planner=startup.Run("services.deployment-planner",()=>CreateDeploymentPlanner(paths.Game,blobs));
             var executor=startup.Run("services.deployment-executor",()=>new DeploymentExecutor(db,blobs,hash,paths.GameRoot));
             var guard=startup.Run("services.game-process-guard",()=>new GameProcessGuard(paths.Game));
             var health=startup.Run("services.health",()=>new HealthService(db,plannerSnapshots,hash,blobs,executor.Destination,paths.Game));

@@ -36,6 +36,10 @@ public static class GameModIntakeClassifier
             return new(GameModIntakeKind.Unknown, null,
                 "Package identity inventory exceeds 50,000 paths; review smaller groups.", []);
 
+        if (string.IsNullOrWhiteSpace(declaredGame) && PlatinumPlayerPairLayout.Read(relativePaths) is not null)
+            return new(GameModIntakeKind.Unknown, null,
+                "Found a paired player asset package. Select the game installation before importing.", []);
+
         // A familiar archive title must never override a different game's strongly
         // characteristic payload, even if that game is not registered locally.
         // Documentation and screenshots may quote another game's directory layout.
@@ -43,10 +47,12 @@ public static class GameModIntakeClassifier
         var payloadPaths = relativePaths.Where(IsDeployablePayloadEvidencePath).ToArray();
         var hasNativePcSignature = payloadPaths.Any(HasNativePcSegment) || MhwNativePcArmorLayout.IsPackage(payloadPaths);
         var hasStellarBladeSignature = payloadPaths.Any(HasStellarBladeSignature);
+        var movies = UnrealMovieLayout.Read(relativePaths);
         var mounts = payloadPaths.Where(UnrealPakLayout.IsMember)
             .Select(UnrealPakLayout.ProjectMount).OfType<string>()
+            .Concat(movies is null ? [] : [movies.PakMount])
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var mountedGames = games.Where(game => mounts.Contains(
+        var mountedGames = games.Where(game => (movies is null || movies.Matches(game)) && mounts.Contains(
             UnrealPakLayout.ProjectMount(game.ModRootRelativePath ?? ""), StringComparer.OrdinalIgnoreCase)).ToArray();
         var scriptMounts = payloadPaths.Select(Ue4ssPackageLayout.ProjectModRoot).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

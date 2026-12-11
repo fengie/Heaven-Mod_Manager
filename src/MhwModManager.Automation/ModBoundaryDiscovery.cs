@@ -71,14 +71,18 @@ public static class ModBoundaryDiscovery
         ArchiveInspection inspection, string sourceName, GameProfile game, bool hasFomod)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (SideloaderZipmod.HasArchiveLayout(inspection)) return true;
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
         var boundaries = Discover(entries, sourceName);
         if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ])
         {
             var prefix = candidate.RelativePath == "." ? "" : candidate.RelativePath + "/";
-            var payload = entries.Select(path => path.Replace('\\', '/'))
-                .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !IsSupplementary(path))
+            var members = entries.Select(path => path.Replace('\\', '/'))
+                .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .Select(path => path[prefix.Length..]).ToArray();
+            // These layouts need the global route to verify the target or ask which game owns the package.
+            if (UnrealMovieLayout.Read(members) is not null || PlatinumPlayerPairLayout.Read(members) is not null) return true;
+            var payload = members.Where(path => !IsSupplementary(path)).ToArray();
             // The ordinary archive importer removes one wrapper and assumes the
             // active game. Use the discovered boundary for recognized layouts
             // whenever that shortcut would retain wrappers or choose the wrong game.
@@ -227,6 +231,14 @@ public static class ModBoundaryDiscovery
 
         var archived = directFiles.Where(IsArchive).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var otherFiles = directFiles.Where(file => !IsArchive(file) && !IsSupplementary(file)).ToArray();
+        if (relative.Any(SideloaderZipmod.IsContainerPath) &&
+            relative.All(path => SideloaderZipmod.IsContainerPath(path) || IsSupplementary(path)))
+            return relative.Where(SideloaderZipmod.IsContainerPath)
+                .Select(path => new ModBoundaryCandidate(Join(prefix, path),
+                    ModBoundaryKind.Archive, "One intact Sideloader package.")).ToArray();
+
+        if (PlatinumPlayerPairLayout.Read(relative) is not null)
+            return [new(Display(prefix), ModBoundaryKind.Folder, "One paired Platinum player-asset package.")];
 
         if (children.ContainsKey("pl") && MhwNativePcArmorLayout.IsPackage(relative.Where(path => !IsSupplementary(path))))
             return HasCaseCollidingDirectories(relative)
@@ -255,6 +267,11 @@ public static class ModBoundaryDiscovery
                 return Review(prefix, "Stellar Blade deployment layout conflicts with another package or installer.");
             return [new(Display(prefix), ModBoundaryKind.Folder, "One Stellar Blade deployment layout.")];
         }
+
+        if (UnrealMovieLayout.ContainsMirror(relative))
+            return UnrealMovieLayout.Read(relative) is not null && !HasCaseCollidingDirectories(relative)
+                ? [new(Display(prefix), ModBoundaryKind.Folder, "One project-qualified Unreal movie replacement package.")]
+                : Review(prefix, "Project Movies layout contains unmapped files, mixed payloads or colliding directories.");
 
         var mounts = relative.Where(UnrealPakLayout.IsMember)
             .Select(UnrealPakLayout.ProjectMount).OfType<string>()
@@ -385,7 +402,10 @@ public static class ModBoundaryDiscovery
             var examples = string.Join(", ", otherFiles.Take(3).Select(file => file.Length <= 100 ? file : file[..100] + "..."));
             candidates.AddRange(Review(prefix, $"Unattributed collection-level loose files ({otherFiles.Length}): {examples}. Review their intended package."));
         }
-        if (discoverArchivesOnly)
+        if (discoverArchivesOnly && archived.Length > 0 && otherFiles.Length == 1 && meaningfulDirectories.Length == 0)
+            candidates.Add(new(Join(prefix, otherFiles[0]), ModBoundaryKind.Review,
+                "Manager could not establish which mod this loose file belongs to. The recognized archives are handled separately."));
+        else if (discoverArchivesOnly)
             candidates.AddRange(Review(prefix, "Unattributed loose files and unproven nested folders remain outside automatic import."));
         foreach (var archive in archived)
             candidates.Add(new(Join(prefix, archive), ModBoundaryKind.Archive, "Independent nested archive."));
@@ -996,7 +1016,7 @@ public static class ModBoundaryDiscovery
         var extension = Path.GetExtension(path);
         return extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".rar", StringComparison.OrdinalIgnoreCase)
-            || extension.Equals(".7z", StringComparison.OrdinalIgnoreCase);
+            || extension.Equals(".7z", StringComparison.OrdinalIgnoreCase) || SideloaderZipmod.IsContainerPath(path);
     }
 
     private static bool IsFomodConfiguration(string path)

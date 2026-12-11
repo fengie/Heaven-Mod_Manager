@@ -326,7 +326,7 @@ public sealed class ManagerDatabase
         await using var c = await OpenAsync(ct);
         await using var cmd = c.CreateCommand();
         cmd.CommandText = """
-        SELECT m.id,m.name,m.display_name,m.source_path,m.enabled,m.priority,m.family_id,CASE WHEN shelf.role='review' THEN 'Needs layout review' ELSE m.category END,m.source_url,m.nexus_mod_id,m.nexus_file_id,
+        SELECT m.id,m.name,m.display_name,m.source_path,m.enabled,m.priority,m.family_id,CASE WHEN shelf.role='review' AND (m.category IS NULL OR trim(m.category)='') THEN 'Needs layout review' ELSE m.category END,m.source_url,m.nexus_mod_id,m.nexus_file_id,
                p.nexus_mod_uuid,p.nexus_version_id,p.nexus_previous_version_id,p.nexus_category,p.nexus_version,p.uploaded_at,
                CASE WHEN s.older_mod_id IS NULL THEN 0 ELSE 1 END,s.newer_mod_id,p.confidence_score,p.provenance_source,
                (SELECT value FROM settings WHERE key='preview:'||m.id),

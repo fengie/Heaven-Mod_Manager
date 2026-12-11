@@ -2,6 +2,9 @@
 
 - Show one library entry for held Unreal packages with identical payloads when the only difference is a recognized Manager review receipt for that game.
 - Keep the layout review hold and both original packages. Avoid repeating the title in inline details.
+- Keep selected mod details in a separate panel below the list or docked to the chosen side, with source context for similarly named entries.
+- Preserve main/optional author instructions explicitly delegated to a package title, while keeping Unreal alternative instructions tied to the note body.
+- Improve framework/category evidence, nested package intake and Unreal asset-conflict review.
 
 # v8.8.175 — December 11, 2026
 

@@ -198,6 +198,17 @@
                                 <TextBlock Text="Pending deployment review" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Text="{Binding PlanPreviewText}" Margin="0,5,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                 <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" Foreground="{StaticResource Muted}" Text="Read-only snapshot. Apply always checks the current setup again. Resolved overlaps do not require action; blockers must be resolved before any files change."/>
+                                <TextBlock Text="{Binding IoStoreReviewDetail}" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{StaticResource Warn}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IoStoreReviewDetail}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <DataGrid ItemsSource="{Binding PendingReviewRows}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" Height="270" EnableRowVirtualization="True" EnableColumnVirtualization="True" AutomationProperties.Name="Pending deployment review">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="ACTION" Binding="{Binding Action,Mode=OneWay}" Width="150"/>
@@ -211,7 +222,20 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
                                 <WrapPanel Margin="0,8,0,0">
-                                    <Button Content="Apply Mod Changes" Command="{Binding ApplyCommand}" IsEnabled="{Binding HasPendingDeployment}" Style="{StaticResource PrimaryButton}"/>
+                                    <Button IsEnabled="{Binding HasPendingDeployment}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                                <Setter Property="Content" Value="Apply Reviewed Changes"/>
+                                                <Setter Property="Command" Value="{Binding ApplyReviewedIoStoreCommand}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IoStoreReviewDetail}" Value="{x:Null}">
+                                                        <Setter Property="Content" Value="Apply Mod Changes"/>
+                                                        <Setter Property="Command" Value="{Binding ApplyCommand}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
                                     <Button Content="Open Mod Library" Command="{Binding SetModViewCommand}" CommandParameter="All" Style="{StaticResource QuietButton}" Margin="8,0,0,0"/>
                                 </WrapPanel>
                             </StackPanel>
@@ -508,6 +532,8 @@
                                        KeyboardNavigation.TabNavigation="Continue"
                                        AutomationProperties.Name="Mod list filters">
                                 <TextBlock Text="FILTERS" Style="{StaticResource Eyebrow}" VerticalAlignment="Center" Margin="0,2,8,2"/>
+                                <ComboBox Width="150" Margin="0,0,6,4" ItemsSource="{Binding LibraryCategories}" SelectedItem="{Binding CategoryFilter,Mode=TwoWay}" AutomationProperties.Name="Category filter"/>
+                                <ComboBox Width="145" Margin="0,0,6,4" ItemsSource="{Binding LibraryFrameworks}" SelectedItem="{Binding FrameworkFilter,Mode=TwoWay}" AutomationProperties.Name="Framework filter"/>
                                 <Button Content="{Binding AllViewLabel}" Command="{Binding SetModViewCommand}" CommandParameter="All" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Show every mod in this library."/>
                                 <Button Content="{Binding FamilySuggestionsViewLabel}" Command="{Binding SetModViewCommand}" CommandParameter="FamilyLinks" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Review possible parent/add-on relationships, including disabled mods. No package is linked or enabled automatically."/>
                                 <Button Content="{Binding EnabledViewLabel}" Command="{Binding SetModViewCommand}" CommandParameter="Enabled" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2" ToolTip="Show mods currently applied in the active game."/>
@@ -539,13 +565,12 @@
                                     <Button Content="Open mod folder" Command="{Binding OpenGameModFolderCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <Button Content="Open downloaded archives" Command="{Binding OpenGameDownloadsFolderCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <ComboBox x:Name="ModDetailsDockChoice" Width="145" Margin="0,0,6,4"
-                                              AutomationProperties.Name="Mod details position" ToolTip="Show selected mod details in the table or in a separate pane."
+                                              AutomationProperties.Name="Mod details position" ToolTip="Choose where the selected mod’s details pane appears."
                                               SelectedValuePath="Tag" SelectionChanged="OnModDetailsDockChanged">
-                                        <ComboBoxItem Content="Details inline" Tag="Inline"/>
+                                        <ComboBoxItem Content="Details below list" Tag="Inline"/>
                                         <ComboBoxItem Content="Dock details left" Tag="Left"/>
                                         <ComboBoxItem Content="Dock details right" Tag="Right"/>
                                     </ComboBox>
-                                    <ComboBox Width="150" Margin="0,0,6,4" ItemsSource="{Binding LibraryCategories}" SelectedItem="{Binding CategoryFilter,Mode=TwoWay}" AutomationProperties.Name="Category filter"/>
                                     <ComboBox Width="170" Margin="0,0,6,4" ItemsSource="{Binding SavedLibraryViews}" SelectedItem="{Binding SelectedSavedLibraryView,Mode=TwoWay}" DisplayMemberPath="Name" AutomationProperties.Name="Saved library views"/>
                                     <Button Content="Use view" Command="{Binding UseSavedLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <Button Content="Delete view" Command="{Binding DeleteSavedLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
@@ -566,6 +591,10 @@
                                   DragCompleted="OnWorkspaceSplitterCompleted" KeyUp="OnWorkspaceSplitterKeyUp"/>
 
                     <Grid x:Name="ModDockGrid" Grid.Row="2" SizeChanged="OnModDockSizeChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3*"/>
+                            <RowDefinition x:Name="ModDetailsBottomRow" Height="0"/>
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="ModLeftColumn" Width="0"/>
                             <ColumnDefinition x:Name="ModDividerColumn" Width="0"/>
@@ -573,7 +602,7 @@
                         </Grid.ColumnDefinitions>
                         <Grid x:Name="ModLibraryRegion" Grid.Column="2">
                         <Border CornerRadius="9" ClipToBounds="True" BorderBrush="{StaticResource Border}" BorderThickness="1">
-                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="VisibleWhenSelected" RowDetailsTemplate="{StaticResource ModDetailsTemplate}" RowHeight="58" AutomationProperties.Name="Mod library">
+                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="Collapsed" RowHeight="58" AutomationProperties.Name="Mod library">
                             <DataGrid.ItemContainerStyleSelector>
                                 <vm:LibraryRowStyleSelector>
                                     <vm:LibraryRowStyleSelector.ExternalStyle>
@@ -634,7 +663,7 @@
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayName}"/>
-                                                <TextBlock Text="{Binding FamilyHint}" Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceSummary}"/>
+                                                <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceSummary}"><Run Text="{Binding FamilyHint,Mode=OneWay}"/><Run Text="{Binding FrameworkSummary,Mode=OneWay}"/></TextBlock>
                                                 <TextBlock Text="{Binding IssueBadge}" Foreground="{StaticResource Warn}" FontSize="10" FontWeight="SemiBold" ToolTip="{Binding IssueReason}">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
@@ -779,12 +808,12 @@
                                       Background="{StaticResource Border}" Cursor="SizeWE" Focusable="True"
                                       Visibility="Collapsed" AutomationProperties.Name="Resize mod details pane"
                                       DragCompleted="OnWorkspaceSplitterCompleted" KeyUp="OnWorkspaceSplitterKeyUp"/>
-                        <Border x:Name="ModDetailsPane" Grid.Column="0" CornerRadius="9" ClipToBounds="True"
+                        <Border x:Name="ModDetailsPane" Grid.Row="1" Grid.ColumnSpan="3" CornerRadius="9" ClipToBounds="True"
                                 Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1"
                                 Visibility="Collapsed">
                             <DockPanel Margin="8">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                              AutomationProperties.Name="Docked mod details">
+                                              AutomationProperties.Name="Selected mod details">
                                     <ContentControl x:Name="DockedModDetails" Content="{Binding SelectedLibraryItem}"
                                                     ContentTemplate="{StaticResource ModDetailsTemplate}"/>
                                 </ScrollViewer>

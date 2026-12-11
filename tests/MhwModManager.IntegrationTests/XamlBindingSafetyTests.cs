@@ -17,6 +17,19 @@ public sealed partial class XamlBindingSafetyTests
     }
 
     [Fact]
+    public void FrameworkAndCategoryFiltersAreVisibleWithTheOrganizationPanelClosed()
+    {
+        var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var visibleFilters = Assert.Single(document.Descendants(wpf + "WrapPanel"),
+            panel => (string?)panel.Attribute(xaml + "Name") == "ModLibraryToolbar");
+        Assert.Collection(visibleFilters.Elements(wpf + "ComboBox"),
+            filter => Assert.Equal("{Binding CategoryFilter,Mode=TwoWay}", (string?)filter.Attribute("SelectedItem")),
+            filter => Assert.Equal("{Binding FrameworkFilter,Mode=TwoWay}", (string?)filter.Attribute("SelectedItem")));
+    }
+
+    [Fact]
     public void LibraryViewRefreshCannotOverlapGridRowEdits()
     {
         var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));

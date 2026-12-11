@@ -1,7 +1,9 @@
 namespace MhwModManager.Core;
 
 public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile? game = null,
-    Func<ModFileDescriptor, IReadOnlyList<string>>? cnsIdentityReader = null)
+    Func<ModFileDescriptor, IReadOnlyList<string>>? cnsIdentityReader = null,
+    Func<ModFileDescriptor, IReadOnlyDictionary<string, string>?>? pakAssets = null,
+    Func<ModFileDescriptor, string?>? sideloaderIdentity = null)
 {
     public DeploymentPlan Build(PlannerSnapshot snapshot)
     {
@@ -62,7 +64,8 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 .Select(mod => mod.DisplayName).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
             if (changedPackages.Length > 0)
                 familyBlockers.Add(new("<family>", ConflictKind.Incompatible, true, null, "changed-package-layout",
-                    $"Review the changed authored package before deployment: {string.Join(", ", changedPackages)}.", Confidence.Explicit));
+                    $"Manager could not verify the saved layout for {string.Join(", ", changedPackages)}. Review the current package files and author instructions before applying.",
+                    Confidence.Explicit));
         }
         var conflictingChoices = enabled.Values.Where(mod => !string.IsNullOrWhiteSpace(mod.FamilyId) &&
                 !string.IsNullOrWhiteSpace(mod.ChoiceGroup)).GroupBy(mod => (mod.FamilyId, mod.ChoiceGroup))
@@ -346,6 +349,27 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 ["Resolve CNS record identity collisions or recover the exact captured data before deployment."]);
         }
 
+        if (game?.AdapterId == "unreal-paks" && pakAssets is not null)
+        {
+            var assetDecisions = UnrealPakAssetConflicts.Evaluate(desired.Values, snapshot.CurrentManifest, pakAssets);
+            decisions.AddRange(assetDecisions);
+            if (assetDecisions.Any(decision => decision.Blocking))
+                return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], decisions,
+                    ["Resolve competing internal Unreal assets before deployment."]);
+        }
+
+        if (pakAssets is not null)
+            decisions.AddRange(UnrealIoStoreExportConflicts.Evaluate(desired.Values, snapshot.CurrentManifest, enabled, pakAssets));
+
+        if (sideloaderIdentity is not null)
+        {
+            var zipmods = FindSideloaderConflicts(desired.Values, snapshot.CurrentManifest, sideloaderIdentity);
+            decisions.AddRange(zipmods);
+            if (zipmods.Any(decision => decision.Blocking))
+                return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], decisions,
+                    ["Choose one archive for each contested Sideloader mod identifier."]);
+        }
+
         var changes = new List<DeploymentChange>(Math.Max(desired.Count, snapshot.CurrentManifest.Count));
         var seq = 0;
         var allPaths = desired.Keys.Concat(snapshot.CurrentManifest.Keys).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase);
@@ -376,6 +400,63 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
     /// <summary>Evaluate only effective physical winners, since a losing file at
     /// the same target is not loaded alongside the selected provider. Distinct
     /// files with a shared runtime identity require explicit review.</summary>
+    private static List<ConflictDecision> FindSideloaderConflicts(IEnumerable<ProviderCandidate> desired,
+        IReadOnlyDictionary<string, DeploymentManifestEntry> current, Func<ModFileDescriptor, string?> readIdentity)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var containers = desired.Where(provider =>
+                provider.File.Path.StartsWith(@"root\mods\", StringComparison.OrdinalIgnoreCase) &&
+                (provider.File.Path.EndsWith(".zipmod", StringComparison.OrdinalIgnoreCase) ||
+                 provider.File.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+            .Select(provider => (Provider: provider, Changed: !current.TryGetValue(provider.File.Path, out var previous) ||
+                !PathRules.Comparer.Equals(previous.BlobSha256, provider.File.BlobSha256)))
+            .OrderByDescending(entry => entry.Changed).ThenBy(entry => entry.Provider.File.Path, PathRules.Comparer).ToArray();
+        var decisions = new List<ConflictDecision>();
+        if (containers.Length < 2 || !containers[0].Changed) return decisions;
+
+        // Sideloader groups manifests by the exact GUID string, independently of filename.
+        var identities = new Dictionary<string, List<(ProviderCandidate Provider, bool Changed)>>(StringComparer.Ordinal);
+        long remaining = 128L * 1024 * 1024;
+        var unverified = 0;
+        foreach (var container in containers)
+        {
+            var file = container.Provider.File;
+            if (file.Length <= 0 || file.Length > remaining)
+            {
+                unverified++;
+                continue;
+            }
+            remaining -= file.Length;
+            var id = readIdentity(file);
+            if (string.IsNullOrEmpty(id))
+            {
+                unverified++;
+                continue;
+            }
+            if (!identities.TryGetValue(id, out var matches))
+                identities.Add(id, matches = []);
+            matches.Add(container);
+        }
+
+        foreach (var matches in identities.Values)
+        {
+            if (!matches.Any(entry => entry.Changed) ||
+                !matches.Select(entry => entry.Provider.File.BlobSha256).Distinct(PathRules.Comparer).Skip(1).Any()) continue;
+            var first = matches[0].Provider;
+            var other = matches.First(entry =>
+                !PathRules.Comparer.Equals(entry.Provider.File.BlobSha256, first.File.BlobSha256)).Provider;
+            decisions.Add(new("<sideloader-identities>", ConflictKind.HardGameData, true, null, "sideloader-duplicate-mod-id",
+                $"'{first.ModName}' and '{other.ModName}' supply different zipmods with the same Sideloader identifier. Choose which package to enable.",
+                Confidence.High));
+        }
+        if (unverified > 0)
+            decisions.Add(new("<sideloader-identities>", ConflictKind.PossibleOverlay, false, null,
+                "sideloader-identity-coverage-incomplete",
+                $"Sideloader identity was unavailable for {unverified} of {containers.Length} selected archives.",
+                Confidence.Low));
+        return decisions;
+    }
+
     private ConflictDecision[] FindCnsRecordConflicts(IEnumerable<ProviderCandidate> desired)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();

@@ -48,7 +48,18 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     internal void ValidateStagedInboxPackage(string root, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (game is not null && SideloaderZipmod.SupportsProfile(game) && Directory.Exists(Path.Combine(root, "mods")))
+        {
+            ResolveRoots(root, game, boundSource: null, ct);
+            return;
+        }
+        if (PlatinumPlayerPairLayout.IsNierLooseDataProfile(game))
+        {
+            if (!Directory.Exists(Path.Combine(root, "GameRoot"))) ReadNierPlayerPair(root, ct);
+            return;
+        }
         if (game?.AdapterId != "unreal-paks") return;
+        if (UnrealMovieTargets.ReadPackage(root, game, ct) is not null) return;
         // Resolve the same explicit loader layout before publishing as capture
         // would resolve afterward. The project root may hide the UE4SS marker.
         if (Ue4ssModRoots(game).Any(relative => Directory.Exists(Path.Combine(root, relative))))
@@ -136,7 +147,8 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             command.CommandText = "SELECT package_root,source_directory,files_json FROM authored_component_sources WHERE mod_id=$m AND verified=1";
             command.Parameters.AddWithValue("$m",mod.Id);
             await using var reader = await command.ExecuteReaderAsync(ct);
-            if (!await reader.ReadAsync(ct)) throw new InvalidDataException("Refresh this authored package before applying.");
+            if (!await reader.ReadAsync(ct))
+                throw new InvalidDataException("Manager could not verify this authored package. Refresh the library and review its instructions before applying.");
             var root = reader.GetString(0);
             var directory = reader.GetString(1);
             if (!PathRules.Comparer.Equals(root,directory) && !directory.StartsWith(root + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
@@ -151,7 +163,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             if (!currentParts.Any(part=>PathRules.Comparer.Equals(part.SourceDirectory,directory) && part.Role==mod.FamilyRole &&
                 part.ChoiceGroup==mod.ChoiceGroup && (part.Files is null ? declaredFiles is null :
                 declaredFiles is not null && part.Files.ToHashSet(PathRules.Comparer).SetEquals(declaredFiles))))
-                throw new InvalidDataException("The authored package layout changed. Refresh and review its components before applying.");
+                throw new InvalidDataException("Manager could not verify the saved component layout. Refresh and review the package before applying.");
             mod = mod with { SourcePath = directory };
             subset=declaredFiles?.ToHashSet(PathRules.Comparer);
         }
@@ -224,6 +236,18 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         if (cache.Keys.Any(key => ManagedIniTarget.IsManagedKey(key) &&
                 !PathRules.Comparer.Equals(key, boundKey)))
             throw new InvalidDataException("Restore or explicitly reconcile the approved INI source binding before refreshing this package.");
+        if (game is not null && subset is null && bound is null && UnrealMovieTargets.ReadPackage(mod.SourcePath, game, ct) is { } movies)
+        {
+            return movies.Members.Select(member =>
+            {
+                var key = PathRules.Normalize("root/" + member);
+                var source = new FileInfo(Path.Combine(mod.SourcePath, member));
+                cache.TryGetValue(key, out var saved);
+                if (saved is not null && (saved.Length != source.Length || saved.LastWriteUtc.UtcDateTime != source.LastWriteTimeUtc))
+                    saved = null;
+                return new ScanCandidate(source.FullName, key, saved);
+            }).ToList();
+        }
         if (bound is { } ini)
         {
             if (subset is not null && !subset.Contains(Path.GetRelativePath(mod.SourcePath, ini.File)))
@@ -413,7 +437,11 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         var target=gameProfile.ModRootRelativePath;
         if(string.IsNullOrWhiteSpace(target))
         {
-            list.Add((folder,"root\\"));
+            var package = PlatinumPlayerPairLayout.IsNierLooseDataProfile(gameProfile)
+                ? ReadNierPlayerPair(folder, ct) : null;
+            list.Add(package is null
+                ? (folder,"root\\")
+                : (Path.Combine(folder, package.Directory), @"root\data\pl\"));
             return list;
         }
 
@@ -426,7 +454,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         // this game's own root. Otherwise refuse the package instead of quietly
         // nesting its payload under an unrelated loader path.
         var ue4ssRoots = Ue4ssModRoots(gameProfile);
-        var additional = KnownAdditionalLoaderRoots.Concat(ue4ssRoots)
+        var sideloader = SideloaderZipmod.SupportsProfile(gameProfile) &&
+            VerifySideloaderDirectory(Path.Combine(folder, "mods"), gameProfile, ct);
+        var additional = KnownAdditionalLoaderRoots.Concat(ue4ssRoots).Concat(sideloader ? ["mods"] : [])
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(relative => !relative.Equals(target, StringComparison.OrdinalIgnoreCase) &&
                 // Never scan both a configured nested target and its ancestor
@@ -447,7 +477,8 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
 
             foreach (var relative in additional)
             {
-                if (!Directory.Exists(Path.Combine(gameProfile.GameRoot, relative)))
+                if (!(sideloader && PathRules.Comparer.Equals(relative, "mods")) &&
+                    !Directory.Exists(Path.Combine(gameProfile.GameRoot, relative)))
                     throw new InvalidDataException(
                         $"Package targets '{relative}', but the registered game does not expose that loader root. Review the game/loader assignment.");
             }
@@ -511,6 +542,24 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return list;
     }
 
+    private static bool VerifySideloaderDirectory(string folder, GameProfile profile, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!Directory.Exists(folder)) return false;
+        var files = SafeRecursiveTraversal.Snapshot(folder, 50_000, ct).Files
+            .Where(file => !IsIgnored(new FileInfo(file))).ToArray();
+        if (!files.Any(SideloaderZipmod.HasArchiveExtension)) return false;
+        if (!files.All(SideloaderZipmod.HasArchiveExtension))
+            throw new InvalidDataException("The Sideloader directory mixes intact zipmods with other payloads.");
+        foreach (var file in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            using var input = File.OpenRead(file);
+            SideloaderZipmod.VerifyForProfile(input, profile);
+        }
+        return true;
+    }
+
     /// <summary>
     /// Recognize explicitly mirrored executable-relative UE4SS layouts, not a
     /// bare Mods directory of unknown origin. This is target mapping only:
@@ -569,6 +618,25 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return Directory.Exists(modsRoot) &&
             File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) &&
             File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini"));
+    }
+
+    private static PlatinumPlayerPairLayout? ReadNierPlayerPair(string source, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var files = SafeRecursiveTraversal.Snapshot(source, ct).Files;
+        var layout = PlatinumPlayerPairLayout.Read(files.Select(file => Path.GetRelativePath(source, file)));
+        if (layout is null) return null;
+        Span<byte> header = stackalloc byte[4];
+        foreach (var member in new[] { layout.DataFile, layout.TextureFile })
+        {
+            using var stream = File.OpenRead(Path.Combine(source, member));
+            if (stream.Length < header.Length)
+                throw new InvalidDataException("A player asset is missing its DAT container header.");
+            stream.ReadExactly(header);
+            if (!header.SequenceEqual("DAT\0"u8))
+                throw new InvalidDataException("A player asset is missing its DAT container header.");
+        }
+        return layout;
     }
 
     private static bool IsIgnored(FileInfo f) =>

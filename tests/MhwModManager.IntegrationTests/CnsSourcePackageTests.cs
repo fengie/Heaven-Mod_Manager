@@ -15,6 +15,92 @@ public sealed class CnsSourcePackageTests
         """[{"UniqueFitID":"Fixture_Outfit","OutfitPaths":["/Game/Fixture/Mesh.Mesh"]}]""";
 
     [Fact]
+    public async Task FrameworkGroupsReadRequiredDeclarationsWithoutGuessingFromOptionalNames()
+    {
+        var source = Directory.CreateTempSubdirectory("manager-framework-sidecar-");
+        try
+        {
+            var game = CreateGame(source.FullName);
+            var mod = new ModDescriptor("id", "Test", "Test", source.FullName, false, 1);
+            File.WriteAllText(Path.Combine(source.FullName, "mod-manager.requirements.json"),
+                """{"requires":["ReShade",{"id":"UE4SS","required":false},"unrelated-name"]}""");
+            var frameworks = await ModFrameworkEvidence.ForPackageAsync(game, mod, ["root/SB/Content/Paks/outfit.pak"],
+                TestContext.Current.CancellationToken);
+            Assert.Equal("ReShade", Assert.Single(frameworks));
+        }
+        finally
+        {
+            source.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void FrameworkGroupsUseEvidenceAndAllowOnePackageToMatchSeveral()
+    {
+        var game = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.GetTempPath(),
+            "SB/Binaries/Win64/Game.exe", Mount, "unreal-paks");
+        var known = ModFrameworkEvidence.Classify(game, [
+            Cosmetics + "Fixture/one.dekcns.json",
+            "GameRoot/SB/Binaries/Win64/ue4ss/Mods/Fixture/Scripts/main.lua",
+            "GameRoot/SB/Binaries/Win64/reshade-shaders/Shaders/Fixture.fx",
+            "README-UE4SS.txt"
+        ]);
+        Assert.Collection(known, label => Assert.Equal("CNS", label),
+            label => Assert.Equal("UE4SS", label), label => Assert.Equal("ReShade", label));
+        Assert.Empty(ModFrameworkEvidence.Classify(game, [
+            "README-UE4SS.txt", "outfit.dekcns.json", "notes/old-preset.ini", "../ReShade.ini"
+        ]));
+    }
+
+    [Fact]
+    public async Task CategoryUsesStellarBladeSidecarEvidenceAndPreservesOtherGameCategories()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-cns-category-");
+        var db = new ManagerDatabase(Path.Combine(home.FullName, "category.db"));
+        try
+        {
+            var stellar = CreateGame(home.FullName);
+            var service = new AutoCategoryService(db, stellar);
+            var cosmetic = Cosmetics + "Outfit/definition.dekcns.json";
+            var animation = Animations + "Pose/definition.dekani.json";
+            Assert.Equal(AutomationCategory.Cns, service.Classify([cosmetic, "screenshot.png"]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify(["GameRoot/" + animation]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify(["Wrapper/Extracted/" + cosmetic]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify(["CustomNanosuitSystem/Animations/Pose/definition.dekani.json"]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify([Mount + "/CustomNanosuitSystem/legacy.dekcns.json"]));
+            Assert.Equal(AutomationCategory.Unknown, service.Classify(["notes/definition.dekcns.json"]));
+            Assert.Equal(AutomationCategory.Unknown, service.Classify(["../" + cosmetic]));
+            Assert.Equal(AutomationCategory.Unknown, new AutoCategoryService(db, stellar with
+                { Id = "other", DisplayName = "Other", NexusGameDomain = null }).Classify([cosmetic]));
+
+            await db.InitializeAsync(ct);
+            var mod = new ModDescriptor("cns", "Outfit", "Outfit", home.FullName, false, 0);
+            await db.UpsertModAsync(mod, ct);
+            await db.ReplaceModFilesAsync(mod.Id,
+                [new(mod.Id, PathRules.Normalize("root/" + cosmetic), new string('a', 64), null, 4,
+                    DateTimeOffset.UnixEpoch, FileClass.Other)], ct);
+            var source = Path.Combine(home.FullName, "existing");
+            var sidecar = Path.Combine(source, "Wrapped", cosmetic);
+            Directory.CreateDirectory(Path.GetDirectoryName(sidecar)!);
+            File.WriteAllText(sidecar, ValidOutfit);
+            await db.UpsertModAsync(new("old", "Old", "Old", source, false, 1, Category: "Body"), ct);
+            await db.SetShelfEntriesAsync(source, [("old", "review", null)], ct);
+
+            Assert.Equal(2, await service.AssignMissingAsync(ct));
+            var rows = await db.GetModsAsync(ct);
+            Assert.All(rows, row => Assert.Equal(AutoCategoryService.CnsCategoryName, row.Category));
+            Assert.True(Assert.Single(rows, row => row.Id == "old").RequiresLayoutReview);
+            Assert.Equal(0, await service.AssignMissingAsync(ct));
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Authored_outfit_keeps_the_manifest_and_container_set_as_one_package()
     {
         string[] paths =
