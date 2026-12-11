@@ -19,7 +19,8 @@ public sealed record GameModIntakeItem(
     public string? ArchivedSourcePath { get; init; }
     public ArchiveReviewIdentity? ArchiveReview { get; init; }
     public SharedLoaderArchiveReview? SharedLoaderReview { get; init; }
-    public bool RequiresLayoutReview { get; init; }
+    public ModLayoutGroup? LayoutReview { get; init; }
+    public bool RequiresLayoutReview { get { using var __mhwTrace = MasterDebugLog.BeginMethod(); return LayoutReview is not null; } }
 }
 
 public sealed record GameModIntakeProgress(int Completed, int Total, string CurrentPath, string Stage);
@@ -1210,7 +1211,7 @@ public sealed class GameModIntakeService
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         return new(source, null, GameModIntakeStatus.NeedsReview, candidate.Evidence)
         {
-            RequiresLayoutReview = candidate.RequiresLayoutReview
+            LayoutReview = candidate.RequiresLayoutReview ? ModLayoutPreview.DescribeHeldGroup(candidate) : null
         };
     }
 

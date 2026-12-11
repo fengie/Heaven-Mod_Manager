@@ -19,6 +19,7 @@ public sealed class ModIntakeReviewWindow : Window
     private readonly ObservableCollection<GameModIntakeItem> items;
     private readonly TextBlock heading;
     private readonly DataGrid grid;
+    private readonly ListBox layoutDetails;
     private readonly StackPanel manualControls;
     private readonly ComboBox gameChoices;
     private readonly Button assignButton;
@@ -104,6 +105,16 @@ public sealed class ModIntakeReviewWindow : Window
         DockPanel.SetDock(manualControls, Dock.Bottom);
         root.Children.Add(manualControls);
 
+        layoutDetails = new ListBox
+        {
+            Height = 110,
+            Margin = new Thickness(0, 10, 0, 0),
+            Visibility = Visibility.Collapsed
+        };
+        AutomationProperties.SetName(layoutDetails, "Selected layout file paths and shared destinations");
+        DockPanel.SetDock(layoutDetails, Dock.Bottom);
+        root.Children.Add(layoutDetails);
+
         grid = new DataGrid
         {
             AutoGenerateColumns = false,
@@ -115,7 +126,7 @@ public sealed class ModIntakeReviewWindow : Window
             ItemsSource = items
         };
         AutomationProperties.SetName(grid, "Mod intake candidate review");
-        grid.SelectionChanged += (_, _) => UpdateAssignmentAvailability();
+        grid.SelectionChanged += (_, _) => UpdateSelection();
         grid.Columns.Add(new DataGridTextColumn
         {
             Header = "SOURCE / ARCHIVE CHILD",
@@ -188,6 +199,16 @@ public sealed class ModIntakeReviewWindow : Window
             (item.ArchiveReview is { } review ? File.Exists(review.ArchivePath) :
                 !item.SourcePath.Contains("!/", StringComparison.Ordinal) &&
                 (Directory.Exists(item.SourcePath) || File.Exists(item.SourcePath)));
+    }
+
+    private void UpdateSelection()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        UpdateAssignmentAvailability();
+        var layout = (grid.SelectedItem as GameModIntakeItem)?.LayoutReview;
+        layoutDetails.Visibility = layout is null ? Visibility.Collapsed : Visibility.Visible;
+        layoutDetails.ItemsSource = layout?.SharedDestinations.Select(path => $"Shared destination: {path}")
+            .Concat(layout.Files);
     }
 
     private async void AssignButton_Click(object sender, RoutedEventArgs e)

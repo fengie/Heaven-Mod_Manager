@@ -12,7 +12,10 @@ public sealed record ModLayoutReviewSource(
 
 public sealed record ModLayoutReviewRow(
     string Source, string Group, string Profile, string Kind, int FilesCount,
-    string Reason, IReadOnlyList<string> Files);
+    string Reason, IReadOnlyList<string> Files)
+{
+    public IReadOnlyList<string> SharedDestinations { get; init; } = [];
+}
 
 /// <summary>
 /// Read-only visibility into every observed file in previously tracked library
@@ -39,7 +42,7 @@ public sealed class ModLayoutReviewWindow : Window
                 foreach (var group in source.Inspection.Groups)
                     rows.Add(new ModLayoutReviewRow(source.Source, group.RelativePath,
                         source.Inspection.ProfileId, group.Kind.ToString(),
-                        group.Files.Count, group.Reason, group.Files));
+                        group.Files.Count, group.Reason, group.Files) { SharedDestinations = group.SharedDestinations });
                 if (source.Inspection.Groups.Count == 0)
                     rows.Add(new ModLayoutReviewRow(source.Source, ".",
                         source.Inspection.ProfileId, "Empty", 0,
@@ -140,7 +143,8 @@ public sealed class ModLayoutReviewWindow : Window
                 return;
             details.Text = $"{selected.Source} — {selected.Group} ({selected.Profile})" +
                 Environment.NewLine + selected.Reason + Environment.NewLine +
-                string.Join(Environment.NewLine, selected.Files);
+                string.Join(Environment.NewLine,
+                    selected.SharedDestinations.Select(path => $"Shared destination: {path}").Concat(selected.Files));
         };
 
         var close = new Button

@@ -12,7 +12,10 @@ public enum ModLayoutGroupKind
 }
 
 public sealed record ModLayoutGroup(
-    string RelativePath, ModLayoutGroupKind Kind, IReadOnlyList<string> Files, string Reason);
+    string RelativePath, ModLayoutGroupKind Kind, IReadOnlyList<string> Files, string Reason)
+{
+    public IReadOnlyList<string> SharedDestinations { get; init; } = [];
+}
 
 public sealed record ModLayoutInspection(
     string ProfileId, int FileCount, IReadOnlyList<ModLayoutGroup> Groups);
@@ -55,6 +58,10 @@ public static class ModLayoutPreview
         ArgumentNullException.ThrowIfNull(game);
         var files = discovery.FileInventory ?? throw new InvalidOperationException(
             "The boundary result has no observed file inventory; inspection cannot claim completeness.");
+        var held = discovery.Candidates.Where(candidate => candidate.RequiresLayoutReview).Select(DescribeHeldGroup).ToArray();
+        var heldFiles = held.SelectMany(group => group.Files).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (heldFiles.Count != held.Sum(group => group.Files.Count) || !heldFiles.IsSubsetOf(files))
+            throw new InvalidOperationException("The held layout groups do not match the observed file inventory.");
         var profile = ResolveProfile(game);
         var unrealAdapter = string.Equals(game.AdapterId, "unreal-paks", StringComparison.OrdinalIgnoreCase);
         var useUnrealAdapter = profile is null && unrealAdapter;
@@ -67,6 +74,7 @@ public static class ModLayoutPreview
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
+            if (heldFiles.Contains(file)) continue;
             var gamePath = wrapper.Length == 0 ? file : file[wrapper.Length..];
             if (project is not null && Ue4ssPackageLayout.IsProjectSharedSettingsPath(gamePath, project))
             {
@@ -109,9 +117,7 @@ public static class ModLayoutPreview
                 var key = directory.Length == 0 ? stem : directory + "/" + stem;
                 Add(buckets, key, ModLayoutGroupKind.CompanionPattern, string.Empty, file);
             }
-            else if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
-                     || extension.Equals(".rar", StringComparison.OrdinalIgnoreCase)
-                     || extension.Equals(".7z", StringComparison.OrdinalIgnoreCase))
+            else if (IsArchiveExtension(extension))
             {
                 Add(buckets, file, ModLayoutGroupKind.ArchiveReview,
                     "Archive boundary only. Its contents were not expanded by this read-only folder preview; use the existing bounded archive importer.", file);
@@ -127,7 +133,8 @@ public static class ModLayoutPreview
             }
         }
 
-        var groups = new List<ModLayoutGroup>(buckets.Count);
+        var groups = new List<ModLayoutGroup>(buckets.Count + held.Length);
+        groups.AddRange(held);
         foreach (var bucket in buckets.Values)
         {
             ct.ThrowIfCancellationRequested();
@@ -160,6 +167,24 @@ public static class ModLayoutPreview
         return new ModLayoutInspection(profile?.Id ?? (useUnrealAdapter ? "unreal-container-members/v1" : "generic/v1"), files.Count,
             Array.AsReadOnly(groups.OrderBy(group => group.RelativePath, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(group => group.Kind).ToArray()));
+    }
+
+    internal static ModLayoutGroup DescribeHeldGroup(ModBoundaryCandidate candidate)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var members = candidate.Files ?? throw new InvalidOperationException("A held layout must list its exact members.");
+        var transport = members.Count == 1 && members[0] == candidate.RelativePath &&
+            IsArchiveExtension(Path.GetExtension(candidate.RelativePath));
+        return new(candidate.RelativePath, transport ? ModLayoutGroupKind.ArchiveReview : ModLayoutGroupKind.PackageReview,
+            members, candidate.Evidence) { SharedDestinations = candidate.SharedDestinations };
+    }
+
+    private static bool IsArchiveExtension(string extension)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".rar", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".7z", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string SharedTransportWrapper(IReadOnlyList<string> files, string project)

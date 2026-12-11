@@ -66,6 +66,7 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         foreach (var item in report.Items)
         {
             Assert.True(item.RequiresLayoutReview);
+            Assert.NotNull(item.LayoutReview);
             await Assert.ThrowsAsync<InvalidDataException>(() =>
                 service.AssignReviewedPackageAsync(item, Games[0].Id, TestToken));
         }
@@ -73,6 +74,10 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Collection(candidates,
             loose => Assert.Equal(remainder.Order(), loose.Files!.Order()),
             archive => Assert.Equal(new[] { transport }, archive.Files));
+        var preview = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(remainder.Append(transport)), Games[0], TestToken);
+        Assert.Single(preview.Groups, group => group.Kind == ModLayoutGroupKind.ArchiveReview &&
+            group.RelativePath == transport && group.Files.SequenceEqual(new[] { transport }));
+        Assert.Equal(remainder.Append(transport).Order(), preview.Groups.SelectMany(group => group.Files).Order());
         Assert.False(Directory.Exists(GameModStorage.Resolve(manager, Games[0]).InboxRoot));
         Assert.Equal(original, await File.ReadAllBytesAsync(archiveInput ? input : nested, TestToken));
     }
@@ -109,6 +114,14 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         Assert.Equal(0, scan.Routed);
         Assert.All(scan.Items, item => Assert.True(item.RequiresLayoutReview));
         Assert.False(Directory.Exists(GameModStorage.Resolve(manager, Games[0]).InboxRoot));
+
+        var preview = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover([original, alternative, separate]), Games[0], TestToken);
+        Assert.Equal(3, preview.Groups.Count);
+        Assert.Equal(new[] { original, alternative, separate }.Order(),
+            preview.Groups.SelectMany(group => group.Files).Order());
+        Assert.Equal(2, preview.Groups.Count(group => group.Reason.Contains("1 shared destination", StringComparison.Ordinal)));
+        Assert.Equal(2, preview.Groups.Count(group => group.SharedDestinations.SequenceEqual(new[] { original })));
+        Assert.Equal(2, scan.Items.Count(item => item.LayoutReview?.SharedDestinations.SequenceEqual(new[] { original }) == true));
     }
 
     [Theory]

@@ -16,6 +16,7 @@ public sealed record ModBoundaryCandidate(
     string? SourcePrefix = null, bool RequiresSelection = false)
 {
     public bool RequiresLayoutReview { get; init; }
+    public IReadOnlyList<string> SharedDestinations { get; init; } = [];
 }
 
 public sealed record ModBoundaryResult(IReadOnlyList<ModBoundaryCandidate> Candidates)
@@ -925,10 +926,14 @@ public static class ModBoundaryDiscovery
         var reviews = new List<ModBoundaryCandidate>(roots.Count);
         foreach (var (root, files) in roots)
         {
-            var shared = files.Count(file => sharedTargets.Contains(file.Target));
+            var shared = files.Where(file => sharedTargets.Contains(file.Target))
+                .Select(file => loader + "/" + file.Target).ToArray();
             reviews.Add(new(Join(prefix, root), ModBoundaryKind.Review,
-                $"NativePC root with {files.Count} file(s) and {shared} shared destination(s). Review how this root relates to the other layouts.",
-                files.Select(file => file.Source).ToArray()) { RequiresLayoutReview = true });
+                $"NativePC root with {files.Count} file(s) and {shared.Length} shared destination(s). Review how this root relates to the other layouts.",
+                files.Select(file => file.Source).ToArray())
+                {
+                    RequiresLayoutReview = true, SharedDestinations = shared
+                });
         }
         return reviews;
     }

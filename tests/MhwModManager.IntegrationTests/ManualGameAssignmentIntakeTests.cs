@@ -7,6 +7,7 @@ using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using Xunit;
+using Visibility = System.Windows.Visibility;
 
 namespace MhwModManager.IntegrationTests;
 
@@ -92,6 +93,39 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
                 Assert.False(assign.IsEnabled);
                 games.SelectedItem = Assert.Single(games.Items.OfType<GameProfile>(), game => game.Id == Games[1].Id);
                 Assert.True(assign.IsEnabled);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task Held_layout_review_shows_exact_paths_and_clears_details_when_selection_changes() =>
+        IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            const string shared = "nativePC/pl/armor/base.tex";
+            const string branchMember = "alternate/" + shared;
+            var held = new GameModIntakeItem("collection.zip!/alternate/nativePC", null,
+                GameModIntakeStatus.NeedsReview, "Review shared destinations.")
+            {
+                LayoutReview = new("alternate/nativePC", ModLayoutGroupKind.PackageReview, [branchMember], "Review shared destinations.")
+                {
+                    SharedDestinations = [shared]
+                }
+            };
+            var ordinary = new GameModIntakeItem("independent.zip", null, GameModIntakeStatus.NeedsReview, "Unknown game");
+            var window = new ModIntakeReviewWindow(new GameModIntakeScan([held, ordinary]));
+            try
+            {
+                var panel = Assert.IsType<DockPanel>(window.Content);
+                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var details = Assert.Single(panel.Children.OfType<ListBox>());
+                Assert.Equal(Visibility.Collapsed, details.Visibility);
+                grid.SelectedItem = held;
+                Assert.Equal(Visibility.Visible, details.Visibility);
+                Assert.Equal(new[] { "Shared destination: " + shared, branchMember }, details.Items.Cast<string>());
+                grid.SelectedItem = ordinary;
+                Assert.Equal(Visibility.Collapsed, details.Visibility);
+                Assert.Empty(details.Items);
             }
             finally { window.Close(); }
             return Task.CompletedTask;
