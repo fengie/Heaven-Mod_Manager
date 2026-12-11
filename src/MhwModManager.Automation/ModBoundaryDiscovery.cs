@@ -19,6 +19,7 @@ public sealed record ModBoundaryResult(IReadOnlyList<ModBoundaryCandidate> Candi
     /// <summary>All observed normalized files, including unresolved and supplementary files.
     /// Null means the caller supplied no inventory; an observed empty folder uses an empty list.</summary>
     public IReadOnlyList<string>? FileInventory { get; init; }
+    internal string? SourceName { get; init; }
 
     public bool NeedsReview
     {
@@ -79,7 +80,11 @@ public static class ModBoundaryDiscovery
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if (files.Length != paths.Count)
             throw new InvalidDataException("Duplicate or case-colliding mod file paths require review.");
-        return new(Analyze(files, "", 0, sourceName)) { FileInventory = Array.AsReadOnly(files) };
+        return new(Analyze(files, "", 0, sourceName))
+        {
+            FileInventory = Array.AsReadOnly(files),
+            SourceName = sourceName
+        };
     }
 
     private static IReadOnlyList<ModBoundaryCandidate> Analyze(string[] relative, string prefix, int depth, string? sourceName)

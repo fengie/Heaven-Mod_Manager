@@ -56,7 +56,9 @@ public static class ModLayoutPreview
         var files = discovery.FileInventory ?? throw new InvalidOperationException(
             "The boundary result has no observed file inventory; inspection cannot claim completeness.");
         var profile = ResolveProfile(game);
-        var scopes = ReviewScopes(files, ct);
+        var unrealAdapter = string.Equals(game.AdapterId, "unreal-paks", StringComparison.OrdinalIgnoreCase);
+        var useUnrealAdapter = profile is null && unrealAdapter;
+        var (scopes, looseUe4ssScopes) = ReviewScopes(files, discovery.SourceName, unrealAdapter, ct);
         var buckets = new Dictionary<string, Bucket>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var file in files)
@@ -73,7 +75,9 @@ public static class ModLayoutPreview
             var leaf = file[(file.LastIndexOf('/') + 1)..];
             var dot = leaf.LastIndexOf('.');
             var extension = dot > 0 ? leaf[dot..] : string.Empty;
-            if (profile is not null && profile.Companions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            if (dot > 0 && (useUnrealAdapter
+                    ? UnrealPakLayout.IsMember(leaf)
+                    : profile?.Companions.Contains(extension, StringComparer.OrdinalIgnoreCase) == true))
             {
                 var stem = leaf[..dot];
                 var key = directory.Length == 0 ? stem : directory + "/" + stem;
@@ -85,6 +89,10 @@ public static class ModLayoutPreview
             {
                 Add(buckets, file, ModLayoutGroupKind.ArchiveReview,
                     "Archive boundary only. Its contents were not expanded by this read-only folder preview; use the existing bounded archive importer.", file);
+            }
+            else if (FindReviewScope(file, looseUe4ssScopes, preferNearest: true) is { } looseScope)
+            {
+                Add(buckets, looseScope, ModLayoutGroupKind.PackageReview, looseUe4ssScopes[looseScope], file);
             }
             else
             {
@@ -108,6 +116,14 @@ public static class ModLayoutPreview
                     ? $"Complete filename companion pattern ({profile.Id}). This is not proof of an independently installable mod; variants, shared files and dependencies still require review."
                     : $"Partial filename companion pattern ({profile.Id}); this profile did not observe {string.Join(", ", missing)}. This is not proof that the package is invalid: other supported layouts may differ. Review without guessing or dropping files.";
             }
+            else if (kind == ModLayoutGroupKind.CompanionPattern && useUnrealAdapter)
+            {
+                var complete = UnrealPakLayout.Complete(bucket.Files, singleStem: true);
+                kind = complete ? ModLayoutGroupKind.CompanionPattern : ModLayoutGroupKind.PartialCompanionPattern;
+                reason = complete
+                    ? "The observed filenames form a complete Unreal container pattern. Check dependencies and variants before installing."
+                    : "The observed filenames form an incomplete Unreal container pattern. Check the source for the required companion files.";
+            }
             groups.Add(new ModLayoutGroup(
                 bucket.RelativePath.Length == 0 ? "." : bucket.RelativePath,
                 kind, Array.AsReadOnly(bucket.Files.Order(StringComparer.OrdinalIgnoreCase).ToArray()), reason));
@@ -115,7 +131,7 @@ public static class ModLayoutPreview
 
         if (groups.Sum(group => group.Files.Count) != files.Count)
             throw new InvalidOperationException("The layout preview did not account for every observed file.");
-        return new ModLayoutInspection(profile?.Id ?? "generic/v1", files.Count,
+        return new ModLayoutInspection(profile?.Id ?? (useUnrealAdapter ? "unreal-container-members/v1" : "generic/v1"), files.Count,
             Array.AsReadOnly(groups.OrderBy(group => group.RelativePath, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(group => group.Kind).ToArray()));
     }
@@ -130,10 +146,16 @@ public static class ModLayoutPreview
             profile.GameKeys.Contains(key, StringComparer.OrdinalIgnoreCase)));
     }
 
-    private static Dictionary<string, string> ReviewScopes(IReadOnlyList<string> files, CancellationToken ct)
+    private static (Dictionary<string, string> Explicit, Dictionary<string, string> LooseUe4ss) ReviewScopes(
+        IReadOnlyList<string> files, string? sourceName, bool includeLooseUe4ss, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var scopes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var looseUe4ssScopes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var activationRoots = includeLooseUe4ss
+            ? files.Where(file => Path.GetFileName(file).Equals("enabled.txt", StringComparison.OrdinalIgnoreCase))
+                .Select(Parent).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : null;
         const string fomod = "fomod/ModuleConfig.xml";
         foreach (var file in files)
         {
@@ -147,6 +169,16 @@ public static class ModLayoutPreview
                 scopes[file[..^fomod.Length].TrimEnd('/')] =
                     "FOMOD options and conditional files must be reviewed together; no installer choice was executed or inferred.";
 
+            var package = Parent(Parent(file));
+            if (activationRoots?.Contains(package) == true)
+            {
+                var member = package.Length == 0 ? file : file[(package.Length + 1)..];
+                var name = package.Length == 0 ? sourceName ?? string.Empty : Path.GetFileName(package);
+                if (Ue4ssPackageLayout.IsEntrypoint(name, member))
+                    looseUe4ssScopes.TryAdd(package,
+                        "UE4SS entrypoint and activation marker. Keep these files together and verify the game's loader requirements before installing.");
+            }
+
             var parts = file.Split('/');
             for (var index = 0; index < parts.Length - 1; index++)
             {
@@ -156,21 +188,25 @@ public static class ModLayoutPreview
                 break;
             }
         }
-        return scopes;
+        return (scopes, looseUe4ssScopes);
     }
 
-    private static string? FindReviewScope(string file, Dictionary<string, string> scopes)
+    private static string? FindReviewScope(string file, Dictionary<string, string> scopes, bool preferNearest = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (scopes.ContainsKey(string.Empty)) return string.Empty;
-        // Outermost applicable scope wins. Prefix lookups avoid comparing every
-        // file with every package, which would be quadratic on large collections.
+        if (scopes.Count == 0) return null;
+        // Explicit packages keep their outermost boundary. Loose loader evidence is a
+        // fallback, so a nested loose package takes precedence over its ancestor.
+        var match = scopes.ContainsKey(string.Empty) ? string.Empty : null;
+        if (match is not null && !preferNearest) return match;
         for (var slash = file.IndexOf('/'); slash >= 0; slash = file.IndexOf('/', slash + 1))
         {
             var prefix = file[..slash];
-            if (scopes.ContainsKey(prefix)) return prefix;
+            if (!scopes.ContainsKey(prefix)) continue;
+            if (!preferNearest) return prefix;
+            match = prefix;
         }
-        return null;
+        return match;
     }
 
     private static string Parent(string file)

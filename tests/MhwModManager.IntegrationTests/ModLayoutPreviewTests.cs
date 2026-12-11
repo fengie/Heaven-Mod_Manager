@@ -28,6 +28,106 @@ public sealed class ModLayoutPreviewTests
         Assert.Equal(actual.Length, actual.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
+    [Theory]
+    [InlineData("unreal-paks", "unreal-container-members/v1", ModLayoutGroupKind.CompanionPattern)]
+    [InlineData("generic-folder", "generic/v1", ModLayoutGroupKind.Unclassified)]
+    public void Root_pak_pattern_is_recognized_only_with_unreal_game_context(
+        string adapter, string profileId, ModLayoutGroupKind kind)
+    {
+        string[] paths = ["Single.pak"];
+        var game = Game("wuchang") with { AdapterId = adapter };
+        var result = ModLayoutPreview.Inspect(
+            ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+
+        Assert.Equal(profileId, result.ProfileId);
+        Assert.Equal(kind, Assert.Single(result.Groups).Kind);
+        AssertConserved(paths, result);
+    }
+
+    [Fact]
+    public void Unreal_adapter_keeps_partial_containers_and_loader_groups_visible()
+    {
+        string[] paths = [
+            "Complete/Outfit.pak", "Complete/Outfit.utoc", "Complete/Outfit.ucas",
+            "Partial/Outfit.pak", "Partial/Outfit.utoc", "UE4SS/Mods/Shared.pak"];
+        var game = Game("wuchang") with { AdapterId = "unreal-paks" };
+        var result = ModLayoutPreview.Inspect(
+            ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+
+        Assert.Collection(result.Groups,
+            group => Assert.Equal(ModLayoutGroupKind.CompanionPattern, group.Kind),
+            group => Assert.Equal(ModLayoutGroupKind.PartialCompanionPattern, group.Kind),
+            group => Assert.Equal(ModLayoutGroupKind.PackageReview, group.Kind));
+        AssertConserved(paths, result);
+    }
+
+    [Theory]
+    [InlineData("unreal-paks", true, ModLayoutGroupKind.PackageReview)]
+    [InlineData("generic-folder", true, ModLayoutGroupKind.Unclassified)]
+    [InlineData("unreal-paks", false, ModLayoutGroupKind.Unclassified)]
+    public void Loose_ue4ss_mod_requires_both_game_context_and_an_activation_marker(
+        string adapter, bool activated, ModLayoutGroupKind kind)
+    {
+        string[] paths = activated
+            ? ["Loose/Scripts/main.lua", "Loose/enabled.txt", "Loose/README.md", "Loose/config/settings.ini"]
+            : ["Loose/Scripts/main.lua", "Loose/README.md", "Loose/config/settings.ini"];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths),
+            Game("wuchang") with { AdapterId = adapter }, TestContext.Current.CancellationToken);
+
+        Assert.All(result.Groups, group => Assert.Equal(kind, group.Kind));
+        if (kind == ModLayoutGroupKind.PackageReview)
+            Assert.Equal("Loose", Assert.Single(result.Groups).RelativePath);
+        AssertConserved(paths, result);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Collection/")]
+    public void Loose_ue4ss_evidence_does_not_hide_other_layouts_in_a_mixed_folder(string prefix)
+    {
+        string[] paths = [
+            "enabled.txt", "Scripts/main.lua", "config/settings.ini", "Outfit/Other.pak",
+            "Installer/fomod/ModuleConfig.xml", "Installer/Options/Optional.pak", "Separate.7z"];
+        paths = paths.Select(path => prefix + path).ToArray();
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths),
+            Game("wuchang") with { AdapterId = "unreal-paks" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(4, result.Groups.Count);
+        var loader = Assert.Single(result.Groups, group => group.RelativePath ==
+            (prefix.Length == 0 ? "." : prefix.TrimEnd('/')));
+        Assert.Equal(ModLayoutGroupKind.PackageReview, loader.Kind);
+        Assert.Equal(new[] { prefix + "config/settings.ini", prefix + "enabled.txt", prefix + "Scripts/main.lua" },
+            loader.Files);
+        var installer = Assert.Single(result.Groups, group => group.RelativePath == prefix + "Installer");
+        Assert.Equal(ModLayoutGroupKind.PackageReview, installer.Kind);
+        Assert.Contains("FOMOD", installer.Reason);
+        Assert.Equal(2, installer.Files.Count);
+        Assert.Contains(result.Groups, group => group.RelativePath == prefix + "Outfit/Other" &&
+            group.Kind == ModLayoutGroupKind.CompanionPattern);
+        Assert.Contains(result.Groups, group => group.RelativePath == prefix + "Separate.7z" &&
+            group.Kind == ModLayoutGroupKind.ArchiveReview);
+        AssertConserved(paths, result);
+    }
+
+    [Theory]
+    [InlineData("dlls/.dll", null, false)]
+    [InlineData("dlls/main.dll", null, true)]
+    [InlineData("dlls/Example.dll", null, false)]
+    [InlineData("dlls/Example.dll", "Example", true)]
+    [InlineData("Named/dlls/Named.dll", "Collection", true)]
+    public void Loose_ue4ss_requires_an_attributable_native_entrypoint(
+        string entrypoint, string? sourceName, bool recognized)
+    {
+        var activationMarker = entrypoint.StartsWith("Named/", StringComparison.Ordinal)
+            ? "Named/enabled.txt" : "enabled.txt";
+        string[] paths = [activationMarker, entrypoint];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths, sourceName),
+            Game("wuchang") with { AdapterId = "unreal-paks" }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(recognized, result.Groups.Any(group => group.Kind == ModLayoutGroupKind.PackageReview));
+        AssertConserved(paths, result);
+    }
+
     [Fact]
     public void Boundary_discovery_retains_even_files_omitted_from_automatic_candidates()
     {
