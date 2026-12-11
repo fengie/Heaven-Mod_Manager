@@ -1231,7 +1231,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             {
                 PlanPreviewText=$"Ready • {changes.Count} file change(s): {changes.Count(x=>x.Kind==ChangeKind.Add)} add • {changes.Count(x=>x.Kind==ChangeKind.Replace)} replace • {changes.Count(x=>x.Kind==ChangeKind.Remove)} remove • {changes.Count(x=>x.Kind==ChangeKind.RestoreOriginal)} restore";
                 var coverage = analysis.plan.Conflicts.FirstOrDefault(decision =>
-                    decision.ReasonCode is "unreal-pak-coverage-incomplete" or "sideloader-identity-coverage-incomplete");
+                    decision.ReasonCode is "unreal-pak-coverage-incomplete" or "sideloader-identity-coverage-incomplete" or
+                        "unreal-iostore-coverage-incomplete" or "unreal-iostore-export-overlap");
                 StatusText = coverage is null ? "Dry run passed. " + PlanPreviewText + "." : PlanPreviewText + ". " + coverage.Explanation;
             }
             PendingReviewRows=rows;

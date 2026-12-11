@@ -193,7 +193,8 @@ public sealed partial class MainWindowViewModel
                 Mods=snapshot.Mods.Select(m=>stage.TryGetValue(m.Id,out var choice) ? m with {Enabled=choice.enabled} : m).ToArray()
             });
             // A distinct container filename cannot prove its assets coexist with the applied setup.
-            if (!plan.IsBlocked && !plan.Conflicts.Any(decision=>decision.ReasonCode=="unreal-pak-coverage-incomplete") &&
+            if (!plan.IsBlocked && !plan.Conflicts.Any(decision => decision.ReasonCode is
+                "unreal-pak-coverage-incomplete" or "unreal-iostore-coverage-incomplete" or "unreal-iostore-export-overlap") &&
                 plan.Changes.Count>0 && plan.Changes.All(change=>change.Kind==ChangeKind.Add &&
                 change.ProviderAfter is not null && permitted.Contains(change.ProviderAfter)) &&
                 permitted.SetEquals(plan.Changes.Select(change=>change.ProviderAfter!)) &&

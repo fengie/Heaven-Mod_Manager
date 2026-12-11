@@ -358,6 +358,9 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                     ["Resolve competing internal Unreal assets before deployment."]);
         }
 
+        if (pakAssets is not null)
+            decisions.AddRange(UnrealIoStoreExportConflicts.Evaluate(desired.Values, snapshot.CurrentManifest, enabled, pakAssets));
+
         if (sideloaderIdentity is not null)
         {
             var zipmods = FindSideloaderConflicts(desired.Values, snapshot.CurrentManifest, sideloaderIdentity);
