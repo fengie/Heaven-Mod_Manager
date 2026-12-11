@@ -402,7 +402,10 @@ public static class ModBoundaryDiscovery
             var examples = string.Join(", ", otherFiles.Take(3).Select(file => file.Length <= 100 ? file : file[..100] + "..."));
             candidates.AddRange(Review(prefix, $"Unattributed collection-level loose files ({otherFiles.Length}): {examples}. Review their intended package."));
         }
-        if (discoverArchivesOnly)
+        if (discoverArchivesOnly && archived.Length > 0 && otherFiles.Length == 1 && meaningfulDirectories.Length == 0)
+            candidates.Add(new(Join(prefix, otherFiles[0]), ModBoundaryKind.Review,
+                "Manager could not establish which mod this loose file belongs to. The recognized archives are handled separately."));
+        else if (discoverArchivesOnly)
             candidates.AddRange(Review(prefix, "Unattributed loose files and unproven nested folders remain outside automatic import."));
         foreach (var archive in archived)
             candidates.Add(new(Join(prefix, archive), ModBoundaryKind.Archive, "Independent nested archive."));

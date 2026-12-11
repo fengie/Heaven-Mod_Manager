@@ -687,6 +687,8 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
 
         if (bulk && !nested)
         {
+            var review = Assert.Single(first.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+            Assert.Equal(unknown, review.SourcePath);
             Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "monster-hunter-world", "Inbox")));
             Assert.Single(Directory.GetFiles(Path.Combine(manager, "Mods by Game", "nier-automata", "Inbox")));
             var replay = await new GameModIntakeService(manager, state, () => Games,
