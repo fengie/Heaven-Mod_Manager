@@ -91,28 +91,35 @@ public sealed class ManagedLayoutPreviewWiringTests : IDisposable
 
     [Fact]
     public Task Dashboard_layout_action_opens_only_flagged_library_rows() =>
-        IsolatedWpfSession.RunAsync((services, _) =>
+        IsolatedWpfSession.RunAsync(async (services, _) =>
         {
+            services.Settings.Update(settings => settings.BackgroundMetadataRefreshEnabled = false);
             using var vm = new MhwModManager.App.ViewModels.MainWindowViewModel(services);
-            var held = new ModDescriptor("held", "held", "Held source", Path.Combine(home, "held"), false, 17)
+            try
             {
-                RequiresLayoutReview = true
-            };
-            var ordinary = new ModDescriptor("ordinary", "ordinary", "Other mod", Path.Combine(home, "ordinary"), true, 11);
-            foreach (var mod in new[] { held, ordinary })
-                vm.Mods.Add(new MhwModManager.App.ViewModels.ModRowViewModel(
-                    Assert.Single(LogicalModFamilies.Build([mod])), () => { }));
-            vm.SearchText = "old search";
+                var held = new ModDescriptor("held", "held", "Held source", Path.Combine(home, "held"), false, 17)
+                {
+                    RequiresLayoutReview = true
+                };
+                var ordinary = new ModDescriptor("ordinary", "ordinary", "Other mod", Path.Combine(home, "ordinary"), true, 11);
+                foreach (var mod in new[] { held, ordinary })
+                    vm.Mods.Add(new MhwModManager.App.ViewModels.ModRowViewModel(
+                        Assert.Single(LogicalModFamilies.Build([mod])), () => { }));
+                vm.SearchText = "old search";
 
-            Assert.Equal(1, vm.LayoutReviewCount);
-            vm.ShowLibraryReviewsCommand.Execute(null);
+                Assert.Equal(1, vm.LayoutReviewCount);
+                vm.ShowLibraryReviewsCommand.Execute(null);
 
-            Assert.Equal(1, vm.SelectedTab);
-            Assert.Equal("LayoutReview", vm.ModViewMode);
-            var row = Assert.IsType<MhwModManager.App.ViewModels.ModRowViewModel>(Assert.Single(vm.ModsView.Cast<object>()));
-            Assert.Equal("held", Assert.Single(row.Members).Id);
-            Assert.All(vm.Mods, item => Assert.False(item.HasStagedChanges));
-            return Task.CompletedTask;
+                Assert.Equal(1, vm.SelectedTab);
+                Assert.Equal("LayoutReview", vm.ModViewMode);
+                var row = Assert.IsType<MhwModManager.App.ViewModels.ModRowViewModel>(Assert.Single(vm.ModsView.Cast<object>()));
+                Assert.Equal("held", Assert.Single(row.Members).Id);
+                Assert.All(vm.Mods, item => Assert.False(item.HasStagedChanges));
+            }
+            finally
+            {
+                await vm.StopPageReadsAsync();
+            }
         });
 
     public void Dispose()
