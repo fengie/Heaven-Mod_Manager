@@ -10,12 +10,20 @@ public sealed partial class MainWindowViewModel
 {
     private bool discoveryRequested;
     private bool retryDiscoveryOnActivation;
-    private bool rulesNeedApply;
+    private bool explicitRuleApplyRequested;
+    private bool savedDeploymentDiffers;
+    private bool RulesNeedApply => explicitRuleApplyRequested || savedDeploymentDiffers;
+
+    private void ClearPendingRuleApply()
+    {
+        explicitRuleApplyRequested = false;
+        savedDeploymentDiffers = false;
+    }
 
     private void RequestRuleApply()
     {
         using var trace = MasterDebugLog.BeginMethod();
-        rulesNeedApply = true;
+        explicitRuleApplyRequested = true;
         Changed();
     }
     private bool automaticChangesScheduled;
@@ -69,7 +77,7 @@ public sealed partial class MainWindowViewModel
             StatusText = "New mods are waiting for the current operation to finish. They will be checked when the window is activated.";
             return;
         }
-        if (operationName != "deployment.apply" || (StagedCount == 0 && !rulesNeedApply)) return;
+        if (operationName != "deployment.apply" || !HasPendingDeployment) return;
         StatusText = "Your mod changes are still pending. Apply after the current operation finishes.";
     }
 

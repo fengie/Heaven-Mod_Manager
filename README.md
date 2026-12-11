@@ -1,6 +1,6 @@
 # v8.8.175 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 11:22:34 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 12:37:00 PM EST** _(repo-enforced)_
 
 Current product version: **8.8.175**.
 
@@ -16,6 +16,7 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Carry verified author instructions into nested archive and extracted folder import, including optional files and bundled armor effects.
 - Remove empty game directories created by Manager when Undo or recovery restores the baseline.
 - Group dashboard actions around adding mods, game settings and troubleshooting.
+- Clear stale Apply prompts when saved choices already match deployed files, including after an automatic import.
 
 ## v8.8.174 — Discover nested mod packages and preserve their install layouts
 

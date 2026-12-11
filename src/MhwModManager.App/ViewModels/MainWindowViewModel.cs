@@ -252,7 +252,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            if (rulesNeedApply) return $"{StagedCount} activation change(s) plus saved overwrite choices pending Apply.";
+            if (RulesNeedApply) return $"{StagedCount} activation change(s). Saved deployment choices are pending Apply.";
             return HasStagedChanges
                 ? $"{StagedCount} pending {(StagedCount==1?"mod change":"mod changes")}. Preview the plan or discard changes. Apply checks the current setup."
                 : "No pending mod changes to preview, discard, or apply.";
@@ -264,7 +264,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return (StagedCount==0?"No pending activation changes":$"{StagedCount} pending • {StagedEnableCount} turning on • {StagedDisableCount} turning off") + (rulesNeedApply?" • overwrite rules pending":"");
+            return (StagedCount==0?"No pending activation changes":$"{StagedCount} pending • {StagedEnableCount} turning on • {StagedDisableCount} turning off") + (RulesNeedApply?" • saved choices pending":"");
         }
     }
     public string AllViewLabel
@@ -1015,12 +1015,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         await viewDispatcher.InvokeAsync(()=>
         {
             if (generation!=conflictPreviewGeneration || ct.IsCancellationRequested) return;
-            // Saved rule choices can survive a process restart while their game files
-            // still represent the old deployment. Expose an explicit Apply for that
-            // persisted difference, not just in-memory checkbox edits.
-            if (!HasPendingDeployment && !analysis.plan.IsBlocked && analysis.plan.Changes.Count > 0)
+            // A plan for the saved choices can become current after discovery,
+            // Undo, or a restore. Keep this observation separate from a user request.
+            var savedPlanDiffers = analysis.plan.Changes.Count > 0;
+            if (!HasStagedChanges && !analysis.plan.IsBlocked && savedDeploymentDiffers != savedPlanDiffers)
             {
-                rulesNeedApply = true;
+                savedDeploymentDiffers = savedPlanDiffers;
+                if (!HasPendingDeployment) ReviewRetryVisibility=Visibility.Collapsed;
                 OnPropertyChanged(nameof(HasPendingDeployment));
                 OnPropertyChanged(nameof(PendingActionsHelp));
                 OnPropertyChanged(nameof(StagedSummary));
@@ -1124,8 +1125,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         try{foreach(var row in Mods)row.DiscardStaged();}
         finally{suppressChanged=false;Changed();}
         PlanPreviewText="No change preview yet.";
-        StatusText=rulesNeedApply
-            ? "Discarded staged activation changes. Saved relationship rules are still pending Apply. No game files changed."
+        StatusText=RulesNeedApply
+            ? "Discarded staged activation changes. Saved deployment choices are still pending Apply. No game files changed."
             : "Discarded all pending changes. Your installed game files were not changed.";
         ScheduleAutomaticChanges();
     }
@@ -1333,7 +1334,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         }
         if (analysis.plan.Changes.Count == 0 && explicitIds.Length == 0)
         {
-            rulesNeedApply=false;
+            ClearPendingRuleApply();
             Changed();
             ReportOutcome("Game files already match your choices.");
             MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply had no deployment changes to commit.");
@@ -1362,7 +1363,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             await viewDispatcher.InvokeAsync(()=>
             {
                 Interlocked.Increment(ref committedStageGeneration);
-                rulesNeedApply=false;
+                ClearPendingRuleApply();
                 foreach(var row in Mods)row.CommitApplied(stage);
                 Changed();
                 PlanPreviewText="Last deployment applied.";
@@ -1380,7 +1381,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             ReportOutcome(committedMessage+" Status refresh failed; use Refresh Mod Status to retry the read.");
         }
     },feedback:confirm?ForegroundFeedback.Apply:ForegroundFeedback.None);
-        if(StagedCount>0 || rulesNeedApply)ReviewRetryVisibility=Visibility.Visible;
+        if(HasPendingDeployment)ReviewRetryVisibility=Visibility.Visible;
     }
 
     [RelayCommand]
@@ -1801,16 +1802,26 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             ReportForegroundFeedback(ForegroundFeedback.Launch,"Launch blocked. The registered game executable is unavailable. Review the game installation path.");
             return;
         }
-        if(HasPendingDeployment)
+        if(HasStagedChanges || explicitRuleApplyRequested)
         {
-            ReportForegroundFeedback(ForegroundFeedback.Launch,rulesNeedApply
-                ? "Launch blocked. Apply saved overwrite choices before launching."
+            ReportForegroundFeedback(ForegroundFeedback.Launch,explicitRuleApplyRequested
+                ? "Launch blocked. Apply saved deployment choices before launching."
                 : "Launch blocked. Apply or discard pending mod changes before launching.");
             SelectedTab=1;
             return;
         }
         await RunBusy("game.just-play","Launch Game","Backing up your save, checking the mod setup, and then launching the game…",true,async ct=>
         {
+            if (savedDeploymentDiffers)
+            {
+                await RefreshAnalysis(ct);
+                if (HasPendingDeployment)
+                {
+                    ReportForegroundFeedback(ForegroundFeedback.Launch,"Launch blocked. Review and apply pending deployment choices before launching.");
+                    SelectedTab=1;
+                    return;
+                }
+            }
             var dependencyBlockers=await GetDependencyBlockersAsync(CaptureStage(),null,ct);
             if(dependencyBlockers.Length>0)
             {
