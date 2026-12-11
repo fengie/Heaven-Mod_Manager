@@ -170,6 +170,7 @@ public sealed class SmartInboxService(ManagerDatabase db, ArchiveInspector archi
                         "Installer choices required. Use Import archive and select this Inbox archive; source left untouched."));
                     continue;
                 }
+                catalog.ValidateStagedInboxPackage(staging, ct);
                 ReportStage(completed, "Classifying files", entry);
                 var category = categories.Classify(SafeRecursiveTraversal.Snapshot(staging, ct).Files.Select(x => Path.GetRelativePath(staging, x)));
                 ReportStage(completed, "Publishing package", entry);

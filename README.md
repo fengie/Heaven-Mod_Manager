@@ -1,14 +1,20 @@
-# v8.8.170 — MHW Manual Mod Manager
+# v8.8.171 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 10, 2026 · 9:53:25 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 1:03:32 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.170**.
+Current product version: **8.8.171**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.171 — Preserve named UE4SS package routing
+
+- Route a named loose UE4SS package through the selected game's installed loader while preserving its authored folder structure.
+- Reject mixed payloads inside UE4SS source folders before Smart Inbox publishes the package or moves the original archive. Separately mirrored game content keeps its own destination.
+- Preserve the original archive and unrelated loader registrations. Actual Heaven2 and real-library acceptance remain open. [#1172](https://github.com/fengie/Heaven-Mod_Manager/pull/1172)
 
 ## v8.8.170 — Recognize Unreal containers and mixed loader packages
 
@@ -23,13 +29,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Verify original archive member identity before promoting an extracted authored family; preserve independent siblings and review ambiguous source paths. [#1159](https://github.com/fengie/Heaven-Mod_Manager/pull/1159)
 - Publish private source-inspection reports and INI previews atomically without replacing existing files. [#1161](https://github.com/fengie/Heaven-Mod_Manager/pull/1161)
 - Physical Heaven2 and actual source-corpus acceptance remain separate.
-
-## v8.8.168 — Preserve archive and loader identity; improve library controls and maintenance
-
-- Preserve exact reviewed archive members, INI key section ownership and nested CNS/UE4SS directory topology. [#1156](https://github.com/fengie/Heaven-Mod_Manager/pull/1156) [#1157](https://github.com/fengie/Heaven-Mod_Manager/pull/1157) [#1158](https://github.com/fengie/Heaven-Mod_Manager/pull/1158)
-- Put selected mod relationships and component staging first in the library inspector, and keep artwork in its own disclosure. [#1122](https://github.com/fengie/Heaven-Mod_Manager/pull/1122)
-- Improve independent storage cleanup, bounded verification continuity, disposable test cleanup, native acceptance diagnostics and planner timing evidence. [#1114](https://github.com/fengie/Heaven-Mod_Manager/pull/1114)
-- Physical Heaven2, real corpus and measured installed acceptance remain separate.
 
 ## Current plans & progress
 

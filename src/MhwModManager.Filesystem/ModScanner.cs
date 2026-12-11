@@ -32,6 +32,41 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return separator > 0 && PathRules.Comparer.Equals(name, target[..separator]);
     }
 
+    internal bool IsNamedUe4ssArchiveRoot(DirectoryInfo directory)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return game?.AdapterId == "unreal-paks" && HasNamedUe4ssLayout(directory);
+    }
+
+    internal void ValidateStagedInboxPackage(string root, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (game?.AdapterId != "unreal-paks") return;
+        // Resolve the same explicit loader layout before publishing as capture
+        // would resolve afterward. The project root may hide the UE4SS marker.
+        if (Ue4ssModRoots(game).Any(relative => Directory.Exists(Path.Combine(root, relative))))
+        {
+            ResolveRoots(root, game, boundSource: null, ct);
+            return;
+        }
+
+        var children = new DirectoryInfo(root).EnumerateFileSystemInfos()
+            .Where(entry => entry is not FileInfo file || !IsIgnored(file)).Take(2).ToArray();
+        if (children is [DirectoryInfo child] && HasNamedUe4ssLayout(child))
+            ResolveRoots(root, game, boundSource: null, ct);
+    }
+
+    private static bool HasNamedUe4ssLayout(DirectoryInfo directory)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if ((directory.Attributes & FileAttributes.ReparsePoint) != 0 ||
+            !File.Exists(Path.Combine(directory.FullName, "enabled.txt")))
+            return false;
+        return File.Exists(Path.Combine(directory.FullName, "Scripts", "main.lua")) ||
+            File.Exists(Path.Combine(directory.FullName, "dlls", "main.dll")) ||
+            File.Exists(Path.Combine(directory.FullName, "dlls", directory.Name + ".dll"));
+    }
+
     public Task<IReadOnlyList<ModFileDescriptor>> CaptureAsync(ModDescriptor mod, CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -430,6 +465,28 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             return list;
         }
 
+        if (ue4ssRoots.Length > 0)
+        {
+            var children = new DirectoryInfo(folder).EnumerateFileSystemInfos()
+                .Where(entry => !PathRules.Comparer.Equals(entry.FullName, boundSource) &&
+                    (entry is not FileInfo file || !IsIgnored(file))).Take(2).ToArray();
+            if (children is [DirectoryInfo child] && HasNamedUe4ssLayout(child))
+            {
+                var installed = ue4ssRoots.Where(root => HasInstalledUe4ssLayout(
+                    Path.Combine(gameProfile.GameRoot, root))).ToArray();
+                if (installed.Length != 1)
+                    throw new InvalidDataException(
+                        "This UE4SS package needs exactly one installed loader for the selected game. Check the game's UE4SS installation.");
+                var scriptRoot = installed[0];
+                var sourceFiles = SafeRecursiveTraversal.Snapshot(child.FullName, ct).Files
+                    .Select(file => scriptRoot + "\\" + child.Name + "\\" +
+                        Path.GetRelativePath(child.FullName, file).Replace('/', '\\')).ToArray();
+                ValidateExplicitUe4ssPackage(gameProfile, scriptRoot, sourceFiles, ct);
+                list.Add((child.FullName, "root\\" + scriptRoot + "\\" + child.Name + "\\"));
+                return list;
+            }
+        }
+
         list.Add((folder,"root\\"+GameProfile.NormalizeRelative(target,true)+"\\"));
         return list;
     }
@@ -454,8 +511,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         var workingRoot = Path.GetDirectoryName(installedMods)!;
         SafeRecursiveTraversal.EnsureRootIsNotReparse(installedMods);
         SafeRecursiveTraversal.EnsureRootIsNotReparse(workingRoot);
-        if (!File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) ||
-            !File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini")))
+        if (!HasInstalledUe4ssLayout(installedMods))
             throw new InvalidDataException("The explicitly targeted UE4SS directory has no verified framework file layout.");
 
         // A mod may provide its own enabled.txt, scripts, config and DLLs.
@@ -476,12 +532,23 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
             if (!identities.TryAdd(mod, mod) && !identities[mod].Equals(mod, StringComparison.Ordinal))
                 throw new InvalidDataException("Case-colliding UE4SS mod identities require review.");
             var member = relative[(separator + 1)..];
+            if (Ue4ssPackageLayout.IsSeparatePayload(member))
+                throw new InvalidDataException("This UE4SS package contains a separate package payload. Review its layout before import or deployment.");
             if (Ue4ssPackageLayout.IsEntrypoint(mod, member))
                 entrypoints.Add(mod);
         }
 
         if (identities.Count == 0 || identities.Keys.Any(mod => !entrypoints.Contains(mod)))
             throw new InvalidDataException("A UE4SS package has no recognizable entrypoint for one or more mod directories.");
+    }
+
+    private static bool HasInstalledUe4ssLayout(string modsRoot)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var workingRoot = Path.GetDirectoryName(modsRoot)!;
+        return Directory.Exists(modsRoot) &&
+            File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) &&
+            File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini"));
     }
 
     private static bool IsIgnored(FileInfo f) =>

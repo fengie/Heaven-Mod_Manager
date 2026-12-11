@@ -41,6 +41,15 @@ public static class Ue4ssPackageLayout
         return roots.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    public static bool IsSeparatePayload(string memberPath)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var normalized = memberPath.Replace('\\', '/');
+        return UnrealPakLayout.IsMember(normalized) ||
+            Path.GetExtension(normalized).ToLowerInvariant() is ".zip" or ".7z" or ".rar" ||
+            normalized.EndsWith("fomod/ModuleConfig.xml", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsEntrypoint(string modName, string modRelativePath)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
