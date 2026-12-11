@@ -18,6 +18,7 @@ public sealed record ModBoundaryCandidate(
     public bool RequiresLayoutReview { get; init; }
     public IReadOnlyList<string> SharedDestinations { get; init; } = [];
     public bool AcceptsAuthorInstructions { get; init; }
+    internal bool IsUnattributedContainerGroup { get; init; }
 }
 
 public sealed record ModBoundaryResult(IReadOnlyList<ModBoundaryCandidate> Candidates)
@@ -311,7 +312,8 @@ public static class ModBoundaryDiscovery
             var containers = otherFiles.Where(file => !IsPackageManifest(file)).ToArray();
             if (containers.Length > 1 && containers.All(UnrealPakLayout.IsMember) &&
                 containers.Select(Path.GetFileNameWithoutExtension).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any())
-                return Review(prefix, "Multiple container stems share one source; review their package choices.", requiresSelection: true);
+                return [new(Display(prefix), ModBoundaryKind.Review, "Multiple container stems share one source; review their package choices.",
+                    RequiresSelection: true) { IsUnattributedContainerGroup = true }];
         }
 
         if (directFiles.Any(file => IsPackageManifest(file)))

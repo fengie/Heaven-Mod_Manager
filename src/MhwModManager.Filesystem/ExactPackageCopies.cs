@@ -133,8 +133,14 @@ public sealed class ExactPackageCopies(ManagerDatabase? database = null)
     private async Task<string> ContentAsync(Source source, CancellationToken ct)
     {
         using var trace = MasterDebugLog.BeginMethod();
+        return await ContentAsync(source.Files, ct);
+    }
+
+    internal async Task<string> ContentAsync(IReadOnlyList<FileInfo> files, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
         using var content = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var file in source.Files)
+        foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
             using var stream = File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read);

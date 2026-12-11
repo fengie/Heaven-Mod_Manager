@@ -1,7 +1,10 @@
 namespace MhwModManager.Core;
 
 /// <summary>A physical package boundary inside a managed shelf. Review units retain all source files.</summary>
-public sealed record ManagedCollectionUnit(string SourcePath, bool NeedsReview);
+public sealed record ManagedCollectionUnit(string SourcePath, bool NeedsReview)
+{
+    public IReadOnlyList<string> PakCopyCandidates { get; init; } = [];
+}
 
 public sealed record ManagedCollectionLayout(IReadOnlyList<ManagedCollectionUnit> Units, bool FullyAccounted);
 

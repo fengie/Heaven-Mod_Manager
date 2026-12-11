@@ -1086,10 +1086,18 @@ public sealed class GameModIntakeService
         var choices = preview.Candidates.Where(candidate => candidate.RequiresSelection)
             .Select(candidate => Path.GetFullPath(Path.Combine(source, candidate.RelativePath)))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return PartitionShelf(source, files, choices, ct);
+        var comparePakCopies = game.AdapterId == "unreal-paks" && PathRules.Comparer.Equals(Path.GetFileName(source), "~mods");
+        string[] notes = comparePakCopies
+            ? (preview.FileInventory ?? []).Where(path => ManagedCollectionNotes.IsNote(path) && !ManagedCollectionNotes.IsShellMetadata(path))
+                .Select(path => Path.GetFullPath(Path.Combine(source, path))).ToArray() : [];
+        var hardChoices = preview.Candidates.Where(candidate => candidate.RequiresSelection && !candidate.IsUnattributedContainerGroup)
+            .Select(candidate => Path.GetFullPath(Path.Combine(source, candidate.RelativePath)))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return PartitionShelf(source, files, choices, hardChoices, comparePakCopies, notes, ct);
     }
 
-    private static ManagedCollectionLayout PartitionShelf(string source, string[] files, HashSet<string> choices, CancellationToken ct)
+    private static ManagedCollectionLayout PartitionShelf(string source, string[] files, HashSet<string> choices,
+        HashSet<string> hardChoices, bool comparePakCopies, string[] notes, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         while (files.Length > 0 && files.All(path => path.Contains('/')))
@@ -1108,9 +1116,10 @@ public sealed class GameModIntakeService
             if (!discovery.Candidates.Any(c => c.Kind == ModBoundaryKind.Review && c.RelativePath == ".") ||
                 !discovery.Candidates.Any(c => c.Kind == ModBoundaryKind.Folder && c.RelativePath != "."))
                 return new([], false);
-            var nested = PartitionShelf(source, files.Where(path => path.Contains('/')).ToArray(), choices, ct);
+            var nested = PartitionShelf(source, files.Where(path => path.Contains('/')).ToArray(), choices, hardChoices, comparePakCopies, notes, ct);
             return nested.FullyAccounted
-                ? new([.. nested.Units, new(source, true)], true)
+                ? new([.. nested.Units, ReviewShelfUnit(source, files.Where(path => !path.Contains('/')).ToArray(),
+                    comparePakCopies, notes)], true)
                 : new([], false);
         }
         var branches = files.GroupBy(path => path[..path.IndexOf('/')], StringComparer.OrdinalIgnoreCase).ToArray();
@@ -1144,12 +1153,29 @@ public sealed class GameModIntakeService
                 // are commonly alternate versions that must stay together for review.
                 var distinctOutputs = containers.Select(Path.GetFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() == containers.Length;
                 var children = !protectedChoice && clean && containers.Length > 1 && distinctOutputs &&
-                    relative.All(path => path.Contains('/')) ? PartitionShelf(branchPath, relative, choices, ct) : new([], false);
+                    relative.All(path => path.Contains('/')) ? PartitionShelf(branchPath, relative, choices, hardChoices, comparePakCopies, notes, ct) : new([], false);
                 if (children.FullyAccounted) units.AddRange(children.Units);
-                else units.Add(new(branchPath, true));
+                else
+                {
+                    var explicitChoice = hardChoices.Contains(branchPath) || boundaries.Candidates.Any(c => c.RequiresSelection &&
+                        !c.IsUnattributedContainerGroup && c.RelativePath.Equals(branch.Key, StringComparison.OrdinalIgnoreCase));
+                    units.Add(ReviewShelfUnit(branchPath, relative, comparePakCopies && !explicitChoice, notes));
+                }
             }
         }
         return units.Any(unit => !unit.NeedsReview) ? new(units, true) : new([], false);
+    }
+
+    private static ManagedCollectionUnit ReviewShelfUnit(string source, string[] files, bool comparePakCopies, string[] notes)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var prefix = Path.TrimEndingDirectorySeparator(source) + Path.DirectorySeparatorChar;
+        return new(source, true)
+        {
+            PakCopyCandidates = comparePakCopies && files.All(UnrealPakLayout.IsMember) &&
+                UnrealPakLayout.Complete(files) && !notes.Any(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    ? files : []
+        };
     }
 
     /// <summary>Return physical, independently selectable Unreal packages in the registered library.
