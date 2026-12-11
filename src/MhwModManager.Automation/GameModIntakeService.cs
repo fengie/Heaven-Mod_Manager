@@ -776,7 +776,7 @@ public sealed class GameModIntakeService
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var isDirectory = Directory.Exists(source);
         var isZipmod = !isDirectory && SideloaderZipmod.IsContainerPath(source);
-        if (!isDirectory && (!File.Exists(source) || !(IsSupportedArchive(source) || isZipmod)))
+        if (!IsManualAssignmentSource(source))
             throw new InvalidDataException("Manual assignment requires one existing folder or ZIP/RAR/7z package.");
 
         var game = ReadManualAssignmentGame(gameId, out var games);
@@ -1997,6 +1997,13 @@ public sealed class GameModIntakeService
             }
         }
         return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public static bool IsManualAssignmentSource(string path)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return Directory.Exists(path) || File.Exists(path) &&
+            (IsSupportedArchive(path) || SideloaderZipmod.IsContainerPath(path));
     }
 
     private static bool IsSupportedArchive(string path)
