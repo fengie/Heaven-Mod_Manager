@@ -37,7 +37,7 @@ public sealed class SmartInboxService(ManagerDatabase db, ArchiveInspector archi
     private static bool IsInboxArchive(string path)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        return Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".7z" or ".rar";
+        return Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".7z" or ".rar" or ".zipmod";
     }
 
     public bool HasPendingPackages()
@@ -151,18 +151,28 @@ public sealed class SmartInboxService(ManagerDatabase db, ArchiveInspector archi
                 {
                     if (!IsInboxArchive(entry)) { results.Add(new(entry, null, false, AutomationCategory.Unknown, "Unsupported inbox item; left untouched.")); continue; }
                     ReportStage(completed, "Inspecting archive", entry);
-                    var info = await archive.InspectAsync(entry, ct);
-                    if (info.HasSuspiciousPaths) { results.Add(new(entry, null, false, AutomationCategory.Unknown, "Unsafe archive path detected; left untouched.")); continue; }
-                    ReportStage(completed, "Extracting archive", entry);
+                    var isZipmod = SideloaderZipmod.IsContainerPath(entry);
+                    var info = isZipmod ? null : await archive.InspectAsync(entry, ct);
+                    if (info?.HasSuspiciousPaths == true) { results.Add(new(entry, null, false, AutomationCategory.Unknown, "Unsafe archive path detected; left untouched.")); continue; }
                     staging = ImportPublicationWorkspace.Allocate(modsRoot, "inbox");
-                    var extractProgress = progress is null ? null : new ImmediateProgress<ArchiveExtractionProgress>(p =>
-                        progress.Report(new InboxRunProgress(completed, entries.Length, Path.GetFileName(entry),
-                            "Extracting archive", p.CompletedFiles, p.TotalFiles, p.CompletedBytes, p.TotalBytes)));
-                    await archive.ExtractSafelyAsync(entry, staging, workspaceRoot,
-                        new ArchiveExtractionLimits(ArchiveInspector.MaxExpandedBytes, ArchiveInspector.MaxExpandedBytes),
-                        extractProgress, ct);
-                    ReportStage(completed, "Normalizing package", entry);
-                    catalog.NormalizeStagedArchive(staging);
+                    if (isZipmod || (info is not null && SideloaderZipmod.HasArchiveExtension(entry) &&
+                        SideloaderZipmod.HasArchiveLayout(info)))
+                    {
+                        ReportStage(completed, "Copying intact Sideloader archive", entry);
+                        await StageSideloaderArchiveAsync(entry, staging, catalog, ct);
+                    }
+                    else
+                    {
+                        ReportStage(completed, "Extracting archive", entry);
+                        var extractProgress = progress is null ? null : new ImmediateProgress<ArchiveExtractionProgress>(p =>
+                            progress.Report(new InboxRunProgress(completed, entries.Length, Path.GetFileName(entry),
+                                "Extracting archive", p.CompletedFiles, p.TotalFiles, p.CompletedBytes, p.TotalBytes)));
+                        await archive.ExtractSafelyAsync(entry, staging, workspaceRoot,
+                            new ArchiveExtractionLimits(ArchiveInspector.MaxExpandedBytes, ArchiveInspector.MaxExpandedBytes),
+                            extractProgress, ct);
+                        ReportStage(completed, "Normalizing package", entry);
+                        catalog.NormalizeStagedArchive(staging);
+                    }
                 }
                 if (FomodInstallerService.HasInstaller(staging))
                 {
@@ -305,6 +315,18 @@ public sealed class SmartInboxService(ManagerDatabase db, ArchiveInspector archi
         Directory.CreateDirectory(processedRoot);
         if (Directory.Exists(source)) Directory.Move(source, destination);
         else File.Move(source, destination);
+    }
+
+    private static async Task StageSideloaderArchiveAsync(string source, string staging, CatalogService catalog,
+        CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        await using var input = File.OpenRead(source);
+        catalog.ValidateSideloaderArchive(input);
+        input.Position = 0;
+        var target = Path.Combine(Directory.CreateDirectory(Path.Combine(staging, "mods")).FullName, Path.GetFileName(source));
+        await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await input.CopyToAsync(output, ct);
     }
 
     private static async Task CopyDirectoryAsync(string source, string destination, CancellationToken ct,

@@ -49,6 +49,13 @@ public sealed record SideloaderZipmod(string Id, string? Version, IReadOnlyList<
         return name is not null && (Games.Count == 0 || Games.Contains(name, PathRules.Comparer));
     }
 
+    internal static void VerifyForProfile(Stream input, GameProfile? game)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (game is null || !SupportsProfile(game) || !Read(input).Matches(game))
+            throw new InvalidDataException("The Sideloader manifest does not support this registered game.");
+    }
+
     public static SideloaderZipmod Read(Stream input)
     {
         using var trace = MasterDebugLog.BeginMethod();

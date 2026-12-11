@@ -555,8 +555,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         {
             ct.ThrowIfCancellationRequested();
             using var input = File.OpenRead(file);
-            if (!SideloaderZipmod.Read(input).Matches(profile))
-                throw new InvalidDataException("The Sideloader manifest does not support this registered game.");
+            SideloaderZipmod.VerifyForProfile(input, profile);
         }
         return true;
     }

@@ -61,11 +61,55 @@ public sealed class ArchiveWrapperAcceptanceTests
         }, game);
     }
 
-    private static void WriteZipmod(string path, byte content)
+    [Theory]
+    [InlineData(".zip", true)]
+    [InlineData(".zipmod", true)]
+    [InlineData(".zip", false)]
+    [InlineData(".zipmod", false)]
+    public Task InboxKeepsZipmodsIntactAndValidatesTheSelectedGame(string extension, bool compatible)
+    {
+        var profile = GameProfile.Generic("sideloader-inbox-fixture", "Honey Select 2", Path.GetTempPath(),
+            "HoneySelect2.exe", @"BepInEx\plugins", "bepinex");
+        return IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var name = "sample" + extension;
+            var package = Path.Combine(services.Paths.InboxRoot, name);
+            WriteZipmod(package, 3, compatible ? null : "Koikatsu");
+            var bytes = await File.ReadAllBytesAsync(package, ct);
+            Assert.True(services.Inbox.HasPendingPackages());
+            var imported = await services.Inbox.ProcessAsync(null, refreshMetadata: false, ct);
+            if (!compatible)
+            {
+                Assert.Equal(0, imported.Imported);
+                Assert.Equal(bytes, await File.ReadAllBytesAsync(package, ct));
+                Assert.Empty(await services.Database.GetModsAsync(ct));
+                return;
+            }
+
+            Assert.Equal(1, imported.Imported);
+            Assert.False(File.Exists(package));
+            var processed = Assert.Single(Directory.EnumerateFiles(
+                Path.Combine(services.Paths.InboxRoot, "Processed"), "*" + extension, SearchOption.AllDirectories));
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(processed, ct));
+            var mod = Assert.Single(await services.Database.GetModsAsync(ct));
+            Assert.False(mod.Enabled);
+            await services.Catalog.EnsureCapturedAsync([mod], ct);
+            var snapshot = await services.PlannerSnapshots.LoadAsync(ct);
+            var target = Assert.Single(snapshot.Files);
+            Assert.Equal(PathRules.Normalize("root/mods/" + name), target.Path);
+            Assert.False(File.Exists(services.Executor.Destination(target.Path)));
+        }, profile);
+    }
+
+    private static void WriteZipmod(string path, byte content, string? game = null)
     {
         using var archive = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var writer = new StreamWriter(archive.CreateEntry("manifest.xml").Open()))
-            writer.Write("<manifest schema-ver=\"1\"><guid>test.sample</guid><version>1.0</version></manifest>");
+        {
+            writer.Write("<manifest schema-ver=\"1\"><guid>test.sample</guid><version>1.0</version>");
+            if (game is not null) writer.Write($"<game>{game}</game>");
+            writer.Write("</manifest>");
+        }
         using var payload = archive.CreateEntry("abdata/test.unity3d").Open();
         payload.WriteByte(content);
     }
