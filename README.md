@@ -1,14 +1,19 @@
-# v8.8.175 — MHW Manual Mod Manager
+# v8.8.176 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 12:37:00 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 3:11:26 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.175**.
+Current product version: **8.8.176**.
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.176 — Show one row for proven held copies
+
+- Show one library entry for held Unreal packages with identical payloads when the only difference is a recognized Manager review receipt for that game.
+- Keep the layout review hold and both original packages. Avoid repeating the title in inline details.
 
 ## v8.8.175 — Resolve library copies and simplify the dashboard
 
@@ -23,10 +28,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Find independent mods in deeply nested folders and ZIPs, including collections with unrelated loose files.
 - Preserve the detected game's deployment paths, including MHW armor effects and older Stellar Blade CNS files.
 - Let reviewed mixed UE4SS packages stage their mod files while keeping shared settings in the original ZIP. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
-
-## v8.8.173 — Preserve the previous conflict winner on recovery and Undo
-
-- Keep the previous winner's rule when Undo restores its files or an interrupted Apply rolls back. Older journals can still recover without inventing missing rule history. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)
 
 ## Current plans & progress
 

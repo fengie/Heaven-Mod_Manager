@@ -1,3 +1,8 @@
+# v8.8.176 — December 11, 2026
+
+- Show one library entry for held Unreal packages with identical payloads when the only difference is a recognized Manager review receipt for that game.
+- Keep the layout review hold and both original packages. Avoid repeating the title in inline details.
+
 # v8.8.175 — December 11, 2026
 
 - Resolve byte-identical copies in managed Unreal loader folders during library refresh and keep unresolved packages in Library Review.
