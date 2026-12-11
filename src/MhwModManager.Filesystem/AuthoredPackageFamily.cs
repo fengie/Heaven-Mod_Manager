@@ -46,9 +46,14 @@ public static class AuthoredPackageFamily
             return game?.AdapterId=="unreal-paks" && labels.Count(name=>name is {Length:>0} && char.IsAsciiDigit(name[0]))>1
                 ? ParameterFamilyReader.Read(root,ct) : [];
 
-        // A note name can identify the file to read. Relationship evidence comes from its contents.
-        var text = string.Join("\n", notes.Where(IsInstructionNote)
-            .Select(ReadBoundedNote)).ToLowerInvariant();
+        // Some authors explicitly put the instruction in the note title and
+        // refer to it from the body. A filename alone supplies no relationship.
+        var text = string.Join("\n", notes.Where(IsInstructionNote).Select(path =>
+        {
+            var body = ReadBoundedNote(path);
+            var refersToTitle = body.Trim().TrimEnd('.', '!').Equals("title says it all", StringComparison.OrdinalIgnoreCase);
+            return refersToTitle ? Path.GetFileNameWithoutExtension(path) + "\n" + body : body;
+        })).ToLowerInvariant();
         if (alternatives)
         {
             var feature = contrast[0]!.Value.Feature;
@@ -109,7 +114,7 @@ public static class AuthoredPackageFamily
         using var trace = MasterDebugLog.BeginMethod();
         // Recognize explicit author instructions and leave ambiguous prose for review.
         return statements.Any(statement => statement is
-            "install the main file first" or "install main file first" or "requires the main file" or
+            "install the main file first" or "install main file first" or "download main file first" or "requires the main file" or
             "requires main file" or "main file required" or "the main file is required" or
             "this optional file requires the main file" or "the optional file requires the main file" or
             "use this add-on together with the main files" or

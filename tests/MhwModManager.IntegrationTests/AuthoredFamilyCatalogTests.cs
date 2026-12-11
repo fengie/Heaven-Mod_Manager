@@ -219,8 +219,10 @@ public sealed class AuthoredFamilyCatalogTests
         }
     }
 
-    [Fact]
-    public async Task ActiveLegacyPackagePreviewsItsMainAndOptionalOverlayAndSurvivesChangedSource()
+    [Theory]
+    [InlineData("Main file required.")]
+    [InlineData("title says it all")]
+    public async Task ActiveLegacyPackagePreviewsItsMainAndOptionalOverlayAndSurvivesChangedSource(string authorInstructions)
     {
         var ct = TestContext.Current.CancellationToken;
         var temp = Directory.CreateTempSubdirectory("family-legacy-");
@@ -236,7 +238,7 @@ public sealed class AuthoredFamilyCatalogTests
             Directory.CreateDirectory(main);
             Directory.CreateDirectory(overlay);
             var instructions = Path.Combine(root,"Download main file first..txt");
-            await File.WriteAllTextAsync(instructions, "Main file required.",ct);
+            await File.WriteAllTextAsync(instructions, authorInstructions,ct);
             await File.WriteAllTextAsync(Path.Combine(main,"body.mod3"),"base",ct);
             await File.WriteAllTextAsync(Path.Combine(main,"other.mod3"),"other",ct);
             await File.WriteAllTextAsync(Path.Combine(overlay,"body.mod3"),"alternate",ct);
@@ -289,7 +291,7 @@ public sealed class AuthoredFamilyCatalogTests
             Assert.Equal("base", await File.ReadAllTextAsync(Path.Combine(main,"body.mod3"),ct));
             Assert.Equal("alternate", await File.ReadAllTextAsync(Path.Combine(overlay,"body.mod3"),ct));
             Assert.Equal("alternate", await File.ReadAllTextAsync(Path.Combine(game.GameRoot,"nativePC","npc","body.mod3"),ct));
-            await File.WriteAllTextAsync(instructions, "Main file required.", ct);
+            await File.WriteAllTextAsync(instructions, authorInstructions, ct);
             await catalog.RefreshFoldersAsync(ct);
             Assert.DoesNotContain(await db.GetModsAsync(ct),mod=>mod.RequiresLayoutReview);
             var optionalDir=Directory.GetParent(Directory.GetParent(overlay)!.FullName)!.FullName;
