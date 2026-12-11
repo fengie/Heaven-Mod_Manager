@@ -1,6 +1,6 @@
 # v8.8.170 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 8, 2026 · 6:27:52 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 10, 2026 · 9:53:25 PM EST** _(repo-enforced)_
 
 Current product version: **8.8.170**.
 
