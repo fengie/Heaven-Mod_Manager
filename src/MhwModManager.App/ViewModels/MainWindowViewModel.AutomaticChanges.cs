@@ -12,10 +12,18 @@ public sealed partial class MainWindowViewModel
     private bool retryDiscoveryOnActivation;
     private bool explicitRuleApplyRequested;
     private bool savedDeploymentDiffers;
-    private bool RulesNeedApply => explicitRuleApplyRequested || savedDeploymentDiffers;
+    private bool RulesNeedApply
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return explicitRuleApplyRequested || savedDeploymentDiffers;
+        }
+    }
 
     private void ClearPendingRuleApply()
     {
+        using var trace = MasterDebugLog.BeginMethod();
         explicitRuleApplyRequested = false;
         savedDeploymentDiffers = false;
     }
