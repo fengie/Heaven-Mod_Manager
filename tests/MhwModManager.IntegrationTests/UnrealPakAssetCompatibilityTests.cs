@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
@@ -79,6 +80,64 @@ public sealed class UnrealPakAssetCompatibilityTests
         {
             root.Delete(true);
         }
+    }
+
+    [Fact]
+    public Task PreviewAndApplyReportEmbeddedConflictAndPreserveThePendingSelection()
+    {
+        var profile = GameProfile.Generic("sifu", "Sifu", Path.Combine(Path.GetTempPath(), "unused-sifu-fixture"),
+            "Sifu.exe", "Sifu/Content/Paks", "unreal-paks");
+        return IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            services.Settings.Update(settings => settings.BackgroundMetadataRefreshEnabled = false);
+            var initial = new[] { (Name: "Alpha package", Leaf: "alpha", Payload: (byte)1),
+                (Name: "Beta package", Leaf: "beta", Payload: (byte)2) };
+            foreach (var item in initial)
+            {
+                var package = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, item.Name));
+                await File.WriteAllBytesAsync(Path.Combine(package.FullName, item.Leaf + ".pak"),
+                    WritePak("Sifu/Content/", "Test/Thing.uasset", [item.Payload]), ct);
+                await File.WriteAllBytesAsync(Path.Combine(package.FullName, item.Leaf + ".sig"), [3], ct);
+            }
+            await services.Catalog.RefreshFoldersAsync(ct);
+            var mods = await services.Database.GetModsAsync(ct);
+            Assert.Equal(2, mods.Count);
+            using var vm = new MainWindowViewModel(services) { RememberLastTab = false, ConfirmBeforeApply = false };
+            try
+            {
+                foreach (var family in LogicalModFamilies.Build(mods, game: services.Paths.Game))
+                    vm.Mods.Add(new ModRowViewModel(family, () => { }) { StagedEnabled = true });
+
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.Equal(0, vm.SelectedTab);
+                Assert.True(vm.HasPendingReview);
+                var blocker = Assert.Single(vm.PendingReviewRows);
+                Assert.Equal("unreal-pak-asset-conflict", blocker.ReasonCode);
+                Assert.Contains("Alpha package", blocker.Detail);
+                Assert.Contains("Beta package", blocker.Detail);
+
+                await vm.ApplyCommand.ExecuteAsync(null);
+                Assert.Equal(0, vm.SelectedTab);
+                Assert.Equal("unreal-pak-asset-conflict", Assert.Single(vm.PendingReviewRows).ReasonCode);
+                Assert.All(vm.Mods, row => Assert.True(row.StagedEnabled == true));
+                Assert.All(await services.Database.GetModsAsync(ct), row => Assert.False(row.Enabled));
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+
+                Assert.Single(vm.Mods, row => row.Members.Any(member => member.Name == "Beta package"))
+                    .StagedEnabled = false;
+                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                Assert.DoesNotContain(vm.PendingReviewRows, row => row.ReasonCode == "unreal-pak-asset-conflict");
+                await vm.ApplyCommand.ExecuteAsync(null);
+                var manifest = (await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest;
+                Assert.Equal(2, manifest.Count);
+                Assert.All(manifest.Keys, path => Assert.Contains("alpha.", path, StringComparison.OrdinalIgnoreCase));
+                Assert.All(manifest.Values, entry => Assert.True(File.Exists(services.Executor.Destination(entry.Path))));
+            }
+            finally
+            {
+                await vm.StopPageReadsAsync();
+            }
+        }, profile);
     }
 
     [Fact]
