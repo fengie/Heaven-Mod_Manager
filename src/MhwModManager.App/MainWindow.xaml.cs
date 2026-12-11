@@ -245,11 +245,16 @@ public partial class MainWindow:Window
         var singleSelection = ModLibraryGrid.SelectedItems.Count == 1;
         var width = WorkspaceLayout.FitModDetails(modDetailsDock, modDetailsWidth, ModDockGrid.ActualWidth, singleSelection);
         var docked = width.HasValue;
+        var belowList = singleSelection && !docked;
         var onLeft = !docked || modDetailsDock == WorkspaceDetailsDock.Left;
         var detailsColumn = onLeft ? ModLeftColumn : ModRightColumn;
         var libraryColumn = onLeft ? ModRightColumn : ModLeftColumn;
         Grid.SetColumn(ModLibraryRegion, onLeft ? 2 : 0);
-        Grid.SetColumn(ModDetailsPane, onLeft ? 0 : 2);
+        Grid.SetColumn(ModDetailsPane, docked && !onLeft ? 2 : 0);
+        Grid.SetColumnSpan(ModDetailsPane, docked ? 1 : 3);
+        Grid.SetRow(ModDetailsPane, docked ? 0 : 1);
+        ModDetailsBottomRow.Height = belowList ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
+        ModDetailsPane.Margin = belowList ? new Thickness(0, 8, 0, 0) : new Thickness(0);
         detailsColumn.MinWidth = docked ? WorkspaceLayout.MinimumModDetailsWidth : 0;
         detailsColumn.MaxWidth = WorkspaceLayout.MaximumModDetailsWidth;
         detailsColumn.Width = new GridLength(width.GetValueOrDefault());
@@ -257,11 +262,8 @@ public partial class MainWindow:Window
         libraryColumn.MaxWidth = double.PositiveInfinity;
         libraryColumn.Width = new GridLength(1, GridUnitType.Star);
         ModDividerColumn.Width = new GridLength(docked ? WorkspaceLayout.ModDetailsDividerWidth : 0);
-        var visibility = docked ? Visibility.Visible : Visibility.Collapsed;
-        ModDetailsPane.Visibility = visibility;
-        ModDetailsSplitter.Visibility = visibility;
-        ModLibraryGrid.RowDetailsVisibilityMode = !docked && singleSelection
-            ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+        ModDetailsPane.Visibility = singleSelection ? Visibility.Visible : Visibility.Collapsed;
+        ModDetailsSplitter.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnResetWorkspaceLayout(object sender, RoutedEventArgs e)
@@ -288,7 +290,6 @@ public partial class MainWindow:Window
         synchronizingModSelection = true;
         try
         {
-            ModLibraryGrid.RowDetailsVisibilityMode = DataGridRowDetailsVisibilityMode.Collapsed;
             ModLibraryGrid.UnselectAll();
             foreach (var row in ModLibraryGrid.Items.OfType<ModRowViewModel>().Where(row => row.CanStage))
                 ModLibraryGrid.SelectedItems.Add(row);

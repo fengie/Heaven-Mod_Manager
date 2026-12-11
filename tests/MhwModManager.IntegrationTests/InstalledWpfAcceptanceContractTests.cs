@@ -29,6 +29,26 @@ public sealed class InstalledWpfAcceptanceContractTests
     }
 
     [Fact]
+    public void ModDetailsTemplateLivesOutsideTheLibraryRows()
+    {
+        var document = XDocument.Load(Path.Combine(FindRepositoryRoot(),
+            "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement Named(string name) => document.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Name") == name);
+
+        var library = Named("ModLibraryGrid");
+        var pane = Named("ModDetailsPane");
+        Assert.Equal("Collapsed", (string?)library.Attribute("RowDetailsVisibilityMode"));
+        Assert.Null(library.Attribute("RowDetailsTemplate"));
+        Assert.DoesNotContain(library.Elements(), element => element.Name.LocalName == "DataGrid.RowDetailsTemplate");
+        Assert.Same(Named("ModDockGrid"), pane.Parent);
+        Assert.Equal("1", (string?)pane.Attribute("Grid.Row"));
+        Assert.Equal("{StaticResource ModDetailsTemplate}",
+            (string?)Named("DockedModDetails").Attribute("ContentTemplate"));
+    }
+
+    [Fact]
     public void UndoIsReachableFromVisibleModsPageWithoutSynthesizedKeyboardInput()
     {
         var root = FindRepositoryRoot();

@@ -565,9 +565,9 @@
                                     <Button Content="Open mod folder" Command="{Binding OpenGameModFolderCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <Button Content="Open downloaded archives" Command="{Binding OpenGameDownloadsFolderCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <ComboBox x:Name="ModDetailsDockChoice" Width="145" Margin="0,0,6,4"
-                                              AutomationProperties.Name="Mod details position" ToolTip="Show selected mod details in the table or in a separate pane."
+                                              AutomationProperties.Name="Mod details position" ToolTip="Choose where the selected mod’s details pane appears."
                                               SelectedValuePath="Tag" SelectionChanged="OnModDetailsDockChanged">
-                                        <ComboBoxItem Content="Details inline" Tag="Inline"/>
+                                        <ComboBoxItem Content="Details below list" Tag="Inline"/>
                                         <ComboBoxItem Content="Dock details left" Tag="Left"/>
                                         <ComboBoxItem Content="Dock details right" Tag="Right"/>
                                     </ComboBox>
@@ -591,6 +591,10 @@
                                   DragCompleted="OnWorkspaceSplitterCompleted" KeyUp="OnWorkspaceSplitterKeyUp"/>
 
                     <Grid x:Name="ModDockGrid" Grid.Row="2" SizeChanged="OnModDockSizeChanged">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="3*"/>
+                            <RowDefinition x:Name="ModDetailsBottomRow" Height="0"/>
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition x:Name="ModLeftColumn" Width="0"/>
                             <ColumnDefinition x:Name="ModDividerColumn" Width="0"/>
@@ -598,7 +602,7 @@
                         </Grid.ColumnDefinitions>
                         <Grid x:Name="ModLibraryRegion" Grid.Column="2">
                         <Border CornerRadius="9" ClipToBounds="True" BorderBrush="{StaticResource Border}" BorderThickness="1">
-                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="VisibleWhenSelected" RowDetailsTemplate="{StaticResource ModDetailsTemplate}" RowHeight="58" AutomationProperties.Name="Mod library">
+                        <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="Collapsed" RowHeight="58" AutomationProperties.Name="Mod library">
                             <DataGrid.ItemContainerStyleSelector>
                                 <vm:LibraryRowStyleSelector>
                                     <vm:LibraryRowStyleSelector.ExternalStyle>
@@ -804,12 +808,12 @@
                                       Background="{StaticResource Border}" Cursor="SizeWE" Focusable="True"
                                       Visibility="Collapsed" AutomationProperties.Name="Resize mod details pane"
                                       DragCompleted="OnWorkspaceSplitterCompleted" KeyUp="OnWorkspaceSplitterKeyUp"/>
-                        <Border x:Name="ModDetailsPane" Grid.Column="0" CornerRadius="9" ClipToBounds="True"
+                        <Border x:Name="ModDetailsPane" Grid.Row="1" Grid.ColumnSpan="3" CornerRadius="9" ClipToBounds="True"
                                 Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1"
                                 Visibility="Collapsed">
                             <DockPanel Margin="8">
                                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                                              AutomationProperties.Name="Docked mod details">
+                                              AutomationProperties.Name="Selected mod details">
                                     <ContentControl x:Name="DockedModDetails" Content="{Binding SelectedLibraryItem}"
                                                     ContentTemplate="{StaticResource ModDetailsTemplate}"/>
                                 </ScrollViewer>
