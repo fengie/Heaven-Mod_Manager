@@ -1,6 +1,6 @@
-# v8.8.174 - release acceptance pending
+# v8.8.174 - immutable release verified
 
-Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main`. Prior verified [build 732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732) targets `6e82d118db79824193f941c2485eae3a9de9e496` (v8.8.168).
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. Public immutable [updater-main-739](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-739) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 v8.8.174 improves nested folder and archive intake. Exact release and physical acceptance remain open. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
 
@@ -33,9 +33,9 @@ Follow [Resuming release work](AGENTS.md#resuming-release-work), [current releas
 
 ## Verification boundary
 
-Predecessor v8.8.168 Windows Gate `48043469677` passed for `6e82d118db79824193f941c2485eae3a9de9e496` with 0 failed checks. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.168-heaven-windows-closure.log`.
+Windows Gate `48816284404` passed for `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.174-heaven-windows-closure.log`.
 
-Verified predecessor `updater-main-732`; [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json). Hosted [update/rollback receipt](_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.168.log) passed for build 732.
+Verified release `updater-main-739`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
