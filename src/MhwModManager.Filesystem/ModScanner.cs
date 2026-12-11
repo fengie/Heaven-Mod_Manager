@@ -48,6 +48,11 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     internal void ValidateStagedInboxPackage(string root, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (PlatinumPlayerPairLayout.IsNierLooseDataProfile(game))
+        {
+            if (!Directory.Exists(Path.Combine(root, "GameRoot"))) ReadNierPlayerPair(root, ct);
+            return;
+        }
         if (game?.AdapterId != "unreal-paks") return;
         if (UnrealMovieTargets.ReadPackage(root, game, ct) is not null) return;
         // Resolve the same explicit loader layout before publishing as capture
@@ -426,7 +431,11 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         var target=gameProfile.ModRootRelativePath;
         if(string.IsNullOrWhiteSpace(target))
         {
-            list.Add((folder,"root\\"));
+            var package = PlatinumPlayerPairLayout.IsNierLooseDataProfile(gameProfile)
+                ? ReadNierPlayerPair(folder, ct) : null;
+            list.Add(package is null
+                ? (folder,"root\\")
+                : (Path.Combine(folder, package.Directory), @"root\data\pl\"));
             return list;
         }
 
@@ -582,6 +591,25 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return Directory.Exists(modsRoot) &&
             File.Exists(Path.Combine(workingRoot, "UE4SS.dll")) &&
             File.Exists(Path.Combine(workingRoot, "UE4SS-settings.ini"));
+    }
+
+    private static PlatinumPlayerPairLayout? ReadNierPlayerPair(string source, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var files = SafeRecursiveTraversal.Snapshot(source, ct).Files;
+        var layout = PlatinumPlayerPairLayout.Read(files.Select(file => Path.GetRelativePath(source, file)));
+        if (layout is null) return null;
+        Span<byte> header = stackalloc byte[4];
+        foreach (var member in new[] { layout.DataFile, layout.TextureFile })
+        {
+            using var stream = File.OpenRead(Path.Combine(source, member));
+            if (stream.Length < header.Length)
+                throw new InvalidDataException("A player asset is missing its DAT container header.");
+            stream.ReadExactly(header);
+            if (!header.SequenceEqual("DAT\0"u8))
+                throw new InvalidDataException("A player asset is missing its DAT container header.");
+        }
+        return layout;
     }
 
     private static bool IsIgnored(FileInfo f) =>

@@ -79,8 +79,8 @@ public static class ModBoundaryDiscovery
             var members = entries.Select(path => path.Replace('\\', '/'))
                 .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .Select(path => path[prefix.Length..]).ToArray();
-            // The ordinary archive shortcut cannot verify the registered movie targets.
-            if (UnrealMovieLayout.Read(members) is not null) return true;
+            // These layouts need the global route to verify the target or ask which game owns the package.
+            if (UnrealMovieLayout.Read(members) is not null || PlatinumPlayerPairLayout.Read(members) is not null) return true;
             var payload = members.Where(path => !IsSupplementary(path)).ToArray();
             // The ordinary archive importer removes one wrapper and assumes the
             // active game. Use the discovered boundary for recognized layouts
@@ -230,6 +230,9 @@ public static class ModBoundaryDiscovery
 
         var archived = directFiles.Where(IsArchive).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var otherFiles = directFiles.Where(file => !IsArchive(file) && !IsSupplementary(file)).ToArray();
+
+        if (PlatinumPlayerPairLayout.Read(relative) is not null)
+            return [new(Display(prefix), ModBoundaryKind.Folder, "One paired Platinum player-asset package.")];
 
         if (children.ContainsKey("pl") && MhwNativePcArmorLayout.IsPackage(relative.Where(path => !IsSupplementary(path))))
             return HasCaseCollidingDirectories(relative)

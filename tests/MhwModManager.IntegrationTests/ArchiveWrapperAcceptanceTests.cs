@@ -10,6 +10,91 @@ namespace MhwModManager.IntegrationTests;
 public sealed class ArchiveWrapperAcceptanceTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReviewedPlayerPairUsesSelectedNierInstallationAndUndoesBothFiles(bool nestedZip)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory();
+        var manager = Path.Combine(root.FullName, "manager");
+        var state = Path.Combine(manager, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "catalog.db"));
+        try
+        {
+            var unavailable = GameProfile.Generic("nier-automata", "NieR:Automata", Path.Combine(root.FullName, "missing"),
+                "NieRAutomata.exe", "");
+            var game = unavailable with { Id = "nier-automata-2", GameRoot = Path.Combine(root.FullName, "game") };
+            string[] names = ["pl1234.dat", "pl1234.dtt"];
+            var package = Path.Combine(root.FullName, "loose");
+            var wrapper = Directory.CreateDirectory(Path.Combine(package, "inner-wrapper"));
+            var data = Directory.CreateDirectory(Path.Combine(game.GameRoot, "data", "pl"));
+            var original = "DAT\0original"u8.ToArray();
+            var replacement = "DAT\0replacement"u8.ToArray();
+            foreach (var name in names)
+            {
+                await File.WriteAllBytesAsync(Path.Combine(wrapper.FullName, name), replacement, ct);
+                await File.WriteAllBytesAsync(Path.Combine(data.FullName, name), original, ct);
+            }
+            var input = package;
+            if (nestedZip)
+            {
+                var child = Path.Combine(root.FullName, "inner.zip");
+                ZipFile.CreateFromDirectory(package, child);
+                input = Path.Combine(root.FullName, "outer.zip");
+                using var zip = ZipFile.Open(input, ZipArchiveMode.Create);
+                zip.CreateEntryFromFile(child, "nested/transport.zip");
+            }
+
+            var inspector = new ArchiveInspector();
+            var intake = new GameModIntakeService(manager, state, () => [unavailable, game], inspector);
+            var receipt = await intake.ImportPathAsync(input, ct);
+            Assert.Equal(0, receipt.Routed);
+            Assert.Equal(1, receipt.NeedsReview);
+            var review = Assert.Single(receipt.Items);
+            Assert.Contains("paired player asset package", review.Reason);
+            Assert.Equal(1, (await intake.AssignReviewedPackageAsync(review, game.Id, ct)).Routed);
+            var paths = GameModStorage.Resolve(manager, game);
+            Assert.False(Directory.Exists(GameModStorage.Resolve(manager, unavailable).InboxRoot));
+
+            await db.InitializeAsync(ct);
+            var blobs = new BlobStore(Path.Combine(manager, "blobs"), db);
+            var hashing = new HashingService();
+            var catalog = new CatalogService(db, new ModScanner(db, blobs, hashing, game), paths.InstalledRoot);
+            var snapshots = new PlannerSnapshotRepository(db);
+            var inbox = new SmartInboxService(db, inspector, catalog, new NexusMetadataService(db, snapshots, state, game),
+                new AutoCategoryService(db), paths.InboxRoot, paths.InstalledRoot);
+            Assert.Equal(1, (await inbox.ProcessAsync(null, refreshMetadata: false, ct)).Imported);
+            var mod = Assert.Single(await db.GetModsAsync(ct));
+            Assert.False(mod.Enabled);
+            await catalog.EnsureCapturedAsync([mod], ct);
+            var snapshot = await snapshots.LoadAsync(ct);
+            Assert.Equal(names.Select(name => PathRules.Normalize("root/data/pl/" + name)),
+                snapshot.Files.Select(file => file.Path).Order(PathRules.Comparer), PathRules.Comparer);
+            var plan = new DeploymentPlanner(new ConflictEngine(game), game).Build(snapshot with
+                { Mods = [mod with { Enabled = true }] });
+            Assert.False(plan.IsBlocked);
+            Assert.Equal(2, plan.Changes.Count);
+            var executor = new DeploymentExecutor(db, blobs, hashing, game.GameRoot);
+            Assert.True((await executor.ApplyAsync(plan, "Selected player assets", ct: ct)).Success);
+            foreach (var name in names)
+                Assert.Equal(replacement, await File.ReadAllBytesAsync(Path.Combine(data.FullName, name), ct));
+
+            Assert.True((await executor.UndoLastAsync(ct)).Success);
+            foreach (var name in names)
+            {
+                Assert.Equal(original, await File.ReadAllBytesAsync(Path.Combine(data.FullName, name), ct));
+                Assert.Equal(replacement, await File.ReadAllBytesAsync(Path.Combine(wrapper.FullName, name), ct));
+            }
+        }
+        finally
+        {
+            await using (var connection = await db.OpenAsync(CancellationToken.None))
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(connection);
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
     [InlineData(false, false, false)]
     [InlineData(false, true, false)]
     [InlineData(true, false, false)]

@@ -36,6 +36,10 @@ public static class GameModIntakeClassifier
             return new(GameModIntakeKind.Unknown, null,
                 "Package identity inventory exceeds 50,000 paths; review smaller groups.", []);
 
+        if (string.IsNullOrWhiteSpace(declaredGame) && PlatinumPlayerPairLayout.Read(relativePaths) is not null)
+            return new(GameModIntakeKind.Unknown, null,
+                "Found a paired player asset package. Select the game installation before importing.", []);
+
         // A familiar archive title must never override a different game's strongly
         // characteristic payload, even if that game is not registered locally.
         // Documentation and screenshots may quote another game's directory layout.
