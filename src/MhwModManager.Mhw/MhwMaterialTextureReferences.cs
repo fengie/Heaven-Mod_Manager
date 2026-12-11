@@ -18,12 +18,14 @@ public static class MhwMaterialTextureReferences
     // MaterialMrl3.py and the MHW modding wiki's MRL3 reference-list guide.
     public static IReadOnlyList<string> Read(ReadOnlySpan<byte> content)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (content.Length is < HeaderBytes or > MaximumFileBytes ||
-            UInt32(content) != 0x004c524d || UInt32(content[4..]) is not (11 or 12))
+            BinaryPrimitives.ReadUInt32LittleEndian(content) != 0x004c524d ||
+            BinaryPrimitives.ReadUInt32LittleEndian(content[4..]) is not (11 or 12))
             throw new InvalidDataException("Unsupported or incomplete MHW material header.");
 
-        var materialCount = UInt32(content[16..]);
-        var textureCount = UInt32(content[20..]);
+        var materialCount = BinaryPrimitives.ReadUInt32LittleEndian(content[16..]);
+        var textureCount = BinaryPrimitives.ReadUInt32LittleEndian(content[20..]);
         var textures = BinaryPrimitives.ReadUInt64LittleEndian(content[24..]);
         var materials = BinaryPrimitives.ReadUInt64LittleEndian(content[32..]);
         var length = (ulong)content.Length;
@@ -37,7 +39,7 @@ public static class MhwMaterialTextureReferences
         for (var i = 0; i < materialCount; i++)
         {
             var material = content.Slice((int)materials + i * MaterialBytes, MaterialBytes);
-            var bindingStart = (ulong)UInt32(material[48..]);
+            var bindingStart = (ulong)BinaryPrimitives.ReadUInt32LittleEndian(material[48..]);
             var bindingLength = material[22] * 8;
             if (bindingLength == 0) continue;
             if (bindingLength % BindingBytes != 0 || bindingStart < materialEnd ||
@@ -47,7 +49,7 @@ public static class MhwMaterialTextureReferences
             {
                 var binding = content.Slice((int)bindingStart + offset, BindingBytes);
                 if ((binding[0] & 15) != 2) continue;
-                var slot = UInt32(binding[8..]);
+                var slot = BinaryPrimitives.ReadUInt32LittleEndian(binding[8..]);
                 if (slot > textureCount)
                     throw new InvalidDataException("MHW material binding selects an invalid texture slot.");
                 if (slot != 0)
@@ -78,6 +80,4 @@ public static class MhwMaterialTextureReferences
         }
         return paths.Order(PathRules.Comparer).ToArray();
     }
-
-    private static uint UInt32(ReadOnlySpan<byte> field) => BinaryPrimitives.ReadUInt32LittleEndian(field);
 }
