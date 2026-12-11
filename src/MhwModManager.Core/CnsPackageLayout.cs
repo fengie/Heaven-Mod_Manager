@@ -41,7 +41,7 @@ public static class CnsPackageLayout
     }
 
     public static bool IsSidecarTarget(GameProfile profile, string key) =>
-        HasCnsTarget(profile, key) && IsSidecarPath(key[5..]);
+        (HasCnsTarget(profile, key) && IsSidecarPath(key[5..])) || IsLegacySidecarTarget(profile, key);
 
     private static bool HasCnsTarget(GameProfile profile, string key)
     {
