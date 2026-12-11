@@ -19,6 +19,7 @@ public sealed record GameModIntakeItem(
     public string? ArchivedSourcePath { get; init; }
     public ArchiveReviewIdentity? ArchiveReview { get; init; }
     public SharedLoaderArchiveReview? SharedLoaderReview { get; init; }
+    public bool RequiresLayoutReview { get; init; }
 }
 
 public sealed record GameModIntakeProgress(int Completed, int Total, string CurrentPath, string Stage);
@@ -373,6 +374,8 @@ public sealed class GameModIntakeService
         ArgumentNullException.ThrowIfNull(candidate);
         if (candidate.Status != GameModIntakeStatus.NeedsReview)
             throw new InvalidDataException("Select a package that still requires review.");
+        if (candidate.RequiresLayoutReview)
+            throw new InvalidDataException("Resolve the shared loader package layout before assigning a game.");
         if (candidate.SharedLoaderReview is { } loaderReview)
             return await StageWithoutSharedSettingsAsync(loaderReview, gameId, ct).ConfigureAwait(false);
         if (candidate.ArchiveReview is not { } review)
@@ -812,7 +815,7 @@ public sealed class GameModIntakeService
                     hint = rootName + " " + Path.GetRelativePath(root, entry);
                     if (!candidate.RequiresSelection || !VerifiedFamily(entry, hint, games, ct))
                     {
-                        output.Add(new(entry, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
+                        output.Add(BoundaryReviewItem(entry, candidate));
                         continue;
                     }
                 }
@@ -1202,6 +1205,15 @@ public sealed class GameModIntakeService
         }
     }
 
+    private static GameModIntakeItem BoundaryReviewItem(string source, ModBoundaryCandidate candidate)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return new(source, null, GameModIntakeStatus.NeedsReview, candidate.Evidence)
+        {
+            RequiresLayoutReview = candidate.RequiresLayoutReview
+        };
+    }
+
     private static string AppendArchiveMemberLabel(string source, string relativePath)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -1298,8 +1310,7 @@ public sealed class GameModIntakeService
                 {
                     var childProvenance = candidate.RelativePath == "." ? reportSource
                         : AppendArchiveMemberLabel(reportSource, candidate.RelativePath);
-                    output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview,
-                        candidate.Evidence));
+                    output.Add(BoundaryReviewItem(childProvenance, candidate));
                 }
                 return;
             }
@@ -1384,7 +1395,7 @@ public sealed class GameModIntakeService
                                     await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
                                     continue;
                                 }
-                                output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
+                                output.Add(BoundaryReviewItem(childProvenance, candidate));
                                 continue;
                             }
                             if (candidate.Kind == ModBoundaryKind.FileSet)

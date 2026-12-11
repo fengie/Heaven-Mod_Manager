@@ -23,6 +23,61 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     ];
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Embedded_transport_in_a_loader_tree_gets_separate_review_without_staging(bool archiveInput)
+    {
+        const string transport = "mixed/wrapper/nativePC/backup/embedded.zip";
+        string[] remainder =
+        [
+            "mixed/wrapper/nativePC/pl/armor/base.tex",
+            "mixed/wrapper/nativePC/another/nativePC/pl/armor/other.tex",
+            "mixed/wrapper/notes.txt"
+        ];
+        var inputFolder = Path.Combine(home, "collection");
+        var nested = Path.Combine(inputFolder, transport);
+        Directory.CreateDirectory(Path.GetDirectoryName(nested)!);
+        CreateZip(nested, "nativePC/pl/armor/embedded.tex");
+        foreach (var member in remainder)
+        {
+            var path = Path.Combine(inputFolder, member);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, member, TestToken);
+        }
+
+        var input = inputFolder;
+        if (archiveInput)
+        {
+            input = Path.Combine(home, "collection.zip");
+            using var zip = ZipFile.Open(input, ZipArchiveMode.Create);
+            foreach (var member in remainder.Append(transport))
+                zip.CreateEntryFromFile(Path.Combine(inputFolder, member), member);
+        }
+
+        var original = await File.ReadAllBytesAsync(archiveInput ? input : nested, TestToken);
+        var manager = Path.Combine(home, "Manager");
+        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games);
+        var report = await service.ImportPathAsync(input, TestToken);
+        Assert.Equal(2, report.NeedsReview);
+        Assert.Equal(0, report.Routed);
+        Assert.Equal(0, report.AlreadyPresent);
+        var label = archiveInput ? input + "!/" + transport : Path.GetFullPath(nested);
+        Assert.Single(report.Items, item => item.SourcePath == label);
+        foreach (var item in report.Items)
+        {
+            Assert.True(item.RequiresLayoutReview);
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                service.AssignReviewedPackageAsync(item, Games[0].Id, TestToken));
+        }
+        var candidates = ModBoundaryDiscovery.Discover(remainder.Append(transport)).Candidates;
+        Assert.Collection(candidates,
+            loose => Assert.Equal(remainder.Order(), loose.Files!.Order()),
+            archive => Assert.Equal(new[] { transport }, archive.Files));
+        Assert.False(Directory.Exists(GameModStorage.Resolve(manager, Games[0]).InboxRoot));
+        Assert.Equal(original, await File.ReadAllBytesAsync(archiveInput ? input : nested, TestToken));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("backups/collection/package/")]
     public async Task NativePc_relative_armor_is_discovered_without_losing_its_player_directory(string prefix)

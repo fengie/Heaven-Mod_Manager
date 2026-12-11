@@ -184,6 +184,7 @@ public sealed class ModIntakeReviewWindow : Window
             (shared is null || PathRules.Comparer.Equals(game.Id, shared.GameId)) &&
             grid.SelectedItem is GameModIntakeItem item &&
             item.Status == GameModIntakeStatus.NeedsReview &&
+            !item.RequiresLayoutReview &&
             (item.ArchiveReview is { } review ? File.Exists(review.ArchivePath) :
                 !item.SourcePath.Contains("!/", StringComparison.Ordinal) &&
                 (Directory.Exists(item.SourcePath) || File.Exists(item.SourcePath)));
@@ -195,7 +196,7 @@ public sealed class ModIntakeReviewWindow : Window
         if (assigning || assignCandidate is null ||
             grid.SelectedItem is not GameModIntakeItem candidate ||
             gameChoices.SelectedItem is not GameProfile game ||
-            candidate.Status != GameModIntakeStatus.NeedsReview)
+            candidate.Status != GameModIntakeStatus.NeedsReview || candidate.RequiresLayoutReview)
             return;
 
         var prompt = candidate.SharedLoaderReview is { } shared
