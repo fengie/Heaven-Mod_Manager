@@ -308,8 +308,17 @@
                     <DataTemplate x:Key="ModDetailsTemplate">
                         <Border Margin="0,2,0,10" Padding="12,10,10,10" Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="2,1,0,1">
                             <StackPanel>
-                                <TextBlock Text="{Binding DisplayName}" Style="{StaticResource SectionTitle}"
-                                           TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.HeadingLevel="Level2"/>
+                                <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.HeadingLevel="Level2">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource SectionTitle}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                                 <Border Margin="0,0,0,12" Padding="10,6" Background="{StaticResource Panel2}"
                                         BorderBrush="{StaticResource Warn}" BorderThickness="2,0,0,0">
                                     <Border.Style>
