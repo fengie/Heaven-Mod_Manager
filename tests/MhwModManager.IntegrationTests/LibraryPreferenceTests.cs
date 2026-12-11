@@ -9,6 +9,36 @@ namespace MhwModManager.IntegrationTests;
 public sealed class LibraryPreferenceTests
 {
     [Fact]
+    public Task CnsCategoryFiltersExistingIndexedRowsWithoutChangingSavedCategories() =>
+        IsolatedWpfSession.RunAsync(async (s, ct) =>
+        {
+            using var vm = new MainWindowViewModel(s);
+            try
+            {
+                var outfit = new ModDescriptor("outfit", "Outfit", "Outfit", "outfit", false, 1, Category: "Texture");
+                var ordinary = new ModDescriptor("ordinary", "Ordinary", "Ordinary", "ordinary", false, 2, Category: "Texture");
+                await s.Database.UpsertModAsync(outfit, ct);
+                await s.Database.UpsertModAsync(ordinary, ct);
+                var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([outfit])), () => { })
+                    { HasIndexedCnsContent = true };
+                vm.Mods.Add(row);
+                vm.Mods.Add(new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([ordinary])), () => { }));
+
+                vm.CategoryFilter = "CNS";
+                Assert.Equal("CNS", row.DisplayCategory);
+                Assert.Same(row, Assert.Single(vm.ModsView.Cast<ModRowViewModel>()));
+                row.CustomCategory = "Favorite outfits";
+                Assert.Equal("Favorite outfits", row.DisplayCategory);
+                Assert.All(await s.Database.GetModsAsync(ct), mod => Assert.Equal("Texture", mod.Category));
+                Assert.Equal(0, vm.StagedCount);
+            }
+            finally
+            {
+                await vm.StopPageReadsAsync();
+            }
+        });
+
+    [Fact]
     public Task PreferencesAndHighlightedSelectionAreIndependentOfActivation() =>
         IsolatedWpfSession.RunAsync(async (s, ct) =>
         {

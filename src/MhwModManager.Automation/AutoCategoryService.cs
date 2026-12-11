@@ -58,7 +58,26 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
         return ordered[0].Key;
     }
 
-    public AutomationCategory Classify(IEnumerable<string> paths) => ClassifyPaths(paths, game is null || game.IsMonsterHunterWorld);
+    public const string CnsCategoryName = "CNS";
+
+    public AutomationCategory Classify(IEnumerable<string> paths)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var evidence = paths as IReadOnlyCollection<string> ?? paths.ToArray();
+        if (game is not null && evidence.Any(path => IsCnsEvidence(game, path)))
+            return AutomationCategory.Cns;
+        return ClassifyPaths(evidence, game is null || game.IsMonsterHunterWorld);
+    }
+
+    private static bool IsCnsEvidence(GameProfile profile, string path)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!PathRules.IsSafeArchiveRelativePath(path)) return false;
+        var key = path.Replace('/', '\\');
+        if (key.StartsWith("GameRoot\\", StringComparison.OrdinalIgnoreCase)) key = key[9..];
+        if (!key.StartsWith("root\\", StringComparison.OrdinalIgnoreCase)) key = "root\\" + key;
+        return CnsPackageLayout.IsSidecarTarget(profile, key);
+    }
 
     public async Task<int> AssignMissingAsync(CancellationToken ct = default)
     {
@@ -126,9 +145,9 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
             if (MasterDebugLog.DetailedDiagnosticsEnabled)
                 startupDiagnostics?.Info("startup.automation.categories.mod.paths",
                     $"ModId={mod.Id}; CandidatePaths={paths.Count}");
-            var category = ClassifyPaths(paths, game is null || game.IsMonsterHunterWorld);
+            var category = Classify(paths);
             if (category == AutomationCategory.Unknown) continue;
-            categoryParam.Value = category.ToString();
+            categoryParam.Value = category == AutomationCategory.Cns ? CnsCategoryName : category.ToString();
             modParam.Value = mod.Id;
             assigned += await update.ExecuteNonQueryAsync(ct);
         }

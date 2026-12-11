@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 
 namespace MhwModManager.App.ViewModels;
@@ -76,12 +77,13 @@ public partial class ModRowViewModel:ObservableObject
     private string? customCategory;
 
     public string LibraryPreferenceKey { get; }
+    public bool HasIndexedCnsContent { get; init; }
     public string DisplayCategory
     {
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return CustomCategory ?? Category ?? "Uncategorized";
+            return CustomCategory ?? (HasIndexedCnsContent ? AutoCategoryService.CnsCategoryName : Category) ?? "Uncategorized";
         }
     }
 

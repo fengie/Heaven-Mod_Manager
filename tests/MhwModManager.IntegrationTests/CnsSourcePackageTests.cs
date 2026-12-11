@@ -15,6 +15,42 @@ public sealed class CnsSourcePackageTests
         """[{"UniqueFitID":"Fixture_Outfit","OutfitPaths":["/Game/Fixture/Mesh.Mesh"]}]""";
 
     [Fact]
+    public async Task CategoryUsesStellarBladeSidecarEvidenceAndPreservesOtherGameCategories()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory("manager-cns-category-");
+        var db = new ManagerDatabase(Path.Combine(home.FullName, "category.db"));
+        try
+        {
+            var stellar = CreateGame(home.FullName);
+            var service = new AutoCategoryService(db, stellar);
+            var cosmetic = Cosmetics + "Outfit/definition.dekcns.json";
+            var animation = Animations + "Pose/definition.dekani.json";
+            Assert.Equal(AutomationCategory.Cns, service.Classify([cosmetic, "screenshot.png"]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify(["GameRoot/" + animation]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify([Mount + "/CustomNanosuitSystem/legacy.dekcns.json"]));
+            Assert.Equal(AutomationCategory.Unknown, service.Classify(["notes/definition.dekcns.json"]));
+            Assert.Equal(AutomationCategory.Unknown, service.Classify(["../" + cosmetic]));
+            Assert.Equal(AutomationCategory.Unknown, new AutoCategoryService(db, stellar with
+                { Id = "other", DisplayName = "Other", NexusGameDomain = null }).Classify([cosmetic]));
+
+            await db.InitializeAsync(ct);
+            var mod = new ModDescriptor("cns", "Outfit", "Outfit", home.FullName, false, 0);
+            await db.UpsertModAsync(mod, ct);
+            await db.ReplaceModFilesAsync(mod.Id,
+                [new(mod.Id, PathRules.Normalize("root/" + cosmetic), new string('a', 64), null, 4,
+                    DateTimeOffset.UnixEpoch, FileClass.Other)], ct);
+            Assert.Equal(1, await service.AssignMissingAsync(ct));
+            Assert.Equal(AutoCategoryService.CnsCategoryName, Assert.Single(await db.GetModsAsync(ct)).Category);
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            home.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Authored_outfit_keeps_the_manifest_and_container_set_as_one_package()
     {
         string[] paths =

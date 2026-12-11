@@ -733,9 +733,11 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var suggestions=ModRelationshipInference.Suggest(models,files);
             var packageSizes=files.GroupBy(file=>file.ModId,PathRules.Comparer)
                 .ToDictionary(group=>group.Key,group=>group.Sum(file=>file.Length),PathRules.Comparer);
-            return (models,updateSettings,logical,suggestions,packageSizes);
+            var cnsPackages=files.Where(file=>CnsPackageLayout.IsSidecarTarget(s.Paths.Game,file.Path))
+                .Select(file=>file.ModId).ToHashSet(StringComparer.Ordinal);
+            return (models,updateSettings,logical,suggestions,packageSizes,cnsPackages);
         },ct);
-        var (models,updateSettings,logical,suggestions,packageSizes)=loaded;
+        var (models,updateSettings,logical,suggestions,packageSizes,cnsPackages)=loaded;
         var published=false;
         await viewDispatcher.InvokeAsync(()=>
         {
@@ -756,6 +758,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             // recreate hidden selection from rows replaced by a refresh.
             var rows=logical.Select(m=>new ModRowViewModel(m,Changed,pending,RecordUserChoice,NotifyBulkSelection)
             {
+                HasIndexedCnsContent=m.Members.Any(member=>cnsPackages.Contains(member.Id)),
                 IndexedSizeBytes=m.Members.All(member=>packageSizes.ContainsKey(member.Id))
                     ? m.Members.Sum(member=>packageSizes[member.Id]) : null
             }).ToArray();
