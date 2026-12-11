@@ -13,7 +13,12 @@ public enum ModBoundaryKind { Folder, Archive, Review, FileSet }
 /// <param name="SourcePrefix">Collection wrapper to remove from staged game-relative files.</param>
 public sealed record ModBoundaryCandidate(
     string RelativePath, ModBoundaryKind Kind, string Evidence, IReadOnlyList<string>? Files = null,
-    string? SourcePrefix = null, bool RequiresSelection = false);
+    string? SourcePrefix = null, bool RequiresSelection = false)
+{
+    public bool RequiresLayoutReview { get; init; }
+    public IReadOnlyList<string> SharedDestinations { get; init; } = [];
+    public bool AcceptsAuthorInstructions { get; init; }
+}
 
 public sealed record ModBoundaryResult(IReadOnlyList<ModBoundaryCandidate> Candidates)
 {
@@ -199,7 +204,15 @@ public static class ModBoundaryDiscovery
             // when every full entry path is unique. Check the original hierarchy.
             if (HasCaseCollidingDirectories(relative, authoredPartsOnly: true))
                 return Review(prefix, "Authored component directory names collide by case. Review the original package.");
-            return Review(prefix, "Main and optional files require authored relationship verification.", requiresSelection: true);
+            return
+            [
+                new(Display(prefix), ModBoundaryKind.Review,
+                    "Main and optional files require authored relationship verification.", RequiresSelection: true)
+                {
+                    AcceptsAuthorInstructions = directFiles.All(file =>
+                        PathRules.Comparer.Equals(file, "mod-intake.json") || AuthoredPackageFamily.IsPackageNote(file))
+                }
+            ];
         }
 
         var opposites = directories.Select(directory => (directory, option: UnrealPakLayout.ContrastOption(directory)))
@@ -261,9 +274,13 @@ public static class ModBoundaryDiscovery
         // rather than installing a partial nativePC/BepInEx/UE4SS payload.
         if (directories.Any(StrongLoaderRoots.Contains))
         {
-            if (relative.Any(IsArchive) || directories.Where(d => !StrongLoaderRoots.Contains(d))
-                .Any(d => HasExplicitChildPackageEvidence(relative, d)))
+            if (relative.Any(IsLoaderTransport))
+                return ReviewLoaderAndTransport(relative, prefix);
+            if (relative.Any(IsArchive))
                 return Review(prefix, "Independent packages conflict with a shared loader root.");
+            if (directories.Where(d => !StrongLoaderRoots.Contains(d)).Any(d => HasExplicitChildPackageEvidence(relative, d)))
+                return ReviewNativePcRoots(relative, prefix) ??
+                    Review(prefix, "Independent packages conflict with a shared loader root.");
 
             // Do not strip BepInEx/nativePC/UE4SS from nested child packages.
             // Re-rooting those packages safely needs a game-specific adapter;
@@ -856,6 +873,78 @@ public static class ModBoundaryDiscovery
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         return [new(Display(prefix), ModBoundaryKind.Review, reason, RequiresSelection: requiresSelection)];
+    }
+
+    private static bool IsLoaderTransport(string relative)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var separator = relative.IndexOf('/');
+        return separator > 0 && StrongLoaderRoots.Contains(relative[..separator]) && IsArchive(relative);
+    }
+
+    private static IReadOnlyList<ModBoundaryCandidate> ReviewLoaderAndTransport(string[] relative, string prefix)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var loaderFiles = new List<string>();
+        var transports = new List<ModBoundaryCandidate>();
+        foreach (var path in relative)
+        {
+            var member = Join(prefix, path);
+            if (IsLoaderTransport(path))
+                transports.Add(new(member, ModBoundaryKind.Review,
+                    "Nested archive in a shared loader tree. Review how its contents relate to the surrounding files before importing.",
+                    [member]) { RequiresLayoutReview = true });
+            else
+                loaderFiles.Add(member);
+        }
+
+        return
+        [
+            new(Display(prefix), ModBoundaryKind.Review,
+                $"Shared loader tree with {loaderFiles.Count} other file(s). Review the package layout before importing.",
+                loaderFiles.AsReadOnly()) { RequiresLayoutReview = true },
+            .. transports
+        ];
+    }
+
+    private static List<ModBoundaryCandidate>? ReviewNativePcRoots(string[] relative, string prefix)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        const string loader = "nativePC";
+        var roots = new Dictionary<string, List<(string Source, string Target)>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in relative)
+        {
+            var parts = path.Split('/', 3);
+            var rootLength = parts.Length >= 2 && parts[0].Equals(loader, StringComparison.OrdinalIgnoreCase)
+                ? parts[0].Length
+                : parts.Length == 3 && parts[1].Equals(loader, StringComparison.OrdinalIgnoreCase)
+                    ? parts[0].Length + 1 + parts[1].Length
+                    : -1;
+            if (rootLength < 0) return null;
+
+            var root = path[..rootLength];
+            if (!roots.TryGetValue(root, out var files))
+                roots.Add(root, files = []);
+            files.Add((Join(prefix, path), path[(rootLength + 1)..]));
+        }
+        if (roots.Count < 2 || !roots.ContainsKey(loader) || HasCaseCollidingDirectories(relative))
+            return null;
+
+        var sharedTargets = roots.Values.SelectMany(files => files).GroupBy(file => file.Target, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Skip(1).Any()).Select(group => group.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var reviews = new List<ModBoundaryCandidate>(roots.Count);
+        foreach (var (root, files) in roots)
+        {
+            var shared = files.Where(file => sharedTargets.Contains(file.Target))
+                .Select(file => loader + "/" + file.Target).ToArray();
+            reviews.Add(new(Join(prefix, root), ModBoundaryKind.Review,
+                $"NativePC root with {files.Count} file(s) and {shared.Length} shared destination(s). Review how this root relates to the other layouts.",
+                files.Select(file => file.Source).ToArray())
+                {
+                    RequiresLayoutReview = true, SharedDestinations = shared
+                });
+        }
+        return reviews;
     }
 
     private static string Display(string prefix)

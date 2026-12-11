@@ -7,6 +7,7 @@ using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using Xunit;
+using Visibility = System.Windows.Visibility;
 
 namespace MhwModManager.IntegrationTests;
 
@@ -92,6 +93,178 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
                 Assert.False(assign.IsEnabled);
                 games.SelectedItem = Assert.Single(games.Items.OfType<GameProfile>(), game => game.Id == Games[1].Id);
                 Assert.True(assign.IsEnabled);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task Held_layout_review_shows_exact_paths_and_clears_details_when_selection_changes() =>
+        IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            const string shared = "nativePC/pl/armor/base.tex";
+            const string branchMember = "alternate/" + shared;
+            var held = new GameModIntakeItem("collection.zip!/alternate/nativePC", null,
+                GameModIntakeStatus.NeedsReview, "Review shared destinations.")
+            {
+                LayoutReview = new("alternate/nativePC", ModLayoutGroupKind.PackageReview, [branchMember], "Review shared destinations.")
+                {
+                    SharedDestinations = [shared]
+                }
+            };
+            var ordinary = new GameModIntakeItem("independent.zip", null, GameModIntakeStatus.NeedsReview, "Unknown game");
+            var window = new ModIntakeReviewWindow(new GameModIntakeScan([held, ordinary]));
+            try
+            {
+                var panel = Assert.IsType<DockPanel>(window.Content);
+                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var details = Assert.Single(panel.Children.OfType<ListBox>());
+                Assert.Equal(Visibility.Collapsed, details.Visibility);
+                grid.SelectedItem = held;
+                Assert.Equal(Visibility.Visible, details.Visibility);
+                Assert.Equal(new[] { "Shared destination: " + shared, branchMember }, details.Items.Cast<string>());
+                grid.SelectedItem = ordinary;
+                Assert.Equal(Visibility.Collapsed, details.Visibility);
+                Assert.Empty(details.Items);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Authored_archive_uses_explicit_instructions_for_the_exact_reviewed_family(bool wrapped, bool nested)
+    {
+        Directory.CreateDirectory(home);
+        var input = Path.Combine(home, "collection.zip");
+        const string main = "Main File/nativePC/pl/armor/base.tex";
+        const string option = "Optional File - Alternate/nativePC/pl/armor/base.tex";
+        var familyArchive = nested ? Path.Combine(home, "inner.zip") : input;
+        var wrapper = wrapped ? "Wrapped/Family/" : "";
+        using (var zip = ZipFile.Open(familyArchive, ZipArchiveMode.Create))
+        {
+            foreach (var path in new[] { main, option })
+                using (var entry = new StreamWriter(zip.CreateEntry(wrapper + path).Open()))
+                    entry.Write(path);
+        }
+        if (nested)
+        {
+            using var zip = ZipFile.Open(input, ZipArchiveMode.Create);
+            zip.CreateEntryFromFile(familyArchive, "Backup/Family.zip");
+        }
+
+        var sourceBytes = await File.ReadAllBytesAsync(input, TestToken);
+        var service = CreateService();
+        var item = Assert.Single((await service.ImportPathAsync(input, TestToken)).Items);
+        Assert.Equal(GameModIntakeStatus.NeedsReview, item.Status);
+        var identity = Assert.IsType<ArchiveReviewIdentity>(item.AuthoredArchiveReview);
+        Assert.Null(item.ArchiveReview);
+        Assert.Equal(nested ? 2 : 1, identity.Members.Count);
+        Assert.Equal(wrapped ? wrapper.TrimEnd('/') : ".", identity.Members[^1].RelativePath);
+        Assert.Equal(ModBoundaryKind.Review, identity.Members[^1].Kind);
+        var inbox = GameModStorage.Resolve(Path.Combine(home, "Manager"), Games[0]).InboxRoot;
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.AssignReviewedPackageAsync(item, Games[0].Id, TestToken));
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.StageWithAuthorInstructionsAsync(
+            item, "The optional file requires the main file. Do not use with the main file.", TestToken));
+        Assert.False(Directory.Exists(inbox));
+
+        const string instructions = "The optional file requires the main file.";
+        var staged = Assert.Single((await service.StageWithAuthorInstructionsAsync(item, instructions, TestToken)).Items);
+        Assert.Equal(GameModIntakeStatus.Routed, staged.Status);
+        Assert.Equal(Games[0].Id, staged.GameId);
+        var published = Assert.Single(Directory.EnumerateDirectories(inbox));
+        Assert.Equal(main, await File.ReadAllTextAsync(Path.Combine(published, main), TestToken));
+        Assert.Equal(option, await File.ReadAllTextAsync(Path.Combine(published, option), TestToken));
+        Assert.Equal(instructions, await File.ReadAllTextAsync(Path.Combine(published, "Manager supplied author instructions.txt"), TestToken));
+        Assert.Collection(AuthoredPackageFamily.Read(published, Games[0], TestToken).OrderBy(part => part.Role),
+            mainPart => Assert.Equal("Main", mainPart.Role), optionalPart => Assert.Equal("Optional", optionalPart.Role));
+        Assert.Equal(1, (await service.StageWithAuthorInstructionsAsync(item, instructions, TestToken)).AlreadyPresent);
+        Assert.Equal(sourceBytes, await File.ReadAllBytesAsync(input, TestToken));
+        Assert.False(Directory.Exists(Games[0].GameRoot));
+
+        await using (var stream = File.Open(input, FileMode.Append))
+            stream.WriteByte(0);
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.StageWithAuthorInstructionsAsync(item, instructions, TestToken));
+        Assert.Single(Directory.EnumerateDirectories(inbox));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Authored_folder_stages_only_the_unchanged_reviewed_family(bool wrapped)
+    {
+        const string main = "Main File/nativePC/pl/armor/base.tex";
+        const string option = "Optional File - Alternate/nativePC/pl/armor/base.tex";
+        const string instructions = "The optional file requires the main file.";
+        var input = Path.Combine(home, "collection");
+        var family = wrapped ? Path.Combine(input, "Backup", "Family") : input;
+        foreach (var (file, contents) in new[] { (main, "base"), (option, "alt!") })
+        {
+            var target = Path.Combine(family, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            await File.WriteAllTextAsync(target, contents, TestToken);
+        }
+        var service = CreateService();
+        var held = Assert.Single((await service.ImportPathAsync(input, TestToken)).Items);
+        Assert.Equal(GameModIntakeStatus.NeedsReview, held.Status);
+        Assert.Null(held.AuthoredArchiveReview);
+        Assert.Equal(family, Assert.IsType<FolderReviewIdentity>(held.AuthoredFolderReview).FolderPath);
+        var inbox = GameModStorage.Resolve(Path.Combine(home, "Manager"), Games[0]).InboxRoot;
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.AssignReviewedPackageAsync(held, Games[0].Id, TestToken));
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.StageWithAuthorInstructionsAsync(held,
+            "The optional file requires the main file. Do not use with the main file.", TestToken));
+        Assert.False(Directory.Exists(inbox));
+
+        var originalOptional = Path.Combine(family, option);
+        var originalTime = File.GetLastWriteTimeUtc(originalOptional);
+        await File.WriteAllTextAsync(originalOptional, "edit", TestToken);
+        File.SetLastWriteTimeUtc(originalOptional, originalTime);
+        await Assert.ThrowsAsync<InvalidDataException>(() => service.StageWithAuthorInstructionsAsync(held, instructions, TestToken));
+        Assert.False(Directory.Exists(inbox));
+        await File.WriteAllTextAsync(originalOptional, "alt!", TestToken);
+
+        var staged = await service.StageWithAuthorInstructionsAsync(held, instructions, TestToken);
+        Assert.Equal(1, staged.Routed);
+        var published = Assert.Single(Directory.EnumerateDirectories(inbox));
+        Assert.Equal("base", await File.ReadAllTextAsync(Path.Combine(published, main), TestToken));
+        Assert.Equal("alt!", await File.ReadAllTextAsync(Path.Combine(published, option), TestToken));
+        Assert.Equal(instructions, await File.ReadAllTextAsync(Path.Combine(published, "Manager supplied author instructions.txt"), TestToken));
+        Assert.Equal(1, (await service.StageWithAuthorInstructionsAsync(held, instructions, TestToken)).AlreadyPresent);
+        Assert.Empty(Directory.GetFiles(family));
+        Assert.False(Directory.Exists(Games[0].GameRoot));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Review_shows_author_instructions_only_for_a_bound_family(bool archive) =>
+        IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            var held = new GameModIntakeItem("collection.zip", null, GameModIntakeStatus.NeedsReview, "Review the optional files.")
+            {
+                AuthoredArchiveReview = archive ? new("collection.zip", new string('0', 64), [new(".", ModBoundaryKind.Review)]) : null,
+                AuthoredFolderReview = archive ? null : new("collection", new string('0', 64))
+            };
+            var ordinary = new GameModIntakeItem("unknown.zip", null, GameModIntakeStatus.NeedsReview, "Unknown game.");
+            var window = new ModIntakeReviewWindow(new GameModIntakeScan([held, ordinary]));
+            try
+            {
+                window.EnableManualAssignment(Games, (_, _) => throw new InvalidOperationException(),
+                    (_, _) => throw new InvalidOperationException());
+                var panel = Assert.IsType<DockPanel>(window.Content);
+                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var controls = Assert.Single(panel.Children.OfType<StackPanel>());
+                var instructionButton = Assert.Single(controls.Children.OfType<Button>());
+                var assignment = Assert.Single(Assert.Single(controls.Children.OfType<WrapPanel>()).Children.OfType<Button>());
+                grid.SelectedItem = held;
+                Assert.Equal(Visibility.Visible, instructionButton.Visibility);
+                Assert.Equal("Add author instructions", instructionButton.Content);
+                Assert.True(instructionButton.IsEnabled);
+                Assert.False(assignment.IsEnabled);
+                grid.SelectedItem = ordinary;
+                Assert.Equal(Visibility.Collapsed, instructionButton.Visibility);
             }
             finally { window.Close(); }
             return Task.CompletedTask;
