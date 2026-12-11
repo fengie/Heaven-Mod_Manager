@@ -35,11 +35,16 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
             Path.Combine(state, "Games", gameId, "Next");
         var path = Path.Combine(next, "manager.db");
         Assert.True(File.Exists(path), "The registered game is missing its existing Manager database.");
+        GameModIntakeService.RefuseReparseComponents(path);
         var snapshot = await ReadDatabaseSnapshotAsync(path, ct);
         Assert.True(snapshot.Mods.Count > 0 && snapshot.Files.Count > 0,
             "The registered library has no indexed mod corpus for planning.");
 
-        var plan = VerifyStablePlan(game, snapshot);
+        // The planner reads captured bytes for supported container families. Use the
+        // application factory to keep this replay on the same verification path.
+        var unusedDatabase = new ManagerDatabase(Path.Combine(Path.GetTempPath(), $"planner-{Guid.NewGuid():N}", "scratch.db"));
+        var blobs = new BlobStore(Path.Combine(next, "Blobs"), unusedDatabase);
+        var plan = VerifyStablePlan(game, snapshot, App.App.CreateDeploymentPlanner(game, blobs));
         var answerDirectory = Environment.GetEnvironmentVariable("MHW_REAL_LIBRARY_ANSWER_KEYS");
         if (!string.IsNullOrWhiteSpace(answerDirectory))
         {
@@ -76,7 +81,9 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         }
         output.WriteLine($"[real-library-plan] game={gameId} mods={snapshot.Mods.Count} indexedFiles={snapshot.Files.Count} " +
             $"enabled={snapshot.Mods.Count(mod => mod.Enabled)} blocked={plan.IsBlocked} " +
-            $"blockingDecisions={plan.Conflicts.Count(decision => decision.Blocking)} plannedWrites={plan.Changes.Count}");
+            $"blockingDecisions={plan.Conflicts.Count(decision => decision.Blocking)} plannedWrites={plan.Changes.Count} " +
+            $"blockerCodes={string.Join(',', plan.Conflicts.Where(decision => decision.Blocking).Select(decision => decision.ReasonCode).Distinct().Order())} " +
+            $"coverageCodes={string.Join(',', plan.Conflicts.Where(decision => decision.ReasonCode.EndsWith("coverage-incomplete", StringComparison.Ordinal)).Select(decision => decision.ReasonCode).Distinct().Order())}");
     }
 
     [Fact]
@@ -294,9 +301,9 @@ public sealed class RealLibraryPlannerTests(ITestOutputHelper output)
         string? Winner, string? BlockingReason);
     private sealed record PlanProviderAnswer(string ModId, string Sha256);
 
-    private static DeploymentPlan VerifyStablePlan(GameProfile game, PlannerSnapshot snapshot)
+    private static DeploymentPlan VerifyStablePlan(GameProfile game, PlannerSnapshot snapshot, DeploymentPlanner? planner = null)
     {
-        var planner = new DeploymentPlanner(new ConflictEngine(game), game);
+        planner ??= new DeploymentPlanner(new ConflictEngine(game), game);
         var plan = planner.Build(snapshot);
         var reverse = planner.Build(snapshot with
         {
