@@ -17,6 +17,25 @@ public sealed record SideloaderZipmod(string Id, string? Version, IReadOnlyList<
         return PathRules.Comparer.Equals(Path.GetExtension(path), ".zipmod");
     }
 
+    public static bool HasArchiveExtension(string path)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return IsContainerPath(path) || PathRules.Comparer.Equals(Path.GetExtension(path), ".zip");
+    }
+
+    // Plain ZIPs used as zipmods share the root manifest and the loader's own payload layout.
+    // An ordinary archive with a manifest or an outer transport with a nested manifest is insufficient.
+    public static bool HasArchiveLayout(ArchiveInspection inspection)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return !inspection.HasSuspiciousPaths &&
+            inspection.Entries.Any(entry => !entry.IsDirectory &&
+                PathRules.Comparer.Equals(entry.Key, "manifest.xml")) &&
+            inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key.Replace('/', '\\'))
+                .Any(path => path.StartsWith(@"abdata\", StringComparison.OrdinalIgnoreCase) ||
+                    path.StartsWith(@"list\characustom\", StringComparison.OrdinalIgnoreCase));
+    }
+
     public static bool SupportsProfile(GameProfile game)
     {
         using var trace = MasterDebugLog.BeginMethod();

@@ -547,8 +547,8 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         if (!Directory.Exists(folder)) return false;
         var files = SafeRecursiveTraversal.Snapshot(folder, 50_000, ct).Files
             .Where(file => !IsIgnored(new FileInfo(file))).ToArray();
-        if (!files.Any(SideloaderZipmod.IsContainerPath)) return false;
-        if (!files.All(SideloaderZipmod.IsContainerPath))
+        if (!files.Any(SideloaderZipmod.HasArchiveExtension)) return false;
+        if (!files.All(SideloaderZipmod.HasArchiveExtension))
             throw new InvalidDataException("The Sideloader directory mixes intact zipmods with other payloads.");
         foreach (var file in files)
         {

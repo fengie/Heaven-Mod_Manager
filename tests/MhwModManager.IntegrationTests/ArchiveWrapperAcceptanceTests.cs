@@ -24,7 +24,7 @@ public sealed class ArchiveWrapperAcceptanceTests
             var first = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, "Original", "mods"));
             var second = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, "Copy", "mods"));
             var primary = Path.Combine(first.FullName, "original.zipmod");
-            var copy = Path.Combine(second.FullName, "renamed.zipmod");
+            var copy = Path.Combine(second.FullName, "renamed.zip");
             WriteZipmod(primary, 4);
             if (differ) WriteZipmod(copy, 7);
             else File.Copy(primary, copy);
@@ -74,6 +74,8 @@ public sealed class ArchiveWrapperAcceptanceTests
     [InlineData("direct")]
     [InlineData("folder")]
     [InlineData("nested")]
+    [InlineData("plain-zip")]
+    [InlineData("nested-plain")]
     public async Task ReviewedSideloaderContentStaysIntactThroughApplyAndUndo(string transport)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -88,13 +90,13 @@ public sealed class ArchiveWrapperAcceptanceTests
             var other = GameProfile.Generic("other", "Another BepInEx game", Path.Combine(root.FullName, "other"),
                 "Other.exe", @"BepInEx\plugins", "bepinex");
             var wrapper = Directory.CreateDirectory(Path.Combine(root.FullName, "downloads", "mods"));
-            const string name = "sample.zipmod";
+            var name = transport is "plain-zip" or "nested-plain" ? "sample.zip" : "sample.zipmod";
             var zipmod = Path.Combine(wrapper.FullName, name);
             WriteZipmod(zipmod, 1);
             var expected = await File.ReadAllBytesAsync(zipmod, ct);
             var input = zipmod;
             if (transport == "folder") input = wrapper.Parent!.FullName;
-            if (transport == "nested")
+            if (transport is "nested" or "nested-plain")
             {
                 var inner = Path.Combine(root.FullName, "inner.zip");
                 using (var archive = ZipFile.Open(inner, ZipArchiveMode.Create))
@@ -105,11 +107,15 @@ public sealed class ArchiveWrapperAcceptanceTests
             }
 
             var inspector = new ArchiveInspector();
+            if (transport == "plain-zip")
+                Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(await inspector.InspectAsync(input, ct),
+                    Path.GetFileNameWithoutExtension(input), game, hasFomod: false));
             var intake = new GameModIntakeService(manager, state, () => [game, other], inspector);
             var initial = await intake.ImportPathAsync(input, ct);
             Assert.Equal(0, initial.Routed);
             Assert.Equal(1, initial.NeedsReview);
             var review = Assert.Single(initial.Items);
+            Assert.Contains("Sideloader game", review.Reason);
             await Assert.ThrowsAsync<InvalidDataException>(() => intake.AssignReviewedPackageAsync(review, other.Id, ct));
             Assert.Equal(1, (await intake.AssignReviewedPackageAsync(review, game.Id, ct)).Routed);
             var paths = GameModStorage.Resolve(manager, game);

@@ -71,6 +71,7 @@ public static class ModBoundaryDiscovery
         ArchiveInspection inspection, string sourceName, GameProfile game, bool hasFomod)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (SideloaderZipmod.HasArchiveLayout(inspection)) return true;
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
         var boundaries = Discover(entries, sourceName);
         if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ])

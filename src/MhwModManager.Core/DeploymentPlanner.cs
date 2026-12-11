@@ -402,7 +402,8 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
         using var trace = MasterDebugLog.BeginMethod();
         var containers = desired.Where(provider =>
                 provider.File.Path.StartsWith(@"root\mods\", StringComparison.OrdinalIgnoreCase) &&
-                provider.File.Path.EndsWith(".zipmod", StringComparison.OrdinalIgnoreCase))
+                (provider.File.Path.EndsWith(".zipmod", StringComparison.OrdinalIgnoreCase) ||
+                 provider.File.Path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
             .Select(provider => (Provider: provider, Changed: !current.TryGetValue(provider.File.Path, out var previous) ||
                 !PathRules.Comparer.Equals(previous.BlobSha256, provider.File.BlobSha256)))
             .OrderByDescending(entry => entry.Changed).ThenBy(entry => entry.Provider.File.Path, PathRules.Comparer).ToArray();

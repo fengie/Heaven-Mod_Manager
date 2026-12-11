@@ -798,6 +798,9 @@ public sealed class GameModIntakeService
             var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
             if (inspection.HasSuspiciousPaths)
                 throw new InvalidDataException("Unsafe archive paths cannot be manually assigned.");
+            if (SideloaderZipmod.HasArchiveExtension(source) && SideloaderZipmod.HasArchiveLayout(inspection))
+                return new GameModIntakeScan([await RouteZipmodAsync(source, source, games, game.Id, LoadReceipts(),
+                    budget ?? new IntakeBudget(collectionCopyBudget), null, null, ct).ConfigureAwait(false)]);
             new IntakeBudget(collectionCopyBudget).Account(inspection);
             files = inspection.Entries.Where(entry => !entry.IsDirectory)
                 .Select(entry => entry.Key).ToArray();
@@ -1504,6 +1507,12 @@ public sealed class GameModIntakeService
             var info = await archive.InspectAsync(source, ct).ConfigureAwait(false);
             if (info.HasSuspiciousPaths)
                 throw new InvalidDataException("Unsafe archive paths require manual review.");
+            if (SideloaderZipmod.HasArchiveExtension(source) && SideloaderZipmod.HasArchiveLayout(info))
+            {
+                output.Add(await RouteZipmodAsync(source, reportSource, games, manualGameId, receipts, budget,
+                    reviewArchive, reviewMembers, ct).ConfigureAwait(false));
+                return;
+            }
             budget.Account(info);
             paths = info.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
             var discovery = ModBoundaryDiscovery.Discover(paths, Path.GetFileNameWithoutExtension(source));
