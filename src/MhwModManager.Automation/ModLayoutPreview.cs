@@ -164,6 +164,7 @@ public static class ModLayoutPreview
 
     private static string SharedTransportWrapper(IReadOnlyList<string> files, string project)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (files.Count == 0) return string.Empty;
         var firstSlash = files[0].IndexOf('/');
         if (firstSlash <= 0 || files[0][..firstSlash].Equals(project, StringComparison.OrdinalIgnoreCase))

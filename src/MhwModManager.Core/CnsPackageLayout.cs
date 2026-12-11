@@ -32,6 +32,7 @@ public static class CnsPackageLayout
 
     public static bool IsLegacySidecarTarget(GameProfile profile, string key)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!HasCnsTarget(profile, key)) return false;
         var path = key[5..].Replace('\\', '/');
         if (!path.StartsWith(Root, StringComparison.OrdinalIgnoreCase)) return false;
@@ -40,8 +41,11 @@ public static class CnsPackageLayout
             leaf.EndsWith(".dekcns.json", StringComparison.OrdinalIgnoreCase);
     }
 
-    public static bool IsSidecarTarget(GameProfile profile, string key) =>
-        (HasCnsTarget(profile, key) && IsSidecarPath(key[5..])) || IsLegacySidecarTarget(profile, key);
+    public static bool IsSidecarTarget(GameProfile profile, string key)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return (HasCnsTarget(profile, key) && IsSidecarPath(key[5..])) || IsLegacySidecarTarget(profile, key);
+    }
 
     private static bool HasCnsTarget(GameProfile profile, string key)
     {

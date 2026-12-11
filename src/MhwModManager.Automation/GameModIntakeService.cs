@@ -445,6 +445,7 @@ public sealed class GameModIntakeService
     private async Task<GameModIntakeScan> StageWithoutSharedSettingsAsync(
         SharedLoaderArchiveReview review, string gameId, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var game = ReadManualAssignmentGame(gameId, out var games);
         if (!PathRules.Comparer.Equals(game.Id, review.GameId))
             throw new InvalidDataException("Choose the game identified in this archive review.");
@@ -528,12 +529,20 @@ public sealed class GameModIntakeService
     private sealed record SharedLoaderSubset(GameProfile Game, string Wrapper, string Settings,
         string LoaderRoot, Dictionary<string,long> Members)
     {
-        public int IncludedFiles => Members.Count - 1;
+        public int IncludedFiles
+        {
+            get
+            {
+                using var __mhwTrace = MasterDebugLog.BeginMethod();
+                return Members.Count - 1;
+            }
+        }
     }
 
     private static SharedLoaderSubset? InspectSharedLoaderSubset(ArchiveInspection inspection,
         string archiveName, IReadOnlyList<GameProfile> games, Func<string?> readDeclaredGame)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (!archiveName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
             inspection.HasSuspiciousPaths || inspection.Entries.Count > 2048 ||
             inspection.ExpandedBytes > MaxComponentExpandedBytes) return null;
