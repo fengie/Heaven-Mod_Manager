@@ -2,6 +2,7 @@ using System.IO.Compression;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
+using MhwModManager.Storage;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -20,6 +21,66 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         GameProfile.MonsterHunterWorld(Path.Combine(home, "MHW")),
         GameProfile.Generic("nier-automata", "NieR:Automata", Path.Combine(home, "NieR"), "NieRAutomata.exe", "mods")
     ];
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("backups/collection/package/")]
+    public async Task NativePc_relative_armor_is_discovered_without_losing_its_player_directory(string prefix)
+    {
+        Directory.CreateDirectory(home);
+        string[] assets =
+        [
+            "pl/f_equip/pl009_0000/wst/mod/waist.mod3",
+            "pl/f_equip/pl009_0000/wst/mod/waist.mrl3",
+            "pl/f_equip/pl009_0000/wst/mod/waist.ccl",
+            "pl/f_equip/pl009_0000/wst/mod/waist.ctc"
+        ];
+        var input = Path.Combine(home, "armor.zip");
+        CreateZip(input, assets.Select(path => prefix + path).ToArray());
+        var original = await File.ReadAllBytesAsync(input, TestToken);
+        var game = Games[0];
+        var manager = Path.Combine(home, "Manager");
+        var library = GameModStorage.Resolve(manager, game);
+        var inspector = new ArchiveInspector();
+        var service = new GameModIntakeService(manager, Path.Combine(manager, "State"), () => Games, inspector);
+        var report = await service.ImportPathAsync(input, TestToken);
+        Assert.Equal(1, report.Routed);
+        Assert.Equal(game.Id, Assert.Single(report.Items).GameId);
+
+        var db = new ManagerDatabase(Path.Combine(home, "db", "manager.db"));
+        await db.InitializeAsync(TestToken);
+        var blobs = new BlobStore(Path.Combine(home, "blobs"), db);
+        var scanner = new ModScanner(db, blobs, new HashingService(), game);
+        var catalog = new CatalogService(db, scanner, library.InstalledRoot, library.LegacyInstalledRoot);
+        var inspection = await inspector.InspectAsync(input, TestToken);
+        Assert.Equal(prefix.Length > 0, ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, "armor", game, false));
+        Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, "armor", Games[1], false));
+        if (prefix.Length == 0)
+            await new ArchiveImportService(inspector, catalog, library.InstalledRoot).ImportAsync(input, TestToken);
+        else
+        {
+            var staged = Assert.Single(Directory.GetDirectories(library.InboxRoot));
+            Directory.CreateDirectory(library.InstalledRoot);
+            Directory.Move(staged, Path.Combine(library.InstalledRoot, "approved"));
+            await catalog.RefreshFoldersAsync(TestToken);
+        }
+
+        var mod = Assert.Single(await db.GetModsAsync(TestToken));
+        var captured = await scanner.CaptureAsync(mod, TestToken);
+        Assert.Equal(assets.Select(path => @"nativePC\" + path.Replace('/', '\\')).Order(),
+            captured.Select(file => file.Path).Order());
+        Assert.Equal(original, await File.ReadAllBytesAsync(input, TestToken));
+    }
+
+    [Theory]
+    [InlineData("pl/f_equip/pl009_0000/wst/mod/waist.dll")]
+    [InlineData("pl/other/pl009_0000/wst/mod/waist.mod3")]
+    [InlineData("pl/f_equip/pl009_0000/wst/mod/waist.ccl")]
+    public void Rootless_armor_inference_requires_a_known_asset_layout_and_primary_member(string path)
+    {
+        var detection = GameModIntakeClassifier.Classify(Games, "anonymous", [path]);
+        Assert.Equal(GameModIntakeKind.Unknown, detection.Kind);
+    }
 
     [Fact]
     public void Authored_alternative_parameters_keep_companions_and_situational_choices_together()

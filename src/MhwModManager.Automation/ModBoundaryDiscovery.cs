@@ -67,6 +67,15 @@ public static class ModBoundaryDiscovery
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
         var boundaries = Discover(entries, sourceName);
+        if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ] &&
+            (candidate.RelativePath != "." || !game.IsMonsterHunterWorld))
+        {
+            var prefix = candidate.RelativePath == "." ? "" : candidate.RelativePath + "/";
+            var payload = entries.Select(path => path.Replace('\\', '/'))
+                .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !IsSupplementary(path))
+                .Select(path => path[prefix.Length..]);
+            if (MhwNativePcArmorLayout.IsPackage(payload)) return true;
+        }
         return boundaries.Candidates.Count > 1 ||
             boundaries.Candidates.Any(candidate => candidate.Kind == ModBoundaryKind.Archive) ||
             (!hasFomod && boundaries.NeedsReview && !CanImportNamedUe4ssArchive(inspection, game, entries));
@@ -193,6 +202,11 @@ public static class ModBoundaryDiscovery
 
         var archived = directFiles.Where(IsArchive).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var otherFiles = directFiles.Where(file => !IsArchive(file) && !IsSupplementary(file)).ToArray();
+
+        if (children.ContainsKey("pl") && MhwNativePcArmorLayout.IsPackage(relative.Where(path => !IsSupplementary(path))))
+            return HasCaseCollidingDirectories(relative)
+                ? Review(prefix, "Monster Hunter: World armor directories collide by case.")
+                : [new(Display(prefix), ModBoundaryKind.Folder, "One Monster Hunter: World armor package relative to nativePC.")];
 
         // A project-qualified shared Paks folder can contain several complete
         // pak/utoc/ucas bundles. Carry the exact members as virtual package boundaries.
