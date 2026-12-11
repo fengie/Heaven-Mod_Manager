@@ -17,6 +17,7 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Keep selected mod details in a separate panel below the list or docked to the chosen side, with source context for similarly named entries.
 - Preserve main/optional author instructions explicitly delegated to a package title, while keeping Unreal alternative instructions tied to the note body.
 - Improve framework/category evidence, nested package intake and Unreal asset-conflict review.
+- Show unavailable source files with restore or reconnect guidance while retaining safe disable operations.
 
 ## v8.8.175 — Resolve library copies and simplify the dashboard
 

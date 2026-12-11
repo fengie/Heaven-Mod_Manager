@@ -45,10 +45,12 @@ public sealed partial class XamlBindingSafetyTests
             template => (string?)template.Attribute(xaml + "Key") == "ModDetailsTemplate");
         Assert.Contains(details.Descendants(wpf + "CheckBox"), box =>
             (string?)box.Attribute("IsChecked") == "{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}");
-        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)library.Attribute("RowDetailsTemplate"));
+        Assert.Null(library.Attribute("RowDetailsTemplate"));
+        Assert.Empty(library.Elements(wpf + "DataGrid.RowDetailsTemplate"));
         var docked = Assert.Single(document.Descendants(wpf + "ContentControl"),
             content => (string?)content.Attribute(xaml + "Name") == "DockedModDetails");
-        Assert.Equal((string?)library.Attribute("RowDetailsTemplate"), (string?)docked.Attribute("ContentTemplate"));
+        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)docked.Attribute("ContentTemplate"));
+        Assert.Equal("{Binding SelectedLibraryItem}", (string?)docked.Attribute("Content"));
 
         var title = Assert.Single(details.Descendants(wpf + "TextBlock"),
             text => (string?)text.Attribute("Text") == "{Binding DisplayName}");

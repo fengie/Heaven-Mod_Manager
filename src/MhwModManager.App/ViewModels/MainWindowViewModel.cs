@@ -748,15 +748,17 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 .Select(file=>file.ModId).ToHashSet(StringComparer.Ordinal);
             var pathsByMod=files.ToLookup(file=>file.ModId,file=>file.Path,StringComparer.Ordinal);
             var frameworks=new Dictionary<string,string[]>(StringComparer.Ordinal);
+            var unavailableSources = models.Where(mod => !Directory.Exists(mod.SourcePath) && !File.Exists(mod.SourcePath))
+                .Select(mod => mod.Id).ToHashSet(StringComparer.Ordinal);
             foreach(var mod in models)
             {
                 ct.ThrowIfCancellationRequested();
                 frameworks.Add(mod.Id,await ModFrameworkEvidence.ForPackageAsync(
                     s.Paths.Game,mod,pathsByMod[mod.Id].ToArray(),ct));
             }
-            return (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks);
+            return (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks,unavailableSources);
         },ct);
-        var (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks)=loaded;
+        var (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks,unavailableSources)=loaded;
         var published=false;
         await viewDispatcher.InvokeAsync(()=>
         {
@@ -777,6 +779,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             // recreate hidden selection from rows replaced by a refresh.
             var rows=logical.Select(m=>new ModRowViewModel(m,Changed,pending,RecordUserChoice,NotifyBulkSelection)
             {
+                HasUnavailableSource=m.Members.Any(member=>unavailableSources.Contains(member.Id)),
                 HasIndexedCnsContent=m.Members.Any(member=>cnsPackages.Contains(member.Id)),
                 Frameworks=m.Members.SelectMany(member=>frameworks[member.Id]).Distinct(PathRules.Comparer).ToArray(),
                 IndexedSizeBytes=m.Members.All(member=>packageSizes.ContainsKey(member.Id))
