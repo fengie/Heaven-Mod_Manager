@@ -1,6 +1,8 @@
-# v8.8.172 - release acceptance pending
+# v8.8.173 - release acceptance pending
 
 Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. Prior verified immutable build 732 (v8.8.168) targets `6e82d118db79824193f941c2485eae3a9de9e496`; see the verification boundary.
+
+v8.8.173 keeps the previous conflict winner rule during interrupted Apply recovery and committed Undo. Exact release and physical acceptance remain open. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)
 
 v8.8.172 requires a matching process lease before publishing or cleaning import scratch. Exact release verification and physical acceptance remain open.
 
