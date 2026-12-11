@@ -39,7 +39,9 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
             "pl/f_equip/pl009_0000/body/mod/body.mod3",
             "pl/f_equip/pl009_0000/body/mod/body.evbd",
             "pl/f_equip/pl009_0000/arm/mod/arms.mod3",
-            "pl/f_equip/pl009_0000/arm/mod/arms.evam"
+            "pl/f_equip/pl009_0000/arm/mod/arms.evam",
+            "pl/f_equip/pl009_0000/body/epv/body.epv3",
+            "pl/f_equip/pl009_0000/arm/sound/arms.wwbk"
         ];
         var input = Path.Combine(home, "armor.zip");
         CreateZip(input, assets.Select(path => prefix + path).ToArray());
@@ -96,11 +98,24 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     [InlineData("pl/f_equip/pl009_0000/wst/mod/waist.evhl")]
     [InlineData("pl/f_equip/pl009_0000/helm/tex/helmet.evhl")]
     [InlineData("pl/f_equip/pl009_0000/helm/mod/helmet.backup")]
+    [InlineData("pl/f_equip/pl009_0000/body/sound/body.epv3")]
+    [InlineData("pl/f_equip/pl009_0000/arm/epv/arms.wwbk")]
     public void Rootless_armor_does_not_guess_where_an_unrecognized_companion_belongs(string path)
     {
         var detection = GameModIntakeClassifier.Classify(Games, "anonymous",
             ["pl/f_equip/pl009_0000/helm/mod/helmet.mod3", path]);
         Assert.Equal(GameModIntakeKind.Unknown, detection.Kind);
+    }
+
+    [Fact]
+    public void Rootless_armor_effect_can_be_the_only_payload()
+    {
+        string[] files = ["pl/f_equip/pl009_0000/body/epv/body.epv3"];
+        var found = Assert.Single(ModBoundaryDiscovery.Discover(files).Candidates);
+        Assert.Equal(ModBoundaryKind.Folder, found.Kind);
+        Assert.Equal(".", found.RelativePath);
+        var detected = GameModIntakeClassifier.Classify(Games, "anonymous", files);
+        Assert.Equal("monster-hunter-world", detected.GameId);
     }
 
     [Theory]

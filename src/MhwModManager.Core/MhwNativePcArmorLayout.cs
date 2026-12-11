@@ -13,14 +13,13 @@ public static class MhwNativePcArmorLayout
             if (segments.Length != 6 ||
                 !PathRules.Comparer.Equals(segments[0], "pl") ||
                 !(PathRules.Comparer.Equals(segments[1], "f_equip") || PathRules.Comparer.Equals(segments[1], "m_equip")) ||
-                !(PathRules.Comparer.Equals(segments[4], "mod") || PathRules.Comparer.Equals(segments[4], "tex")) ||
                 !PathRules.TryGetArmorComponent(@"nativePC\" + path, out var model, out var component) ||
                 !PathRules.Comparer.Equals(model, segments[2]))
                 return false;
 
             var extension = Path.GetExtension(segments[5]).ToLowerInvariant();
-            if (!IsArmorAsset(extension, component, segments[4])) return false;
-            hasPrimaryAsset |= extension is ".mod3" or ".tex";
+            if (!IsArmorAsset(extension, component, segments[4].ToLowerInvariant())) return false;
+            hasPrimaryAsset |= extension is ".mod3" or ".tex" or ".epv3";
         }
 
         return hasPrimaryAsset;
@@ -30,10 +29,12 @@ public static class MhwNativePcArmorLayout
     {
         return extension switch
         {
-            ".mod3" or ".mrl3" or ".ccl" or ".ctc" or ".tex" => true,
-            ".evhl" => component == "head" && PathRules.Comparer.Equals(directory, "mod"),
-            ".evbd" => component == "chest" && PathRules.Comparer.Equals(directory, "mod"),
-            ".evam" => component == "arms" && PathRules.Comparer.Equals(directory, "mod"),
+            ".mod3" or ".mrl3" or ".ccl" or ".ctc" or ".tex" => directory is "mod" or "tex",
+            ".evhl" => component == "head" && directory == "mod",
+            ".evbd" => component == "chest" && directory == "mod",
+            ".evam" => component == "arms" && directory == "mod",
+            ".epv3" => directory == "epv",
+            ".wwbk" => directory == "sound",
             _ => false
         };
     }
