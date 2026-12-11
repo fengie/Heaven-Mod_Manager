@@ -43,10 +43,12 @@ public static class GameModIntakeClassifier
         var payloadPaths = relativePaths.Where(IsDeployablePayloadEvidencePath).ToArray();
         var hasNativePcSignature = payloadPaths.Any(HasNativePcSegment) || MhwNativePcArmorLayout.IsPackage(payloadPaths);
         var hasStellarBladeSignature = payloadPaths.Any(HasStellarBladeSignature);
+        var movies = UnrealMovieLayout.Read(relativePaths);
         var mounts = payloadPaths.Where(UnrealPakLayout.IsMember)
             .Select(UnrealPakLayout.ProjectMount).OfType<string>()
+            .Concat(movies is null ? [] : [movies.PakMount])
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var mountedGames = games.Where(game => mounts.Contains(
+        var mountedGames = games.Where(game => (movies is null || movies.Matches(game)) && mounts.Contains(
             UnrealPakLayout.ProjectMount(game.ModRootRelativePath ?? ""), StringComparer.OrdinalIgnoreCase)).ToArray();
         var scriptMounts = payloadPaths.Select(Ue4ssPackageLayout.ProjectModRoot).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();

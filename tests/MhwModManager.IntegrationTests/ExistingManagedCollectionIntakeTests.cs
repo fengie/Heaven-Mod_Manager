@@ -22,6 +22,51 @@ public sealed class ExistingManagedCollectionIntakeTests : IAsyncDisposable
         Path.Combine(home, "Game"), "StellarBlade.exe", "SB/Content/Paks/~mods",
         nexusGameDomain: "stellarblade");
 
+    [Fact]
+    public async Task ManagedShelfIndexesTheVerifiedMovieAndKeepsTheMissingReplacementInReview()
+    {
+        var game = GameProfile.Generic("quartz", "Quartz", Path.Combine(home, "game"), "Quartz.exe",
+            "QuartzProject/Content/Paks", "unreal-paks");
+        var installed = GameModStorage.Resolve(Manager, game).InstalledRoot;
+        var shelf = Path.Combine(installed, "~mods");
+        const string goodTarget = "QuartzProject/Content/Movies/Intro.mp4";
+        const string missingTarget = "QuartzProject/Content/Movies/Removed.mp4";
+        void Write(string path, string content)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, content);
+        }
+        var sourceA = Path.Combine(shelf, "Verified movie", goodTarget);
+        var sourceB = Path.Combine(shelf, "Unavailable movie", missingTarget);
+        Write(sourceA, "replacement");
+        Write(sourceB, "unmapped");
+        Write(Path.Combine(game.GameRoot, goodTarget), "baseline");
+
+        var db = catalogDatabase = new ManagerDatabase(Path.Combine(home, "state", "manager.db"));
+        await db.InitializeAsync(TestToken);
+        await db.UpsertModAsync(new("original-shelf", "~mods", "~mods", shelf, false, 20), TestToken);
+        var scanner = new ModScanner(db, new BlobStore(Path.Combine(home, "blobs"), db), new HashingService(), game);
+        var intake = new GameModIntakeService(Manager, Path.Combine(Manager, "State"), () => [game]);
+        var catalog = new CatalogService(db, scanner, installed,
+            inspectShelf: (folder, ct) => intake.InspectManagedShelf(folder, game, ct));
+        await catalog.RefreshFoldersAsync(TestToken);
+        await catalog.RefreshFoldersAsync(TestToken);
+
+        var rows = await db.GetModsAsync(true, TestToken);
+        Assert.All(rows, row => Assert.False(row.Enabled));
+        var verified = Assert.Single(rows, row => row.Name == "Verified movie");
+        var unmapped = Assert.Single(rows, row => row.Name == "Unavailable movie");
+        Assert.Equal("package", await db.ShelfRoleAsync(verified.Id, TestToken));
+        Assert.Equal("review", await db.ShelfRoleAsync(unmapped.Id, TestToken));
+        var indexed = Assert.Single(await db.GetModFilesAsync(TestToken));
+        Assert.Equal(verified.Id, indexed.ModId);
+        Assert.Equal(PathRules.Normalize("root/" + goodTarget), indexed.Path);
+        Assert.Equal("baseline", File.ReadAllText(Path.Combine(game.GameRoot, goodTarget)));
+        Assert.False(File.Exists(Path.Combine(game.GameRoot, missingTarget)));
+        Assert.Equal("replacement", File.ReadAllText(sourceA));
+        Assert.Equal("unmapped", File.ReadAllText(sourceB));
+    }
+
     [Theory]
     [InlineData("wuchang-fallen-feathers", "Project_Plague/Content/Paks")]
     [InlineData("sifu", "Sifu/Content/Paks")]

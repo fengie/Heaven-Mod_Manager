@@ -49,6 +49,7 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (game?.AdapterId != "unreal-paks") return;
+        if (UnrealMovieTargets.ReadPackage(root, game, ct) is not null) return;
         // Resolve the same explicit loader layout before publishing as capture
         // would resolve afterward. The project root may hide the UE4SS marker.
         if (Ue4ssModRoots(game).Any(relative => Directory.Exists(Path.Combine(root, relative))))
@@ -224,6 +225,18 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         if (cache.Keys.Any(key => ManagedIniTarget.IsManagedKey(key) &&
                 !PathRules.Comparer.Equals(key, boundKey)))
             throw new InvalidDataException("Restore or explicitly reconcile the approved INI source binding before refreshing this package.");
+        if (game is not null && subset is null && bound is null && UnrealMovieTargets.ReadPackage(mod.SourcePath, game, ct) is { } movies)
+        {
+            return movies.Members.Select(member =>
+            {
+                var key = PathRules.Normalize("root/" + member);
+                var source = new FileInfo(Path.Combine(mod.SourcePath, member));
+                cache.TryGetValue(key, out var saved);
+                if (saved is not null && (saved.Length != source.Length || saved.LastWriteUtc.UtcDateTime != source.LastWriteTimeUtc))
+                    saved = null;
+                return new ScanCandidate(source.FullName, key, saved);
+            }).ToList();
+        }
         if (bound is { } ini)
         {
             if (subset is not null && !subset.Contains(Path.GetRelativePath(mod.SourcePath, ini.File)))

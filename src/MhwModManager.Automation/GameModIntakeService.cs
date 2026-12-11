@@ -1093,10 +1093,10 @@ public sealed class GameModIntakeService
         var hardChoices = preview.Candidates.Where(candidate => candidate.RequiresSelection && !candidate.IsUnattributedContainerGroup)
             .Select(candidate => Path.GetFullPath(Path.Combine(source, candidate.RelativePath)))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return PartitionShelf(source, files, choices, hardChoices, comparePakCopies, notes, ct);
+        return PartitionShelf(source, files, game, choices, hardChoices, comparePakCopies, notes, ct);
     }
 
-    private static ManagedCollectionLayout PartitionShelf(string source, string[] files, HashSet<string> choices,
+    private static ManagedCollectionLayout PartitionShelf(string source, string[] files, GameProfile game, HashSet<string> choices,
         HashSet<string> hardChoices, bool comparePakCopies, string[] notes, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -1116,7 +1116,7 @@ public sealed class GameModIntakeService
             if (!discovery.Candidates.Any(c => c.Kind == ModBoundaryKind.Review && c.RelativePath == ".") ||
                 !discovery.Candidates.Any(c => c.Kind == ModBoundaryKind.Folder && c.RelativePath != "."))
                 return new([], false);
-            var nested = PartitionShelf(source, files.Where(path => path.Contains('/')).ToArray(), choices, hardChoices, comparePakCopies, notes, ct);
+            var nested = PartitionShelf(source, files.Where(path => path.Contains('/')).ToArray(), game, choices, hardChoices, comparePakCopies, notes, ct);
             return nested.FullyAccounted
                 ? new([.. nested.Units, ReviewShelfUnit(source, files.Where(path => !path.Contains('/')).ToArray(),
                     comparePakCopies, notes)], true)
@@ -1139,7 +1139,19 @@ public sealed class GameModIntakeService
             var protectedChoice = choices.Contains(branchPath) || boundaries.Candidates.Any(c => c.Kind == ModBoundaryKind.Review &&
                 c.RelativePath.Equals(branch.Key, StringComparison.OrdinalIgnoreCase) &&
                 c.RequiresSelection);
-            if (clean && !protectedChoice && UnrealPakLayout.Complete(containers, singleStem: true))
+            if (!protectedChoice && UnrealMovieLayout.Read(relative) is { } movies && movies.Matches(game))
+            {
+                try
+                {
+                    var verified = UnrealMovieTargets.ReadPackage(branchPath, game, ct);
+                    units.Add(new(branchPath, verified is null));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    units.Add(new(branchPath, true));
+                }
+            }
+            else if (clean && !protectedChoice && UnrealPakLayout.Complete(containers, singleStem: true))
             {
                 var parent = Path.GetDirectoryName(containers[0]) ?? "";
                 if (parent.EndsWith("~mods", StringComparison.OrdinalIgnoreCase) &&
@@ -1153,7 +1165,7 @@ public sealed class GameModIntakeService
                 // are commonly alternate versions that must stay together for review.
                 var distinctOutputs = containers.Select(Path.GetFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() == containers.Length;
                 var children = !protectedChoice && clean && containers.Length > 1 && distinctOutputs &&
-                    relative.All(path => path.Contains('/')) ? PartitionShelf(branchPath, relative, choices, hardChoices, comparePakCopies, notes, ct) : new([], false);
+                    relative.All(path => path.Contains('/')) ? PartitionShelf(branchPath, relative, game, choices, hardChoices, comparePakCopies, notes, ct) : new([], false);
                 if (children.FullyAccounted) units.AddRange(children.Units);
                 else
                 {
@@ -1661,6 +1673,8 @@ public sealed class GameModIntakeService
         }
         var resolvedGameId = manualGameId ?? detection.GameId!;
         var owner = games.Single(game => game.Id.Equals(resolvedGameId, StringComparison.OrdinalIgnoreCase));
+        if (UnrealMovieLayout.Read(paths) is { } movies)
+            UnrealMovieTargets.VerifyReplacements(movies, owner, ct);
         var library = GameModStorage.Resolve(managerHome, owner);
         GameModStorage.EnsureDirectories(library);
         RefuseReparseComponents(library.InboxRoot);

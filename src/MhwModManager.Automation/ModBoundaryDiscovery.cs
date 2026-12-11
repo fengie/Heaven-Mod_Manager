@@ -76,9 +76,12 @@ public static class ModBoundaryDiscovery
         if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ])
         {
             var prefix = candidate.RelativePath == "." ? "" : candidate.RelativePath + "/";
-            var payload = entries.Select(path => path.Replace('\\', '/'))
-                .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !IsSupplementary(path))
+            var members = entries.Select(path => path.Replace('\\', '/'))
+                .Where(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 .Select(path => path[prefix.Length..]).ToArray();
+            // The ordinary archive shortcut cannot verify the registered movie targets.
+            if (UnrealMovieLayout.Read(members) is not null) return true;
+            var payload = members.Where(path => !IsSupplementary(path)).ToArray();
             // The ordinary archive importer removes one wrapper and assumes the
             // active game. Use the discovered boundary for recognized layouts
             // whenever that shortcut would retain wrappers or choose the wrong game.
@@ -255,6 +258,11 @@ public static class ModBoundaryDiscovery
                 return Review(prefix, "Stellar Blade deployment layout conflicts with another package or installer.");
             return [new(Display(prefix), ModBoundaryKind.Folder, "One Stellar Blade deployment layout.")];
         }
+
+        if (UnrealMovieLayout.ContainsMirror(relative))
+            return UnrealMovieLayout.Read(relative) is not null && !HasCaseCollidingDirectories(relative)
+                ? [new(Display(prefix), ModBoundaryKind.Folder, "One project-qualified Unreal movie replacement package.")]
+                : Review(prefix, "Project Movies layout contains unmapped files, mixed payloads or colliding directories.");
 
         var mounts = relative.Where(UnrealPakLayout.IsMember)
             .Select(UnrealPakLayout.ProjectMount).OfType<string>()

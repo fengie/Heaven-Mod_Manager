@@ -89,4 +89,137 @@ public sealed class ArchiveWrapperAcceptanceTests
             root.Delete(true);
         }
     }
+    [Theory]
+    [InlineData("folder")]
+    [InlineData("zip")]
+    [InlineData("nested-zip")]
+    public async Task MovieReplacementRoutesThroughInboxAndUndoPreservesBaseline(string transport)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory();
+        var manager = Path.Combine(root.FullName, "manager");
+        var state = Path.Combine(manager, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "catalog.db"));
+        try
+        {
+            var game = GameProfile.Generic("quartz", "Quartz", Path.Combine(root.FullName, "game"),
+                "Quartz.exe", @"QzProject\Content\Paks", "unreal-paks");
+            var paths = GameModStorage.Resolve(manager, game);
+            const string movieRoot = "QzProject/Content/Movies/";
+            string[] targets = [movieRoot + "Intro.mp4", movieRoot + "Splash/Logo.mp4"];
+            foreach (var target in targets)
+            {
+                var installed = Path.Combine(game.GameRoot, target);
+                Directory.CreateDirectory(Path.GetDirectoryName(installed)!);
+                await File.WriteAllTextAsync(installed, "baseline:" + target, ct);
+            }
+
+            var input = Path.Combine(root.FullName, "downloads");
+            var extracted = Path.Combine(input, "batch", "nested", "movie replacement");
+            foreach (var target in targets)
+            {
+                var packageFile = Path.Combine(extracted, target);
+                Directory.CreateDirectory(Path.GetDirectoryName(packageFile)!);
+                await File.WriteAllTextAsync(packageFile, "replacement:" + target, ct);
+            }
+            await File.WriteAllTextAsync(Path.Combine(extracted, "readme.txt"), "Overwrite the game movies.", ct);
+            if (transport != "folder")
+            {
+                var inner = Path.Combine(root.FullName, "inner.zip");
+                ZipFile.CreateFromDirectory(transport == "zip" ? extracted : input, inner);
+                input = inner;
+                if (transport == "nested-zip")
+                {
+                    input = Path.Combine(root.FullName, "outer.zip");
+                    using var zip = ZipFile.Open(input, ZipArchiveMode.Create);
+                    zip.CreateEntryFromFile(inner, "collection/downloads/movie.zip");
+                }
+            }
+
+            var inspector = new ArchiveInspector();
+            if (transport != "folder")
+                Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(await inspector.InspectAsync(input, ct),
+                    Path.GetFileNameWithoutExtension(input), game, hasFomod: false));
+            var intake = new GameModIntakeService(manager, state, () => [game], inspector);
+            var receipt = await intake.ImportPathAsync(input, ct);
+            Assert.True(receipt.Routed == 1, string.Join(Environment.NewLine, receipt.Items.Select(item => item.Reason)));
+            Assert.Equal(0, receipt.NeedsReview);
+
+            await db.InitializeAsync(ct);
+            var blobs = new BlobStore(Path.Combine(root.FullName, "blobs"), db);
+            var hashing = new HashingService();
+            var catalog = new CatalogService(db, new ModScanner(db, blobs, hashing, game), paths.InstalledRoot);
+            var snapshots = new PlannerSnapshotRepository(db);
+            var metadata = new NexusMetadataService(db, snapshots, state, game);
+            var inbox = new SmartInboxService(db, inspector, catalog, metadata, new AutoCategoryService(db),
+                paths.InboxRoot, paths.InstalledRoot);
+            Assert.Equal(1, (await inbox.ProcessAsync(null, refreshMetadata: false, ct)).Imported);
+            var mod = Assert.Single(await db.GetModsAsync(ct));
+            Assert.False(mod.Enabled);
+            await catalog.EnsureCapturedAsync([mod], ct);
+            var snapshot = await snapshots.LoadAsync(ct);
+            Assert.Equal(targets.Select(target => PathRules.Normalize("root/" + target)).Order(PathRules.Comparer),
+                snapshot.Files.Select(file => file.Path).Order(PathRules.Comparer), PathRules.Comparer);
+            var plan = new DeploymentPlanner(new ConflictEngine(game), game).Build(snapshot with
+                { Mods = [mod with { Enabled = true }] });
+            Assert.False(plan.IsBlocked);
+            Assert.Equal(2, plan.Changes.Count);
+            foreach (var target in targets)
+                Assert.Equal("baseline:" + target, await File.ReadAllTextAsync(Path.Combine(game.GameRoot, target), ct));
+
+            var executor = new DeploymentExecutor(db, blobs, hashing, game.GameRoot);
+            Assert.True((await executor.ApplyAsync(plan, "Install movie replacements", ct: ct)).Success);
+            foreach (var target in targets)
+                Assert.Equal("replacement:" + target, await File.ReadAllTextAsync(Path.Combine(game.GameRoot, target), ct));
+            Assert.True((await executor.UndoLastAsync(ct)).Success);
+            foreach (var target in targets)
+                Assert.Equal("baseline:" + target, await File.ReadAllTextAsync(Path.Combine(game.GameRoot, target), ct));
+            Assert.Equal(2, Directory.GetFiles(game.GameRoot, "*", SearchOption.AllDirectories).Length);
+            Assert.True(File.Exists(Path.Combine(extracted, "readme.txt")));
+        }
+        finally
+        {
+            db.ClearConnectionPool();
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MovieIntakeHoldsAnUnmappedFileOrMissingInstalledTarget(bool mixedPayload)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var manager = Path.Combine(root.FullName, "manager");
+            var source = Path.Combine(root.FullName, "source");
+            var game = GameProfile.Generic("quartz", "Quartz", Path.Combine(root.FullName, "game"),
+                "Quartz.exe", @"QzProject\Content\Paks", "unreal-paks");
+            const string movie = "QzProject/Content/Movies/Intro.mp4";
+            var sourceMovie = Path.Combine(source, movie);
+            var gameMovie = Path.Combine(game.GameRoot, movie);
+            Directory.CreateDirectory(Path.GetDirectoryName(sourceMovie)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(gameMovie)!);
+            await File.WriteAllTextAsync(sourceMovie, "replacement", ct);
+            if (mixedPayload)
+            {
+                await File.WriteAllTextAsync(gameMovie, "baseline", ct);
+                await File.WriteAllTextAsync(Path.ChangeExtension(sourceMovie, ".ini"), "unmapped", ct);
+            }
+            var intake = new GameModIntakeService(manager, Path.Combine(manager, "state"), () => [game]);
+            var receipt = await intake.ImportPathAsync(source, ct);
+            Assert.Equal(0, receipt.Routed);
+            Assert.Equal(1, receipt.NeedsReview);
+            Assert.False(Directory.Exists(GameModStorage.Resolve(manager, game).InboxRoot));
+            Assert.Equal(mixedPayload, File.Exists(gameMovie));
+            Assert.Equal("replacement", await File.ReadAllTextAsync(sourceMovie, ct));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
 }
