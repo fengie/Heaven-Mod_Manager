@@ -19,7 +19,7 @@ public sealed class UxHardeningTests
         Assert.Contains("Content=\"Install Mod\"",xaml);
         Assert.DoesNotContain("Content=\"Auto Populate\"",xaml);
         Assert.Contains("Content=\"Auto Select Mods\" Command=\"{Binding AutoPopulateCommand}\"",xaml);
-        Assert.Contains("Header=\"More tools\"",xaml);
+        Assert.Contains("Header=\"Guides and diagnostics\"",xaml);
         Assert.DoesNotContain("JUST PLAY",xaml);
         Assert.DoesNotContain("Text=\"SMART VIEWS\"",xaml);
     }
@@ -86,7 +86,7 @@ public sealed class UxHardeningTests
         var setup=Heading("CURRENT SETUP");
         var applied=Heading("Applied to game");
         var pending=Heading("Pending deployment");
-        var actions=Heading("Quick actions");
+        var actions=Heading("Import mods");
         Assert.True(setup.IsBefore(applied));
         Assert.True(applied.IsBefore(pending));
         Assert.True(pending.IsBefore(actions));

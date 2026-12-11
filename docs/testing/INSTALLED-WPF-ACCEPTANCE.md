@@ -30,7 +30,7 @@ For WUCHANG, the author of Simple Crimson Wings Suit documents the main package 
 
 1. Create a GUID-named temporary manager home and two synthetic registered games with harmless executable placeholders (never launched), empty game Mods folders, and preserved sentinel bytes.
 2. Import a one-mod ZIP through the app's native archive picker. Verify its entry appears disabled in the actual Mods list, source SHA-256 is unchanged and no live game files are written.
-3. In a separate fixture, process the game Inbox using the actual Dashboard More tools UI. Verify the extracted package and visible checkbox.
+3. In a separate fixture, process the game Inbox using the normal Manager UI. Verify the extracted package and visible checkbox.
 4. Toggle the imported mod, Preview Mod Changes and prove the preview is read-only, Apply Changes and prove exact fake-game target bytes, then Undo and prove baseline restoration.
 5. Select two ZIPs with a native multi-file picker; verify that confidently routed packages for the active game automatically appear as two disabled library rows without a separate Inbox command, preserving source hashes and fake game sentinel bytes.
 6. Switch between the two registered fake games through the real WPF selector without restarting the process or altering any sentinel bytes.
