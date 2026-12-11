@@ -47,7 +47,7 @@ public static class CnsPackageLayout
         return (HasCnsTarget(profile, key) && IsSidecarPath(key[5..])) || IsLegacySidecarTarget(profile, key);
     }
 
-    private static bool HasCnsTarget(GameProfile profile, string key)
+    public static bool SupportsProfile(GameProfile profile)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var mount = profile.ModRootRelativePath.Replace('\\', '/');
@@ -56,7 +56,12 @@ public static class CnsPackageLayout
                 GameProfile.NormalizeId(profile.DisplayName).Equals("stellar-blade", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(profile.NexusGameDomain, "stellarblade", StringComparison.OrdinalIgnoreCase)) &&
             (mount.Equals("SB/Content/Paks", StringComparison.OrdinalIgnoreCase) ||
-                mount.Equals("SB/Content/Paks/~mods", StringComparison.OrdinalIgnoreCase)) &&
-            key.StartsWith("root\\", StringComparison.OrdinalIgnoreCase);
+                mount.Equals("SB/Content/Paks/~mods", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool HasCnsTarget(GameProfile profile, string key)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return key.StartsWith("root\\", StringComparison.OrdinalIgnoreCase) && SupportsProfile(profile);
     }
 }

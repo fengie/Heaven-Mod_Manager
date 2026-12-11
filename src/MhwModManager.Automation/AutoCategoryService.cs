@@ -64,7 +64,7 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
     {
         using var trace = MasterDebugLog.BeginMethod();
         var evidence = paths as IReadOnlyCollection<string> ?? paths.ToArray();
-        if (game is not null && evidence.Any(path => IsCnsEvidence(game, path)))
+        if (game is not null && CnsPackageLayout.SupportsProfile(game) && evidence.Any(path => IsCnsEvidence(game, path)))
             return AutomationCategory.Cns;
         return ClassifyPaths(evidence, game is null || game.IsMonsterHunterWorld);
     }
@@ -74,16 +74,26 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
         using var trace = MasterDebugLog.BeginMethod();
         if (!PathRules.IsSafeArchiveRelativePath(path)) return false;
         var key = path.Replace('/', '\\');
-        if (key.StartsWith("GameRoot\\", StringComparison.OrdinalIgnoreCase)) key = key[9..];
-        if (!key.StartsWith("root\\", StringComparison.OrdinalIgnoreCase)) key = "root\\" + key;
-        return CnsPackageLayout.IsSidecarTarget(profile, key);
+        if (key.StartsWith("root\\", StringComparison.OrdinalIgnoreCase))
+            return CnsPackageLayout.IsSidecarTarget(profile, key);
+
+        // A library source can wrap the original game mount. Require either a
+        // complete mount or a CNS directory at the source root.
+        const string mount = "SB\\Content\\Paks\\~mods\\CustomNanosuitSystem\\";
+        var offset = key.IndexOf(mount, StringComparison.OrdinalIgnoreCase);
+        if (offset >= 0 && (offset == 0 || key[offset - 1] == '\\'))
+            return CnsPackageLayout.IsSidecarTarget(profile, "root\\" + key[offset..]);
+        return key.StartsWith("CustomNanosuitSystem\\", StringComparison.OrdinalIgnoreCase) &&
+            CnsPackageLayout.IsSidecarTarget(profile, "root\\SB\\Content\\Paks\\~mods\\" + key);
     }
 
     public async Task<int> AssignMissingAsync(CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var mods = await db.GetModsAsync(ct);
-        var missing = mods.Where(mod => string.IsNullOrWhiteSpace(mod.Category)).ToArray();
+        var cnsProfile = game is not null && CnsPackageLayout.SupportsProfile(game);
+        var missing = mods.Where(mod => string.IsNullOrWhiteSpace(mod.Category) ||
+            (cnsProfile && !PathRules.Comparer.Equals(mod.Category, CnsCategoryName))).ToArray();
         if (missing.Length == 0) return 0;
 
         // One indexed query replaces one SQLite command/reader per mod. Read the whole
@@ -97,9 +107,10 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
                 SELECT f.mod_id, f.path
                 FROM mod_files f
                 JOIN mods m ON m.id = f.mod_id
-                WHERE m.category IS NULL OR trim(m.category) = ''
+                WHERE $cns OR m.category IS NULL OR trim(m.category) = ''
                 ORDER BY f.mod_id, f.path
                 """;
+            read.Parameters.AddWithValue("$cns", cnsProfile);
             await using var rows = await read.ExecuteReaderAsync(ct);
             while (await rows.ReadAsync(ct))
             {
@@ -111,7 +122,11 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
         }
 
         await using var update = c.CreateCommand();
-        update.CommandText = "UPDATE mods SET category=$c WHERE id=$m AND (category IS NULL OR trim(category)='')";
+        update.CommandText = """
+            UPDATE mods SET category=$c WHERE id=$m AND
+                (category IS NULL OR trim(category)='' OR ($cns AND category <> $c))
+            """;
+        var cnsParam = update.Parameters.AddWithValue("$cns", false);
         var categoryParam = update.Parameters.AddWithValue("$c", string.Empty);
         var modParam = update.Parameters.AddWithValue("$m", string.Empty);
         var assigned = 0;
@@ -119,6 +134,8 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
         {
             ct.ThrowIfCancellationRequested();
             var paths = indexedPaths.TryGetValue(mod.Id, out var stored) ? stored : new List<string>();
+            var hasCategory = !string.IsNullOrWhiteSpace(mod.Category);
+            if (hasCategory && paths.Count > 0) continue;
             // For uncaptured packages, never follow a junction outside the mod's
             // source tree. The existing safe walker also checks cancellation between
             // directory entries. Indexed database paths remain authoritative.
@@ -146,7 +163,8 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
                 startupDiagnostics?.Info("startup.automation.categories.mod.paths",
                     $"ModId={mod.Id}; CandidatePaths={paths.Count}");
             var category = Classify(paths);
-            if (category == AutomationCategory.Unknown) continue;
+            if (category == AutomationCategory.Unknown || (hasCategory && category != AutomationCategory.Cns)) continue;
+            cnsParam.Value = category == AutomationCategory.Cns;
             categoryParam.Value = category == AutomationCategory.Cns ? CnsCategoryName : category.ToString();
             modParam.Value = mod.Id;
             assigned += await update.ExecuteNonQueryAsync(ct);

@@ -28,6 +28,8 @@ public sealed class CnsSourcePackageTests
             var animation = Animations + "Pose/definition.dekani.json";
             Assert.Equal(AutomationCategory.Cns, service.Classify([cosmetic, "screenshot.png"]));
             Assert.Equal(AutomationCategory.Cns, service.Classify(["GameRoot/" + animation]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify(["Wrapper/Extracted/" + cosmetic]));
+            Assert.Equal(AutomationCategory.Cns, service.Classify(["CustomNanosuitSystem/Animations/Pose/definition.dekani.json"]));
             Assert.Equal(AutomationCategory.Cns, service.Classify([Mount + "/CustomNanosuitSystem/legacy.dekcns.json"]));
             Assert.Equal(AutomationCategory.Unknown, service.Classify(["notes/definition.dekcns.json"]));
             Assert.Equal(AutomationCategory.Unknown, service.Classify(["../" + cosmetic]));
@@ -40,8 +42,18 @@ public sealed class CnsSourcePackageTests
             await db.ReplaceModFilesAsync(mod.Id,
                 [new(mod.Id, PathRules.Normalize("root/" + cosmetic), new string('a', 64), null, 4,
                     DateTimeOffset.UnixEpoch, FileClass.Other)], ct);
-            Assert.Equal(1, await service.AssignMissingAsync(ct));
-            Assert.Equal(AutoCategoryService.CnsCategoryName, Assert.Single(await db.GetModsAsync(ct)).Category);
+            var source = Path.Combine(home.FullName, "existing");
+            var sidecar = Path.Combine(source, "Wrapped", cosmetic);
+            Directory.CreateDirectory(Path.GetDirectoryName(sidecar)!);
+            File.WriteAllText(sidecar, ValidOutfit);
+            await db.UpsertModAsync(new("old", "Old", "Old", source, false, 1, Category: "Body"), ct);
+            await db.SetShelfEntriesAsync(source, [("old", "review", null)], ct);
+
+            Assert.Equal(2, await service.AssignMissingAsync(ct));
+            var rows = await db.GetModsAsync(ct);
+            Assert.All(rows, row => Assert.Equal(AutoCategoryService.CnsCategoryName, row.Category));
+            Assert.True(Assert.Single(rows, row => row.Id == "old").RequiresLayoutReview);
+            Assert.Equal(0, await service.AssignMissingAsync(ct));
         }
         finally
         {
