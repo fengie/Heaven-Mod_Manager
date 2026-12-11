@@ -33,7 +33,13 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
             "pl/f_equip/pl009_0000/wst/mod/waist.mod3",
             "pl/f_equip/pl009_0000/wst/mod/waist.mrl3",
             "pl/f_equip/pl009_0000/wst/mod/waist.ccl",
-            "pl/f_equip/pl009_0000/wst/mod/waist.ctc"
+            "pl/f_equip/pl009_0000/wst/mod/waist.ctc",
+            "pl/f_equip/pl009_0000/helm/mod/helmet.mod3",
+            "pl/f_equip/pl009_0000/helm/mod/helmet.evhl",
+            "pl/f_equip/pl009_0000/body/mod/body.mod3",
+            "pl/f_equip/pl009_0000/body/mod/body.evbd",
+            "pl/f_equip/pl009_0000/arm/mod/arms.mod3",
+            "pl/f_equip/pl009_0000/arm/mod/arms.evam"
         ];
         var input = Path.Combine(home, "armor.zip");
         CreateZip(input, assets.Select(path => prefix + path).ToArray());
@@ -71,6 +77,8 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
         var captured = await scanner.CaptureAsync(mod, TestToken);
         Assert.Equal(assets.Select(path => @"nativePC\" + path.Replace('/', '\\')).Order(),
             captured.Select(file => file.Path).Order());
+        Assert.All(captured.Where(file => file.Path.EndsWith(".evam", StringComparison.OrdinalIgnoreCase)),
+            file => Assert.Equal(FileClass.Structural, file.FileClass));
         Assert.Equal(original, await File.ReadAllBytesAsync(input, TestToken));
     }
 
@@ -81,6 +89,17 @@ public sealed class ModBoundaryDiscoveryTests : IDisposable
     public void Rootless_armor_inference_requires_a_known_asset_layout_and_primary_member(string path)
     {
         var detection = GameModIntakeClassifier.Classify(Games, "anonymous", [path]);
+        Assert.Equal(GameModIntakeKind.Unknown, detection.Kind);
+    }
+
+    [Theory]
+    [InlineData("pl/f_equip/pl009_0000/wst/mod/waist.evhl")]
+    [InlineData("pl/f_equip/pl009_0000/helm/tex/helmet.evhl")]
+    [InlineData("pl/f_equip/pl009_0000/helm/mod/helmet.backup")]
+    public void Rootless_armor_does_not_guess_where_an_unrecognized_companion_belongs(string path)
+    {
+        var detection = GameModIntakeClassifier.Classify(Games, "anonymous",
+            ["pl/f_equip/pl009_0000/helm/mod/helmet.mod3", path]);
         Assert.Equal(GameModIntakeKind.Unknown, detection.Kind);
     }
 
