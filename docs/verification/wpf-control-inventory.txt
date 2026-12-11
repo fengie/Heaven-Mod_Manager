@@ -213,6 +213,7 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Stage enable selected ; Comman
 MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoCommand} ; AutomationProperties.Name=Undo Last Applied Change
 MainWindow.xaml | TabItem:Mods | Button | Content=Use view ; Command={Binding UseSavedLibraryViewCommand}
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryCategories} ; SelectedItem={Binding CategoryFilter,Mode=TwoWay} ; AutomationProperties.Name=Category filter
+MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryFrameworks} ; SelectedItem={Binding FrameworkFilter,Mode=TwoWay} ; AutomationProperties.Name=Framework filter
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding SavedLibraryViews} ; SelectedItem={Binding SelectedSavedLibraryView,Mode=TwoWay} ; AutomationProperties.Name=Saved library views
 MainWindow.xaml | TabItem:Mods | ComboBox | Name=ModDetailsDockChoice ; AutomationProperties.Name=Mod details position ; SelectionChanged=OnModDetailsDockChanged
 MainWindow.xaml | TabItem:Mods | ComboBoxItem | Content=Details inline

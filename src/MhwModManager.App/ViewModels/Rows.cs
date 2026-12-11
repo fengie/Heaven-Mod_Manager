@@ -78,6 +78,8 @@ public partial class ModRowViewModel:ObservableObject
 
     public string LibraryPreferenceKey { get; }
     public bool HasIndexedCnsContent { get; init; }
+    public IReadOnlyList<string> Frameworks { get; init; } = [];
+    public string FrameworkSummary => Frameworks.Count == 0 ? "" : " · " + string.Join(", ", Frameworks);
     public string DisplayCategory
     {
         get

@@ -546,6 +546,7 @@
                                         <ComboBoxItem Content="Dock details right" Tag="Right"/>
                                     </ComboBox>
                                     <ComboBox Width="150" Margin="0,0,6,4" ItemsSource="{Binding LibraryCategories}" SelectedItem="{Binding CategoryFilter,Mode=TwoWay}" AutomationProperties.Name="Category filter"/>
+                                    <ComboBox Width="145" Margin="0,0,6,4" ItemsSource="{Binding LibraryFrameworks}" SelectedItem="{Binding FrameworkFilter,Mode=TwoWay}" AutomationProperties.Name="Framework filter"/>
                                     <ComboBox Width="170" Margin="0,0,6,4" ItemsSource="{Binding SavedLibraryViews}" SelectedItem="{Binding SelectedSavedLibraryView,Mode=TwoWay}" DisplayMemberPath="Name" AutomationProperties.Name="Saved library views"/>
                                     <Button Content="Use view" Command="{Binding UseSavedLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
                                     <Button Content="Delete view" Command="{Binding DeleteSavedLibraryViewCommand}" Style="{StaticResource QuietButton}" Margin="0,0,6,4"/>
@@ -634,7 +635,7 @@
                                         <DataTemplate>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayName}"/>
-                                                <TextBlock Text="{Binding FamilyHint}" Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceSummary}"/>
+                                                <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceSummary}"><Run Text="{Binding FamilyHint,Mode=OneWay}"/><Run Text="{Binding FrameworkSummary,Mode=OneWay}"/></TextBlock>
                                                 <TextBlock Text="{Binding IssueBadge}" Foreground="{StaticResource Warn}" FontSize="10" FontWeight="SemiBold" ToolTip="{Binding IssueReason}">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">

@@ -658,6 +658,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         if(!modeMatch)return false;
         if (!PathRules.Comparer.Equals(CategoryFilter, AllCategories) &&
             !PathRules.Comparer.Equals(CategoryFilter, m.DisplayCategory)) return false;
+        if (!PathRules.Comparer.Equals(FrameworkFilter, AllFrameworks) &&
+            !m.Frameworks.Contains(FrameworkFilter, PathRules.Comparer)) return false;
         if(string.IsNullOrWhiteSpace(SearchText))return true;
         var q=SearchText.Trim();
         return m.DisplayName.Contains(q,StringComparison.OrdinalIgnoreCase)||
@@ -665,6 +667,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                m.PartsLabel.Contains(q,StringComparison.OrdinalIgnoreCase)||
                m.Members.Any(x=>x.DisplayName.Contains(q,StringComparison.OrdinalIgnoreCase)||x.Name.Contains(q,StringComparison.OrdinalIgnoreCase)||x.SourcePath.Contains(q,StringComparison.OrdinalIgnoreCase))||
                m.DisplayCategory.Contains(q,StringComparison.OrdinalIgnoreCase)||
+               m.Frameworks.Any(framework => framework.Contains(q, StringComparison.OrdinalIgnoreCase))||
                (m.IssueBadge?.Contains(q,StringComparison.OrdinalIgnoreCase)??false)||
                (m.IssueReason?.Contains(q,StringComparison.OrdinalIgnoreCase)??false);
     }
@@ -735,9 +738,17 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 .ToDictionary(group=>group.Key,group=>group.Sum(file=>file.Length),PathRules.Comparer);
             var cnsPackages=files.Where(file=>CnsPackageLayout.IsSidecarTarget(s.Paths.Game,file.Path))
                 .Select(file=>file.ModId).ToHashSet(StringComparer.Ordinal);
-            return (models,updateSettings,logical,suggestions,packageSizes,cnsPackages);
+            var pathsByMod=files.ToLookup(file=>file.ModId,file=>file.Path,StringComparer.Ordinal);
+            var frameworks=new Dictionary<string,string[]>(StringComparer.Ordinal);
+            foreach(var mod in models)
+            {
+                ct.ThrowIfCancellationRequested();
+                frameworks.Add(mod.Id,await ModFrameworkEvidence.ForPackageAsync(
+                    s.Paths.Game,mod,pathsByMod[mod.Id].ToArray(),ct));
+            }
+            return (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks);
         },ct);
-        var (models,updateSettings,logical,suggestions,packageSizes,cnsPackages)=loaded;
+        var (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks)=loaded;
         var published=false;
         await viewDispatcher.InvokeAsync(()=>
         {
@@ -759,6 +770,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var rows=logical.Select(m=>new ModRowViewModel(m,Changed,pending,RecordUserChoice,NotifyBulkSelection)
             {
                 HasIndexedCnsContent=m.Members.Any(member=>cnsPackages.Contains(member.Id)),
+                Frameworks=m.Members.SelectMany(member=>frameworks[member.Id]).Distinct(PathRules.Comparer).ToArray(),
                 IndexedSizeBytes=m.Members.All(member=>packageSizes.ContainsKey(member.Id))
                     ? m.Members.Sum(member=>packageSizes[member.Id]) : null
             }).ToArray();
@@ -1103,7 +1115,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         suppressLibraryFilterRefresh = true;
-        try { SearchText=string.Empty; ModViewMode="All"; CategoryFilter=AllCategories; }
+        try { SearchText=string.Empty; ModViewMode="All"; CategoryFilter=AllCategories; FrameworkFilter=AllFrameworks; }
         finally { suppressLibraryFilterRefresh = false; }
         RefreshLibraryFilters();
         NotifyVisibleModState();

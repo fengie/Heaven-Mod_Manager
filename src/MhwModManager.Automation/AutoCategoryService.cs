@@ -69,7 +69,7 @@ public sealed class AutoCategoryService(ManagerDatabase db, GameProfile? game = 
         return ClassifyPaths(evidence, game is null || game.IsMonsterHunterWorld);
     }
 
-    private static bool IsCnsEvidence(GameProfile profile, string path)
+    internal static bool IsCnsEvidence(GameProfile profile, string path)
     {
         using var trace = MasterDebugLog.BeginMethod();
         if (!PathRules.IsSafeArchiveRelativePath(path)) return false;

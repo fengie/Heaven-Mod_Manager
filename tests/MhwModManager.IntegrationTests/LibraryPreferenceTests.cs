@@ -9,6 +9,38 @@ namespace MhwModManager.IntegrationTests;
 public sealed class LibraryPreferenceTests
 {
     [Fact]
+    public Task FrameworkFilterCombinesWithCategoryAndSurvivesSavingAView() =>
+        IsolatedWpfSession.RunAsync(async (s, ct) =>
+        {
+            using var vm = new MainWindowViewModel(s);
+            var package = new ModDescriptor("both", "Both", "Both", "both", false, 1, Category: "Outfit");
+            var ordinary = new ModDescriptor("none", "None", "None", "none", false, 2, Category: "Outfit");
+            var one = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([package])), () => { })
+                { Frameworks = ["CNS", "UE4SS"] };
+            var two = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([ordinary])), () => { });
+            vm.Mods.Add(one);
+            vm.Mods.Add(two);
+            vm.CategoryFilter = "Outfit";
+            vm.FrameworkFilter = "UE4SS";
+            Assert.Same(one, Assert.Single(vm.ModsView.Cast<ModRowViewModel>()));
+            vm.FrameworkFilter = "CNS";
+            Assert.Same(one, Assert.Single(vm.ModsView.Cast<ModRowViewModel>()));
+            vm.NewSavedViewName = "CNS outfits";
+            vm.SaveLibraryViewCommand.Execute(null);
+            var saved = Assert.Single(vm.SavedLibraryViews);
+            Assert.Equal("CNS", saved.Framework);
+            vm.ClearModFiltersCommand.Execute(null);
+            Assert.Equal(2, vm.ModsView.Cast<ModRowViewModel>().Count());
+            vm.SelectedSavedLibraryView = saved;
+            vm.UseSavedLibraryViewCommand.Execute(null);
+            Assert.Same(one, Assert.Single(vm.ModsView.Cast<ModRowViewModel>()));
+            Assert.Equal("Outfit", vm.CategoryFilter);
+            Assert.Equal(0, vm.StagedCount);
+            Assert.Empty((await s.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+            await vm.StopPageReadsAsync();
+        });
+
+    [Fact]
     public Task CnsCategoryFiltersExistingIndexedRowsWithoutChangingSavedCategories() =>
         IsolatedWpfSession.RunAsync(async (s, ct) =>
         {

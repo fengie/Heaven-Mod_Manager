@@ -15,6 +15,44 @@ public sealed class CnsSourcePackageTests
         """[{"UniqueFitID":"Fixture_Outfit","OutfitPaths":["/Game/Fixture/Mesh.Mesh"]}]""";
 
     [Fact]
+    public async Task FrameworkGroupsReadRequiredDeclarationsWithoutGuessingFromOptionalNames()
+    {
+        var source = Directory.CreateTempSubdirectory("manager-framework-sidecar-");
+        try
+        {
+            var game = CreateGame(source.FullName);
+            var mod = new ModDescriptor("id", "Test", "Test", source.FullName, false, 1);
+            File.WriteAllText(Path.Combine(source.FullName, "mod-manager.requirements.json"),
+                """{"requires":["ReShade",{"id":"UE4SS","required":false},"unrelated-name"]}""");
+            var frameworks = await ModFrameworkEvidence.ForPackageAsync(game, mod, ["root/SB/Content/Paks/outfit.pak"],
+                TestContext.Current.CancellationToken);
+            Assert.Equal("ReShade", Assert.Single(frameworks));
+        }
+        finally
+        {
+            source.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void FrameworkGroupsUseEvidenceAndAllowOnePackageToMatchSeveral()
+    {
+        var game = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.GetTempPath(),
+            "SB/Binaries/Win64/Game.exe", Mount, "unreal-paks");
+        var known = ModFrameworkEvidence.Classify(game, [
+            Cosmetics + "Fixture/one.dekcns.json",
+            "GameRoot/SB/Binaries/Win64/ue4ss/Mods/Fixture/Scripts/main.lua",
+            "GameRoot/SB/Binaries/Win64/reshade-shaders/Shaders/Fixture.fx",
+            "README-UE4SS.txt"
+        ]);
+        Assert.Collection(known, label => Assert.Equal("CNS", label),
+            label => Assert.Equal("UE4SS", label), label => Assert.Equal("ReShade", label));
+        Assert.Empty(ModFrameworkEvidence.Classify(game, [
+            "README-UE4SS.txt", "outfit.dekcns.json", "notes/old-preset.ini", "../ReShade.ini"
+        ]));
+    }
+
+    [Fact]
     public async Task CategoryUsesStellarBladeSidecarEvidenceAndPreservesOtherGameCategories()
     {
         var ct = TestContext.Current.CancellationToken;
