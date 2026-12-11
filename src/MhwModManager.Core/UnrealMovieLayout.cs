@@ -3,7 +3,14 @@ namespace MhwModManager.Core;
 /// <summary>A single project mirror whose only payload is replacement Unreal movies.</summary>
 public sealed record UnrealMovieLayout(string Project, IReadOnlyList<string> Members)
 {
-    public string PakMount => Project + "/Content/Paks";
+    public string PakMount
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return Project + "/Content/Paks";
+        }
+    }
 
     public static UnrealMovieLayout? Read(IEnumerable<string> files)
     {
