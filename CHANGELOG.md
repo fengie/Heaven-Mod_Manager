@@ -1,3 +1,9 @@
+# v8.8.181 — December 12, 2026
+
+- Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
+- Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
+- Updated Serilog to 4.4.2 and Serilog.Sinks.File to 8.0.0 with matching dependency locks and notices.
+
 # v8.8.180 — December 12, 2026
 
 - Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.

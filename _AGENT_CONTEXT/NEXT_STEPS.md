@@ -2,15 +2,17 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.180
+## Current delivery candidate: v8.8.181
 
 Review the combined changes and verify native gates before normal integration and publication.
 
 ## Current release acceptance
 
-[Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
+[Windows run 48976276209](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) covers v8.8.180 source 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
 
 ## Installed workflow checks
+
+Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
 
 [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
 

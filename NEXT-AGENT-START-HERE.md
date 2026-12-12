@@ -1,16 +1,16 @@
-# v8.8.180 — Package revisions and library controls
+# v8.8.181 — Shared file explanations and safer mod intake
 
-Bootstrap `fengie/heaven-toolbox@main`. [Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
+Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
 ## Integrated source and exact evidence
 
-[Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
+[Windows run 48976276209](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) covers v8.8.180 source 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
 
 ## Verification boundary
 
-Local checks passed for a6f76cb7 (577 core, 3 page state and 11 layout cases). Verify each release against its own source and native checks. Physical acceptance is tracked separately.
+Source 63b7028f passed 202 focused integration tests, 577 core tests, locked solution and Windows restores, and the dependency notice check. Verify final release inputs and installed behavior separately.
 
 ## Unresolved risk and acceptance
 
