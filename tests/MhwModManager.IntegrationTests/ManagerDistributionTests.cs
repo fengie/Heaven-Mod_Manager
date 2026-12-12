@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
@@ -12,6 +13,28 @@ public sealed class ManagerDistributionTests
         "MHW Mod Manager.exe", "MHW Mod Manager.dll", "MhwModManager.Core.dll",
         "MhwModManager.Storage.dll", "MhwModManager.Filesystem.dll"
     ];
+
+    [Fact]
+    public void IntactSideloaderChecksFilesBeforeAcceptingTheManifest()
+    {
+        foreach (var bundled in new[] { false, true })
+        {
+            using var input = new MemoryStream();
+            using (var zip = new ZipArchive(input, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                using (var writer = new StreamWriter(zip.CreateEntry("manifest.xml").Open()))
+                    writer.Write("<manifest schema-ver='1'><guid>outfit</guid></manifest>");
+                zip.CreateEntry("abdata/outfit");
+                foreach (var name in Product)
+                    zip.CreateEntry("tools/" + name + (bundled ? "" : "/"));
+            }
+            input.Position = 0;
+            if (bundled)
+                Assert.Contains("Manager distribution", Assert.Throws<InvalidDataException>(() => SideloaderZipmod.Read(input)).Message);
+            else
+                Assert.Equal("outfit", SideloaderZipmod.Read(input).Id);
+        }
+    }
 
     [Fact]
     public void DistributionIsNotAnAutomaticFolderOrDeclaredGameMod()
