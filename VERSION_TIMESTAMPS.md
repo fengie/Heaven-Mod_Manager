@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.182 | December 12, 2026 · 09:13:21 AM EST | Optional armor textures in Monster Hunter World |
 | 8.8.181 | December 12, 2026 · 07:55:59 AM EST | Shared file explanations and safer mod intake |
 | 8.8.180 | December 12, 2026 · 06:49:45 AM EST | Package revisions and library controls |
 | 8.8.179 | December 12, 2026 · 05:05:40 AM EST | Saved profile discovery repair in build 745 |

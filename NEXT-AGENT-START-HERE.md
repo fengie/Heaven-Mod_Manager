@@ -1,4 +1,4 @@
-# v8.8.181 — Shared file explanations and safer mod intake
+# v8.8.182 — Optional armor textures in Monster Hunter World
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
@@ -6,11 +6,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Integrated source and exact evidence
 
-[Build 746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) published v8.8.180 from 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. [Windows verification](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) passed. Check the hosted updater and physical installation separately.
+[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
 
 ## Verification boundary
 
-Source 63b7028f passed 202 focused integration tests, 577 core tests, locked solution and Windows restores, and the dependency notice check. Verify final release inputs and installed behavior separately.
+Source dd8c685e passed 593 core and 30 focused integration tests. Both initial texture states reproduced the activation bug before correction. Check the published package and installed behavior separately.
 
 ## Unresolved risk and acceptance
 

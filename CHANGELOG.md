@@ -1,3 +1,8 @@
+# v8.8.182 — December 12, 2026
+
+- A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
+- Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
+
 # v8.8.181 — December 12, 2026
 
 - Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.

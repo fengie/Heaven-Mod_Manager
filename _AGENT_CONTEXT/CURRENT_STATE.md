@@ -1,17 +1,17 @@
-# v8.8.181 — Shared file explanations and safer mod intake
+# v8.8.182 — Optional armor textures in Monster Hunter World
 
-- Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
-- Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
+- A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
+- Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
 
-[Build 746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) published v8.8.180 from 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. [Windows verification](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) passed. Check the hosted updater and physical installation separately.
+[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
 
-Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
 
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
+[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
 
 ## Verification boundary
 
-Source 63b7028f passed 202 focused integration tests, 577 core tests, locked solution and Windows restores, and the dependency notice check. Verify final release inputs and installed behavior separately.
+Source dd8c685e passed 593 core and 30 focused integration tests. Both initial texture states reproduced the activation bug before correction. Check the published package and installed behavior separately.
 
 ## Historical context
 
