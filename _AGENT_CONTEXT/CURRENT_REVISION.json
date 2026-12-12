@@ -13,7 +13,7 @@
     "verificationAppliesToCommit":  "8e6f4965b7d56b9467107e8badfa01935e5a925e",
     "lastClosedVerificationCommit":  "8e6f4965b7d56b9467107e8badfa01935e5a925e",
     "lastClosedVerificationRun":  "v8.8.178 exact source 8e6f4965b7d56b9467107e8badfa01935e5a925e passed Windows48959244485. Generated evidence42546599fd85069d031a20d22168094414f530b5 remains on verification/windows-v8.8.178-run-48959244485, not merged evidence. This179 candidate is not verified by that run.",
-    "verificationScopeNote":  "Verified178 product743/source5ffde768 is distinct from script-only canonical source8e6f4965 and this unverified179 candidate. Physical178 receipt confirms viewport/feedback/preservation and explicitly fails durable Save; no live Apply/gameplay claim.",
+    "verificationScopeNote":  "Verified178 product743/source5ffde768 is distinct from script-only canonical source8e6f4965 and this unverified179 candidate. Physical178 receipt confirms viewport/feedback/preservation and explicitly fails durable Save; no live Apply/gameplay claim. The lastClosedWindowsVerification object intentionally retains the last merged durable closure177/c362; the newer178/8e source run passed but its42546599 evidence branch is not merged.",
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",

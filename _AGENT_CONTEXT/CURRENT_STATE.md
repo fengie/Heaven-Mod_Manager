@@ -12,6 +12,8 @@ Canonical parent `8e6f4965b7d56b9467107e8badfa01935e5a925e` passed Windows produ
 
 The v179 final release candidate is not yet natively verified or published.33 focused discovery/relink cases passed for source5bbc6609; final metadata changes require fresh exact review and native gates. Canonical parent 8e6f4965b7d56b9467107e8badfa01935e5a925e passed Windows48959244485; that run does not verify this179 candidate. Latest installed178/build743/source5ffde768 and physical receipt7649421979 prove viewport/feedback and preservation, while durable Save remains open. No live personal Apply or gameplay proof.
 
+## Historical context
+
 <details>
 <summary>Historical pre-v179 state; superseded above, unresolved obligations retained</summary>
 
@@ -132,7 +134,7 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 - #839 safely rejects family pairs that cannot satisfy the existing strong-evidence predicate before root intersection/formatting, with negative identical-path and uniform-stem regressions. Synthetic same-runner 500 shared-root case: 281.974 â†’ 223.461 ms and 507.76 â†’ 420.2 MB allocated in three benchmark iterations; real WPF p95 remains unknown.
 
-## Verification boundary
+### Historical verification boundary
 
 Current hosted-Windows closure: v8.8.177 source `c3625cb1cb7253056fafd67932a6a50ddd491611` passed run `48944940934` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log`.
 
