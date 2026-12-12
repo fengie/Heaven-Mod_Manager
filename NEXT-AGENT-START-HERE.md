@@ -1,8 +1,19 @@
-# v8.8.180 — Package revisions and library controls
+# v8.8.180 - immutable release verified
 
-Bootstrap `fengie/heaven-toolbox@main`. [Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573`. Public immutable [updater-main-746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. [Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,7 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. [Build 745](https://github.com/fengie/He
 
 ## Verification boundary
 
-Local checks passed for a6f76cb7 (577 core, 3 page state and 11 layout cases). Verify each release against its own source and native checks. Physical acceptance is tracked separately.
+Windows Gate `48976276209` passed for `3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.180-heaven-windows-closure.log`.
+
+Verified release `updater-main-746`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 

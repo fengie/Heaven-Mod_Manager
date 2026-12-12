@@ -1,15 +1,30 @@
-# v8.8.180 — Package revisions and library controls
+# v8.8.180 - immutable release verified
 
-- Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
-- Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573`. Public immutable [updater-main-746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-[Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> - Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
+> - Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
+> 
+> [Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
+> 
+> [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Verification boundary
 
-Local checks passed for a6f76cb7 (577 core, 3 page state and 11 layout cases). Verify each release against its own source and native checks. Physical acceptance is tracked separately.
+Current hosted-Windows closure: v8.8.180 source `3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573` passed run `48976276209` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.180-heaven-windows-closure.log`.
+
+Verified immutable GitHub release: [updater-main-746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746), exact source `3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573`, ZIP SHA-256 `81e861cbbf036dc3b576e9d2d62dceaa9cda1f8bde5edcdf5e4dddd3fc009e14` and manifest SHA-256 `3fe2721ffcf7868a7be3aac2856fe6833fa57947cb313e5bf261e55c649b1d02`. Public release and tag ref independently match the built artifact.
+
+The tested source remains `3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 
