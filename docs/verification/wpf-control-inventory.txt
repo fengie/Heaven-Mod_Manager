@@ -128,7 +128,6 @@ MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=SOURCE ; Bin
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=STATE ; Binding={Binding State}
 MainWindow.xaml | TabItem:Browse Mods | Expander | Header=Installed catalog origin checks
 MainWindow.xaml | TabItem:Browse Mods | KeyBinding | Key=Enter ; Command={Binding SearchCatalogCommand}
-MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Category contains
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search provider catalog
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding SelectedCatalogItem.Summary,Mode=OneWay} ; AutomationProperties.Name=Selected mod summary
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | Button | Content=Show provider files ; Command={Binding LoadCatalogFilesCommand}
@@ -490,3 +489,4 @@ WorkspaceTabPanel.cs | keyboard | Key.Down
 WorkspaceTabPanel.cs | keyboard | Key.Down
 WorkspaceTabPanel.cs | keyboard | Key.Up
 WorkspaceTabPanel.cs | keyboard | Key.Up
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | TextBox | Text={Binding OutfitFeedback,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.Name=Outfit action result

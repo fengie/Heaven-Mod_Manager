@@ -141,7 +141,7 @@ public sealed class ContextualPageDetailsTests
     {
         var (_, main) = ReadWorkspaceMarkup();
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
-        foreach (var (name, count) in new[] { ("Profile actions", 2), ("Support actions", 4) })
+        foreach (var (name, count) in new[] { ("Profile actions", 3), ("Support actions", 4) })
         {
             var controls = new XElement(main.Descendants(w + "WrapPanel")
                 .Single(item => (string?)item.Attribute("AutomationProperties.Name") == name));
@@ -150,6 +150,8 @@ public sealed class ContextualPageDetailsTests
             panel.Measure(new Size(178, 400));
             panel.Arrange(new Rect(0, 0, 178, panel.DesiredSize.Height));
             Assert.Equal(count, panel.Children.Count);
+            if (name == "Profile actions")
+                Assert.Contains(panel.Children.Cast<Button>(), button => Equals(button.Content, "Export Mod List"));
             var slots = panel.Children.Cast<Button>().Select(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot).ToArray();
             Assert.True(slots[^1].Top > slots[0].Top);
             Assert.All(slots, slot => Assert.InRange(slot.Right, 1, 178));

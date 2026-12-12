@@ -852,6 +852,18 @@
                         <StackPanel>
                             <TextBlock Text="{Binding CoverageTitle}" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="{Binding CoverageSubtitle}" Style="{StaticResource PageSubtitle}"/>
+                            <TextBox Text="{Binding OutfitFeedback,Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                     MaxHeight="104" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0"
+                                     AutomationProperties.Name="Outfit action result">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                            <DataTrigger Binding="{Binding HasSemanticCoverage}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
                                     <DataTrigger Binding="{Binding HasSemanticCoverage}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
