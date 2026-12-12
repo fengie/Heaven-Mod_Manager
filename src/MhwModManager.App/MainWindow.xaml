@@ -553,8 +553,9 @@
                                 <Button Content="Stage enable selected" Command="{Binding EnableSelectedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource PrimaryButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage selected mods on. Apply Mod Changes is required to write game files."/>
                                 <Button Content="Stage disable selected" Command="{Binding DisableSelectedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage selected mods off. Apply Mod Changes is required to write game files."/>
                                 <Button Content="Auto Select Mods" Command="{Binding AutoPopulateCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Find and stage a compatible set from the active game library and Inbox. Review pending choices, then Apply Mod Changes."/>
-                                <Button Content="{Binding RefreshVisibleLabel}" Command="{Binding ReindexVisibleCommand}" IsEnabled="{Binding HasVisibleMods}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5"
+                                <Button Content="{Binding RefreshVisibleLabel}" Command="{Binding RebuildModInfoCommand}" IsEnabled="{Binding HasVisibleMods}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5"
                                         ToolTip="{Binding VisibleBulkScopeHelp}"/>
+                                <TextBox Text="{Binding RebuildModInfoFeedback,Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxWidth="680" MaxHeight="80" VerticalScrollBarVisibility="Auto" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Index rebuild result"/>
                                 <TextBlock Text="{Binding BulkSelectionSummary}" VerticalAlignment="Center" Margin="10,3,0,3" MaxWidth="520" TextWrapping="Wrap" FontSize="10" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
                             </WrapPanel>
                             <Expander Grid.Row="3" Header="Library organization and range selection" Margin="0,5,0,0" IsExpanded="False">
@@ -625,7 +626,7 @@
                                 </vm:LibraryRowStyleSelector>
                             </DataGrid.ItemContainerStyleSelector>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="STAGED ON" Width="72" AutomationProperties.AutomationId="LibraryStaged">
+                                <DataGridTemplateColumn Header="STAGED ON" Width="104" MinWidth="104" AutomationProperties.AutomationId="LibraryStaged">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel HorizontalAlignment="Center">
@@ -754,7 +755,7 @@
                                                     Binding="{Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}"/>
                                 <DataGridTextColumn Header="INDEXED SIZE" SortMemberPath="IndexedSizeBytes" Width="104" IsReadOnly="True" AutomationProperties.AutomationId="LibraryIndexedSize"
                                                     Binding="{Binding IndexedSizeText,Mode=OneWay}"/>
-                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="76" IsReadOnly="True"
+                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="104" MinWidth="104" IsReadOnly="True"
                                                     AutomationProperties.AutomationId="LibraryLoadOrder"/>
                                 <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary" AutomationProperties.AutomationId="LibrarySource">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -852,6 +853,18 @@
                         <StackPanel>
                             <TextBlock Text="{Binding CoverageTitle}" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="{Binding CoverageSubtitle}" Style="{StaticResource PageSubtitle}"/>
+                            <TextBox Text="{Binding OutfitFeedback,Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                     MaxHeight="104" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0"
+                                     AutomationProperties.Name="Outfit action result">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+                                        <Style.Triggers>
+                                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                            <DataTrigger Binding="{Binding HasSemanticCoverage}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
                                     <DataTrigger Binding="{Binding HasSemanticCoverage}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
@@ -1106,15 +1119,15 @@
                         <TextBlock Text="Save a complete mod setup and switch back to it later without rebuilding it by hand." Style="{StaticResource PageSubtitle}"/>
                     </StackPanel>
                     <Border Grid.Row="1" Margin="0,20,0,12" Style="{StaticResource Card}" Padding="12">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="320"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <TextBox Text="{Binding NewProfileName}" AutomationProperties.Name="New profile name" ToolTip="Name for the mod setup you are about to save."/>
-                            <Button Grid.Column="1" Margin="8,0,0,0" Content="Save Current Setup" Command="{Binding SaveProfileCommand}" Style="{StaticResource PrimaryButton}"/>
-                            <StackPanel Grid.Column="3" Orientation="Horizontal">
-                                <Button Content="Export Mod List" Command="{Binding ExportRecipeCommand}" Margin="0,0,6,0"/>
-                                <Button Content="Use Selected Profile" Command="{Binding StageProfileCommand}"/>
-                            </StackPanel>
-                        </Grid>
+                        <StackPanel>
+                            <TextBox Text="{Binding NewProfileName}" AutomationProperties.Name="New profile name" ToolTip="Name for the mod setup you are about to save."
+                                     MaxWidth="420" HorizontalAlignment="Stretch"/>
+                            <WrapPanel Margin="0,8,0,0" AutomationProperties.Name="Profile actions">
+                                <Button Margin="0,0,8,4" Content="Save Current Setup" Command="{Binding SaveProfileCommand}" Style="{StaticResource PrimaryButton}"/>
+                                <Button Margin="0,0,8,4" Content="Export Mod List" Command="{Binding ExportRecipeCommand}"/>
+                                <Button Margin="0,0,0,4" Content="Use Selected Profile" Command="{Binding StageProfileCommand}"/>
+                            </WrapPanel>
+                        </StackPanel>
                     </Border>
                     <Grid Grid.Row="2">
                         <DataGrid ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Saved profiles">
@@ -1158,21 +1171,18 @@
                 </TabItem.Tag>
                 <Grid Margin="28,26,32,28">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Text="History &amp; support" Style="{StaticResource PageTitle}"/>
-                            <TextBlock Text="See what the manager changed and create diagnostics only when you need support." Style="{StaticResource PageSubtitle}"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
-                            <Button Content="Collect Diagnostics" Command="{Binding CaptureDiagnosticsCommand}"/>
-                            <Button Content="View Log" Command="{Binding OpenMasterLogCommand}"
+                    <StackPanel>
+                        <TextBlock Text="History &amp; support" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="See what the manager changed and create diagnostics only when you need support." Style="{StaticResource PageSubtitle}"/>
+                        <WrapPanel Margin="0,8,0,0" AutomationProperties.Name="Support actions">
+                            <Button Margin="0,0,8,4" Content="Collect Diagnostics" Command="{Binding CaptureDiagnosticsCommand}"/>
+                            <Button Margin="0,0,8,4" Content="View Log" Command="{Binding OpenMasterLogCommand}"
                                     ToolTip="Open local debug log; review private mod paths before sharing."/>
-                            <Button Content="Performance Report" Command="{Binding ExportPerformanceReportCommand}"
+                            <Button Margin="0,0,8,4" Content="Performance Report" Command="{Binding ExportPerformanceReportCommand}"
                                     ToolTip="Open p50/p95 timing, CPU and allocation measurements for recent operations."/>
-                            <Button Content="Create Support Bundle" Command="{Binding ExportSupportCommand}"/>
-                        </StackPanel>
-                    </Grid>
+                            <Button Margin="0,0,0,4" Content="Create Support Bundle" Command="{Binding ExportSupportCommand}"/>
+                        </WrapPanel>
+                    </StackPanel>
                     <Grid Grid.Row="1" Margin="0,20,0,10">
                         <DataGrid SelectedItem="{Binding SelectedActivity,Mode=TwoWay}" ItemsSource="{Binding ActivityRows}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Recent activity">
                             <DataGrid.Columns>
@@ -1357,7 +1367,7 @@
                                     <DataGridTextColumn Header="MOD" Binding="{Binding DisplayName}" Width="2*"/>
                                     <DataGridCheckBoxColumn Header="WILL USE" Binding="{Binding PlannedWinner}" Width="82"/>
                                     <DataGridCheckBoxColumn Header="IN USE" Binding="{Binding AppliedProvider}" Width="82"/>
-                                    <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="72"/>
+                                    <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="104" MinWidth="104"/>
                                     <DataGridTextColumn Header="FAMILY" Binding="{Binding FamilyId}" Width="1.4*"/>
                                     <DataGridTextColumn Header="ROLE" Binding="{Binding FamilyRole}" Width="100"/>
                                     <DataGridTextColumn Header="NEXUS MOD" Binding="{Binding NexusModId}" Width="100"/>
@@ -1902,7 +1912,9 @@
                                             <TextBlock Margin="0,5,0,0" Foreground="{StaticResource Muted}" FontSize="10">
                                                 <Run Text="Version "/><Run Text="{Binding SelectedCatalogItem.Version,Mode=OneWay}"/><Run Text=" · Updated "/><Run Text="{Binding SelectedCatalogItem.Updated,Mode=OneWay}"/>
                                             </TextBlock>
-                                            <TextBlock Margin="0,10,0,0" Text="{Binding SelectedCatalogItem.Summary}" TextWrapping="Wrap" MaxHeight="90"/>
+                                            <TextBox Margin="0,10,0,0" Text="{Binding SelectedCatalogItem.Summary,Mode=OneWay}"
+                                                     Style="{StaticResource ContextDetailLine}" AutomationProperties.Name="Selected mod summary"
+                                                     MaxHeight="90" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
                                         </StackPanel>
                                     </Grid>
                                     <WrapPanel Grid.Row="1" Margin="0,14,0,10">
@@ -1982,13 +1994,16 @@
                                                 </Style>
                                             </Button.Style>
                                         </Button>
-                                        <TextBlock Margin="0,8,0,0"
-                                                   Foreground="{StaticResource Muted}"
-                                                   FontSize="11"
-                                                   Text="{Binding CatalogInstallGuidance}"
-                                                   TextWrapping="Wrap"
-                                                   AutomationProperties.LiveSetting="Polite"/>
-                                        <TextBlock Margin="0,5,0,0" Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding CatalogStatusText}" TextWrapping="Wrap"/>
+                                        <ScrollViewer Margin="0,8,0,0" MaxHeight="76" VerticalScrollBarVisibility="Auto"
+                                                      HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Catalog installation guidance">
+                                            <StackPanel>
+                                                <TextBlock Foreground="{StaticResource Muted}" FontSize="11"
+                                                           Text="{Binding CatalogInstallGuidance}" TextWrapping="Wrap"
+                                                           AutomationProperties.LiveSetting="Polite"/>
+                                                <TextBlock Margin="0,5,0,0" Foreground="{StaticResource Muted}" FontSize="11"
+                                                           Text="{Binding CatalogStatusText}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </ScrollViewer>
                                     </StackPanel>
                                 </Grid>
                             </Grid>
@@ -2053,32 +2068,46 @@
             <Grid Margin="14,4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Margin="0,5,12,5" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
-                               TextWrapping="Wrap" MaxHeight="72" ToolTip="{Binding ApplyFeedback}"
-                               AutomationProperties.AutomationId="LastApplyResult" AutomationProperties.LiveSetting="Polite">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                    <Expander Foreground="{StaticResource Text}" FontSize="12"
+                              AutomationProperties.AutomationId="LastApplyResult" AutomationProperties.Name="Last apply result"
+                              AutomationProperties.HelpText="{Binding ApplyFeedback}">
+                        <Expander.Style>
+                            <Style TargetType="Expander">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding ApplyFeedback}" Value="">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}" Foreground="{StaticResource Text}" FontSize="12"
-                               TextWrapping="Wrap" MaxHeight="72" ToolTip="{Binding LaunchFeedback}"
-                               AutomationProperties.AutomationId="LastLaunchResult" AutomationProperties.LiveSetting="Polite">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
+                        </Expander.Style>
+                        <Expander.Header>
+                            <TextBlock Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}"
+                                       TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+                        </Expander.Header>
+                        <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding ApplyFeedback,Mode=OneWay}"
+                                 AutomationProperties.Name="Apply result details"
+                                 MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                    </Expander>
+                    <Expander Foreground="{StaticResource Text}" FontSize="12"
+                              AutomationProperties.AutomationId="LastLaunchResult" AutomationProperties.Name="Last launch result"
+                              AutomationProperties.HelpText="{Binding LaunchFeedback}">
+                        <Expander.Style>
+                            <Style TargetType="Expander">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding LaunchFeedback}" Value="">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                        </Expander.Style>
+                        <Expander.Header>
+                            <TextBlock Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}"
+                                       TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+                        </Expander.Header>
+                        <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding LaunchFeedback,Mode=OneWay}"
+                                 AutomationProperties.Name="Launch result details"
+                                 MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                    </Expander>
                     <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding FooterText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

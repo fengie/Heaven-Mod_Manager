@@ -40,13 +40,19 @@ public sealed class PresentationReadRepository(ManagerDatabase db)
         await using var connection = await db.OpenAsync(ct);
         await using var query = connection.CreateCommand();
         query.CommandText = """
-            SELECT f.model_id, f.mod_id, GROUP_CONCAT(DISTINCT f.component),
-                   COUNT(*), COUNT(d.path), c.mod_id IS NOT NULL
+            WITH sources AS (
+                SELECT m.id, COALESCE(s.value,m.id) AS source_id
+                FROM mods m LEFT JOIN settings s ON s.key=$prefix||m.id
+            )
+            SELECT f.model_id, s.source_id, GROUP_CONCAT(DISTINCT f.component),
+                   COUNT(DISTINCT f.path), COUNT(DISTINCT d.path), MAX(c.mod_id IS NOT NULL)
             FROM mod_file_armor f
+            JOIN sources s ON s.id=f.mod_id
             LEFT JOIN deployment_manifest d ON d.path=f.path AND d.provider_mod_id=f.mod_id
             LEFT JOIN armor_outfit_choices c ON c.model_id=f.model_id AND c.mod_id=f.mod_id
-            GROUP BY f.model_id,f.mod_id ORDER BY f.model_id,f.mod_id
+            GROUP BY f.model_id,s.source_id ORDER BY f.model_id,s.source_id
             """;
+        query.Parameters.AddWithValue("$prefix",ArmorOutfitPreference.ComponentSourcePrefix);
         await using var rows = await query.ExecuteReaderAsync(ct);
         while (await rows.ReadAsync(ct))
             if (available.TryGetValue(rows.GetString(1),out var mod))

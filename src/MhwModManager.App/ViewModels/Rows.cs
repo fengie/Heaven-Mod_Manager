@@ -514,8 +514,29 @@ public sealed record ConflictRow(
     }
 }
 
-public sealed record OutfitRow(string Armor,string ModelId,int Available,string WinningPieces,string Status,string? PreviewPath,string Providers)
+public sealed class OutfitRow(string armor,string modelId,int available,string winningPieces,string status,string? previewPath,string providers) : ObservableObject
 {
+    public string Armor { get; } = armor;
+    public string ModelId { get; } = modelId;
+    public int Available { get; private set; } = available;
+    public string WinningPieces { get; private set; } = winningPieces;
+    public string Status { get; private set; } = status;
+    public string? PreviewPath { get; private set; } = previewPath;
+    public string Providers { get; private set; } = providers;
+
+    public void RefreshFrom(OutfitRow current)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        Available=current.Available;
+        WinningPieces=current.WinningPieces;
+        Status=current.Status;
+        PreviewPath=current.PreviewPath;
+        Providers=current.Providers;
+        Options=current.Options;
+        // Keep the selected row and its details container alive. Replacing the
+        // collection can leave a recycled RowDetails presenter on the old row.
+        OnPropertyChanged(string.Empty);
+    }
     public string OptionsLabel
     {
         get
@@ -532,7 +553,7 @@ public sealed record OutfitRow(string Armor,string ModelId,int Available,string 
             return Options.Any(option => option.IsPreferred);
         }
     }
-    public IReadOnlyList<MhwModManager.Storage.ArmorOutfitOption> Options { get; init; } = [];
+    public IReadOnlyList<MhwModManager.Storage.ArmorOutfitOption> Options { get; set; } = [];
 }
 public sealed record AssetOverlapRow(string AssetKey,string DisplayName,int ProviderCount,string Providers,string Resolution,string Detail,string PrimaryPath);
 public sealed record ActivityRow(string Id,string State,string Description,string Started);

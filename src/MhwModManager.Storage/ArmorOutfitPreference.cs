@@ -4,6 +4,7 @@ namespace MhwModManager.Storage;
 
 public static class ArmorOutfitPreference
 {
+    public const string ComponentSourcePrefix="outfit-component-source:";
     public static IReadOnlyList<DeploymentChange> OutsideArmor(DeploymentPlan plan,string modelId)
     {
         using var trace = MasterDebugLog.BeginMethod();

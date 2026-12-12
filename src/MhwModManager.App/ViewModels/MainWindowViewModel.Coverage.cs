@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Filesystem;
 
 namespace MhwModManager.App.ViewModels;
 
@@ -10,6 +11,7 @@ public sealed partial class MainWindowViewModel
 {
 
     [ObservableProperty] private int outfitDetailsTab;
+    [ObservableProperty] private string outfitFeedback=string.Empty;
 
     [RelayCommand]
     private void ShowOutfitOptions(OutfitRow outfit)
@@ -38,6 +40,11 @@ public sealed partial class MainWindowViewModel
         using var trace = MasterDebugLog.BeginMethod();
         return RunBusy("coverage.choose","Changing armor outfit","Checking the selected outfit and its game files…",false,async ct =>
         {
+            OutfitFeedback="Checking this armor's captured outfit…";
+            var committed=false;
+            var previousPending=s.Database.GetPendingModIds();
+            try
+            {
             var armor = SelectedOutfit;
             if (!HasSemanticCoverage || armor?.ModelId != selection.ModelId)
                 throw new InvalidOperationException("Select an armor in the current game's Coverage page.");
@@ -55,15 +62,25 @@ public sealed partial class MainWindowViewModel
                 if (family is null) throw new InvalidOperationException("This outfit is no longer available.");
                 var row = new ModRowViewModel(family,() => {});
                 if (!row.CanStage) throw new InvalidOperationException("This outfit needs layout review.");
-                row.SetMemberEnabled(provider,true);
-                foreach (var member in row.ExpandStage()) stage[member.Key] = member.Value;
-                await s.Catalog.EnsureCapturedAsync(snapshot.Mods.Where(m => stage[m.Id].enabled &&
-                    (!m.Enabled || m.Id == provider)).Select(m => m with { Enabled=true }).ToArray(),ct);
+                var component=await new ArmorOutfitComponentService(s.Database,s.Blobs,s.Catalog,s.Paths.ModsRoot)
+                    .PrepareAsync(snapshot,provider,selection.ModelId,ct);
+                selection=selection with { ModId=component.Id };
+                stage[component.Id]=(true,component.Priority);
+                s.Database.SetPendingModIds(previousPending.Append(component.Id));
             }
+
+            // Only an explicitly selected generated component changes activation.
+            // Legacy choices never activate their disabled source on upgrade.
+            var sources=await s.Database.GetSettingsByPrefixAsync(ArmorOutfitPreference.ComponentSourcePrefix,ct);
+            foreach(var mod in snapshot.Mods.Where(mod=>sources.ContainsKey(ArmorOutfitPreference.ComponentSourcePrefix+mod.Id)))
+                if(mod.Id!=selection.ModId && snapshot.Files.Any(file=>file.ModId==mod.Id &&
+                    PathRules.TryGetArmorComponent(file.Path,out var model,out _) && PathRules.Comparer.Equals(model,selection.ModelId)))
+                    stage[mod.Id]=(false,mod.Priority);
 
             // Refresh the index after capture, including the membership of this exact armor model.
             snapshot = await s.PlannerSnapshots.LoadAsync(null,selection,ct);
             var metadata = await ArmorOutfitPreference.PrepareAsync(s.Database,selection,snapshot,ct);
+            foreach(var mod in snapshot.Mods) stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
             var staged = snapshot.Mods.Select(m => m with { Enabled=stage[m.Id].enabled, Priority=stage[m.Id].priority }).ToArray();
             var plan = await Task.Run(() => s.Planner.Build(snapshot with { Mods=staged }),ct);
             if (plan.IsBlocked)
@@ -79,7 +96,7 @@ public sealed partial class MainWindowViewModel
                     "Additional package files",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No);
                 if (answer != MessageBoxResult.Yes)
                 {
-                    StatusText="Outfit choice cancelled.";
+                    StatusText=OutfitFeedback="Outfit choice cancelled.";
                     return;
                 }
             }
@@ -89,12 +106,27 @@ public sealed partial class MainWindowViewModel
                     ? change with { RequireAbsent=true } : change).ToArray() };
                 var result = await s.Executor.ApplyWithMetadataAsync(checkedPlan,$"Choose outfit for {armor.Armor}",metadata,stage,ct:ct);
                 if (!result.Success) throw result.Exception ?? new InvalidOperationException(result.Message);
+                committed=true;
                 await ReloadMods(ct);
                 await RefreshAnalysis(ct);
                 await RefreshActivity(ct);
             }
             await LoadOutfits(ct);
-            StatusText = selection.ModId is null ? "Armor uses the normal load order." : "Outfit applied.";
+            StatusText = OutfitFeedback = selection.ModId is null ? "Armor uses the normal load order." : "Outfit applied.";
+            }
+            catch(OperationCanceledException)
+            {
+                OutfitFeedback=committed ? "Outfit applied, but refreshing the view was cancelled. Refresh the armor view before another change."
+                    : "Outfit operation cancelled. Refresh the armor view to check its current state.";
+                throw;
+            }
+            catch(Exception ex)
+            {
+                OutfitFeedback=(committed ? "Outfit applied, but refreshing the view failed. Refresh the armor view before another change. "
+                    : "Outfit operation failed. ")+ex.Message;
+                throw;
+            }
+            finally { s.Database.SetPendingModIds(previousPending); }
         });
     }
 

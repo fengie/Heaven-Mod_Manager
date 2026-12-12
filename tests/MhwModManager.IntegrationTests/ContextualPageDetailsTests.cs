@@ -10,12 +10,211 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Xml.Linq;
+using MhwModManager.App;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 public sealed class ContextualPageDetailsTests
 {
+    private static readonly double[] SavedHeaderWidths = [72d, 76d, 1d, 184d];
+
+    [Theory]
+    [InlineData(1d)]
+    [InlineData(1.5d)]
+    [InlineData(2d)]
+    public Task StagingAndLoadOrderHeadersFitAfterNarrowSavedWidthsAreRestored(double scale) => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var resources = theme.Root!.Element(w + "Application.Resources")!;
+        var headerStyle = resources.Elements(w + "Style")
+            .Single(style => (string?)style.Attribute("TargetType") == "DataGridColumnHeader");
+        var dictionary = (ResourceDictionary)XamlReader.Parse(new XElement(w + "ResourceDictionary",
+            new XAttribute(XNamespace.Xmlns + "x", x), resources.Elements().Where(element =>
+                element.Name == w + "Color" || element.Name == w + "SolidColorBrush"), headerStyle).ToString());
+        var declarations = main.Descendants().Where(element =>
+            (string?)element.Attribute("Header") is "STAGED ON" or "LOAD ORDER").ToArray();
+        Assert.Equal(3, declarations.Length);
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false, Width = 420, Height = 150,
+            ColumnHeaderStyle = (Style)dictionary[typeof(System.Windows.Controls.Primitives.DataGridColumnHeader)],
+            LayoutTransform = new ScaleTransform(scale, scale)
+        };
+        foreach (var declaration in declarations)
+        {
+            var column = new DataGridTextColumn
+            {
+                Header = (string)declaration.Attribute("Header")!,
+                Width = (DataGridLength)new DataGridLengthConverter().ConvertFromInvariantString(
+                    (string)declaration.Attribute("Width")!)!
+            };
+            if (declaration.Attribute("MinWidth") is { } minimum)
+                column.MinWidth = double.Parse(minimum.Value, System.Globalization.CultureInfo.InvariantCulture);
+            AutomationProperties.SetAutomationId(column, "Header" + grid.Columns.Count);
+            grid.Columns.Add(column);
+        }
+        grid.Items.Add(new { Value = 1 });
+        var layout = new WorkspaceModColumns(grid);
+        using var fixture = new HwndSource(new HwndSourceParameters("Header fit fixture")
+        {
+            Width = (int)(420 * scale), Height = (int)(150 * scale), WindowStyle = 0
+        });
+        fixture.RootVisual = grid;
+        // Exercise the actual settings-restoration path, including pre-fix widths.
+        foreach (var savedWidth in SavedHeaderWidths)
+        {
+            layout.Apply(grid.Columns.Select(column => new WorkspaceModColumn(
+                AutomationProperties.GetAutomationId(column), savedWidth)).ToArray());
+            foreach (var column in grid.Columns)
+                column.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+            grid.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            grid.UpdateLayout();
+            foreach (var column in grid.Columns)
+            {
+                var header = VisualDescendants(grid)
+                    .OfType<System.Windows.Controls.Primitives.DataGridColumnHeader>()
+                    .Single(element => ReferenceEquals(element.Column, column));
+                var text = new FormattedText((string)column.Header,
+                    System.Globalization.CultureInfo.InvariantCulture, header.FlowDirection,
+                    new Typeface(header.FontFamily, header.FontStyle, header.FontWeight, header.FontStretch),
+                    header.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(header).PixelsPerDip);
+                var needed = Math.Ceiling(text.WidthIncludingTrailingWhitespace +
+                    header.Padding.Left + header.Padding.Right + 16); // Retain room for the sort cue.
+                Assert.True(column.ActualWidth >= needed,
+                    $"{column.Header}: saved {savedWidth}, scale {scale}, needs {needed}, has {column.ActualWidth}");
+            }
+        }
+    });
+
+    [Fact]
+    public Task CatalogSummaryAndGuidanceScrollWithoutWrappingTheFileGridInASecondScroller() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var summary = main.Descendants(w + "TextBox")
+            .Single(item => (string?)item.Attribute("AutomationProperties.Name") == "Selected mod summary");
+        var guidance = main.Descendants(w + "ScrollViewer")
+            .Single(item => (string?)item.Attribute("AutomationProperties.Name") == "Catalog installation guidance");
+        var files = main.Descendants(w + "DataGrid")
+            .Single(item => (string?)item.Attribute("AutomationProperties.Name") == "Exact provider files");
+        Assert.Empty(files.Ancestors(w + "ScrollViewer"));
+
+        var resources = theme.Root!.Element(w + "Application.Resources")!.Elements()
+            .Where(item => item.Name == w + "Color" || (string?)item.Attribute(x + "Key") is "ContextDetailLine" or "Text" or "Muted");
+        var markup = new XElement(w + "StackPanel", new XAttribute(XNamespace.Xmlns + "x", x),
+            new XElement(w + "StackPanel.Resources", resources), summary, guidance);
+        var panel = (StackPanel)XamlReader.Parse(markup.ToString());
+        var prose = string.Join("\n", Enumerable.Repeat("A long synthetic provider description.", 30)) + "\nDescription ends.";
+        var help = string.Join("\n", Enumerable.Repeat("A long synthetic explanation of the selected file.", 30));
+        panel.DataContext = new { SelectedCatalogItem = new { Summary = prose },
+            CatalogInstallGuidance = help, CatalogStatusText = "Final status" };
+        using var fixture = new HwndSource(new HwndSourceParameters("Scrollable catalog card fixture")
+        {
+            Width = 270, Height = 220, WindowStyle = 0
+        });
+        fixture.RootVisual = panel;
+        panel.Measure(new Size(270, 220));
+        panel.Arrange(new Rect(0, 0, 270, 220));
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+        var summaryBox = Assert.IsType<TextBox>(panel.Children[0]);
+        var guidanceScroll = Assert.IsType<ScrollViewer>(panel.Children[1]);
+        summaryBox.ScrollToEnd();
+        guidanceScroll.ScrollToBottom();
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.True(summaryBox.VerticalOffset > 0);
+        Assert.True(guidanceScroll.VerticalOffset > 0);
+        Assert.True(summaryBox.IsReadOnly);
+        summaryBox.SelectAll();
+        Assert.Equal(prose, summaryBox.SelectedText);
+        var guidanceContent = Assert.IsType<StackPanel>(guidanceScroll.Content);
+        Assert.Equal("Final status", Assert.IsType<TextBlock>(guidanceContent.Children[1]).Text);
+    });
+
+    [Fact]
+    public Task ProfileAndSupportActionsWrapInsideANarrowWorkspace() => RunStaAsync(() =>
+    {
+        var (_, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        foreach (var (name, count) in new[] { ("Profile actions", 3), ("Support actions", 4) })
+        {
+            var controls = new XElement(main.Descendants(w + "WrapPanel")
+                .Single(item => (string?)item.Attribute("AutomationProperties.Name") == name));
+            foreach (var button in controls.Descendants(w + "Button")) button.Attribute("Style")?.Remove();
+            var panel = (WrapPanel)XamlReader.Parse(controls.ToString());
+            panel.Measure(new Size(178, 400));
+            panel.Arrange(new Rect(0, 0, 178, panel.DesiredSize.Height));
+            Assert.Equal(count, panel.Children.Count);
+            if (name == "Profile actions")
+                Assert.Contains(panel.Children.Cast<Button>(), button => Equals(button.Content, "Export Mod List"));
+            var slots = panel.Children.Cast<Button>().Select(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot).ToArray();
+            Assert.True(slots[^1].Top > slots[0].Top);
+            Assert.All(slots, slot => Assert.InRange(slot.Right, 1, 178));
+        }
+    });
+
+    [Fact]
+    public Task LongApplyAndLaunchResultsCanBeExpandedScrolledAndSelected() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var lineStyle = theme.Descendants(w + "Style")
+            .Single(item => (string?)item.Attribute(x + "Key") == "ContextDetailLine");
+        var details = main.Descendants(w + "Expander")
+            .Where(item => (string?)item.Attribute("AutomationProperties.AutomationId") is "LastApplyResult" or "LastLaunchResult")
+            .ToArray();
+        Assert.Equal(2, details.Length);
+        var markup = new XElement(w + "StackPanel", new XAttribute(XNamespace.Xmlns + "x", x),
+            new XElement(w + "StackPanel.Resources",
+                new XElement(w + "SolidColorBrush", new XAttribute(x + "Key", "Text"), new XAttribute("Color", "White")),
+                lineStyle), details);
+        var panel = (StackPanel)XamlReader.Parse(markup.ToString());
+        var apply = string.Join("\n", Enumerable.Repeat("A very long synthetic apply result with a file path and a reason.", 30))
+            + "\nLast apply detail";
+        var launch = string.Join("\n", Enumerable.Repeat("A very long synthetic launch result with a different outcome.", 30))
+            + "\nLast launch detail";
+        panel.DataContext = new { ApplyFeedback = apply, LaunchFeedback = launch };
+        using var fixture = new HwndSource(new HwndSourceParameters("Operation result layout fixture")
+        {
+            Width = 420, Height = 320, WindowStyle = 0
+        });
+        fixture.RootVisual = panel;
+
+        foreach (var (expander, expected) in panel.Children.OfType<Expander>().Zip(new[] { apply, launch }))
+        {
+            Assert.False(expander.IsExpanded);
+            Assert.Equal(expected, AutomationProperties.GetHelpText(expander));
+            var peer = new ExpanderAutomationPeer(expander);
+            ((System.Windows.Automation.Provider.IExpandCollapseProvider)peer).Expand();
+            panel.Measure(new Size(420, 320));
+            panel.Arrange(new Rect(0, 0, 420, 320));
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var message = Assert.IsType<TextBox>(expander.Content);
+            Assert.True(message.IsReadOnly);
+            Assert.True(message.Focusable);
+            Assert.Equal(TextWrapping.Wrap, message.TextWrapping);
+            Assert.InRange(message.ActualHeight, 1, 112);
+            message.ScrollToEnd();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.True(message.VerticalOffset > 0);
+            message.SelectAll();
+            Assert.Equal(expected, message.SelectedText);
+            ((System.Windows.Automation.Provider.IExpandCollapseProvider)peer).Collapse();
+        }
+
+        panel.DataContext = new { ApplyFeedback = string.Empty, LaunchFeedback = launch };
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
+        Assert.Equal(Visibility.Collapsed, Assert.IsType<Expander>(panel.Children[0]).Visibility);
+        Assert.Equal(Visibility.Visible, Assert.IsType<Expander>(panel.Children[1]).Visibility);
+    });
+
     [Fact]
     public Task ExpandedDetailsFollowTheCurrentPageAndItsSelectedItem() => RunStaAsync(VerifyPageDetails);
 

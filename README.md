@@ -1,14 +1,22 @@
-# v8.8.176 — MHW Manual Mod Manager
+# v8.8.177 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 3:11:26 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 11:36:15 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.176**.
+Current product version: **8.8.177** (candidate; installed release remains v8.8.176/build 741).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.177 — Reliable outfit switching and readable controls
+
+- Choose an armor outfit without enabling unrelated files from its source collection. Captured model components preserve original dependencies, explicit activation, conflict checks and transactional recovery.
+- Rebuild healthy indexes despite unavailable peers and hide verified deleted empty sources while preserving their recovery history.
+- Refresh preferred/deployed outfit labels on the existing selected row; show the complete local action result. Keep nested tabs and selected cells in the dark palette.
+- Expand, scroll and select long Apply/Launch results and catalog details; wrap Profiles/Support actions while preserving Export Mod List.
+- Keep staging/load-order headings readable after restoring old narrow widths. Final combined release and installed receiving remain unverified.
 
 ## v8.8.176 — Clarify mod sources, details and compatibility
 
@@ -27,12 +35,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Remove empty game directories created by Manager when Undo or recovery restores the baseline.
 - Group dashboard actions around adding mods, game settings and troubleshooting.
 - Clear stale Apply prompts when saved choices already match deployed files, including after an automatic import.
-
-## v8.8.174 — Discover nested mod packages and preserve their install layouts
-
-- Find independent mods in deeply nested folders and ZIPs, including collections with unrelated loose files.
-- Preserve the detected game's deployment paths, including MHW armor effects and older Stellar Blade CNS files.
-- Let reviewed mixed UE4SS packages stage their mod files while keeping shared settings in the original ZIP. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
 
 ## Current plans & progress
 

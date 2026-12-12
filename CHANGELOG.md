@@ -1,3 +1,14 @@
+# v8.8.177 — December 11, 2026
+
+- Scope an explicit outfit choice to an immutable, verified captured model component. Preserve the original package's global activation, other armor variants and unrelated NPC files.
+- Reuse exact component identity/content, preserve visibility through explicit custody, and use ordinary capture/planner/metadata journaling for switching, normal order and Undo. Existing saved choices gain no new activation authority.
+- Refresh existing outfit rows/options in place and expose actionable wrapped/selectable local feedback. Match nested tabs and selected cells to the existing palette.
+- Preserve and reconcile #1168's expandable Apply/Launch results, scrollable catalog details and wrapped actions, including the later Export Mod List action.
+- Rebuild visible indexes per package so a missing source does not abort healthy work; hide only verified deleted empty local shells, preserving raw identity and recovery history.
+- Preserve original outfit dependencies during later Apply, exclude inactive cached copies from automatic selection and protect their originals from duplicate cleanup. Report committed changes separately from refresh errors.
+- Keep STAGED ON and both LOAD ORDER headings readable with saved narrow widths and production-style regressions at three layout scales.
+- H1 combined focused tests: 47 outfit/reindex/UI checks passed with 1 owner-local answer-key case not supplied; 101 duplicate/binding/workspace and 64 automation checks passed; H2 donor f593 independently passed that actual command case and recovery. Final union hosted gates, publication and installed receiving remain required.
+
 # v8.8.176 — December 11, 2026
 
 - Show one library entry for held Unreal packages with identical payloads when the only difference is a recognized Manager review receipt for that game.

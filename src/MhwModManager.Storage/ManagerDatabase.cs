@@ -250,6 +250,11 @@ public sealed class ManagerDatabase
     }
 
     private string[] pendingModIds = [];
+    public IReadOnlyList<string> GetPendingModIds()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return Volatile.Read(ref pendingModIds).ToArray();
+    }
     public void SetPendingModIds(IEnumerable<string> ids)
     {
         using var trace = MasterDebugLog.BeginMethod();
@@ -305,6 +310,8 @@ public sealed class ManagerDatabase
         OR EXISTS(SELECT 1 FROM armor_outfit_choices WHERE mod_id=m.id)
         OR EXISTS(SELECT 1 FROM mod_family_members WHERE mod_id=m.id)
         OR EXISTS(SELECT 1 FROM family_preferences WHERE selected_mod_id=m.id)
+        OR EXISTS(SELECT 1 FROM settings WHERE key='outfit-component-source:'||m.id
+            OR (substr(key,1,length('outfit-component-source:'))='outfit-component-source:' AND value=m.id))
         """;
 
     public Task<IReadOnlyList<ModDescriptor>> GetModsAsync(CancellationToken ct = default)
@@ -349,6 +356,18 @@ public sealed class ManagerDatabase
         ))))
         AND ($copies OR m.enabled OR NOT EXISTS(SELECT 1 FROM exact_package_copies d WHERE d.mod_id=m.id)
             OR m.id IN (SELECT value FROM json_each($pending)) OR (
+        """ + ProtectedCopySql + """
+        ))
+        AND ($copies OR m.enabled OR m.id IN (SELECT value FROM json_each($pending))
+            OR NOT EXISTS(SELECT 1 FROM settings WHERE key='outfit-component-source:'||m.id))
+        AND ($all OR m.enabled OR m.id IN (SELECT value FROM json_each($pending))
+            OR NOT EXISTS(SELECT 1 FROM settings WHERE key='catalog-hidden-empty-source:'||m.id AND value='1')
+            OR EXISTS(SELECT 1 FROM mod_files WHERE mod_id=m.id)
+            OR shelf.role IS 'review' OR COALESCE(src.verified,1)=0
+            OR COALESCE((SELECT required FROM mod_revalidation WHERE mod_id=m.id),0)
+            OR EXISTS(SELECT 1 FROM mod_provenance WHERE mod_id=m.id)
+            OR EXISTS(SELECT 1 FROM mod_supersession WHERE m.id IN (older_mod_id,newer_mod_id))
+            OR (
         """ + ProtectedCopySql + """
         ))
         ORDER BY m.priority,m.name COLLATE NOCASE
@@ -462,6 +481,8 @@ public sealed class ManagerDatabase
                 OR EXISTS(SELECT 1 FROM mod_supersession WHERE mods.id IN (older_mod_id,newer_mod_id))
                 OR EXISTS(SELECT 1 FROM resource_providers WHERE mod_id=mods.id)
                 OR EXISTS(SELECT 1 FROM armor_outfit_choices WHERE mod_id=mods.id)
+                OR EXISTS(SELECT 1 FROM settings WHERE key='outfit-component-source:'||mods.id
+                    OR (substr(key,1,length('outfit-component-source:'))='outfit-component-source:' AND value=mods.id))
             FROM mods
             """;
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -581,10 +602,15 @@ public sealed class ManagerDatabase
             UNION SELECT left_mod_id FROM conflict_rules WHERE left_mod_id IS NOT NULL
             UNION SELECT right_mod_id FROM conflict_rules WHERE right_mod_id IS NOT NULL
             UNION SELECT winner_mod_id FROM conflict_rules WHERE winner_mod_id IS NOT NULL
+            UNION SELECT substr(key,length('outfit-component-source:')+1) FROM settings
+                WHERE substr(key,1,length('outfit-component-source:'))='outfit-component-source:'
+            UNION SELECT value FROM settings
+                WHERE substr(key,1,length('outfit-component-source:'))='outfit-component-source:'
             """;
         var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var reader=await cmd.ExecuteReaderAsync(ct);
         while(await reader.ReadAsync(ct))ids.Add(reader.GetString(0));
+        ids.UnionWith(Volatile.Read(ref pendingModIds));
         return ids;
     }
 
