@@ -1,4 +1,6 @@
-# v8.8.177 — Outfit recovery and readable workspace
+# v8.8.177 - immutable release verified
+
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `c3625cb1cb7253056fafd67932a6a50ddd491611`. Public immutable [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 Complete the coherent #1187/#1186 release with preserved #1168 UI work. H1 owns source integration/publication; H2 owns its frozen actual-file answer key and ordinary installed receiving. H1 focused union tests passed47 outfit/reindex/UI checks with one private case unsupplied, plus101 duplicate/binding/workspace and64 automation checks; H2 donor f593 passed that real case. Header-only c664 CI does not verify the new union. Keep original1137/1164 and exact held-copy acceptance separate.
 
@@ -16,9 +18,9 @@ Release 741 and the current evidence-only main retain all prior work. Earlier re
 
 ## Verification boundary
 
-Windows Gate `48909070801` passed for `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.176-heaven-windows-closure.log`.
+Windows Gate `48944940934` passed for `c3625cb1cb7253056fafd67932a6a50ddd491611`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log`.
 
-Verified release `updater-main-741`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-742`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

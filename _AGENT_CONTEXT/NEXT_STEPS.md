@@ -12,11 +12,11 @@ Finish the coherent #1187 outfit lifecycle and #1188 reindex recovery with #1186
 
 ## Current release acceptance
 
-Current v8.8.176 Windows verification: source `95e914da87d6c18bc2ed6936957aa6d54faf0309`; run `48909070801` (0 failures).
+Current v8.8.177 Windows verification: source `c3625cb1cb7253056fafd67932a6a50ddd491611`; run `48944940934` (0 failures).
 
-Verified immutable GitHub release: [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741), exact source `95e914da87d6c18bc2ed6936957aa6d54faf0309`, ZIP SHA-256 `f2d5fe8d99055760baba8bc13a3a7d1eba81836d87f6969639a30e1a4c50f810` and manifest SHA-256 `a724ea9fe2a861b53d64dc8c89b06772cb3d098ae3dcb91c9571c070607f7a3f`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), exact source `c3625cb1cb7253056fafd67932a6a50ddd491611`, ZIP SHA-256 `5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78` and manifest SHA-256 `a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31`. Public release and tag ref independently match the built artifact.
 
-The [hosted updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.176.log) separately proves fixture build 60→741 update and rollback. It does not establish physical H2 installation. Reconcile the [live H2 receiving receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/791#issuecomment-7627140994) before repeating work. Its current receiving lane is ordinary build 740→741, exact installed identity and normal catalog refresh; MHW must retain all 91 enabled mods without the changed-layout blocker. Also verify the held duplicate appears once, remains held and preserves both sources; check separate mod details, framework filters, unavailable-source guidance and nested/duplicate rows. Keep broader corpus, latency, recovery and independent publisher-trust acceptance under PROJECT_PLAN.md distinct.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
