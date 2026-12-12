@@ -74,6 +74,7 @@ public static partial class AutoCompatibility
 
     private static string PackageSourceLeaf(string? sourcePath)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (string.IsNullOrWhiteSpace(sourcePath)) return string.Empty;
         // Library/tool versions and collection timestamps are not package evidence.
         // Normalize both separators independently of the machine running discovery.
