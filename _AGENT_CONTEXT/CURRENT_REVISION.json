@@ -4,16 +4,16 @@
   "canonicalRepository": "fengie/Heaven-Mod_Manager",
   "canonicalBranch": "main",
   "workingBranch": "main",
-  "currentVersion": "8.8.183",
+  "currentVersion": "8.8.184",
   "companyTrainingRoot": "fengie/heaven-toolbox@main:_AGENT_TRAINING",
   "companyTrainingStatus": "external-canonical",
-  "status": "v8.8.183-release-unverified",
-  "nextMilestone": "v8.8.183 — Readable operation status and safer support exports",
-  "nextRequiredAction": "Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition. [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.",
-  "verificationAppliesToCommit": "c52983367747abd9f363417e6c9e57ed76c025fd",
-  "lastClosedVerificationCommit": "c52983367747abd9f363417e6c9e57ed76c025fd",
-  "lastClosedVerificationRun": "v8.8.182 source c52983367747abd9f363417e6c9e57ed76c025fd: hosted Windows verification run 48989663098 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.182-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-  "verificationScopeNote": "v8.8.182 exact source c52983367747abd9f363417e6c9e57ed76c025fd passed hosted Windows verification run 48989663098. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+  "status": "v8.8.184-release-unverified",
+  "nextMilestone": "v8.8.184 — Readable mod columns and stable operation results",
+  "nextRequiredAction": "Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition. [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.",
+  "verificationAppliesToCommit": "0f25c7caf654cd0d23a701e1112217d690d1adb7",
+  "lastClosedVerificationCommit": "0f25c7caf654cd0d23a701e1112217d690d1adb7",
+  "lastClosedVerificationRun": "v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7: hosted Windows verification run 48997787985 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.183-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+  "verificationScopeNote": "v8.8.183 exact source 0f25c7caf654cd0d23a701e1112217d690d1adb7 passed hosted Windows verification run 48997787985. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
   "candidateSourceCommit": null,
   "unresolvedRisks": [
     "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -45,17 +45,17 @@
   "activePullRequest": null,
   "activeIssue": null,
   "lastClosedWindowsVerification": {
-    "sourceSha": "c52983367747abd9f363417e6c9e57ed76c025fd",
-    "runId": 48989663098,
-    "evidence": "_AGENT_CONTEXT/EVIDENCE/v8.8.182-heaven-windows-closure.log"
+    "sourceSha": "0f25c7caf654cd0d23a701e1112217d690d1adb7",
+    "runId": 48997787985,
+    "evidence": "_AGENT_CONTEXT/EVIDENCE/v8.8.183-heaven-windows-closure.log"
   },
   "publishedRelease": {
-    "tag": "updater-main-748",
-    "version": "8.8.182",
-    "sourceSha": "c52983367747abd9f363417e6c9e57ed76c025fd",
-    "buildNumber": 748,
-    "artifactName": "MHW-Manual-Mod-Manager-v8.8.182-win-x64.zip",
-    "artifactSha256": "fab23e0dbeeb57b303fc57fadde878e65abf34c7715ec73e2d1cf4b6aa247cde",
-    "manifestSha256": "415b68da3cc6656c982ee5aa7d82cbb0ed76ef8ccfbb87b1779005909e52c471"
+    "tag": "updater-main-749",
+    "version": "8.8.183",
+    "sourceSha": "0f25c7caf654cd0d23a701e1112217d690d1adb7",
+    "buildNumber": 749,
+    "artifactName": "MHW-Manual-Mod-Manager-v8.8.183-win-x64.zip",
+    "artifactSha256": "119fe2a7c4bd544f0b0c40521eaa8e630e75831d194b3a2881141e6b8b38b894",
+    "manifestSha256": "a6117a133608196f2704dc0f5e65d29290b47de51484bbe4f0b1731a1e398fa6"
   }
 }

@@ -17,13 +17,13 @@ public sealed class CoveragePageViewModel
 
     public ObservableRangeCollection<OutfitRow> Rows{get;}=[];
 
-    public async Task<string?> RefreshAsync(bool hasSemanticCoverage,CancellationToken ct=default)
+    public async Task RefreshAsync(bool hasSemanticCoverage,CancellationToken ct=default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"semanticCoverage={hasSemanticCoverage}");
         if(!hasSemanticCoverage)
         {
             await dispatcher.InvokeAsync(Rows.Clear);
-            return "This generic game profile has file-level coverage through Mods and Overlaps. Add a rich game adapter to define semantic outfit/asset slots.";
+            return;
         }
 
         var coverage=await reads.GetOutfitCoverageAsync(ct);
@@ -44,6 +44,5 @@ public sealed class CoveragePageViewModel
                 for (var i=0;i<rows.Length;i++) Rows[i].RefreshFrom(rows[i]);
             else Rows.ReplaceAll(rows);
         });
-        return null;
     }
 }

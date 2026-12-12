@@ -134,9 +134,8 @@ public sealed partial class MainWindowViewModel
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var selected=SelectedOutfit;
-        var status=await Coverage.RefreshAsync(HasSemanticCoverage,ct);
+        await Coverage.RefreshAsync(HasSemanticCoverage,ct);
         if (selected is not null)
             SelectedOutfit=OutfitRows.FirstOrDefault(r => r.ModelId==selected.ModelId && r.Armor==selected.Armor);
-        if(!string.IsNullOrWhiteSpace(status))StatusText=status;
     }
 }

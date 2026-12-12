@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Xml.Linq;
+using MhwModManager.App.ViewModels;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -63,6 +64,27 @@ public sealed class PageStateRegressionTests
                 Assert.Equal(supported ? Visibility.Visible : Visibility.Collapsed, grid.Visibility);
             }
             return Task.CompletedTask;
+        });
+
+    [Fact]
+    public Task GenericCoverageKeepsGuidanceLocalWhenReturningToMods() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(10));
+            const string result = "Finished checking the library.";
+            vm.StatusText = result;
+            vm.SelectedTab = 2;
+            while (vm.PageReadsInProgress) await Task.Delay(10, deadline.Token);
+            Assert.False(vm.HasSemanticCoverage);
+            Assert.Contains("Shared Files", vm.CoverageSubtitle);
+            Assert.Equal(result, vm.StatusText);
+
+            vm.SetModViewCommand.Execute("All");
+            while (vm.PageReadsInProgress) await Task.Delay(10, deadline.Token);
+            Assert.Equal(1, vm.SelectedTab);
+            Assert.Equal(result, vm.StatusText);
         });
 
     [Fact]
