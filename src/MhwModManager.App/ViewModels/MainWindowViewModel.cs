@@ -1053,24 +1053,30 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 OnPropertyChanged(nameof(PendingActionsHelp));
                 OnPropertyChanged(nameof(StagedSummary));
             }
-            var selected=SelectedConflict;
-            Conflicts.ReplaceAll(displayRows);
-            if(selected is not null)
-                SelectedConflict=displayRows.FirstOrDefault(row=>PathRules.Comparer.Equals(row.BundleKey,selected.BundleKey)
-                    &&PathRules.Comparer.Equals(row.Path,selected.Path));
-            var summaryById=analysis.summaries.ToDictionary(x=>x.LogicalModId,StringComparer.OrdinalIgnoreCase);
-            foreach(var row in Mods)if(summaryById.TryGetValue(row.Id,out var summary))row.SetEffective(summary);
-            RefreshLibraryFilters();
-            OnPropertyChanged(nameof(FullyEffectiveCount));
-            OnPropertyChanged(nameof(ComposedCount));
-            OnPropertyChanged(nameof(RevalidationCount));
-            OnPropertyChanged(nameof(SupersededCount));
-            NotifyVisibleModState();
-            OnPropertyChanged(nameof(RevalidateViewLabel));
-            OnPropertyChanged(nameof(SupersededViewLabel));
-            OnPropertyChanged(nameof(HeaderSummary));
+            PublishPlannedEffects(displayRows,analysis.summaries);
         });
         if(SelectedTab==6 && generation==conflictPreviewGeneration)await RefreshOverlaps(ct);
+    }
+
+    private void PublishPlannedEffects(ConflictRow[] choices,IReadOnlyList<EffectiveModSummary> summaries)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var selected=SelectedConflict;
+        Conflicts.ReplaceAll(choices);
+        if(selected is not null)
+            SelectedConflict=choices.FirstOrDefault(row=>PathRules.Comparer.Equals(row.BundleKey,selected.BundleKey)
+                &&PathRules.Comparer.Equals(row.Path,selected.Path));
+        var summaryById=summaries.ToDictionary(summary=>summary.LogicalModId,StringComparer.OrdinalIgnoreCase);
+        foreach(var row in Mods)if(summaryById.TryGetValue(row.Id,out var summary))row.SetEffective(summary);
+        RefreshLibraryFilters();
+        OnPropertyChanged(nameof(FullyEffectiveCount));
+        OnPropertyChanged(nameof(ComposedCount));
+        OnPropertyChanged(nameof(RevalidationCount));
+        OnPropertyChanged(nameof(SupersededCount));
+        NotifyVisibleModState();
+        OnPropertyChanged(nameof(RevalidateViewLabel));
+        OnPropertyChanged(nameof(SupersededViewLabel));
+        OnPropertyChanged(nameof(HeaderSummary));
     }
 
     private async Task<ConflictRow[]> EnrichConflictPreviewsAsync(ConflictRow[] rows,CancellationToken ct)
@@ -1223,10 +1229,12 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                 StatusText="Setup changed during preview. Preview again; no game files changed.";
                 return;
             }
+            // Older reads can lack the source evidence captured by this preview.
+            unchecked { conflictPreviewGeneration++; }
+            PublishPlannedEffects(analysis.rows,analysis.summaries);
             var changes=analysis.plan.Changes;
             if(analysis.plan.IsBlocked)
             {
-                Conflicts.ReplaceAll(analysis.rows);
                 PlanPreviewText=$"Blocked • {analysis.plan.Conflicts.Count(x=>x.Blocking)} blocking decision(s) • no files would be written";
                 StatusText=PlanPreviewText+" Review Needs attention or compatibility rules for resolution.";
             }
