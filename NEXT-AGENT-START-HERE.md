@@ -1,6 +1,6 @@
 # v8.8.177 — Outfit recovery and readable workspace
 
-Complete the coherent #1187/#1186 release with preserved #1168 UI work. H1 owns source integration/publication; H2 owns its frozen actual-file answer key and ordinary installed receiving. H1 focused union tests passed36 with one private case unsupplied; H2 donor f593 passed that real case. Header-only c664 CI does not verify the new union. Keep original1137/1164 and exact held-copy acceptance separate.
+Complete the coherent #1187/#1186 release with preserved #1168 UI work. H1 owns source integration/publication; H2 owns its frozen actual-file answer key and ordinary installed receiving. H1 focused union tests passed47 outfit/reindex/UI checks with one private case unsupplied, plus101 duplicate/binding/workspace and64 automation checks; H2 donor f593 passed that real case. Header-only c664 CI does not verify the new union. Keep original1137/1164 and exact held-copy acceptance separate.
 
 Last released product source: `fengie/Heaven-Mod_Manager@main` at `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 

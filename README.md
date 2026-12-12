@@ -12,7 +12,8 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 ## v8.8.177 — Reliable outfit switching and readable controls
 
-- Choose an armor outfit without enabling unrelated files from its source collection. Captured model components use normal staged activation, conflict checks and transactional recovery.
+- Choose an armor outfit without enabling unrelated files from its source collection. Captured model components preserve original dependencies, explicit activation, conflict checks and transactional recovery.
+- Rebuild healthy indexes despite unavailable peers and hide verified deleted empty sources while preserving their recovery history.
 - Refresh preferred/deployed outfit labels on the existing selected row; show the complete local action result. Keep nested tabs and selected cells in the dark palette.
 - Expand, scroll and select long Apply/Launch results and catalog details; wrap Profiles/Support actions while preserving Export Mod List.
 - Keep staging/load-order headings readable after restoring old narrow widths. Final combined release and installed receiving remain unverified.

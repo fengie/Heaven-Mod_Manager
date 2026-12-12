@@ -250,6 +250,11 @@ public sealed class ManagerDatabase
     }
 
     private string[] pendingModIds = [];
+    public IReadOnlyList<string> GetPendingModIds()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return Volatile.Read(ref pendingModIds).ToArray();
+    }
     public void SetPendingModIds(IEnumerable<string> ids)
     {
         using var trace = MasterDebugLog.BeginMethod();
@@ -351,6 +356,18 @@ public sealed class ManagerDatabase
         ))))
         AND ($copies OR m.enabled OR NOT EXISTS(SELECT 1 FROM exact_package_copies d WHERE d.mod_id=m.id)
             OR m.id IN (SELECT value FROM json_each($pending)) OR (
+        """ + ProtectedCopySql + """
+        ))
+        AND ($copies OR m.enabled OR m.id IN (SELECT value FROM json_each($pending))
+            OR NOT EXISTS(SELECT 1 FROM settings WHERE key='outfit-component-source:'||m.id))
+        AND ($all OR m.enabled OR m.id IN (SELECT value FROM json_each($pending))
+            OR NOT EXISTS(SELECT 1 FROM settings WHERE key='catalog-hidden-empty-source:'||m.id AND value='1')
+            OR EXISTS(SELECT 1 FROM mod_files WHERE mod_id=m.id)
+            OR shelf.role IS 'review' OR COALESCE(src.verified,1)=0
+            OR COALESCE((SELECT required FROM mod_revalidation WHERE mod_id=m.id),0)
+            OR EXISTS(SELECT 1 FROM mod_provenance WHERE mod_id=m.id)
+            OR EXISTS(SELECT 1 FROM mod_supersession WHERE m.id IN (older_mod_id,newer_mod_id))
+            OR (
         """ + ProtectedCopySql + """
         ))
         ORDER BY m.priority,m.name COLLATE NOCASE
@@ -593,6 +610,7 @@ public sealed class ManagerDatabase
         var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var reader=await cmd.ExecuteReaderAsync(ct);
         while(await reader.ReadAsync(ct))ids.Add(reader.GetString(0));
+        ids.UnionWith(Volatile.Read(ref pendingModIds));
         return ids;
     }
 

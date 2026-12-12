@@ -4,10 +4,10 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current delivery candidate: v8.8.177
 
-Finish the coherent #1187 outfit recovery with #1186 headers and preserved #1168 readable results through one final reviewed source and release. H2 owns frozen real-source answers and physical receiving; H1 owns integration, exact gates and publication. Do not rerun the old header-only gate as proof of the new union.
+Finish the coherent #1187 outfit lifecycle and #1188 reindex recovery with #1186 headers and preserved #1168 readable results through one final reviewed source and release. H2 owns frozen real-source answers and physical receiving; H1 owns integration, exact gates and publication. Do not rerun the old header-only gate as proof of the new union.
 
 1. Verify combined component/command/row/theme/binding/inventory regressions, independent review and exact native gates. Preserve all donor histories and original1137/1164 holds.
-2. Publish through the normal release/update path. On H2 verify exact installed identity, selected-row preference updates, original/replacement/normal/Undo, unchanged unrelated model/NPC targets, readable dark controls and local failure feedback. Keep auto-update enabled.
+2. Publish through the normal release/update path. On H2 verify exact installed identity, selected-row preference updates, original/replacement/normal/Undo, unchanged unrelated model/NPC targets, readable dark controls and truthful local failure/committed-refresh feedback. Verify real WUCHANG Rebuild index indexes healthy peers, hides the deleted empty shell and preserves raw history/pending choices. Keep auto-update enabled.
 3. Retain broad source activation and legacy saved-choice behavior; do not mark this delivered from a pushed branch, private replay or green isolated tests. Close #1187 only after installed receiving. The exact known held-copy conjunction remains separately UNVERIFIED.
 
 ## Current release acceptance

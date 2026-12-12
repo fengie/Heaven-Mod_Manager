@@ -101,7 +101,7 @@ public sealed class ArmorOutfitComponentTests : IAsyncDisposable
         Assert.Equal(armor,Assert.Single(files).Path,ignoreCase:true);
         var again=await service.PrepareAsync(await snapshots.LoadAsync(ct),original.Id,"pl046_0000",ct);
         Assert.Equal(component.Id,again.Id);
-        Assert.Equal(2,(await db.GetModsAsync(ct)).Count);
+        Assert.Equal(2,(await db.GetModsAsync(true,ct)).Count);
         Assert.Contains(component.Id,await db.GetDiscoveryProtectedIdsAsync(ct));
         Assert.DoesNotContain("discovery.pending:"+component.Id,(await db.GetSettingsByPrefixAsync("discovery.pending:",ct)).Keys);
         await File.WriteAllTextAsync(Path.Combine(source,armor),"new captured version",ct);

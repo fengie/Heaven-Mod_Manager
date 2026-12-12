@@ -225,6 +225,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         var eligible = all.Where(mod=>!mod.IsSuperseded && !excluded.Contains(mod.Id)).ToArray();
         var groups = await Task.Run(()=>exactCopies.FindAsync(eligible,ct),ct);
         await db.ReconcileExactCopiesAsync(groups,ct);
+        await ReconcileMissingEmptySourcesAsync(ct:ct);
         Volatile.Write(ref reconciledTopLevelFolders, directories.Select(entry=>entry.Key).ToHashSet(PathRules.Comparer));
     }
 

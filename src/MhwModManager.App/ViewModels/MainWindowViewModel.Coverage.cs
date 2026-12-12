@@ -41,6 +41,8 @@ public sealed partial class MainWindowViewModel
         return RunBusy("coverage.choose","Changing armor outfit","Checking the selected outfit and its game files…",false,async ct =>
         {
             OutfitFeedback="Checking this armor's captured outfit…";
+            var committed=false;
+            var previousPending=s.Database.GetPendingModIds();
             try
             {
             var armor = SelectedOutfit;
@@ -64,6 +66,7 @@ public sealed partial class MainWindowViewModel
                     .PrepareAsync(snapshot,provider,selection.ModelId,ct);
                 selection=selection with { ModId=component.Id };
                 stage[component.Id]=(true,component.Priority);
+                s.Database.SetPendingModIds(previousPending.Append(component.Id));
             }
 
             // Only an explicitly selected generated component changes activation.
@@ -103,6 +106,7 @@ public sealed partial class MainWindowViewModel
                     ? change with { RequireAbsent=true } : change).ToArray() };
                 var result = await s.Executor.ApplyWithMetadataAsync(checkedPlan,$"Choose outfit for {armor.Armor}",metadata,stage,ct:ct);
                 if (!result.Success) throw result.Exception ?? new InvalidOperationException(result.Message);
+                committed=true;
                 await ReloadMods(ct);
                 await RefreshAnalysis(ct);
                 await RefreshActivity(ct);
@@ -112,14 +116,17 @@ public sealed partial class MainWindowViewModel
             }
             catch(OperationCanceledException)
             {
-                OutfitFeedback="Outfit operation cancelled. Refresh the armor view to check its current state.";
+                OutfitFeedback=committed ? "Outfit applied, but refreshing the view was cancelled. Refresh the armor view before another change."
+                    : "Outfit operation cancelled. Refresh the armor view to check its current state.";
                 throw;
             }
             catch(Exception ex)
             {
-                OutfitFeedback="Outfit operation failed. "+ex.Message;
+                OutfitFeedback=(committed ? "Outfit applied, but refreshing the view failed. Refresh the armor view before another change. "
+                    : "Outfit operation failed. ")+ex.Message;
                 throw;
             }
+            finally { s.Database.SetPendingModIds(previousPending); }
         });
     }
 
