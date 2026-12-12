@@ -1,3 +1,22 @@
+# v8.8.179 — Preserve saved game profiles
+
+Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location. Independent H2 receiving exposed the root collision; tests-onlyeec03b60 reproduced2fail/2pass, fix5bbc6609 passes4ownership+28multi-game+1all-game relink cases. Source review passed. The final serialized179 union is not yet reviewed, natively verified, released or installed.
+
+## Published and physically received v8.8.178
+
+[H2 receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7649421979) binds immutable build743/source `5ffde768f21d76d330a5ba357cf661b0cf207ef3`, healthy ordinary update, reachable dark Settings/footer/keyboard and actual wrapped/selectable outfit feedback. Personal state and3167tracked game-file states were preserved. Durable Save was not accepted because discovery replaced the private canonical profile;179 repairs that separate mechanism. No live personal Apply or gameplay claim. #1187/#1188 are closed; #1189, wider946, held1137/1164 and exact held-copy acceptance remain open.
+
+Canonical parent `8e6f4965b7d56b9467107e8badfa01935e5a925e` passed Windows producer48959244485. Script-only changes correctly caused no duplicate178 release. Generated evidence42546599 remains on its protected-main PR preparation branch, not merged evidence. Complete normal179 delivery and producer adoption; never substitute green source or a pushed branch for installed acceptance.
+
+## Verification boundary
+
+The v179 final release candidate is not yet natively verified or published.33 focused discovery/relink cases passed for source5bbc6609; final metadata changes require fresh exact review and native gates. Canonical parent 8e6f4965b7d56b9467107e8badfa01935e5a925e passed Windows48959244485; that run does not verify this179 candidate. Latest installed178/build743/source5ffde768 and physical receipt7649421979 prove viewport/feedback and preservation, while durable Save remains open. No live personal Apply or gameplay proof.
+
+## Historical context
+
+<details>
+<summary>Historical pre-v179 state; superseded above, unresolved obligations retained</summary>
+
 # v8.8.178 — Reachable Game Settings candidate
 
 #1189 is the next product increment after received177. Reviewed donor18067e99 corrects the scrolling form/fixed footer and derived-window dark style; settings persistence/validation remain unchanged. Four layout/theme cases cover111 measured layouts, five inventory and40 existing editor cases passed. This candidate still requires fresh exact review/native checks, normal release and physical H2 DPI/workarea/keyboard Save/Cancel receiving.
@@ -115,7 +134,7 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 - #839 safely rejects family pairs that cannot satisfy the existing strong-evidence predicate before root intersection/formatting, with negative identical-path and uniform-stem regressions. Synthetic same-runner 500 shared-root case: 281.974 â†’ 223.461 ms and 507.76 â†’ 420.2 MB allocated in three benchmark iterations; real WPF p95 remains unknown.
 
-## Verification boundary
+### Historical verification boundary
 
 Current hosted-Windows closure: v8.8.177 source `c3625cb1cb7253056fafd67932a6a50ddd491611` passed run `48944940934` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log`.
 
@@ -133,3 +152,5 @@ The tested source remains `c3625cb1cb7253056fafd67932a6a50ddd491611` even though
 Next: Verify the immutable v8.8.147 release and its packaged update and rollback. Under #793 verify the actual Heaven2 launcher, installed process and build. Under #946 verify that applying one alternate removal clears pending changes and preserves the primary and unmanaged files. Preserve the broader #946 workflow, performance and physical-game obligations.
 
 Auto Populate checks pre-Iceborne armor materials since v8.8.119. See product PR #913 for profile recovery and verification.
+
+</details>

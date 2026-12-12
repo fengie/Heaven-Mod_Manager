@@ -2,19 +2,19 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.178
+## Current delivery candidate: v8.8.179
 
-1. Deliver #1189 Settings viewport/theme source with fresh exact review and native gates; release normally with serialized178 metadata. Prior source49 focused checks are not final native checks.
-2. On H2 receive178 ordinarily, then verify real DPI/workarea and long form scrolling, footer reachability, dark palette and keyboard Save/Cancel. Use disposable settings for mutations.
-3. Reuse [received177 evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237); do not republish177 or repeat its heavy replay. #1188 is closed. #1187 retains only its unverified nonempty personal-library outfit feedback boundary; live Apply/gameplay and broader #946/exact held-copy remain separate. Preserve1137/1164 custody.
+1. Review this final profile-ownership release union, run exact native gates, integrate on fresh expected main and publish normally. Source33focused cases and earlier source review do not replace final native proof.
+2. Receive179 normally on H2, then use the retained private ordinary-app case to prove Save persists across discovery and session recreation, with stable root/label/save path. Verify Cancel, first discovery, same-root repair and explicit relink without changing the personal loadout.
+3. Verify the canonical #817 generator preserves all receiving/recovery criteria while archiving obsolete179 publication instructions after real immutable publication. Preserve existing evidence branches until coherent integration.
 
 ## Current release acceptance
 
-Current v8.8.177 Windows verification: source `c3625cb1cb7253056fafd67932a6a50ddd491611`; run `48944940934` (0 failures).
+The179 release union is awaiting final review, exact native verification, normal publication and H2 durable Save acceptance. No current179 closure evidence or installed product is claimed. Preserve required receiving, recovery and ownership criteria on promotion.
 
-Verified immutable GitHub release: [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), exact source `c3625cb1cb7253056fafd67932a6a50ddd491611`, ZIP SHA-256 `5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78` and manifest SHA-256 `a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31`. Public release and tag ref independently match the built artifact.
+## Latest verified installed release: v8.8.178
 
-Hosted update and injected rollback passed [run48946053649](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48946053649), with [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.177.log). The [physical receiving receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) records ordinary742 update and its exact acceptance scope. Hosted proof does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+Immutable [build743](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-743), exact source `5ffde768f21d76d330a5ba357cf661b0cf207ef3`; hosted Windows48956625421 and updater48957784729 passed. [Physical H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7649421979) verifies viewport/keyboard/feedback and preserved personal state, but records the durable Save failure. #1187/#1188 are closed. Do not repeat completed178 heavy replay or claim gameplay. #1189, broader946 and held1137/1164 remain open.
 
 ## Persistent product acceptance
 

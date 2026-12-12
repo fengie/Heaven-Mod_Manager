@@ -4,16 +4,16 @@
     "canonicalRepository":  "fengie/Heaven-Mod_Manager",
     "canonicalBranch":  "main",
     "workingBranch":  "main",
-    "currentVersion":  "8.8.178",
+    "currentVersion":  "8.8.179",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.178-settings-viewport-release-unverified",
-    "nextMilestone":  "Deliver reviewed1189 Settings viewport/theme fix after physically received177; fresh exact review/gates/release and H2 DPI/workarea/keyboard receiving required.",
-    "nextRequiredAction":  "Finish178 final-candidate native checks and normal release; receive178 on H2. Reuse177 physical receipt7647481237 and hosted rollback48946053649. Nonempty personal-library outfit feedback and held-copy/gameplay remain separate.",
-    "verificationAppliesToCommit":  "c3625cb1cb7253056fafd67932a6a50ddd491611",
-    "lastClosedVerificationCommit":  "c3625cb1cb7253056fafd67932a6a50ddd491611",
-    "lastClosedVerificationRun":  "v8.8.177 source c3625cb1cb7253056fafd67932a6a50ddd491611: hosted Windows verification run 48944940934 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "v8.8.177 exact source c3625cb1cb7253056fafd67932a6a50ddd491611 passed hosted Windows verification run 48944940934. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+    "status":  "v8.8.179-profile-persistence-release-unverified",
+    "nextMilestone":  "Deliver1189 discovery ownership repair with normal179 release and actual durable Save receiving; preserve completed178 viewport and feedback acceptance.",
+    "nextRequiredAction":  "Review final179 union, exact native gates, normal integration/release and H2 persistence across discovery/session recreation. Verify canonical817 publication projection; preserve all held source and recovery.",
+    "verificationAppliesToCommit":  "8e6f4965b7d56b9467107e8badfa01935e5a925e",
+    "lastClosedVerificationCommit":  "8e6f4965b7d56b9467107e8badfa01935e5a925e",
+    "lastClosedVerificationRun":  "v8.8.178 exact source 8e6f4965b7d56b9467107e8badfa01935e5a925e passed Windows48959244485. Generated evidence42546599fd85069d031a20d22168094414f530b5 remains on verification/windows-v8.8.178-run-48959244485, not merged evidence. This179 candidate is not verified by that run.",
+    "verificationScopeNote":  "Verified178 product743/source5ffde768 is distinct from script-only canonical source8e6f4965 and this unverified179 candidate. Physical178 receipt confirms viewport/feedback/preservation and explicitly fails durable Save; no live Apply/gameplay claim. The lastClosedWindowsVerification object intentionally retains the last merged durable closure177/c362; the newer178/8e source run passed but its42546599 evidence branch is not merged.",
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -50,12 +50,12 @@
                                           "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log"
                                       },
     "publishedRelease":  {
-                             "tag":  "updater-main-742",
-                             "version":  "8.8.177",
-                             "sourceSha":  "c3625cb1cb7253056fafd67932a6a50ddd491611",
-                             "buildNumber":  742,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.177-win-x64.zip",
-                             "artifactSha256":  "5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78",
-                             "manifestSha256":  "a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31"
-                         }
+        "tag": "updater-main-743",
+        "version": "8.8.178",
+        "sourceSha": "5ffde768f21d76d330a5ba357cf661b0cf207ef3",
+        "buildNumber": 743,
+        "artifactName": "MHW-Manual-Mod-Manager-v8.8.178-win-x64.zip",
+        "artifactSha256": "db0f7093cd58757c31857c4361c9e1c645b13ab4cfcad36c67f9910d7a64d244",
+        "manifestSha256": "a07a72cc4fe4b78f5d25a1090bcfeec2faa31fe262e2aa63decb7363c2a96c5b"
+    }
 }

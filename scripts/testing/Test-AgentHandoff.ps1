@@ -27,9 +27,9 @@ function Continuity([string]$Text,[string]$Name){
 }
 
 function VerificationSection([string]$Text,[string]$Name){
-    $match=[regex]::Match($Text,'(?ms)^## Verification boundary\s*\r?\n.*?(?=^## |\z)')
-    if(-not $match.Success){throw "$Name must contain a bounded Verification boundary section."}
-    return $match.Value
+    $boundarySections=[regex]::Matches($Text,'(?ms)^## Verification boundary\s*\r?\n.*?(?=^## |\z)')
+    if($boundarySections.Count -ne 1){throw "$Name must contain exactly one bounded Verification boundary section."}
+    return $boundarySections[0].Value
 }
 foreach($forbidden in @('_AGENT_TRAINING','plugins','heaven-bridge','tools','GLOBAL_GIT_DIRECTIVE.md')){
     if(Test-Path -LiteralPath (Join-Path $Root $forbidden)){throw "MHW must not contain migrated global ownership path: $forbidden"}
@@ -123,8 +123,9 @@ Continuity $start 'Current handoff'
 # release will fail the synthetic evidence-closure synchronization fixture.
 $stateVerification=VerificationSection $currentState 'CURRENT_STATE'
 $handoffVerification=VerificationSection $start 'Current handoff'
-$nextStepsVerification=[regex]::Match((Active '_AGENT_CONTEXT/NEXT_STEPS.md'),'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
-if(-not $nextStepsVerification.Success){throw 'NEXT_STEPS must contain a bounded Current release acceptance section.'}
+$nextStepsVerificationSections=[regex]::Matches((Active '_AGENT_CONTEXT/NEXT_STEPS.md'),'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
+if($nextStepsVerificationSections.Count -ne 1){throw 'NEXT_STEPS must contain exactly one bounded Current release acceptance section.'}
+$nextStepsVerification=$nextStepsVerificationSections[0]
 
 $currentClosureRelative="_AGENT_CONTEXT/EVIDENCE/v$version-heaven-windows-closure.log"
 $currentClosurePath=Join-Path $Root ($currentClosureRelative.Replace([char]47,[char]92))

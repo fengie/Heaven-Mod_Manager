@@ -4,7 +4,8 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
-| 8.8.178 | December 12, 2026 · 02:47:08 AM EST | Source metadata prepared for Settings viewport/theme; release unverified |
+| 8.8.179 | December 12, 2026 · 05:05:40 AM EST | Source metadata prepared for discovery/profile persistence; release unverified |
+| 8.8.178 | December 12, 2026 · 02:47:08 AM EST | Source metadata prepared for Settings viewport/theme; later published as build743 and received on H2; durable Save gap continues in179 |
 | 8.8.177 | December 11, 2026 · 09:39:15 PM EST | Source metadata prepared for header fit; expanded with scoped outfit recovery and readable controls; later published as [build742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), received on H2 per #1187 |
 | 8.8.176 | December 11, 2026 · 3:11:26 PM EST | Version metadata prepared for held Unreal package copy visibility |
 | 8.8.175 | December 11, 2026 · 11:18:04 AM EST | Version metadata prepared for library discovery, dashboard, and Undo |
