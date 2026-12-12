@@ -39,7 +39,9 @@ public sealed class PackageRevisionEvidenceTests
 
     [Theory]
     [InlineData("v1.2", "v9.4")]
+    [InlineData("Manager v1.2 library", "Manager v9.4 library")]
     [InlineData("20240101", "20251212")]
+    [InlineData("2024-01-01", "2025-12-12")]
     [InlineData("1600000000", "1700000000")]
     public void Moving_unchanged_packages_does_not_reorder_texture_lineage(string firstParent, string secondParent)
     {
