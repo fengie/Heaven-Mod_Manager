@@ -32,7 +32,7 @@ public sealed class PackageRevisionEvidenceTests
     public void Explicit_package_metadata_retains_precedence_over_labels_and_location()
     {
         var mod = new ModDescriptor("armor", "Armor v4.1", "Armor v3.2",
-            @"C:\Manager-v8.8.178\Armor v2.3", true, 1, NexusVersion: "5.6");
+            @"C:\Manager-v8.8.178\Armor v2.3", true, 1, NexusVersion: "v5.6");
         Assert.True(AutoCompatibility.TryGetPackageVersion(mod, out var version));
         Assert.Equal(ExplicitVersion, version);
     }

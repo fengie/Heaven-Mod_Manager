@@ -746,7 +746,7 @@ public static partial class AutoCompatibility
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         yield return mod.Name;
         yield return mod.DisplayName;
-        if (!string.IsNullOrWhiteSpace(mod.SourcePath)) yield return mod.SourcePath;
+        if (!string.IsNullOrWhiteSpace(mod.SourcePath)) yield return PackageSourceLeaf(mod.SourcePath);
     }
 
 

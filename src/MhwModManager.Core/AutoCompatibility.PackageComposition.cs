@@ -42,7 +42,7 @@ public static partial class AutoCompatibility
     public static bool TryGetPackageVersion(ModDescriptor mod, out int[] version)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        foreach (var value in new[] { mod.NexusVersion, mod.DisplayName, mod.Name, mod.SourcePath })
+        foreach (var value in new[] { mod.NexusVersion, mod.DisplayName, mod.Name, PackageSourceLeaf(mod.SourcePath) })
         {
             if (string.IsNullOrWhiteSpace(value)) continue;
             var matches = PackageVersionRegex().Matches(value);
@@ -70,6 +70,15 @@ public static partial class AutoCompatibility
 
         version = [];
         return false;
+    }
+
+    private static string PackageSourceLeaf(string? sourcePath)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath)) return string.Empty;
+        // Library/tool versions and collection timestamps are not package evidence.
+        // Normalize both separators independently of the machine running discovery.
+        var normalized = sourcePath.Replace('\\', '/').TrimEnd('/');
+        return normalized[(normalized.LastIndexOf('/') + 1)..];
     }
 
     /// <summary>
