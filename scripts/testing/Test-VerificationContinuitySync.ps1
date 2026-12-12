@@ -35,6 +35,8 @@ try{
 
 Canonical state belongs to `fengie/Heaven-Mod_Manager@main`. The latest verified publication is v9.9.8.
 
+Final union review, hosted gates and release remain open. Preserve the original ownership hold.
+
 ## Verification boundary
 
 Predecessor evidence only.
@@ -55,6 +57,8 @@ The latest verified release is [updater-main-998](https://github.com/fengie/Heav
 
 Verify and publish v9.9.9 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
+Last released product source: v9.9.8. Do not describe v9.9.9 as released. Keep the exact held-copy acceptance open.
+
 **Mandatory recursive continuity:** The successor must preserve and propagate the protocol to the next agent.
 
 ## Verification boundary
@@ -68,6 +72,11 @@ Predecessor evidence only.
 '@ | Set-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Encoding utf8
     @'
 # Current engineering next steps
+
+## Current delivery candidate: v9.9.9
+
+1. Finish review and publish through the normal path.
+2. Preserve independently unverified H2 receiving, the held-copy criterion and original ownership hold.
 
 ## Current release acceptance
 
@@ -119,6 +128,11 @@ Overall: **PASS** - 26 passed / 0 failed
     Assert-RejectedProjection '_AGENT_CONTEXT\CURRENT_STATE.md' ($fixtureState.Replace('# v9.9.9 test','# Wrong version')) 'missing its current-version release heading'
     Assert-RejectedProjection '_AGENT_CONTEXT\NEXT_STEPS.md' ($fixtureSteps+"`n## Current release acceptance`n`nDuplicate.`n") 'exactly one bounded Current release acceptance section'
     Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' ($fixtureHandoff+"`n"+([string][char]0x754c*2500)) 'Projected startup handoff'
+    $unclosed=$fixtureHandoff.Replace('## Verification boundary',"<!-- BEGIN RELEASE PREPARATION NOTES -->`nUnclosed.`n`n## Verification boundary")
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' $unclosed 'Malformed or duplicate release preparation archive'
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' ($fixtureHandoff.Replace('**Mandatory recursive continuity:**','**Missing continuity marker:**')) 'exactly one mandatory recursive continuity paragraph'
+    $extraContinuity=$fixtureHandoff.Replace('## Verification boundary',"**Mandatory recursive continuity:** Duplicate.`n`n## Verification boundary")
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' $extraContinuity 'exactly one mandatory recursive continuity paragraph'
     # The Git checkout may expand LF to CRLF. Exercise a sub-budget LF input
     # with enough preserved line breaks that its projected Windows bytes exceed 7000.
     $manyLines=([regex]::Replace($fixtureHandoff,'\r\n|\r|\n',"`n"))+"`n"+("x`n"*1500)
@@ -243,6 +257,33 @@ Overall: **PASS** - 26 passed / 0 failed
     $publishedSteps=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md') -Raw -Encoding UTF8
     $publishedHandoff=Get-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Raw -Encoding UTF8
     $publishedState=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\CURRENT_STATE.md') -Raw -Encoding UTF8
+    function Get-ActiveProjectionText([string]$Text) {
+        $inside=$false
+        $active=[Collections.Generic.List[string]]::new()
+        foreach($line in [regex]::Split($Text,'\r?\n')) {
+            if($line -ceq '<!-- BEGIN RELEASE PREPARATION NOTES -->') {
+                if($inside){throw 'Sync regression: nested preparation archive.'}
+                $inside=$true
+            } elseif($line -ceq '<!-- END RELEASE PREPARATION NOTES -->') {
+                if(-not $inside){throw 'Sync regression: unmatched preparation archive close.'}
+                $inside=$false
+            } elseif(-not $inside){$active.Add($line)}
+        }
+        if($inside){throw 'Sync regression: unclosed preparation archive.'}
+        return ($active -join "`n")
+    }
+    foreach($text in @($publishedState,$publishedHandoff,$publishedSteps)) {
+        $active=Get-ActiveProjectionText $text
+        if($active -match 'Final union review, hosted gates and release remain open|Last released product source: v9\.9\.8|Do not describe v9\.9\.9 as released|## Current delivery candidate:|Finish review and publish through the normal path') {
+            throw 'Sync regression: inherited preparation instructions remain active after verified publication.'
+        }
+    }
+    if(-not $publishedState.Contains('Preserve the original ownership hold.') -or
+       -not $publishedHandoff.Contains('Keep the exact held-copy acceptance open.') -or
+       -not $publishedSteps.Contains('Preserve independently unverified H2 receiving, the held-copy criterion and original ownership hold.') -or
+       (Get-ActiveProjectionText $publishedHandoff) -notmatch 'The successor must preserve and propagate') {
+        throw 'Sync regression: preparation context, unresolved obligations or active recursive continuity were lost.'
+    }
     if(-not $publishedState.Contains($zipHash) -or -not $publishedState.Contains($manifestHash)){
         throw 'Sync regression: canonical state lost exact publication artifact hashes.'
     }
@@ -259,6 +300,28 @@ Overall: **PASS** - 26 passed / 0 failed
        $publishedSteps -notmatch '## Persistent product acceptance' -or $publishedSteps -match 'Stale v9\.9\.8'){
         throw 'Sync regression: bounded current-release next steps are stale or lost.'
     }
+
+    # A receiving section may be below the replaceable acceptance section,
+    # including at EOF. Neither promotion nor a repeat may absorb its archive.
+    $nextStepsFile=Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md'
+    foreach($suffix in @("## Persistent product acceptance`n`nKeep unrelated work.`n",'')) {
+        $variant="# Next actions`n`n## Current release acceptance`n`nReplace this receipt.`n`n## Current physical receiving: v9.9.9`n`nPublish through the normal path.`nH2_RECEIVING_HOLD: verify DPI, workarea, scrolling, footer, keyboard and disposable settings; preserve original owner hold.`n`n"+$suffix
+        [IO.File]::WriteAllText($nextStepsFile,$variant,(New-Object Text.UTF8Encoding($false)))
+        $firstProjection=$null
+        foreach($pass in 1..2) {
+            & $sync -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative -ManifestPath $manifestPath -ReleaseJsonPath $releasePath -TagRefJsonPath $tagPath
+            $receiving=Get-Content -LiteralPath $nextStepsFile -Raw -Encoding UTF8
+            $active=Get-ActiveProjectionText $receiving
+            if(-not $receiving.Contains('H2_RECEIVING_HOLD: verify DPI, workarea, scrolling, footer, keyboard and disposable settings; preserve original owner hold.') -or
+               $active.Contains('Publish through the normal path.') -or
+               -not $active.Contains('Unresolved receiving, recovery and ownership obligations')) {
+                throw 'Sync regression: lower receiving criteria were lost or their current acceptance pointer is missing.'
+            }
+            if($pass -eq 1){$firstProjection=$receiving}
+            elseif($receiving -cne $firstProjection){throw 'Sync regression: lower receiving archive changed on repeated publication.'}
+        }
+    }
+    [IO.File]::WriteAllText($nextStepsFile,$publishedSteps,(New-Object Text.UTF8Encoding($false)))
 
     $revisionFile=Join-Path $fixture '_AGENT_CONTEXT\CURRENT_REVISION.json'
     $currentRollback=[pscustomobject]@{sourceSha=$source;updaterBuild=900;installedClientE2ERun=47034908195}
@@ -287,7 +350,15 @@ Overall: **PASS** - 26 passed / 0 failed
     }
     Write-Host "PASS: generated startup handoff is $realBytes UTF-8 bytes within the 7000-byte budget."
 
+    # Git can expand every generated archive line to CRLF. Replay that ordinary
+    # Windows checkout before asserting stable repeat-promotion bytes.
     $paths=@('_AGENT_CONTEXT\CURRENT_REVISION.json','_AGENT_CONTEXT\CURRENT_STATE.md','NEXT-AGENT-START-HERE.md','_AGENT_CONTEXT\NEXT_STEPS.md')
+    foreach($rel in $paths){
+        $path=Join-Path $fixture $rel
+        $windows=[regex]::Replace([IO.File]::ReadAllText($path),'\r\n|\r|\n',"`r`n")
+        [IO.File]::WriteAllText($path,$windows,(New-Object Text.UTF8Encoding($false)))
+    }
+    & $sync -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative -ManifestPath $manifestPath -ReleaseJsonPath $releasePath -TagRefJsonPath $tagPath
     $beforeIdempotent=@{}
     foreach($rel in $paths){$beforeIdempotent[$rel]=[IO.File]::ReadAllBytes((Join-Path $fixture $rel))}
     & $sync -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative -ManifestPath $manifestPath -ReleaseJsonPath $releasePath -TagRefJsonPath $tagPath
