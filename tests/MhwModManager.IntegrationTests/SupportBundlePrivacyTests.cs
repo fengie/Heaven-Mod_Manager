@@ -127,13 +127,14 @@ public sealed class SupportBundlePrivacyTests : IDisposable
         const string marker = "PRIVATE_EXPORT_CANARY";
         const string message = privatePath + "; token=" + marker +
             "\npassword=\"two words " + marker + "\"\nAuthorization: Basic " + marker +
-            "\nCookie: session=abc; preference=" + marker;
+            "\nCookie: session=abc; preference=" + marker +
+            "\npassword=\"first line\r\n" + marker + "\"";
         var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
         {
             ["path"] = privatePath,
             ["nested"] = new Dictionary<string, object?> { ["apiKey"] = marker },
             ["api-key"] = marker,
-            ["detail"] = "refresh_token='" + marker + "'",
+            ["detail"] = "refresh_token='first line\n" + marker + "'",
             ["phase"] = "preview"
         });
         var stamp = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
