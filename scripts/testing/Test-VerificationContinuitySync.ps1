@@ -128,6 +128,11 @@ Overall: **PASS** - 26 passed / 0 failed
     Assert-RejectedProjection '_AGENT_CONTEXT\CURRENT_STATE.md' ($fixtureState.Replace('# v9.9.9 test','# Wrong version')) 'missing its current-version release heading'
     Assert-RejectedProjection '_AGENT_CONTEXT\NEXT_STEPS.md' ($fixtureSteps+"`n## Current release acceptance`n`nDuplicate.`n") 'exactly one bounded Current release acceptance section'
     Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' ($fixtureHandoff+"`n"+([string][char]0x754c*2500)) 'Projected startup handoff'
+    $unclosed=$fixtureHandoff.Replace('## Verification boundary',"<!-- BEGIN RELEASE PREPARATION NOTES -->`nUnclosed.`n`n## Verification boundary")
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' $unclosed 'Malformed or duplicate release preparation archive'
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' ($fixtureHandoff.Replace('**Mandatory recursive continuity:**','**Missing continuity marker:**')) 'exactly one mandatory recursive continuity paragraph'
+    $extraContinuity=$fixtureHandoff.Replace('## Verification boundary',"**Mandatory recursive continuity:** Duplicate.`n`n## Verification boundary")
+    Assert-RejectedProjection 'NEXT-AGENT-START-HERE.md' $extraContinuity 'exactly one mandatory recursive continuity paragraph'
     # The Git checkout may expand LF to CRLF. Exercise a sub-budget LF input
     # with enough preserved line breaks that its projected Windows bytes exceed 7000.
     $manyLines=([regex]::Replace($fixtureHandoff,'\r\n|\r|\n',"`n"))+"`n"+("x`n"*1500)
@@ -323,7 +328,15 @@ Overall: **PASS** - 26 passed / 0 failed
     }
     Write-Host "PASS: generated startup handoff is $realBytes UTF-8 bytes within the 7000-byte budget."
 
+    # Git can expand every generated archive line to CRLF. Replay that ordinary
+    # Windows checkout before asserting stable repeat-promotion bytes.
     $paths=@('_AGENT_CONTEXT\CURRENT_REVISION.json','_AGENT_CONTEXT\CURRENT_STATE.md','NEXT-AGENT-START-HERE.md','_AGENT_CONTEXT\NEXT_STEPS.md')
+    foreach($rel in $paths){
+        $path=Join-Path $fixture $rel
+        $windows=[regex]::Replace([IO.File]::ReadAllText($path),'\r\n|\r|\n',"`r`n")
+        [IO.File]::WriteAllText($path,$windows,(New-Object Text.UTF8Encoding($false)))
+    }
+    & $sync -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative -ManifestPath $manifestPath -ReleaseJsonPath $releasePath -TagRefJsonPath $tagPath
     $beforeIdempotent=@{}
     foreach($rel in $paths){$beforeIdempotent[$rel]=[IO.File]::ReadAllBytes((Join-Path $fixture $rel))}
     & $sync -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative -ManifestPath $manifestPath -ReleaseJsonPath $releasePath -TagRefJsonPath $tagPath
