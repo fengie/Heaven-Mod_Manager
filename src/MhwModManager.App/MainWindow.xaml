@@ -9,6 +9,15 @@
         KeyboardNavigation.TabNavigation="Continue"
         Loaded="OnWindowLoaded"
         AllowDrop="True" PreviewDragOver="OnWindowPreviewDragOver" PreviewDrop="OnWindowPreviewDrop">
+    <Window.Resources>
+        <Style x:Key="ProfileAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding SelectedProfile}" Value="{x:Null}">
+                    <Setter Property="IsEnabled" Value="False"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding ApplyCommand}"/>
         <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoCommand}"/>
@@ -132,7 +141,7 @@
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="CURRENT SETUP" Style="{StaticResource Eyebrow}"/>
                                     <TextBlock Margin="0,8,0,0" Text="{Binding SelectedGame.DisplayName}" FontSize="25" FontWeight="Bold"/>
-                                    <TextBlock Margin="0,9,0,0" MaxWidth="650" Text="{Binding StatusText}" FontSize="16" TextWrapping="Wrap" LineHeight="23"/>
+                                    <TextBlock Margin="0,9,0,0" MaxWidth="650" Text="{Binding HeaderSummary}" FontSize="16" TextWrapping="Wrap" LineHeight="23"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                                         <Button Content="Launch Game" Command="{Binding LaunchModdedCommand}" Style="{StaticResource PrimaryButton}" Padding="20,11"/>
                                     </StackPanel>
@@ -461,7 +470,7 @@
                 </TabItem.Tag>
                 <Grid HorizontalAlignment="Stretch">
                 <Grid Margin="8,6,8,6">
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition x:Name="ModToolsRow" Height="Auto" MinHeight="80" MaxHeight="340"/><RowDefinition Height="*" MinHeight="120"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition x:Name="ModToolsRow" Height="Auto" MinHeight="152" MaxHeight="340"/><RowDefinition Height="*" MinHeight="120"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <Grid Margin="0,0,0,2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -876,6 +885,16 @@
 
                     </Grid>
                     <DataGrid Grid.Row="1" Margin="0,20,0,0" ItemsSource="{Binding OutfitRows}" SelectedItem="{Binding SelectedOutfit,Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="88" RowDetailsVisibilityMode="VisibleWhenSelected">
+                        <DataGrid.Style>
+                            <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasSemanticCoverage}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.Style>
                         <DataGrid.RowDetailsTemplate>
                             <DataTemplate>
                                 <Border Margin="126,4,18,12" Padding="14" Background="#0D1217" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8">
@@ -1125,7 +1144,9 @@
                             <WrapPanel Margin="0,8,0,0" AutomationProperties.Name="Profile actions">
                                 <Button Margin="0,0,8,4" Content="Save Current Setup" Command="{Binding SaveProfileCommand}" Style="{StaticResource PrimaryButton}"/>
                                 <Button Margin="0,0,8,4" Content="Export Mod List" Command="{Binding ExportRecipeCommand}"/>
-                                <Button Margin="0,0,0,4" Content="Use Selected Profile" Command="{Binding StageProfileCommand}"/>
+                                <Button Margin="0,0,0,4" Content="Use Selected Profile" Command="{Binding StageProfileCommand}"
+                                        ToolTipService.ShowOnDisabled="True" ToolTip="Select a saved profile to stage its changes for review." Style="{StaticResource ProfileAction}"/>
+
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -2108,6 +2129,8 @@
                                  AutomationProperties.Name="Launch result details"
                                  MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
                     </Expander>
+                    <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"
+                               AutomationProperties.Name="Operation status" AutomationProperties.LiveSetting="Polite"/>
                     <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding FooterText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
