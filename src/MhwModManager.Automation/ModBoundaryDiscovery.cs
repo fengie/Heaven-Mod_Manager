@@ -73,6 +73,8 @@ public static class ModBoundaryDiscovery
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (SideloaderZipmod.HasArchiveLayout(inspection)) return true;
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
+        // The local installer and named UE4SS shortcuts bypass the game classifier.
+        if (ManagerDistributionLayout.Directories(entries).Any()) return true;
         var boundaries = Discover(entries, sourceName);
         if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ])
         {

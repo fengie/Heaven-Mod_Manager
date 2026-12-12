@@ -1,5 +1,6 @@
 using MhwModManager.Automation;
 using MhwModManager.Core;
+using MhwModManager.Filesystem;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -23,6 +24,26 @@ public sealed class ManagerDistributionTests
         var detection = GameModIntakeClassifier.Classify([game], "Plugin", files, game.Id);
         Assert.Null(detection.GameId);
         Assert.Contains("Manager distribution", detection.Reason);
+    }
+
+    [Fact]
+    public void SingleArchiveCannotUseInstallerOrNamedLoaderShortcut()
+    {
+        var game = GameProfile.MonsterHunterWorld(Path.GetTempPath()) with { AdapterId = "unreal-paks" };
+        foreach (var installer in new[] { false, true })
+        {
+            string[] ordinary = installer ? ["Tool/fomod/ModuleConfig.xml"] :
+                ["Tool/enabled.txt", "Tool/Scripts/main.lua"];
+            var inspection = new ArchiveInspection(ordinary.Select(name => new ArchiveEntryInfo(name, 1, false)).ToArray(),
+                false, false, false, ordinary.Length, "Tool");
+            Assert.False(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection, "Download", game, installer));
+            var mixed = inspection with
+            {
+                Entries = [.. inspection.Entries, .. Product.Select(name => new ArchiveEntryInfo("Tool/" + name, 1, false))],
+                ExpandedBytes = ordinary.Length + Product.Length
+            };
+            Assert.True(ModBoundaryDiscovery.RequiresGlobalArchiveIntake(mixed, "Download", game, installer));
+        }
     }
 
     [Fact]
