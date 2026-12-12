@@ -1,17 +1,32 @@
-# v8.8.181 — Shared file explanations and safer mod intake
+# v8.8.181 - immutable release verified
 
-- Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
-- Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `c831d7b35262dbb2ed3bcb90cb2013b408ac2d07`. Public immutable [updater-main-747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-[Build 746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) published v8.8.180 from 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. [Windows verification](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) passed. Check the hosted updater and physical installation separately.
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
+> - Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
+> - Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
+> 
+> [Build 746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) published v8.8.180 from 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. [Windows verification](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) passed. Check the hosted updater and physical installation separately.
+> 
+> Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+> 
+> [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Verification boundary
 
-Source 63b7028f passed 202 focused integration tests, 577 core tests, locked solution and Windows restores, and the dependency notice check. Verify final release inputs and installed behavior separately.
+Current hosted-Windows closure: v8.8.181 source `c831d7b35262dbb2ed3bcb90cb2013b408ac2d07` passed run `48982936984` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.181-heaven-windows-closure.log`.
+
+Verified immutable GitHub release: [updater-main-747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747), exact source `c831d7b35262dbb2ed3bcb90cb2013b408ac2d07`, ZIP SHA-256 `ab0f73244539703bd1dd007c098cf7aa8cf95387da4d725e8840cf8ea4aec13a` and manifest SHA-256 `99b6210250a534457bd47259ca9a9c2ae47ddd1f4e832c2fa20f33b6f158db3c`. Public release and tag ref independently match the built artifact.
+
+The tested source remains `c831d7b35262dbb2ed3bcb90cb2013b408ac2d07` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 

@@ -1,8 +1,19 @@
-# v8.8.181 — Shared file explanations and safer mod intake
+# v8.8.181 - immutable release verified
 
-Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `c831d7b35262dbb2ed3bcb90cb2013b408ac2d07`. Public immutable [updater-main-747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,7 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-Source 63b7028f passed 202 focused integration tests, 577 core tests, locked solution and Windows restores, and the dependency notice check. Verify final release inputs and installed behavior separately.
+Windows Gate `48982936984` passed for `c831d7b35262dbb2ed3bcb90cb2013b408ac2d07`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.181-heaven-windows-closure.log`.
+
+Verified release `updater-main-747`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 
