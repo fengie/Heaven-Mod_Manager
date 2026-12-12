@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -101,6 +102,11 @@ public sealed partial class MainWindowViewModel
     {
         using var __mhwTrace = MhwModManager.Core.MasterDebugLog.BeginMethod();
         if (item is not ExternalLibraryReference external) return FilterMod(item);
+        if (!PathRules.Comparer.Equals(FrameworkFilter, AllFrameworks) &&
+            !(FrameworkFilter == ModFrameworkEvidence.ReShade && external.ItemId == ModFrameworkEvidence.ReShade) &&
+            !ModFrameworkEvidence.Classify(s.Paths.Game, external.Locations.Select(path =>
+                System.IO.Path.GetRelativePath(s.Paths.Game.GameRoot, path))).Contains(FrameworkFilter, PathRules.Comparer))
+            return false;
         var query = SearchText.Trim();
         return ModViewMode == "All" && PathRules.Comparer.Equals(CategoryFilter, AllCategories) && (external.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
             || external.ItemId.Contains(query, StringComparison.OrdinalIgnoreCase)

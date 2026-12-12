@@ -1,5 +1,7 @@
 using System.Xml.Linq;
 using System.Text.RegularExpressions;
+using System.Security.Cryptography;
+using MhwModManager.Filesystem;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -26,6 +28,26 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.Contains("github.event.pull_request.draft && github.event.action != 'ready_for_review' && github.event.action != 'converted_to_draft' && 'draft' || 'active'",
             concurrency.Groups["body"].Value, StringComparison.Ordinal);
         Assert.Contains("cancel-in-progress: true", concurrency.Groups["body"].Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ModDetailsTemplateLivesOutsideTheLibraryRows()
+    {
+        var document = XDocument.Load(Path.Combine(FindRepositoryRoot(),
+            "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        XElement Named(string name) => document.Descendants().Single(element =>
+            (string?)element.Attribute(xaml + "Name") == name);
+
+        var library = Named("ModLibraryGrid");
+        var pane = Named("ModDetailsPane");
+        Assert.Equal("Collapsed", (string?)library.Attribute("RowDetailsVisibilityMode"));
+        Assert.Null(library.Attribute("RowDetailsTemplate"));
+        Assert.DoesNotContain(library.Elements(), element => element.Name.LocalName == "DataGrid.RowDetailsTemplate");
+        Assert.Same(Named("ModDockGrid"), pane.Parent);
+        Assert.Equal("1", (string?)pane.Attribute("Grid.Row"));
+        Assert.Equal("{StaticResource ModDetailsTemplate}",
+            (string?)Named("DockedModDetails").Attribute("ContentTemplate"));
     }
 
     [Fact]
@@ -147,12 +169,16 @@ public sealed class InstalledWpfAcceptanceContractTests
     [Fact]
     public void WarmLibraryFixtureKeepsDistinctPayloadsAcrossTheByteBoundary()
     {
-        Assert.Equal(new byte[] { 31, 99, 90 },
-            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(99, 100));
-        Assert.Equal(new byte[] { 31, 0, 255, 90 },
-            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(255, 1000));
-        Assert.Equal(new byte[] { 31, 1, 0, 90 },
-            InstalledWpfModLifecycleE2ETests.WarmPackagePayload(256, 1000));
+        void AssertAsset(int index, int count, byte[] expected)
+        {
+            using var pak = new MemoryStream(InstalledWpfModLifecycleE2ETests.WarmPackagePayload(index, count));
+            var assets = UnrealPakAssetReader.Read(pak, TestContext.Current.CancellationToken);
+            Assert.NotNull(assets);
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(expected)), Assert.Single(assets).Value);
+        }
+        AssertAsset(99, 100, [31, 99, 90]);
+        AssertAsset(255, 1000, [31, 0, 255, 90]);
+        AssertAsset(256, 1000, [31, 1, 0, 90]);
         Assert.Equal(1000, Enumerable.Range(0, 1000)
             .Select(index => Convert.ToHexString(InstalledWpfModLifecycleE2ETests.WarmPackagePayload(index, 1000)))
             .Distinct(StringComparer.Ordinal)

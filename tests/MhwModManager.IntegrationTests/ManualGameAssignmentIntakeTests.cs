@@ -36,6 +36,46 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
     }
 
     [Fact]
+    public async Task Mixed_folder_review_identifies_stray_file_without_offering_game_assignment()
+    {
+        var source = Directory.CreateDirectory(Path.Combine(home, "Downloads")).FullName;
+        var zipPath = Path.Combine(source, "MHW Armor.zip");
+        var stray = Path.Combine(source, "unknown.bin");
+        using (var archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        using (var entry = archive.CreateEntry("nativePC/pl/armor/base.tex").Open())
+            entry.WriteByte(42);
+        await File.WriteAllTextAsync(stray, "unattributed", TestToken);
+
+        var service = CreateService();
+        var report = await service.ImportPathsAsync([source], ct: TestToken);
+        Assert.Equal(1, report.Routed);
+        var review = Assert.Single(report.Items, item => item.Status == GameModIntakeStatus.NeedsReview);
+        Assert.Equal(stray, review.SourcePath);
+
+        await IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            var window = new ModIntakeReviewWindow(report);
+            try
+            {
+                window.EnableManualAssignment(Games,
+                    (candidate, game) => service.AssignReviewedPackageAsync(candidate, game, TestToken));
+                var panel = Assert.IsType<DockPanel>(window.Content);
+                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var controls = Assert.Single(panel.Children.OfType<StackPanel>());
+                var actions = Assert.Single(controls.Children.OfType<WrapPanel>());
+                var games = Assert.Single(actions.Children.OfType<ComboBox>());
+                var assign = Assert.Single(actions.Children.OfType<Button>());
+
+                grid.SelectedItem = review;
+                games.SelectedIndex = 0;
+                Assert.False(assign.IsEnabled);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public Task Sorted_review_updates_the_assigned_package_and_preserves_other_candidates() =>
         IsolatedWpfSession.RunAsync((_, _) =>
         {

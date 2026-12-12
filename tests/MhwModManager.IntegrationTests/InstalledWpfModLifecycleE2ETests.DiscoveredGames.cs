@@ -264,7 +264,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                 if (list.Current.ExpandCollapseState == ExpandCollapseState.Expanded) list.Collapse();
                 await WaitForAsync(() =>
                 {
-                    var details = FindVisible("Docked mod details");
+                    var details = FindVisible("Selected mod details");
                     var library = FindVisible("Mod library");
                     return details is not null && library is not null && SavedLayout()?.ModDetailsDock == dock &&
                         (dock == WorkspaceDetailsDock.Right
@@ -292,9 +292,12 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             saved.NavigationOrder.SequenceEqual(original.NavigationOrder) &&
             saved.SidebarWidth == original.SidebarWidth && saved.ModToolsHeight == original.ModToolsHeight &&
             saved.ModDetailsDock == original.ModDetailsDock && saved.ModDetailsWidth == original.ModDetailsWidth &&
-            FindVisible("Docked mod details") is null && IsFixtureSelected() &&
+            FindVisible("Selected mod details") is { } detailsBelow &&
+            FindVisible("Mod library") is { } libraryAbove &&
+            detailsBelow.Current.BoundingRectangle.Top >= libraryAbove.Current.BoundingRectangle.Bottom &&
+            IsFixtureSelected() &&
             dashboard.Current.BoundingRectangle.Top < mods.Current.BoundingRectangle.Top,
-            UiTimeout, "Reset Layout restored and persisted the defaults", ct);
+            UiTimeout, "Reset Layout restores selected details below the library", ct);
         Assert.True(((SelectionItemPattern)mods.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected);
         Assert.Equal(run.ModBytes, await File.ReadAllBytesAsync(run.LiveModPath, ct));
         Assert.Single((await run.OpenCatalog().GetModsAsync(ct)).Where(mod => mod.Enabled),

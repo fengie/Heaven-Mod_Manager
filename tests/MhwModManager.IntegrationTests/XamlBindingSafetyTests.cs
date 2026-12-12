@@ -17,6 +17,19 @@ public sealed partial class XamlBindingSafetyTests
     }
 
     [Fact]
+    public void FrameworkAndCategoryFiltersAreVisibleWithTheOrganizationPanelClosed()
+    {
+        var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var visibleFilters = Assert.Single(document.Descendants(wpf + "WrapPanel"),
+            panel => (string?)panel.Attribute(xaml + "Name") == "ModLibraryToolbar");
+        Assert.Collection(visibleFilters.Elements(wpf + "ComboBox"),
+            filter => Assert.Equal("{Binding CategoryFilter,Mode=TwoWay}", (string?)filter.Attribute("SelectedItem")),
+            filter => Assert.Equal("{Binding FrameworkFilter,Mode=TwoWay}", (string?)filter.Attribute("SelectedItem")));
+    }
+
+    [Fact]
     public void LibraryViewRefreshCannotOverlapGridRowEdits()
     {
         var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));
@@ -32,10 +45,22 @@ public sealed partial class XamlBindingSafetyTests
             template => (string?)template.Attribute(xaml + "Key") == "ModDetailsTemplate");
         Assert.Contains(details.Descendants(wpf + "CheckBox"), box =>
             (string?)box.Attribute("IsChecked") == "{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}");
-        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)library.Attribute("RowDetailsTemplate"));
+        Assert.Null(library.Attribute("RowDetailsTemplate"));
+        Assert.Empty(library.Elements(wpf + "DataGrid.RowDetailsTemplate"));
         var docked = Assert.Single(document.Descendants(wpf + "ContentControl"),
             content => (string?)content.Attribute(xaml + "Name") == "DockedModDetails");
-        Assert.Equal((string?)library.Attribute("RowDetailsTemplate"), (string?)docked.Attribute("ContentTemplate"));
+        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)docked.Attribute("ContentTemplate"));
+        Assert.Equal("{Binding SelectedLibraryItem}", (string?)docked.Attribute("Content"));
+
+        var title = Assert.Single(details.Descendants(wpf + "TextBlock"),
+            text => (string?)text.Attribute("Text") == "{Binding DisplayName}");
+        var inline = Assert.Single(title.Descendants(wpf + "DataTrigger"),
+            trigger => (string?)trigger.Attribute("Binding") ==
+                "{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}");
+        Assert.Equal("True", (string?)inline.Attribute("Value"));
+        var visibility = Assert.Single(inline.Elements(wpf + "Setter"));
+        Assert.Equal("Visibility", (string?)visibility.Attribute("Property"));
+        Assert.Equal("Collapsed", (string?)visibility.Attribute("Value"));
     }
 
     [Fact]

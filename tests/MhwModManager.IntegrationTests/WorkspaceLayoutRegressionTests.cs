@@ -156,7 +156,7 @@ public sealed class WorkspaceLayoutRegressionTests
     }
 
     [Fact]
-    public void ModDetailsDockKeepsItsPreferenceWhenWindowOrSelectionRequiresInline()
+    public void ModDetailsDockKeepsItsPreferenceWhenSideDockCannotFit()
     {
         var saved = WorkspaceLayout.Normalize(WorkspaceLayout.Default with
         {

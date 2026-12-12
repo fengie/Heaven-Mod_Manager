@@ -1,6 +1,25 @@
 # Installed WPF mod lifecycle acceptance
 
+Positive Unreal automatic-install fixtures use indexed, inert PAKs and supported
+IoStore tables through `UnrealPackageFixtures`. Tiny opaque files belong in
+explicit incomplete-coverage or review tests, since different container names
+do not prove compatible contents. Run `PackagedUnrealFixtureTests` before the
+hosted workflow to verify complete, nonconflicting planner coverage for nested
+collections and the 104/1,000-package libraries. These checks do not replace the
+packaged UI or real-library receiving tests.
+
+The same preflight also checks baseline and comparison packages for every
+registered profile. `ProfilePackagePayload` is shared by ordinary Inbox seeds
+and per-profile comparison imports, so an opaque second PAK cannot silently
+turn a positive automatic-install scenario into an incomplete-coverage case.
+
 InstalledWpfModLifecycleE2ETests is an xUnit v3 suite using real Windows UI Automation on a runnable WPF application published from an exact source revision. It does not call view-model commands as a substitute for UI testing.
+
+## Exploratory audit on the owning host
+
+After the deterministic checks pass, open the exact installed build with the real library and make a separate exploratory pass. Start with the current view and choose what to inspect from what the app shows. Follow surprising rows, unclear labels, unavailable controls, and apparent duplicates back to the package folders, archive members, or indexed targets. Change search, filters, game selection, and view width when these help explain what a user sees. Use disposable game and library copies for changes that write files or deploy mods.
+
+Record the installed build, views and packages sampled, direct file evidence, and what remains unverified. An existing answer key can validate a discovered case after the exploration. Track newly found defects and add the smallest reproducible regression for each. Keep screenshots, source names and raw evidence on the owning host and publish sanitized findings. Keep the exploratory receipt alongside the deterministic results so a passing fixture cannot silently stand in for installed use.
 
 ## Running the discovered-profile checks
 
@@ -10,13 +29,21 @@ The November 20 H2 snapshot contained 37 registrations. The read-only host censu
 
 ## Planning with the actual registered library
 
-On the host that owns the library, set `MHW_REAL_LIBRARY_STATE` to the installed Manager's `State` directory and run `dotnet test --project tests/MhwModManager.IntegrationTests -c Release --filter-class MhwModManager.IntegrationTests.RealLibraryPlannerTests --output Detailed`. The four opt-in cases require existing registered databases for WUCHANG, Sifu, Stellar Blade and Monster Hunter World. Each reads the database through SQLite read-only mode, snapshots it into disposable local storage, and compares the same deployment plan with both inventory orders. The receipt includes game IDs and aggregate counts. Verify expected winners and family membership against a labeled real corpus, and verify import, UI navigation, deployment, and restore with disposable copies on the owning host.
+On the host that owns the library, set `MHW_REAL_LIBRARY_STATE` to the installed Manager's `State` directory and run `dotnet test --project tests/MhwModManager.IntegrationTests -c Release --filter-class MhwModManager.IntegrationTests.RealLibraryPlannerTests --output Detailed`. The four opt-in cases require existing registered databases for WUCHANG, Sifu, Stellar Blade and Monster Hunter World. Each reads the database through SQLite read-only mode, snapshots it into disposable local storage, and compares both inventory orders using the application's planner and captured-content readers. When a check needs captured blobs, it reads them from that game's existing store. The receipt includes game IDs, aggregate counts, blocker codes, and incomplete-coverage codes. Verify expected winners and family membership against a labeled real corpus, and verify import, UI navigation, deployment, and restore with disposable copies on the owning host.
 
 Set `MHW_REAL_LIBRARY_ANSWER_KEYS` to a private local directory to also check independently researched planner outcomes. Save one file per registered game ID. Each target includes the canonical Manager target path, every enabled provider's local mod ID and payload SHA-256, the independent evidence, and either a `winner` mod ID or a `blockingReason` planner code. Freeze the expected outcomes before reading the candidate result. A changed provider set or digest requires review of the source fixture. The receipt reports checked and unchecked target counts without printing the path, provider, digest or evidence. This check covers indexed planner targets. Use a separate labeled intake and family corpus for missing files and relationships.
+
+Set `MHW_REAL_LIBRARY_ALL_PROFILES=1` to include every registered game in the saved-plan census. The four default profiles remain required. Other profiles without a database or indexed files emit a `[real-library-gap]` receipt and contribute no planner coverage. If answer-key verification is enabled, provide a key for each profile whose plan is evaluated.
 
 An answer key may include a `families` array alongside or in place of `targets`. Each family contains `members` with the complete set of local mod IDs and `evidence` from independent sources. Use one-member groups to check packages that should stay separate. The test runs the same logical grouping used by the Mods tab. It rejects both split families and unintended extra members and reports the number of checked and unchecked active packages.
 
 To verify folder boundaries, set `MHW_REAL_LIBRARY_HOME` to the installed Manager's tool root containing its managed libraries. Add a `collections` array to the same private game key. Each entry contains the `modId` of a tracked folder, independent `evidence`, a complete `inventory` of source-relative file names, and a `boundaries` array. Each boundary has a `relativePath` and a string `kind` of `Folder`, `Archive`, `Review`, or `FileSet`. Include `files` for explicit file sets, `sourcePrefix` when a wrapper is removed, and `requiresSelection` when the operator must choose. Use forward slashes and preserve case. The probe runs the Manager's existing read-only folder preview and reports aggregate coverage. It checks tracked directory boundaries. Archive contents, untracked intake, installation, and restore require separate tests.
+
+### Replaying an independently verified IoStore overlap
+
+Set `MHW_REAL_IOSTORE_REPLAY` to a private directory with `first` and `second` subdirectories. Each holds one complete Stellar Blade `.pak` / `.utoc` / `.ucas` triplet with the original container basename and files up to 2 MiB each. Choose differently named triplets that independently supply the same exact export chunk ID with different bytes. Keep the local files and answer key private. Confirm the intended game-relative targets from the installed manifest or release instructions before freezing the fixture.
+
+Run `dotnet test --project tests/MhwModManager.IntegrationTests -c Release --filter-class MhwModManager.IntegrationTests.UnrealIoStoreCompatibilityTests --minimum-expected-tests 5`. The opt-in case drives Preview, Apply and Undo through the view model with a disposable Stellar Blade profile. It requires a separate Apply Reviewed Changes action, rejects a stale review, compares the destinations and all triplet bytes against the input, checks the unrelated baseline and verifies that Undo restores the original files and deployment manifest. Use installed UI Automation separately to verify the rendered controls and packaged build.
 
 ## Functional tests
 

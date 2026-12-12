@@ -14,9 +14,9 @@ public sealed partial class MainWindowViewModel
     private async Task ImportArchive()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var dlg=new OpenFileDialog{Filter="Mod archives|*.zip;*.7z;*.rar|All files|*.*",Multiselect=true};
+        var dlg=new OpenFileDialog{Filter="Mod archives|*.zip;*.7z;*.rar;*.zipmod|All files|*.*",Multiselect=true};
         if(dlg.ShowDialog()!=true)return;
-        if(dlg.FileNames.Length>1)
+        if(dlg.FileNames.Length>1 || SideloaderZipmod.IsContainerPath(dlg.FileName))
         {
             await ImportModPathsAsync(dlg.FileNames);
             return;

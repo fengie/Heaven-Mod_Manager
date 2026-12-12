@@ -12,7 +12,7 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
     Func<string,CancellationToken,IReadOnlyList<string>>? discoverChildren=null,
     Func<string,CancellationToken,ManagedCollectionLayout>? inspectShelf=null)
 {
-    private readonly ExactPackageCopies exactCopies = new(db);
+    private readonly ExactPackageCopies exactCopies = new(db, scanner?.Profile is { AdapterId: "unreal-paks" } profile ? profile.Id : null);
     private readonly ExactPackageCopies shelfCopyHashes = new();
     private readonly SemaphoreSlim folderRefresh = new(1,1);
     private HashSet<string>? reconciledTopLevelFolders;
@@ -68,6 +68,12 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         scanner.ValidateStagedInboxPackage(root, ct);
+    }
+
+    public void ValidateSideloaderArchive(Stream input)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        SideloaderZipmod.VerifyForProfile(input, scanner.Profile);
     }
 
     public async Task RefreshFoldersAsync(CancellationToken ct=default)
