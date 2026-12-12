@@ -125,11 +125,15 @@ public sealed class SupportBundlePrivacyTests : IDisposable
         const string correlation = "fixture-preview-correlation";
         const string privatePath = @"C:\fixture-private-person\payload.bin";
         const string marker = "PRIVATE_EXPORT_CANARY";
-        const string message = privatePath + "; token=" + marker;
+        const string message = privatePath + "; token=" + marker +
+            "\npassword=\"two words " + marker + "\"\nAuthorization: Basic " + marker +
+            "\nCookie: session=abc; preference=" + marker;
         var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
         {
             ["path"] = privatePath,
             ["nested"] = new Dictionary<string, object?> { ["apiKey"] = marker },
+            ["api-key"] = marker,
+            ["detail"] = "refresh_token='" + marker + "'",
             ["phase"] = "preview"
         });
         var stamp = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);

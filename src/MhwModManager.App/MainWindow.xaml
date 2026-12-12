@@ -2129,7 +2129,7 @@
                                  AutomationProperties.Name="Launch result details"
                                  MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
                     </Expander>
-                    <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"
+                    <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"
                                AutomationProperties.Name="Operation status" AutomationProperties.LiveSetting="Polite"/>
                     <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Text="{Binding FooterText}">
                         <TextBlock.Style>

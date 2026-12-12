@@ -13,7 +13,9 @@ public sealed class SupportBundleService(ManagerDatabase db,string stateRoot,Dia
 {
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
     private static readonly Regex SecretAssignmentPattern = new(
-        @"(?i)(?<prefix>\b(?:authorization)\b\s*[:=]\s*bearer\s+|\b(?:token|access[_-]?token|api[_-]?key|apikey|password|secret|credential|cookie)\b\s*[:=]\s*)(?<value>[^\s,;""'&}\]]+)",
+        // A quoted value, authorization scheme or cookie can contain spaces
+        // and separators. Retain the label and redact the rest of that line.
+        @"(?i)(?<prefix>\b(?:authorization|(?:access|refresh|id)[_-]?token|token|api[_-]?key|password|secret|credential|cookie)\b[""']?\s*[:=]\s*)[^\r\n]*",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
     private static readonly Regex WindowsAbsolutePathPattern = new(
         @"(?<![A-Za-z0-9_])(?:[A-Za-z]:\\|\\\\)[^""'\r\n<>|,;]+",
@@ -257,6 +259,7 @@ public sealed class SupportBundleService(ManagerDatabase db,string stateRoot,Dia
             ||name.Contains("secret",StringComparison.OrdinalIgnoreCase)
             ||name.Contains("password",StringComparison.OrdinalIgnoreCase)
             ||name.Contains("api_key",StringComparison.OrdinalIgnoreCase)
+            ||name.Contains("api-key",StringComparison.OrdinalIgnoreCase)
             ||name.Contains("apikey",StringComparison.OrdinalIgnoreCase)
             ||name.Contains("authorization",StringComparison.OrdinalIgnoreCase)
             ||name.Contains("credential",StringComparison.OrdinalIgnoreCase)
