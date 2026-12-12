@@ -9,7 +9,7 @@
     "companyTrainingStatus":  "external-canonical",
     "status":  "v8.8.177-immutable-release-published",
     "nextMilestone":  "Current v8.8.177 immutable updater-main-742 is source-verified at c3625cb1cb7253056fafd67932a6a50ddd491611 (Windows Gate 48944940934), with exact ZIP/manifest SHA-256. Do not republish.",
-    "nextRequiredAction":  "Continue unresolved real-device, corpus and independent trust acceptance in _AGENT_CONTEXT/PROJECT_PLAN.md. Preserve immutable release and its exact-source receipt.",
+    "nextRequiredAction":  "Hosted updater/rollback48946053649 passed; receipt _AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.177.log. Receive immutable build742 through ordinary H2 updater and verify outfit/reindex/rendered recovery; preserve exact held-copy and independent trust obligations. Do not republish177.",
     "verificationAppliesToCommit":  "c3625cb1cb7253056fafd67932a6a50ddd491611",
     "lastClosedVerificationCommit":  "c3625cb1cb7253056fafd67932a6a50ddd491611",
     "lastClosedVerificationRun":  "v8.8.177 source c3625cb1cb7253056fafd67932a6a50ddd491611: hosted Windows verification run 48944940934 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
