@@ -2,21 +2,21 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.177
+## Current physical receiving: v8.8.177
 
-Finish the coherent #1187 outfit lifecycle and #1188 reindex recovery with #1186 headers and preserved #1168 readable results through one final reviewed source and release. H2 owns frozen real-source answers and physical receiving; H1 owns integration, exact gates and publication. Do not rerun the old header-only gate as proof of the new union.
+The coherent #1187 outfit lifecycle, #1188 reindex recovery, #1186 headers and preserved #1168 readable results are merged and published as build742. H2 owns frozen real-source answers and ordinary installed receiving; H1 owns evidence consolidation and the later #1189 Settings increment. Do not republish177.
 
-1. Verify combined component/command/row/theme/binding/inventory regressions, independent review and exact native gates. Preserve all donor histories and original1137/1164 holds.
-2. Publish through the normal release/update path. On H2 verify exact installed identity, selected-row preference updates, original/replacement/normal/Undo, unchanged unrelated model/NPC targets, readable dark controls and truthful local failure/committed-refresh feedback. Verify real WUCHANG Rebuild index indexes healthy peers, hides the deleted empty shell and preserves raw history/pending choices. Keep auto-update enabled.
+1. Reuse completed final a8a8 source review and exact native gates, release48944940934 and hosted updater/rollback48946053649. Preserve donor histories and original1137/1164 holds.
+2. Use the ordinary updater to receive published build742 on H2. Verify exact installed identity, selected-row preference updates, original/replacement/normal/Undo, unchanged unrelated model/NPC targets, readable dark controls and truthful local failure/committed-refresh feedback. Verify real WUCHANG Rebuild index indexes healthy peers, hides the deleted empty shell and preserves raw history/pending choices. Keep auto-update enabled.
 3. Retain broad source activation and legacy saved-choice behavior; do not mark this delivered from a pushed branch, private replay or green isolated tests. Close #1187 only after installed receiving. The exact known held-copy conjunction remains separately UNVERIFIED.
 
 ## Current release acceptance
 
-Current v8.8.176 Windows verification: source `95e914da87d6c18bc2ed6936957aa6d54faf0309`; run `48909070801` (0 failures).
+Current v8.8.177 Windows verification: source `c3625cb1cb7253056fafd67932a6a50ddd491611`; run `48944940934` (0 failures).
 
-Verified immutable GitHub release: [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741), exact source `95e914da87d6c18bc2ed6936957aa6d54faf0309`, ZIP SHA-256 `f2d5fe8d99055760baba8bc13a3a7d1eba81836d87f6969639a30e1a4c50f810` and manifest SHA-256 `a724ea9fe2a861b53d64dc8c89b06772cb3d098ae3dcb91c9571c070607f7a3f`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), exact source `c3625cb1cb7253056fafd67932a6a50ddd491611`, ZIP SHA-256 `5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78` and manifest SHA-256 `a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31`. Public release and tag ref independently match the built artifact.
 
-The [hosted updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.176.log) separately proves fixture build 60→741 update and rollback. It does not establish physical H2 installation. Reconcile the [live H2 receiving receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/791#issuecomment-7627140994) before repeating work. Its current receiving lane is ordinary build 740→741, exact installed identity and normal catalog refresh; MHW must retain all 91 enabled mods without the changed-layout blocker. Also verify the held duplicate appears once, remains held and preserves both sources; check separate mod details, framework filters, unavailable-source guidance and nested/duplicate rows. Keep broader corpus, latency, recovery and independent publisher-trust acceptance under PROJECT_PLAN.md distinct.
+Hosted update and injected rollback passed [run48946053649](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48946053649), with [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.177.log). The [physical receiving ledger](https://github.com/fengie/Heaven-Mod_Manager/issues/791#issuecomment-7627140994) records build741 baseline; ordinary742 receiving is assigned to H2. Hosted proof does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
