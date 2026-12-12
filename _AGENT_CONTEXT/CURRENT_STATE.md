@@ -3,7 +3,7 @@
 - The footer uses the theme text color so you can read operation results. Timing reports preserve the recorded outcome.
 - Support exports remove more sensitive details, including quoted credentials, and publish the ZIP only after writing it successfully. Review the contents before sharing.
 
-[Windows run 48989663098](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48989663098) covers v8.8.182 source c52983367747abd9f363417e6c9e57ed76c025fd. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
+[Windows run 48989663098](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48989663098) covers v8.8.182 source c52983367747abd9f363417e6c9e57ed76c025fd. [Build 748](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-748) is published. Verify installed behavior separately.
 
 Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
 
