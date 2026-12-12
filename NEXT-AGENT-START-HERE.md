@@ -1,8 +1,19 @@
-# v8.8.184 — Readable mod columns and stable operation results
+# v8.8.184 - immutable release verified
 
-Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `4ba65e3ad832f19bf6096434abfb79d2f73f701d`. Public immutable [updater-main-750](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-750) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,7 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-Generic Coverage overwrote the previous operation result. The saved-width test also reproduced clipping at all three scales. After correction, 80 focused WPF, page state, layout and binding checks passed on the changes in 53af59b7 with zero skips. Verify the packaged application and actual installed layout separately.
+Windows Gate `49005587871` passed for `4ba65e3ad832f19bf6096434abfb79d2f73f701d`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.184-heaven-windows-closure.log`.
+
+Verified release `updater-main-750`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 
