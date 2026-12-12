@@ -1,3 +1,6 @@
+using System.Windows.Documents;
+using System.Windows.Markup;
+using System.Xml.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -9,6 +12,59 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class WorkspaceLayoutRegressionTests
 {
+    [Theory]
+    [InlineData(720, 14, 80)]
+    [InlineData(1140, 14, 80)]
+    [InlineData(720, 18, 90)]
+    [InlineData(720, 22, 80)]
+    [InlineData(1140, 14, 155)]
+    public Task RestoredToolsShowSearchAndBothFiltersWithoutScrolling(int width, int fontSize, int savedHeight) =>
+        IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName, "MhwModManager.sln"))) root = root.Parent;
+            var app = Path.Combine(root!.FullName, "src", "MhwModManager.App");
+            XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+            XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+            var shell = XDocument.Load(Path.Combine(app, "MainWindow.xaml"));
+            var row = shell.Descendants(w + "RowDefinition").Single(e => (string?)e.Attribute(x + "Name") == "ModToolsRow");
+            Assert.Equal(WorkspaceLayout.MinimumToolsHeight, (double)row.Attribute("MinHeight")!);
+            var card = shell.Descendants(w + "TextBox").Single(e => (string?)e.Attribute(x + "Name") == "ModSearchBox")
+                .Ancestors(w + "Border").First();
+            // Keep actual layout and theme. Loose XAML has no window handlers or hover animation.
+            card.Descendants().Attributes().Where(a => a.Name.LocalName is "Click" or "SelectionChanged").Remove();
+            var styles = XDocument.Load(Path.Combine(app, "App.xaml")).Root!.Element(w + "Application.Resources")!
+                .Elements().Where(e => e.Name.LocalName is "Color" or "SolidColorBrush" ||
+                    e.Name == w + "Style" && ((string?)e.Attribute("TargetType") is "TextBox" or "ComboBox" or "Button" ||
+                    (string?)e.Attribute(x + "Key") is "Card" or "SubtleCard" or "StatusBadge" or "Eyebrow")).ToArray();
+            styles.SelectMany(e => e.Descendants(w + "Setter")).Where(e =>
+                ((string?)e.Attribute("Property"))?.StartsWith("local:", StringComparison.Ordinal) == true).Remove();
+            var markup = new XElement(w + "Grid", new XAttribute(XNamespace.Xmlns + "x", x),
+                new XElement(w + "Grid.Resources", styles),
+                new XElement(w + "Grid.RowDefinitions", new XElement(w + "RowDefinition", new XAttribute("Height", 0)), row), card);
+            var panel = (Grid)XamlReader.Parse(markup.ToString());
+            TextElement.SetFontSize(panel, fontSize);
+            var layout = WorkspaceLayout.Normalize(new WorkspaceLayout([], 195, savedHeight));
+            panel.RowDefinitions[1].Height = layout.ModToolsHeight is double h ? new GridLength(h) : GridLength.Auto;
+            panel.Measure(new Size(width, 420));
+            panel.Arrange(new Rect(0, 0, width, 420));
+            panel.UpdateLayout();
+            var scroll = Assert.IsType<ScrollViewer>(Assert.IsType<Border>(panel.Children[0]).Child);
+            var content = Assert.IsType<Grid>(scroll.Content);
+            var filters = Assert.IsType<WrapPanel>(content.Children[1]);
+            var fields = filters.Children.OfType<ComboBox>().ToArray();
+            Assert.Equal(2, fields.Length);
+            foreach (var field in fields.Cast<FrameworkElement>().Prepend(Assert.IsType<TextBox>(panel.FindName("ModSearchBox"))))
+            {
+                var bounds = field.TransformToAncestor(content).TransformBounds(new Rect(field.RenderSize));
+                Assert.True(bounds.Height > 0 && bounds.Bottom <= scroll.ViewportHeight,
+                    $"{AutomationProperties.GetName(field)} ends at {bounds.Bottom} in {scroll.ViewportHeight} visible DIPs");
+            }
+            Assert.Equal(0d, scroll.VerticalOffset);
+            Assert.Equal(ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);
+            return Task.CompletedTask;
+        });
+
     [Fact]
     public void UnknownDuplicateAndInvalidSavedLayoutValuesRecoverWithoutLosingTabs()
     {
