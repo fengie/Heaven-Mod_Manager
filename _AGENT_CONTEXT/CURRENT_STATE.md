@@ -8,6 +8,8 @@ The final source also integrates #1188: continue healthy-source indexing despite
 
 Independent c2fb review found that the visibility API discarded canonical `HasSavedReferences`, so resource-provider-only and newer-version references could be falsely counted hidden while SQL kept them visible. The API now preserves those references; all 15 reindex cases pass, including both new saved-reference cases reporting unavailable rather than hidden. This supersedes the c2fb review hold only after independent readback; final gates and installed receiving remain required.
 
+The first full union feature run `48937105436` at `6cfb72a3` passed 25/26 stages. Its integration suite had 1 failure, 1,998 passes and 21 explicit skips: `ModLibraryVisibleScopeTests` still expected the old `ReindexVisibleCommand` binding. The existing assertion now names the actual tested `RebuildModInfoCommand`, preserving its visible-scope contract. No production change or gate relaxation; fresh exact-head checks remain required. The disjoint #1189 Settings follow-on was stopped with zero source changes while this delivery repair takes priority.
+
 ## Last verified release: v8.8.176
 
 Last released product source: `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.

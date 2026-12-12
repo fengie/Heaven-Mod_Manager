@@ -80,7 +80,7 @@ public sealed class ModLibraryVisibleScopeTests
             xaml,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Content=\"{Binding RefreshVisibleLabel}\" Command=\"{Binding ReindexVisibleCommand}\"",
+            "Content=\"{Binding RefreshVisibleLabel}\" Command=\"{Binding RebuildModInfoCommand}\"",
             xaml,
             StringComparison.Ordinal);
         Assert.Contains(
