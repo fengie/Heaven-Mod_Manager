@@ -1,10 +1,10 @@
-# v8.8.177 — Header fit candidate
+# v8.8.177 — Outfit recovery and readable workspace
 
-Active source work is `fix/791-column-header-fit-177`, based on evidence main `e5182d4d9c9054bf97b993f4799c6fdec774b347`. Complete existing gates/release/receiving for the three column minimums and rendered regression; never claim a candidate or local test as installed. Preserve source ownership and original1137/1164 custody.
+Complete the coherent #1187/#1186 release with preserved #1168 UI work. H1 owns source integration/publication; H2 owns its frozen actual-file answer key and ordinary installed receiving. H1 focused union tests passed36 with one private case unsupplied; H2 donor f593 passed that real case. Header-only c664 CI does not verify the new union. Keep original1137/1164 and exact held-copy acceptance separate.
 
 Last released product source: `fengie/Heaven-Mod_Manager@main` at `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-Heaven2 verified ordinary update to741, MHW72 enabled/72 effective and unchanged deployed hashes. The exact known held duplicate remains UNVERIFIED: check its hold, nonautomatic activation and both preserved sources. Header177 receiving remains open.
+Heaven2 verified ordinary update to741, MHW72 enabled/72 effective and unchanged deployed hashes. The exact known held duplicate remains UNVERIFIED: check its hold, nonautomatic activation and both preserved sources. Combined177 outfit/header/theme receiving remains open.
 
 Follow [Resuming release work](AGENTS.md#resuming-release-work), [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) and the [verification boundary](#verification-boundary). Reconcile canonical release evidence before claiming publication or physical adoption.
 

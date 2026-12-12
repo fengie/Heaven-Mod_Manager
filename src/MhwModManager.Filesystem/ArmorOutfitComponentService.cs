@@ -110,6 +110,8 @@ public sealed class ArmorOutfitComponentService(ManagerDatabase db, BlobStore bl
             var registered=(await db.GetModsAsync(true,ct)).SingleOrDefault(mod=>mod.Id==componentId);
             if(registered is null || !PathRules.Comparer.Equals(registered.SourcePath,destination))
                 throw new IOException("The outfit component identity is already owned by another source.");
+            if(registered.Enabled)
+                throw new InvalidOperationException("The active outfit copy is missing. Restore or disable it before preparing a replacement.");
             await db.SetSettingAsync(custodyKey,sourceId,ct);
             await db.FinishDiscoveryAsync([componentId],ct);
         }

@@ -4,7 +4,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current delivery candidate: v8.8.177
 
-Finish exact-head admission, independent review, integration, immediate normal release and installed header receiving for `fix/791-column-header-fit-177`. It corrects the H2 build741 STAGED ON/LOAD ORDER clipping using existing minimum widths. Verify saved72/76 widths, wider preferences and ordinary sorting; do not change the held Preview donor1137 or user library. Local UI/layout tests pass13/13; hosted/released/installed177 remain unverified.
+Finish the coherent #1187 outfit recovery with #1186 headers and preserved #1168 readable results through one final reviewed source and release. H2 owns frozen real-source answers and physical receiving; H1 owns integration, exact gates and publication. Do not rerun the old header-only gate as proof of the new union.
+
+1. Verify combined component/command/row/theme/binding/inventory regressions, independent review and exact native gates. Preserve all donor histories and original1137/1164 holds.
+2. Publish through the normal release/update path. On H2 verify exact installed identity, selected-row preference updates, original/replacement/normal/Undo, unchanged unrelated model/NPC targets, readable dark controls and local failure feedback. Keep auto-update enabled.
+3. Retain broad source activation and legacy saved-choice behavior; do not mark this delivered from a pushed branch, private replay or green isolated tests. Close #1187 only after installed receiving. The exact known held-copy conjunction remains separately UNVERIFIED.
 
 ## Current release acceptance
 

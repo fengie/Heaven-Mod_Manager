@@ -2,12 +2,46 @@ using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Windows.Controls;
+using System.Windows.Data;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 public sealed class OutfitCommandTests
 {
+    [Fact]
+    public Task Missing_captured_bytes_report_the_real_failure_without_activating_or_deploying() =>
+        IsolatedWpfSession.RunAsync(async (services,ct)=>
+        {
+            const string target=@"nativePC\pl\f_equip\pl046_0000\body\mod\body.mod3";
+            var source=Path.Combine(services.Paths.ModsRoot,"collection");
+            var path=Path.Combine(source,target);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path,"preserved original outfit",ct);
+            var original=new ModDescriptor("collection","collection","Original source",source,false,10);
+            await services.Database.UpsertModAsync(original,ct);
+            await services.Scanner.CaptureAsync(original,ct);
+            var captured=Assert.Single(await services.Database.GetModFilesAsync(ct));
+            var blob=services.Blobs.PathFor(captured.BlobSha256);
+            File.Delete(blob);
+            using var vm=new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled=false,ConfirmBeforeApply=false };
+            await vm.Coverage.RefreshAsync(true,ct);
+            var row=vm.OutfitRows.First(item=>item.ModelId=="pl046_0000");
+            vm.SelectedOutfit=row;
+            var feedback=new TextBox { DataContext=vm };
+            feedback.SetBinding(TextBox.TextProperty,new Binding(nameof(MainWindowViewModel.OutfitFeedback)) { Mode=BindingMode.OneWay });
+            await vm.ChooseOutfitCommand.ExecuteAsync(Assert.Single(row.Options));
+            Assert.StartsWith("Outfit operation failed.",vm.OutfitFeedback);
+            Assert.Contains(Path.GetFileName(blob),vm.OutfitFeedback,StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(vm.OutfitFeedback,feedback.Text);
+            Assert.Same(row,vm.SelectedOutfit);
+            Assert.False(Assert.Single(await services.Database.GetModsAsync(true,ct)).Enabled);
+            Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+            Assert.False(File.Exists(services.Executor.Destination(target)));
+            Assert.Equal("preserved original outfit",await File.ReadAllTextAsync(path,ct));
+        },DiscoveredGameProfiles.Load().Single(profile=>profile.IsMonsterHunterWorld));
+
     [Fact]
     public Task Real_captured_outfit_switches_both_ways_and_undo_restores_independent_answers()
     {

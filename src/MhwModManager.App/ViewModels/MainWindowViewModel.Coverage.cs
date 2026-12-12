@@ -110,9 +110,14 @@ public sealed partial class MainWindowViewModel
             await LoadOutfits(ct);
             StatusText = OutfitFeedback = selection.ModId is null ? "Armor uses the normal load order." : "Outfit applied.";
             }
-            catch(Exception ex) when(ex is not OperationCanceledException)
+            catch(OperationCanceledException)
             {
-                OutfitFeedback="Outfit was not changed. "+ex.Message;
+                OutfitFeedback="Outfit operation cancelled. Refresh the armor view to check its current state.";
+                throw;
+            }
+            catch(Exception ex)
+            {
+                OutfitFeedback="Outfit operation failed. "+ex.Message;
                 throw;
             }
         });

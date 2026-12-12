@@ -91,7 +91,7 @@
     ".verification/trusted-v8.7.0-files.json",
     ".verification/trusted-v8.7.0-src.zip"
   ],
-  "nextAgentObligation":  "Read the current release acceptance in _AGENT_CONTEXT/NEXT_STEPS.md before scheduling release or installed verification. Inherit and recursively propagate the full continuity constitution and active Learned Rules.",
+  "nextAgentObligation":  "Read current #1187/#1186 release acceptance in _AGENT_CONTEXT/NEXT_STEPS.md; verify exact combined source and H2 outfit/Undo/rendered receiving. Preserve original1137/1164 holds. Inherit and recursively propagate the full continuity constitution and active Learned Rules.",
   "requiredToolingFiles": [
     "scripts/testing/Test-AgentHandoff.ps1",
     "scripts/build/Build-Source-Handoff.ps1",

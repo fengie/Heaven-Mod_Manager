@@ -1,6 +1,6 @@
 # v8.8.177 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 09:37:42 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 11:36:15 PM EST** _(repo-enforced)_
 
 Current product version: **8.8.177** (candidate; installed release remains v8.8.176/build 741).
 
@@ -10,10 +10,12 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
-## v8.8.177 — Keep staging and load-order headers readable
+## v8.8.177 — Reliable outfit switching and readable controls
 
-- Preserve enough column width for STAGED ON and both LOAD ORDER headings, including old saved narrow widths. Wider user preferences and sorting remain available.
-- Verify the production header style and settings restoration at 100%, 150% and 200% layout scale. This candidate is not yet released or installed.
+- Choose an armor outfit without enabling unrelated files from its source collection. Captured model components use normal staged activation, conflict checks and transactional recovery.
+- Refresh preferred/deployed outfit labels on the existing selected row; show the complete local action result. Keep nested tabs and selected cells in the dark palette.
+- Expand, scroll and select long Apply/Launch results and catalog details; wrap Profiles/Support actions while preserving Export Mod List.
+- Keep staging/load-order headings readable after restoring old narrow widths. Final combined release and installed receiving remain unverified.
 
 ## v8.8.176 — Clarify mod sources, details and compatibility
 

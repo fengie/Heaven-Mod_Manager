@@ -1,6 +1,8 @@
-# v8.8.177 — Header fit candidate
+# v8.8.177 — Scoped outfit recovery and readable controls
 
-Canonical state for this source change is v8.8.177, with release verification still open. Owned branch `fix/791-column-header-fit-177` starts from canonical evidence main `e5182d4d9c9054bf97b993f4799c6fdec774b347`. The change adds minimum widths to three existing headers and a production-style rendered/settings-restoration regression. Baseline failed at all three layout scales; 13 focused UI/layout tests passed after the version metadata update. Hosted177, release and installed receiving are unverified. No game/mod/state changes. Preserve original1137/1164 custody and exact held-copy acceptance.
+Source work combines the existing #1186 header correction, preserved #1168 result/catalog/action UI, and #1187's actual H2 outfit-switch repair. The selected model becomes an explicitly enabled captured component; the broad original source stays unchanged. Ordinary journaling, outside-model checks, normal load order and Undo remain authoritative. Existing saved choices do not activate disabled sources on upgrade.
+
+H1 combined focused verification passed 36 tests with one owner-local answer-key case unsupplied. H2 donor f593 independently passed the real command sequence and recovery with frozen source answers; see [owning receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7644356643). The earlier header-only c664 native gates passed, but do not verify this combined revision. Final union review, exact hosted checks, release and ordinary installed receiving remain open. Preserve original1137/1164 custody and exact held-copy acceptance; no live game deployment or gameplay proof is implied.
 
 ## Last verified release: v8.8.176
 
