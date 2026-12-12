@@ -94,6 +94,10 @@ public sealed class ArmorOutfitComponentService(ManagerDatabase db, BlobStore bl
             ?? throw new InvalidOperationException("The captured outfit copy was not registered in the library.");
         if (!existed && component.Enabled) throw new InvalidOperationException("A new outfit component unexpectedly became enabled.");
         await catalog.EnsureCapturedAsync([component],ct);
+        var captured=(await db.GetModFilesAsync(ct)).Where(file=>file.ModId==component.Id).ToDictionary(file=>file.Path,PathRules.Comparer);
+        if(captured.Count!=files.Length || files.Any(file=>!captured.TryGetValue(file.Path,out var actual) ||
+            actual.Length!=file.Length || !PathRules.Comparer.Equals(actual.BlobSha256,file.BlobSha256)))
+            throw new IOException("The captured outfit index does not match its verified source members.");
         return component;
 
         async Task RegisterAsync()
