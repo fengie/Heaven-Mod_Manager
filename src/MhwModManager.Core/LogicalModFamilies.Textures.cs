@@ -92,6 +92,7 @@ public static partial class LogicalModFamilies
             families[i] = family with
             {
                 Name = main.Name,
+                InferredTextureId = overlay.Id,
                 DisplayName = main.FamilyDisplayName ?? CleanDisplayName(main.DisplayName),
                 Members = [main, .. family.Members.Where(m => m.Id != main.Id), overlay],
                 ArchivedMembers = [.. family.SupersededMembers, .. archivedBySuccessor.GetValueOrDefault(overlay.Id) ?? []]

@@ -11,6 +11,7 @@ public sealed record LogicalModFamily(
     IReadOnlyList<ModDescriptor>? ArchivedMembers = null)
 {
     public bool IsComposite => Members.Count > 1;
+    public string? InferredTextureId { get; init; }
     public int EnabledMembers => Members.Count(x => x.Enabled);
     public IReadOnlyList<ModDescriptor> SupersededMembers => ArchivedMembers ?? Array.Empty<ModDescriptor>();
 }
