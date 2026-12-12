@@ -1,16 +1,15 @@
-# v8.8.179 — Preserve saved game profiles
+# v8.8.180 — Package revisions and library controls
 
-Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location. Independent H2 receiving exposed the root collision; tests-onlyeec03b60 reproduced2fail/2pass, fix5bbc6609 passes4ownership+28multi-game+1all-game relink cases. Source review passed. The final serialized179 union is not yet reviewed, natively verified, released or installed.
+- Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
+- Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
 
-## Published and physically received v8.8.178
+[Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
 
-[H2 receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7649421979) binds immutable build743/source `5ffde768f21d76d330a5ba357cf661b0cf207ef3`, healthy ordinary update, reachable dark Settings/footer/keyboard and actual wrapped/selectable outfit feedback. Personal state and3167tracked game-file states were preserved. Durable Save was not accepted because discovery replaced the private canonical profile;179 repairs that separate mechanism. No live personal Apply or gameplay claim. #1187/#1188 are closed; #1189, wider946, held1137/1164 and exact held-copy acceptance remain open.
-
-Canonical parent `8e6f4965b7d56b9467107e8badfa01935e5a925e` passed Windows producer48959244485. Script-only changes correctly caused no duplicate178 release. Generated evidence42546599 remains on its protected-main PR preparation branch, not merged evidence. Complete normal179 delivery and producer adoption; never substitute green source or a pushed branch for installed acceptance.
+[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
 
 ## Verification boundary
 
-The v179 final release candidate is not yet natively verified or published.33 focused discovery/relink cases passed for source5bbc6609; final metadata changes require fresh exact review and native gates. Canonical parent 8e6f4965b7d56b9467107e8badfa01935e5a925e passed Windows48959244485; that run does not verify this179 candidate. Latest installed178/build743/source5ffde768 and physical receipt7649421979 prove viewport/feedback and preservation, while durable Save remains open. No live personal Apply or gameplay proof.
+Local checks passed for a6f76cb7 (577 core, 3 page state and 11 layout cases). Verify each release against its own source and native checks. Physical acceptance is tracked separately.
 
 ## Historical context
 
