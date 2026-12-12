@@ -2,17 +2,19 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.179
+## Current delivery candidate: v8.8.180
 
-1. Review this final profile-ownership release union, run exact native gates, integrate on fresh expected main and publish normally. Source33focused cases and earlier source review do not replace final native proof.
-2. Receive179 normally on H2, then use the retained private ordinary-app case to prove Save persists across discovery and session recreation, with stable root/label/save path. Verify Cancel, first discovery, same-root repair and explicit relink without changing the personal loadout.
-3. Verify the canonical #817 generator preserves all receiving/recovery criteria while archiving obsolete179 publication instructions after real immutable publication. Preserve existing evidence branches until coherent integration.
+Review the combined changes and verify native gates before normal integration and publication.
 
 ## Current release acceptance
 
-The179 release union is awaiting final review, exact native verification, normal publication and H2 durable Save acceptance. No current179 closure evidence or installed product is claimed. Preserve required receiving, recovery and ownership criteria on promotion.
+[Build 745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) published v8.8.179 from 311a7fae6beaf25771ac95c762e41f9957e0f25c. Windows run 48969034531 and hosted updater run 48970229980 passed. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and physical installation evidence separately.
 
-## Latest verified installed release: v8.8.178
+## Installed workflow checks
+
+[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
+
+## Independent receiving record: v8.8.178
 
 Immutable [build743](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-743), exact source `5ffde768f21d76d330a5ba357cf661b0cf207ef3`; hosted Windows48956625421 and updater48957784729 passed. [Physical H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7649421979) verifies viewport/keyboard/feedback and preserved personal state, but records the durable Save failure. #1187/#1188 are closed. Do not repeat completed178 heavy replay or claim gameplay. #1189, broader946 and held1137/1164 remain open.
 

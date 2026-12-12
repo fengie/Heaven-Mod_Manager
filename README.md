@@ -1,8 +1,8 @@
-# v8.8.179 — MHW Manual Mod Manager
+# v8.8.180 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 05:05:40 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 06:49:45 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.179** (release candidate; verified installed release is v8.8.178/build743).
+Current product version: **8.8.180**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,23 +10,19 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
+## v8.8.180 — Package revisions and library controls
+
+- Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
+- Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
+
 ## v8.8.179 — Preserve saved game profiles
 
 - Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location.
-- Reproduced the actual receiving failure with durable registry and restart checks. Four new ownership cases plus29 existing discovery/relink checks pass; final review, native gates, release and H2 durable Save receiving remain required.
 
 ## v8.8.178 — Reachable Game Settings
 
 - Released as build743. H2 verified dark scrolling Settings, fixed footer, keyboard Save/Cancel and ordinary wrapped outfit feedback.
 - Independent receiving exposed a discovery collision that could erase a saved profile; v179 addresses it. Viewport acceptance is distinct from durable persistence.
-
-## v8.8.177 — Reliable outfit switching and readable controls
-
-- Choose an armor outfit without enabling unrelated files from its source collection. Captured model components preserve original dependencies, explicit activation, conflict checks and transactional recovery.
-- Rebuild healthy indexes despite unavailable peers and hide verified deleted empty sources while preserving their recovery history.
-- Refresh preferred/deployed outfit labels on the existing selected row; show the complete local action result. Keep nested tabs and selected cells in the dark palette.
-- Expand, scroll and select long Apply/Launch results and catalog details; wrap Profiles/Support actions while preserving Export Mod List.
-- Keep staging/load-order headings readable after restoring old narrow widths. v177 is published as build742; [physical H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) verifies update, resilient Rebuild, dark outfit panel and released-product isolated recovery. Live Apply/gameplay and nonempty personal-library outfit feedback remain outside that proof.
 
 ## Current plans & progress
 
