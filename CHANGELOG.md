@@ -1,3 +1,8 @@
+# v8.8.183 — December 12, 2026
+
+- The footer uses the theme text color so you can read operation results. Timing reports preserve the recorded outcome.
+- Support exports remove more sensitive details, including quoted credentials, and publish the ZIP only after writing it successfully. Review the contents before sharing.
+
 # v8.8.182 — December 12, 2026
 
 - A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.

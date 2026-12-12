@@ -159,6 +159,44 @@ public sealed class ContextualPageDetailsTests
     });
 
     [Fact]
+    public Task OperationStatusUsesTheThemeTextOnTheDarkFooterAcrossTabs() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var status = main.Descendants(w + "TextBlock")
+            .Single(item => (string?)item.Attribute("AutomationProperties.Name") == "Operation status");
+        var footer = status.Ancestors(w + "Border").First();
+        var markup = new XElement(w + "DockPanel", new XAttribute(XNamespace.Xmlns + "x", x),
+            new XElement(w + "DockPanel.Resources",
+                theme.Descendants(w + "Color").Single(item => (string?)item.Attribute(x + "Key") == "TextColor"),
+                theme.Descendants(w + "SolidColorBrush").Single(item => (string?)item.Attribute(x + "Key") == "Text")),
+            new XElement(w + "Border", new XAttribute("DockPanel.Dock", "Bottom"),
+                new XAttribute(footer.Attribute("Background")!), status),
+            new XElement(w + "TabControl", new XElement(w + "TabItem", new XAttribute("Header", "Coverage")),
+                new XElement(w + "TabItem", new XAttribute("Header", "Mods"))));
+        var panel = (DockPanel)XamlReader.Parse(markup.ToString());
+        var background = Assert.IsType<Border>(panel.Children[0]);
+        var text = Assert.IsType<TextBlock>(background.Child);
+        var tabs = Assert.IsType<TabControl>(panel.Children[1]);
+        using var fixture = new HwndSource(new HwndSourceParameters("Operation status contrast")
+            { Width = 420, Height = 320, WindowStyle = 0 });
+        fixture.RootVisual = panel;
+        panel.DataContext = new { StatusText = "Inspect shared files" };
+        for (var page = 0; page < 2; page++)
+        {
+            tabs.SelectedIndex = page;
+            panel.Measure(new Size(420, 320));
+            panel.Arrange(new Rect(0, 0, 420, 320));
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Equal("Inspect shared files", text.Text);
+            Assert.True(text.IsVisible && text.ActualHeight > 0);
+            Assert.Equal(Color.FromRgb(9, 12, 16), Assert.IsType<SolidColorBrush>(background.Background).Color);
+            Assert.Equal(Color.FromRgb(245, 248, 251), Assert.IsType<SolidColorBrush>(text.Foreground).Color);
+        }
+    });
+
+    [Fact]
     public Task LongApplyAndLaunchResultsCanBeExpandedScrolledAndSelected() => RunStaAsync(() =>
     {
         var (theme, main) = ReadWorkspaceMarkup();

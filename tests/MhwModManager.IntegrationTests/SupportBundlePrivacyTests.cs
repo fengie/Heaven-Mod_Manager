@@ -115,6 +115,137 @@ public sealed class SupportBundlePrivacyTests : IDisposable
     }
 
     [Fact]
+    public async Task PersistedDiagnosticExportRedactsPrivateTextAndPreservesCorrelation()
+    {
+        var state = Path.Combine(root, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
+        await db.InitializeAsync(TestToken);
+        using var logger = new LoggerConfiguration().CreateLogger();
+        var telemetry = new DiagnosticTelemetry(db, logger);
+        const string correlation = "fixture-preview-correlation";
+        const string privatePath = @"C:\fixture-private-person\payload.bin";
+        const string marker = "PRIVATE_EXPORT_CANARY";
+        const string message = privatePath + "; token=" + marker +
+            "\npassword=\"two words " + marker + "\"\nAuthorization: Basic " + marker +
+            "\nCookie: session=abc; preference=" + marker +
+            "\npassword=\"first line\r\n" + marker + "\"";
+        var payload = JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["path"] = privatePath,
+            ["nested"] = new Dictionary<string, object?> { ["apiKey"] = marker },
+            ["api-key"] = marker,
+            ["detail"] = "refresh_token='first line\n" + marker + "'",
+            ["phase"] = "preview"
+        });
+        var stamp = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+        await db.ExecuteAsync(
+            """
+            INSERT INTO diagnostics(time,operation_id,kind,data_json) VALUES($time,$id,'operation.failed',$data);
+            INSERT INTO error_reports(id,time,operation_id,category,exception_type,message)
+                VALUES('fixture-error',$time,$id,'DataIntegrityFailure','InvalidDataException',$message);
+            INSERT INTO operations(id,state,description,started_at,error)
+                VALUES($id,'Pending',$message,$time,$message);
+            """,
+            new Dictionary<string, object?>
+            {
+                ["$time"] = stamp, ["$id"] = correlation, ["$data"] = payload, ["$message"] = message
+            }, TestToken);
+        var service = new SupportBundleService(db, state, telemetry);
+        var zip = await service.CreateAsync(Path.Combine(root, "export"), TestToken);
+        using var archive = ZipFile.OpenRead(zip);
+        foreach (var name in new[] { "recent-diagnostics.json", "recent-errors.json",
+                     "recent-operations.json", "incomplete-transactions.json" })
+        {
+            var entry = Assert.Single(archive.Entries, item => item.Name == name);
+            using var reader = new StreamReader(entry.Open());
+            var exported = await reader.ReadToEndAsync(TestToken);
+            Assert.Contains(correlation, exported, StringComparison.Ordinal);
+            Assert.DoesNotContain("fixture-private-person", exported, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(marker, exported, StringComparison.Ordinal);
+            Assert.Contains("redacted", exported, StringComparison.Ordinal);
+        }
+        using (var reader = new StreamReader(Assert.Single(archive.Entries,
+                   item => item.Name == "recent-diagnostics.json").Open()))
+        using (var rows = JsonDocument.Parse(await reader.ReadToEndAsync(TestToken)))
+        using (var data = JsonDocument.Parse(rows.RootElement[0].GetProperty("data_json").GetString()!))
+        {
+            Assert.Equal("preview", data.RootElement.GetProperty("phase").GetString());
+            Assert.Equal("<redacted>", data.RootElement.GetProperty("nested").GetProperty("apiKey").GetString());
+        }
+
+        await using var connection = await db.OpenAsync(TestToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT data_json FROM diagnostics WHERE operation_id=$id";
+        command.Parameters.AddWithValue("$id", correlation);
+        Assert.Equal(payload, (string?)await command.ExecuteScalarAsync(TestToken));
+    }
+
+    [Fact]
+    public async Task ConcurrentSupportExportsPublishDistinctCompleteArchives()
+    {
+        var state = Path.Combine(root, "state");
+        var output = Path.Combine(root, "export");
+        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
+        await db.InitializeAsync(TestToken);
+        using var logger = new LoggerConfiguration().CreateLogger();
+        var service = new SupportBundleService(db, state, new DiagnosticTelemetry(db, logger));
+        var exports = await Task.WhenAll(service.CreateAsync(output, TestToken),
+            service.CreateAsync(output, TestToken));
+        Assert.NotEqual(exports[0], exports[1]);
+        foreach (var zip in exports)
+        {
+            using var archive = ZipFile.OpenRead(zip);
+            Assert.Single(archive.Entries, entry => entry.Name == "environment.txt");
+            Assert.Single(archive.Entries, entry => entry.Name == "recent-errors.json");
+        }
+        Assert.Equal(2, Directory.GetFiles(output).Length);
+    }
+
+    [Theory]
+    [InlineData("{\"apiKey\":\"INVALID_DIAGNOSTIC_CANARY\"")]
+    [InlineData("{\"apiKey\":\"INVALID_DIAGNOSTIC_CANARY\",\"apiKey\":\"duplicate\"}")]
+    public async Task MalformedDiagnosticPayloadNeverFallsBackToRawExport(string payload)
+    {
+        var state = Path.Combine(root, "state");
+        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
+        await db.InitializeAsync(TestToken);
+        await db.ExecuteAsync(
+            "INSERT INTO diagnostics(time,operation_id,kind,data_json) VALUES($time,$id,'operation.failed',$data)",
+            new Dictionary<string, object?>
+            {
+                ["$time"] = DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                ["$id"] = "fixture-invalid-diagnostic",
+                ["$data"] = payload
+            }, TestToken);
+        using var logger = new LoggerConfiguration().CreateLogger();
+        var service = new SupportBundleService(db, state, new DiagnosticTelemetry(db, logger));
+        var zip = await service.CreateAsync(Path.Combine(root, "export"), TestToken);
+        using var archive = ZipFile.OpenRead(zip);
+        using var reader = new StreamReader(Assert.Single(archive.Entries,
+            entry => entry.Name == "recent-diagnostics.json").Open());
+        using var rows = JsonDocument.Parse(await reader.ReadToEndAsync(TestToken));
+        Assert.Equal("fixture-invalid-diagnostic", rows.RootElement[0].GetProperty("operation_id").GetString());
+        Assert.Equal("<unavailable: malformed diagnostic JSON>", rows.RootElement[0].GetProperty("data_json").GetString());
+    }
+
+    [Fact]
+    public async Task CancelledSupportExportPreservesExistingArchive()
+    {
+        var db = new ManagerDatabase(Path.Combine(root, "state", "manager.db"));
+        await db.InitializeAsync(TestToken);
+        var output = Path.Combine(root, "export");
+        using var logger = new LoggerConfiguration().CreateLogger();
+        var service = new SupportBundleService(db, Path.Combine(root, "state"), new DiagnosticTelemetry(db, logger));
+        var original = await service.CreateAsync(output, TestToken);
+        var bytes = await File.ReadAllBytesAsync(original, TestToken);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CreateAsync(output, cancellation.Token));
+        Assert.Equal(original, Assert.Single(Directory.GetFiles(output)));
+        Assert.Equal(bytes, await File.ReadAllBytesAsync(original, TestToken));
+    }
+
+    [Fact]
     public void Runtime_diagnostics_use_current_assembly_version_identity()
     {
         var state=Path.Combine(root,"versioned-logging");

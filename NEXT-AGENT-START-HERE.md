@@ -1,4 +1,4 @@
-# v8.8.182 — Optional armor textures in Monster Hunter World
+# v8.8.183 — Readable operation status and safer support exports
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
@@ -6,17 +6,17 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Integrated source and exact evidence
 
-[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. [Build 747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) is published. Verify installed behavior separately.
+[Windows run 48989663098](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48989663098) covers v8.8.182 source c52983367747abd9f363417e6c9e57ed76c025fd. [Build 748](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-748) is published. Verify installed behavior separately.
 
 ## Verification boundary
 
-Source dd8c685e passed 593 core and 30 focused integration tests. Both initial texture states reproduced the activation bug before correction. Check the published package and installed behavior separately.
+The rendered footer and quoted credential tests reproduced both defects before correction. All 33 focused integration checks passed on source f290dd50 after a multiline continuation also failed and was corrected. Installed behavior and hosted checks remain separate.
 
 ## Unresolved risk and acceptance
 
 - **Unresolved risk:** [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791) retains genuine hundreds-mod Sifu/Stellar Blade/MHW corpus, large solid RAR/7z, nested mixed-game, installed WPF Explorer drag/drop/progress/cancel and p50/p95 acceptance. Small genuine RAR4/RAR5/7z format regressions merged via #850 and passed [main Windows Release Gate 44047541323](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/44047541323); they do not prove these larger workloads.
 - [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks broader on-device endurance and fault cases beyond the verified build 687 installation.
-- [#817](https://github.com/fengie/Heaven-Mod_Manager/issues/817): Windows run 48982936984 produced the v8.8.181 publication receipt. Preserve receiving criteria and check generated active text for stale phase instructions.
+- [#817](https://github.com/fengie/Heaven-Mod_Manager/issues/817): Windows run 48989663098 produced the v8.8.182 publication receipt. Preserve receiving criteria and check generated active text for stale phase instructions.
 
 Preserve security, privacy, publisher ownership, rollback and source-bound verification. Every successor must recursively propagate the continuity protocol and active Learned Rules to the next agent again. Do not break the chain.
 
