@@ -12,6 +12,29 @@ public sealed class ReindexVisibleTests
 {
     private static readonly string[] GuardedIds=["ghost","source","component","pending"];
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Saved_resource_or_newer_version_reference_keeps_missing_empty_source_unavailable(bool newerVersion) =>
+        IsolatedWpfSession.RunAsync(async (s,ct)=>
+        {
+            var source=new ModDescriptor("source","source","Referenced source",Path.Combine(s.Paths.ModsRoot,"source"),false,1);
+            await s.Database.UpsertModAsync(source,ct);
+            if(newerVersion)
+            {
+                await s.Database.UpsertModAsync(new("old","old","Old",Path.Combine(s.Paths.ModsRoot,"old"),false,1),ct);
+                await s.Database.ExecuteAsync("INSERT INTO mod_supersession(older_mod_id,newer_mod_id,confidence_score,reason,created_at) VALUES('old','source',100,'fixture','now')",new Dictionary<string,object?>(),ct);
+            }
+            else await s.Database.ExecuteAsync("INSERT INTO resource_providers(namespace,mod_id) VALUES('fixture','source')",new Dictionary<string,object?>(),ct);
+            var hidden=await s.Catalog.ReconcileMissingEmptySourcesAsync(ct:ct);
+            Assert.DoesNotContain(source.Id,hidden);
+            Assert.NotEqual("1",await s.Database.GetSettingAsync(MissingEmptySourceVisibility.SettingPrefix+source.Id,ct));
+            Assert.Contains(await s.Database.GetModsAsync(ct),mod=>mod.Id==source.Id);
+            var unavailable=await s.Catalog.CaptureForDeploymentAsync([source],ct);
+            Assert.Equal("capture-source-missing",Assert.Single(unavailable).ReasonCode);
+            Assert.Contains(await s.Database.GetModsAsync(true,ct),mod=>mod.Id==source.Id);
+        },DiscoveredGameProfiles.Load().Single(game=>game.Id=="wuchang-fallen-feathers"));
+
+    [Theory]
     [InlineData("deleted-empty",true)]
     [InlineData("indexed",false)]
     [InlineData("enabled",false)]

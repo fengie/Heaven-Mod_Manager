@@ -12,6 +12,7 @@ public sealed partial class CatalogService
         var identities=await db.GetModCatalogSourceIdentitiesAsync(ct);
         var indexed=identities.Where(row=>!row.CanInspectCollection).Select(row=>row.Id).ToHashSet(PathRules.Comparer);
         var protectedIds=await db.GetDiscoveryProtectedIdsAsync(ct);
+        protectedIds.UnionWith(identities.Where(row=>row.HasSavedReferences).Select(row=>row.Id));
         if(preserveIds is not null) protectedIds.UnionWith(preserveIds);
         var pending=await db.GetSettingsByPrefixAsync("discovery.pending:",ct);
         protectedIds.UnionWith(pending.Values);

@@ -6,6 +6,8 @@ H1 combined focused verification passed 47 outfit/reindex/UI checks with one own
 
 The final source also integrates #1188: continue healthy-source indexing despite unavailable peers; hide only verified missing disabled empty local shells through reversible metadata, retaining raw identities and recovery history. Normal catalog refresh and the actual Rebuild index button share this path. Review repairs retain original outfit requirement sidecars/authored-main checks on every ordinary dependency scan, exclude inactive cached outfit components from automatic selection, protect originals/components from duplicate archival, and distinguish a committed outfit from a subsequent view-refresh failure. The authored-main test first reproduced an invalid synthetic capture setup; capturing before attaching its explicit family fixture corrected the test without changing production safety.
 
+Independent c2fb review found that the visibility API discarded canonical `HasSavedReferences`, so resource-provider-only and newer-version references could be falsely counted hidden while SQL kept them visible. The API now preserves those references; all 15 reindex cases pass, including both new saved-reference cases reporting unavailable rather than hidden. This supersedes the c2fb review hold only after independent readback; final gates and installed receiving remain required.
+
 ## Last verified release: v8.8.176
 
 Last released product source: `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
