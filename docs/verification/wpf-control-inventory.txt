@@ -44,6 +44,7 @@ GameProfileEditorWindow.cs | GameProfileEditorWindow | AddField | root,ref row,"
 GameProfileEditorWindow.cs | GameProfileEditorWindow | Button browse | Content="Choose Save File…"
 GameProfileEditorWindow.cs | GameProfileEditorWindow | Button cancel | Content="Cancel" ; IsCancel=true
 GameProfileEditorWindow.cs | GameProfileEditorWindow | Button save | Content="Save settings" ; IsDefault=true
+GameProfileEditorWindow.cs | GameProfileEditorWindow | ScrollViewer form | Content=root
 GameProfileEditorWindow.cs | GameProfileEditorWindow | TextBox saveBox |
 GameProfileEditorWindow.cs | Save | MessageBox.Show | "Check Game Settings"
 MainWindow.xaml |  | Border | Name=BusyOverlay ; Visibility={Binding BusyVisibility} ; IsVisibleChanged=OnBusyOverlayIsVisibleChanged
