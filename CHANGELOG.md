@@ -1,7 +1,12 @@
+# v8.8.180 — December 12, 2026
+
+- Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
+- Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
+
 # v8.8.179 — December 12, 2026
 
 - Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location.
-- Receiving first demonstrated lost private profile settings after discovery. Behavioral regressions failed2/4 before repair and pass4/4 after;28 existing multi-game and one all-game explicit-relink check also pass. Final native checks and installed durable Save receiving remain pending.
+- Receiving first demonstrated lost private profile settings after discovery. Behavioral regressions failed2/4 before repair and pass4/4 after;28 existing multi-game and one all-game explicit-relink check also pass. Published as build 745.
 
 # v8.8.178 — December 12, 2026
 
