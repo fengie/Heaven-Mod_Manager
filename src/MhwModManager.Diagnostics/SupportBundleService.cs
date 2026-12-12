@@ -1,4 +1,5 @@
 using MhwModManager.Core;
+using MhwModManager.Filesystem;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
@@ -21,6 +22,7 @@ public sealed class SupportBundleService(ManagerDatabase db,string stateRoot,Dia
     public async Task<string> CreateAsync(string outputDirectory,CancellationToken ct=default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ct.ThrowIfCancellationRequested();
         Directory.CreateDirectory(outputDirectory);
         var temp=Path.Combine(Path.GetTempPath(),"MHWMM-support-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
@@ -65,8 +67,10 @@ public sealed class SupportBundleService(ManagerDatabase db,string stateRoot,Dia
                     await CopySanitizedStructuredLogAsync(f,Path.Combine(temp,Path.GetFileName(f)),ct);
 
             var stamp=DateTime.UtcNow.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture);
-            var zip=Path.Combine(outputDirectory,$"MHWMM-Support-{stamp}.zip");
-            ZipFile.CreateFromDirectory(temp,zip,CompressionLevel.Fastest,false);
+            var zip=Path.Combine(outputDirectory,$"MHWMM-Support-{stamp}-{Guid.NewGuid():N}.zip");
+            await AtomicFileOps.WriteNewAsync(zip, (stream, token) =>
+                ZipFile.CreateFromDirectoryAsync(temp, stream, CompressionLevel.Fastest,
+                    includeBaseDirectory: false, entryNameEncoding: null, cancellationToken: token), ct);
             return zip;
         }
         finally
@@ -96,7 +100,19 @@ public sealed class SupportBundleService(ManagerDatabase db,string stateRoot,Dia
         while(rows.Count<maxRows&&await r.ReadAsync(ct))
         {
             var row=new Dictionary<string,object?>(StringComparer.OrdinalIgnoreCase);
-            for(var i=0;i<r.FieldCount;i++)row[r.GetName(i)]=r.IsDBNull(i)?null:r.GetValue(i);
+            for(var i=0;i<r.FieldCount;i++)
+            {
+                var name=r.GetName(i);
+                var value=r.IsDBNull(i)?null:r.GetValue(i);
+                // Diagnostic JSON is stored as a string column. Preserve that
+                // representation and its operation correlation, but redact its contents.
+                row[name]=value is string text ? name switch
+                {
+                    "data_json" => SanitizeDiagnosticData(text),
+                    "message" or "description" or "error" => SanitizeText(text),
+                    _ => text
+                } : value;
+            }
             // Do not export large stack traces/state JSON through generic queries.
             rows.Add(row);
         }
@@ -136,7 +152,7 @@ public sealed class SupportBundleService(ManagerDatabase db,string stateRoot,Dia
         await File.WriteAllLinesAsync(path,
         [
             "This support bundle is intended for troubleshooting and may be shared with support.",
-            "Recent structured logs are sanitized during export: secret-like fields/assignments and absolute Windows paths are redacted.",
+            "Recent structured logs and diagnostic/error/operation text are sanitized during export: secret-like fields/assignments and absolute Windows paths are redacted.",
             "The full-fidelity local logs remain unchanged on this computer.",
             "Other bundle entries can still describe installed mods, profiles, conflict rules, deployment paths, hashes, and operation state.",
             "Review the archive before sharing it with another person or service."
@@ -153,6 +169,21 @@ public sealed class SupportBundleService(ManagerDatabase db,string stateRoot,Dia
         {
             ct.ThrowIfCancellationRequested();
             await output.WriteLineAsync(SanitizeStructuredLogLine(line).AsMemory(),ct);
+        }
+    }
+
+    private string SanitizeDiagnosticData(string json)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        try
+        {
+            var parsed=JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowDuplicateProperties = false });
+            return SanitizeJsonNode(parsed)?.ToJsonString()??"null";
+        }
+        catch(JsonException)
+        {
+            // Invalid stored telemetry must not bypass nested-field redaction.
+            return "<unavailable: malformed diagnostic JSON>";
         }
     }
 
