@@ -3,7 +3,7 @@
 - Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.
 - Opening Coverage and returning to Mods keeps your last operation result visible. Coverage guidance stays on its own page.
 
-[Windows run 48989663098](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48989663098) covers v8.8.182 source c52983367747abd9f363417e6c9e57ed76c025fd. [Build 748](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-748) is published. Verify installed behavior separately.
+[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
 
 Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
 
