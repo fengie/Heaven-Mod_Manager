@@ -1,4 +1,6 @@
-# v8.8.178 — Reachable Game Settings candidate
+# v8.8.178 - immutable release verified
+
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `5ffde768f21d76d330a5ba357cf661b0cf207ef3`. Public immutable [updater-main-743](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-743) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 Bootstrap `fengie/heaven-toolbox@main` before other work. Canonical main is `5bcf2c3837a95b286e870d2b2d3cdda641e7fd3b`; this follow-on carries reviewed #1189 source18067e99. Four layout/theme cases cover111 measured layouts, five inventory and40 existing editor cases passed. Finish fresh exact-candidate review/native gates, serialized release and ordinary H2 DPI/workarea/footer/keyboard Save/Cancel receiving. Do not describe178 as released.
 
@@ -14,11 +16,9 @@ Release742 retains all prior work and now has physical receiving evidence; build
 
 ## Verification boundary
 
-Windows Gate `48944940934` passed for `c3625cb1cb7253056fafd67932a6a50ddd491611`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log`.
+Windows Gate `48956625421` passed for `5ffde768f21d76d330a5ba357cf661b0cf207ef3`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.178-heaven-windows-closure.log`.
 
-Hosted update and injected rollback passed run `48946053649` for the same source; see [durable updater receipt](_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.177.log). This is separate from ordinary physical H2 receiving.
-
-Verified release `updater-main-742`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-743`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 

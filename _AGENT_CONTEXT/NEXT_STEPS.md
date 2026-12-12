@@ -10,11 +10,11 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.177 Windows verification: source `c3625cb1cb7253056fafd67932a6a50ddd491611`; run `48944940934` (0 failures).
+Current v8.8.178 Windows verification: source `5ffde768f21d76d330a5ba357cf661b0cf207ef3`; run `48956625421` (0 failures).
 
-Verified immutable GitHub release: [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), exact source `c3625cb1cb7253056fafd67932a6a50ddd491611`, ZIP SHA-256 `5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78` and manifest SHA-256 `a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-743](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-743), exact source `5ffde768f21d76d330a5ba357cf661b0cf207ef3`, ZIP SHA-256 `db0f7093cd58757c31857c4361c9e1c645b13ab4cfcad36c67f9910d7a64d244` and manifest SHA-256 `a07a72cc4fe4b78f5d25a1090bcfeec2faa31fe262e2aa63decb7363c2a96c5b`. Public release and tag ref independently match the built artifact.
 
-Hosted update and injected rollback passed [run48946053649](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48946053649), with [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.177.log). The [physical receiving receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) records ordinary742 update and its exact acceptance scope. Hosted proof does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
 ## Persistent product acceptance
 
