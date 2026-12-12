@@ -10,10 +10,10 @@
   "status": "v8.8.181-release-unverified",
   "nextMilestone": "v8.8.181 — Shared file explanations and safer mod intake",
   "nextRequiredAction": "Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition. [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.",
-  "verificationAppliesToCommit": "311a7fae6beaf25771ac95c762e41f9957e0f25c",
-  "lastClosedVerificationCommit": "311a7fae6beaf25771ac95c762e41f9957e0f25c",
-  "lastClosedVerificationRun": "v8.8.179 source 311a7fae6beaf25771ac95c762e41f9957e0f25c: hosted Windows verification run 48969034531 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.179-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-  "verificationScopeNote": "v8.8.179 exact source 311a7fae6beaf25771ac95c762e41f9957e0f25c passed hosted Windows verification run 48969034531. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+  "verificationAppliesToCommit": "3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573",
+  "lastClosedVerificationCommit": "3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573",
+  "lastClosedVerificationRun": "v8.8.180 source 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573: hosted Windows verification run 48976276209 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.180-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+  "verificationScopeNote": "v8.8.180 exact source 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573 passed hosted Windows verification run 48976276209. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
   "candidateSourceCommit": null,
   "unresolvedRisks": [
     "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -45,17 +45,17 @@
   "activePullRequest": null,
   "activeIssue": null,
   "lastClosedWindowsVerification": {
-    "sourceSha": "311a7fae6beaf25771ac95c762e41f9957e0f25c",
-    "runId": 48969034531,
-    "evidence": "_AGENT_CONTEXT/EVIDENCE/v8.8.179-heaven-windows-closure.log"
+    "sourceSha": "3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573",
+    "runId": 48976276209,
+    "evidence": "_AGENT_CONTEXT/EVIDENCE/v8.8.180-heaven-windows-closure.log"
   },
   "publishedRelease": {
-    "tag": "updater-main-745",
-    "version": "8.8.179",
-    "sourceSha": "311a7fae6beaf25771ac95c762e41f9957e0f25c",
-    "buildNumber": 745,
-    "artifactName": "MHW-Manual-Mod-Manager-v8.8.179-win-x64.zip",
-    "artifactSha256": "e6bf57d7133414fd14b19a2555a81f811f0f8183a4942d18baaddad871f02848",
-    "manifestSha256": "02d3a2450945ae42f1792079ffcfc18720822c9d742b071d623eb9685958f54f"
+    "tag": "updater-main-746",
+    "version": "8.8.180",
+    "sourceSha": "3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573",
+    "buildNumber": 746,
+    "artifactName": "MHW-Manual-Mod-Manager-v8.8.180-win-x64.zip",
+    "artifactSha256": "81e861cbbf036dc3b576e9d2d62dceaa9cda1f8bde5edcdf5e4dddd3fc009e14",
+    "manifestSha256": "3fe2721ffcf7868a7be3aac2856fe6833fa57947cb313e5bf261e55c649b1d02"
   }
 }

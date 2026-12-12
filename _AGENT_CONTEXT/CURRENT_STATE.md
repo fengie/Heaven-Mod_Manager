@@ -3,7 +3,7 @@
 - Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
 - Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
 
-[Windows run 48976276209](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) covers v8.8.180 source 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
+[Build 746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) published v8.8.180 from 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. [Windows verification](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) passed. Check the hosted updater and physical installation separately.
 
 Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
 
