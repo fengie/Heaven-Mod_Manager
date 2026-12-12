@@ -76,6 +76,12 @@ public sealed record SideloaderZipmod(string Id, string? Version, IReadOnlyList<
         if (manifest is null || manifest.Length is <= 0 or > MaximumManifestBytes)
             throw new InvalidDataException("The Sideloader archive needs one bounded root manifest.xml.");
 
+        // The planner sees only the intact container, so inspect its members here.
+        if (ManagerDistributionLayout.Directories(archive.Entries
+            .Where(entry => !entry.FullName.EndsWith('/') && !entry.FullName.EndsWith('\\'))
+            .Select(entry => entry.FullName)).Any())
+            throw new InvalidDataException("A Sideloader mod cannot include a Manager distribution.");
+
         using var metadata = manifest.Open();
         using var reader = XmlReader.Create(metadata, new XmlReaderSettings
         {

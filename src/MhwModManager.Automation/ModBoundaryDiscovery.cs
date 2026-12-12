@@ -73,6 +73,8 @@ public static class ModBoundaryDiscovery
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (SideloaderZipmod.HasArchiveLayout(inspection)) return true;
         var entries = inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
+        // The local installer and named UE4SS shortcuts bypass the game classifier.
+        if (ManagerDistributionLayout.Directories(entries).Any()) return true;
         var boundaries = Discover(entries, sourceName);
         if (boundaries.Candidates is [ { Kind: ModBoundaryKind.Folder } candidate ])
         {
@@ -147,7 +149,27 @@ public static class ModBoundaryDiscovery
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if (files.Length != paths.Count)
             throw new InvalidDataException("Duplicate or case-colliding mod file paths require review.");
-        return new(Analyze(files, "", 0, sourceName))
+        var candidates = Analyze(files, "", 0, sourceName);
+        // Keep independent siblings available when one folder contains the application.
+        var unsafeRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var directory in ManagerDistributionLayout.Directories(files))
+        {
+            unsafeRoots.Add(".");
+            var depth = 0;
+            for (var i = 0; i < directory.Length && depth <= MaxLevels; i++)
+            {
+                if (directory[i] != '/') continue;
+                unsafeRoots.Add(directory[..i]);
+                depth++;
+            }
+        }
+        if (unsafeRoots.Count > 0)
+            candidates = candidates.Select(candidate =>
+                candidate.Kind == ModBoundaryKind.Folder && unsafeRoots.Contains(candidate.RelativePath)
+                    ? new ModBoundaryCandidate(candidate.RelativePath, ModBoundaryKind.Review,
+                        ManagerDistributionLayout.Reason, RequiresSelection: true)
+                    : candidate).ToArray();
+        return new(candidates)
         {
             FileInventory = Array.AsReadOnly(files),
             SourceName = sourceName

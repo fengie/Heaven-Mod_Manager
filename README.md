@@ -1,14 +1,19 @@
-# v8.8.180 — MHW Manual Mod Manager
+# v8.8.181 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 06:49:45 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 07:55:59 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.180**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.181**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.181 — Shared file explanations and safer mod intake
+
+- Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
+- Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
 
 ## v8.8.180 — Package revisions and library controls
 
@@ -18,11 +23,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.179 — Preserve saved game profiles
 
 - Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location.
-
-## v8.8.178 — Reachable Game Settings
-
-- Released as build743. H2 verified dark scrolling Settings, fixed footer, keyboard Save/Cancel and ordinary wrapped outfit feedback.
-- Independent receiving exposed a discovery collision that could erase a saved profile; v179 addresses it. Viewport acceptance is distinct from durable persistence.
 
 ## Current plans & progress
 

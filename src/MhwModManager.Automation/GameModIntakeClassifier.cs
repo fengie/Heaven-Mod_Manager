@@ -36,6 +36,9 @@ public static class GameModIntakeClassifier
             return new(GameModIntakeKind.Unknown, null,
                 "Package identity inventory exceeds 50,000 paths; review smaller groups.", []);
 
+        if (ManagerDistributionLayout.Directories(relativePaths).Any())
+            return new(GameModIntakeKind.Unknown, null, ManagerDistributionLayout.Reason, []);
+
         if (string.IsNullOrWhiteSpace(declaredGame) && PlatinumPlayerPairLayout.Read(relativePaths) is not null)
             return new(GameModIntakeKind.Unknown, null,
                 "Found a paired player asset package. Select the game installation before importing.", []);
