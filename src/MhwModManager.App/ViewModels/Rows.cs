@@ -555,7 +555,10 @@ public sealed class OutfitRow(string armor,string modelId,int available,string w
     }
     public IReadOnlyList<MhwModManager.Storage.ArmorOutfitOption> Options { get; set; } = [];
 }
-public sealed record AssetOverlapRow(string AssetKey,string DisplayName,int ProviderCount,string Providers,string Resolution,string Detail,string PrimaryPath);
+public sealed record AssetOverlapRow(string AssetKey,string DisplayName,int ProviderCount,string Providers,string Resolution,string Detail,string PrimaryPath)
+{
+    public int PathCount { get; init; } = 1;
+}
 public sealed record ActivityRow(string Id,string State,string Description,string Started);
 public sealed record ModIssueRow(string ModId,string DisplayName,string Kind,int Score,string Reason,string LastSeen,int FailureCount,bool Confirmed)
 {

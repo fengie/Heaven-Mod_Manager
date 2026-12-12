@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 
 namespace MhwModManager.App.ViewModels;
@@ -13,19 +14,8 @@ public sealed partial class MainWindowViewModel
         var heatmap=await s.Inspector.HeatmapAsync(CaptureStage(),ct);
         ct.ThrowIfCancellationRequested();
         var choicePaths=Conflicts.SelectMany(conflict=>conflict.Paths).ToHashSet(PathRules.Comparer);
-        var rows=heatmap.Select(item=>
-        {
-            var blocking=item.NeedsChoice;
-            var providers=string.Join("  •  ",item.Providers);
-            var primaryPath=item.Paths is { Count: > 0 } ? item.Paths[0] : item.AssetKey;
-            var hasChoice=choicePaths.Contains(primaryPath);
-            var resolution=hasChoice?"Needs choice":blocking?"Plan blocked":"Resolved in plan";
-            var detail=hasChoice
-                ?"Review the competing mods in Needs attention."
-                :blocking?"Check the pending deployment review for the blocker."
-                :"The pending resolver has a winner. This does not mean the file is already deployed.";
-            return new AssetOverlapRow(item.AssetKey,item.DisplayName,item.ProviderCount,providers,resolution,detail,primaryPath);
-        }).OrderByDescending(x=>StringComparer.OrdinalIgnoreCase.Equals(x.Resolution,"Needs choice"))
+        var rows=heatmap.Select(item => BuildOverlapRow(item, choicePaths))
+          .OrderByDescending(x=>StringComparer.OrdinalIgnoreCase.Equals(x.Resolution,"Needs choice"))
           .ThenByDescending(x=>x.ProviderCount)
           .ThenBy(x=>x.DisplayName,StringComparer.OrdinalIgnoreCase)
           .ThenBy(x=>x.AssetKey,PathRules.Comparer)
@@ -43,6 +33,33 @@ public sealed partial class MainWindowViewModel
         });
     }
 
+    internal static AssetOverlapRow BuildOverlapRow(AssetHeatmapRow item, IReadOnlySet<string> choicePaths)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var paths = item.Paths ?? [];
+        var count = paths.Count;
+        var choice = paths.FirstOrDefault(choicePaths.Contains);
+        var primary = choice ?? (count > 0 ? paths[0] : item.AssetKey);
+        var needsChoice = choice is not null || (count == 0 && choicePaths.Contains(primary));
+        var resolution = needsChoice ? "Needs choice" : item.NeedsChoice ? "Plan blocked"
+            : count == 1 ? "Resolved in plan" : "File group";
+        var detail = needsChoice ? "Review the competing mods in Needs attention."
+            : item.NeedsChoice ? "Check the pending deployment review for the blocker."
+            : count == 1 ? "The pending resolver has a winner. This does not mean the file is already deployed."
+            : paths.Any(path => System.IO.Path.GetExtension(path).ToLowerInvariant() is ".pak" or ".utoc" or ".ucas")
+                ? "The outer files do not establish which mod wins inside the game archives."
+                : "Each file can have a different provider.";
+        if (count != 1)
+        {
+            var scope = count == 0 ? $"File list unavailable for {item.ProviderCount} mods" : $"{count} files from {item.ProviderCount} mods";
+            detail = $"{scope}. No group winner is established. {detail}";
+            if (count > 0)
+                detail += needsChoice ? $" Choice: {primary}" : $" Example file: {primary}";
+        }
+        return new AssetOverlapRow(item.AssetKey, item.DisplayName, item.ProviderCount,
+            string.Join("  •  ", item.Providers), resolution, detail, primary) { PathCount = count };
+    }
+
     partial void OnSelectedOverlapChanged(AssetOverlapRow? value)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -55,6 +72,7 @@ public sealed partial class MainWindowViewModel
         SelectedExplanation = null;
         ExplainWhyStatus = SelectedOverlap is null
             ? "Select a shared file, then choose Why This Mod Wins to see the reason."
+            : SelectedOverlap.PathCount != 1 ? "Select Why This Mod Wins to see what this group of files shows."
             : "Choose Why This Mod Wins to check the selected file.";
     }
 
@@ -92,6 +110,12 @@ public sealed partial class MainWindowViewModel
         }
 
         ClearSharedFileExplanation();
+        // A per-file score cannot explain a whole bundle or container namespace.
+        if (selected.PathCount != 1)
+        {
+            ExplainWhyStatus = selected.Detail;
+            return;
+        }
         var generation = conflictPreviewGeneration;
         await RunBusy("analysis.explain-why","Explaining File Choice","Checking the current mod setup and collecting the reason for this file choice…",true,async ct=>
         {
