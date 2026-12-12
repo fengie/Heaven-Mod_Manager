@@ -1431,7 +1431,7 @@
                         <Border Margin="0,0,0,12" Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Program updates" Style="{StaticResource SectionTitle}"/>
-                                <TextBlock Margin="0,4,0,12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="Automatic updates stay verified and use the existing safe restart handoff. Turn them off if you prefer to decide when the manager checks and installs."/>
+                                <TextBlock Margin="0,4,0,12" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="While open, Manager listens for public build numbers via ntfy.sh, which can see your IP address. Manager verifies updates on GitHub at startup, on alerts and daily. Turn this off for manual checks only."/>
                                 <CheckBox Content="Automatically check for and install verified program updates"
                                           IsChecked="{Binding AutoUpdateEnabled,Mode=TwoWay}"
                                           AutomationProperties.Name="Automatic program updates"/>

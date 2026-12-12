@@ -15,7 +15,8 @@ public sealed partial class MainWindowViewModel
     private Task? stagedProgramHandoffTask;
     private bool programUpdaterStarted;
     private int programUpdateFailures;
-    private readonly Func<TimeSpan, CancellationToken, Task> waitForUpdateCheck = Task.Delay;
+    private readonly Func<TimeSpan, CancellationToken, Task>? waitForUpdateCheck;
+    private CancellationTokenSource? liveUpdates;
     private bool stagedProgramUpdateRequestedManually;
     private readonly string? programUpdateInstallRoot;
     private readonly Func<CancellationToken, Task<StagedUpdate?>>? checkAndStageProgramUpdate;
@@ -45,8 +46,17 @@ public sealed partial class MainWindowViewModel
                 ProgramUpdateStatus = "Automatic program updates are off. Manual checks remain available.";
             return;
         }
+        if (!UpdateClientService.CanSelfUpdate(programUpdateInstallRoot ?? UpdateClientService.GetInstallRoot())) return;
         programUpdaterStarted = true;
-        _ = ProgramUpdateLoopAsync(backgroundCts.Token);
+        liveUpdates = CancellationTokenSource.CreateLinkedTokenSource(backgroundCts.Token);
+        _ = ProgramUpdateLoopAsync(liveUpdates);
+    }
+
+    private void StopProgramUpdater()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        programUpdaterStarted = false;
+        liveUpdates?.Cancel();
     }
 
     [RelayCommand]
@@ -56,38 +66,49 @@ public sealed partial class MainWindowViewModel
         await CheckAndStageProgramUpdateAsync(manual: true, backgroundCts.Token);
     }
 
-    private async Task ProgramUpdateLoopAsync(CancellationToken ct)
+    private async Task ProgramUpdateLoopAsync(CancellationTokenSource lifetime)
     {
-        using var __mhwTrace = MasterDebugLog.BeginMethod();
-        while (!ct.IsCancellationRequested)
+        using var trace = MasterDebugLog.BeginMethod();
+        var ct = lifetime.Token;
+        var wait = waitForUpdateCheck ?? new ReleaseHintListener(s.BuildIdentity.BuildNumber).WaitAsync;
+        try
         {
-            try
+            while (!ct.IsCancellationRequested && AutoUpdateEnabled && stagedProgramUpdate is null)
             {
-                if (AutoUpdateEnabled && stagedProgramUpdate is null)
+                try
+                {
                     await CheckAndStageProgramUpdateAsync(manual: false, ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    programUpdateFailures = Math.Min(4, programUpdateFailures + 1);
+                    ProgramUpdateStatus = "Background update check interrupted. Manager will retry automatically.";
+                    s.Log.Warning(ex, "Background update check interrupted.");
+                }
+                if (stagedProgramUpdate is not null || ct.IsCancellationRequested) return;
+                var fallback = programUpdateFailures == 0
+                    ? TimeSpan.FromDays(1)
+                    : TimeSpan.FromMinutes(Math.Min(60, 5 << programUpdateFailures));
+                try
+                {
+                    await wait(fallback, ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    s.Log.Warning(ex, "Release notifications unavailable. Retaining scheduled fallback.");
+                    await Task.Delay(fallback, ct);
+                }
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        finally
+        {
+            if (ReferenceEquals(liveUpdates, lifetime))
             {
-                return;
+                liveUpdates = null;
+                programUpdaterStarted = false;
             }
-            catch (Exception ex)
-            {
-                programUpdateFailures = Math.Min(4, programUpdateFailures + 1);
-                ProgramUpdateStatus = "Background update check interrupted. Manager will retry automatically.";
-                s.Log.Warning(ex, "Background update check interrupted.");
-            }
-
-            // Spread client requests after a release. Never catch up missed ticks after sleep.
-            var minutes = Math.Min(60, 5 << programUpdateFailures);
-            try
-            {
-                await waitForUpdateCheck(TimeSpan.FromMinutes(minutes) +
-                    TimeSpan.FromSeconds(Random.Shared.Next(61)), ct);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                return;
-            }
+            lifetime.Dispose();
         }
     }
 
@@ -130,7 +151,7 @@ public sealed partial class MainWindowViewModel
                 LatestProgramBuildText =
                     $"Latest build: {s.BuildIdentity.DisplayId}";
                 ProgramUpdateStatus = AutoUpdateEnabled
-                    ? "Program is up to date. Checking automatically every 5–6 minutes while open."
+                    ? "Program is up to date. Live release alerts enabled. Daily backup check while open."
                     : "Program is up to date.";
                 return;
             }
