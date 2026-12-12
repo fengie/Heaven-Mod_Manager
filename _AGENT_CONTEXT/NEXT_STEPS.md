@@ -2,13 +2,28 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.183
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Review the combined changes and verify native gates before normal integration and publication.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> ## Current delivery candidate: v8.8.183
+> 
+> Review the combined changes and verify native gates before normal integration and publication.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Current release acceptance
 
-[Windows run 48989663098](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48989663098) covers v8.8.182 source c52983367747abd9f363417e6c9e57ed76c025fd. [Build 748](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-748) is published. Verify installed behavior separately.
+Current v8.8.183 Windows verification: source `0f25c7caf654cd0d23a701e1112217d690d1adb7`; run `48997787985` (0 failures).
+
+Verified immutable GitHub release: [updater-main-749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749), exact source `0f25c7caf654cd0d23a701e1112217d690d1adb7`, ZIP SHA-256 `119fe2a7c4bd544f0b0c40521eaa8e630e75831d194b3a2881141e6b8b38b894` and manifest SHA-256 `a6117a133608196f2704dc0f5e65d29290b47de51484bbe4f0b1731a1e398fa6`. Public release and tag ref independently match the built artifact.
+
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 
 ## Installed workflow checks
 
