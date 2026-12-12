@@ -301,6 +301,28 @@ Overall: **PASS** - 26 passed / 0 failed
         throw 'Sync regression: bounded current-release next steps are stale or lost.'
     }
 
+    # A receiving section may be below the replaceable acceptance section,
+    # including at EOF. Neither promotion nor a repeat may absorb its archive.
+    $nextStepsFile=Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md'
+    foreach($suffix in @("## Persistent product acceptance`n`nKeep unrelated work.`n",'')) {
+        $variant="# Next actions`n`n## Current release acceptance`n`nReplace this receipt.`n`n## Current physical receiving: v9.9.9`n`nPublish through the normal path.`nH2_RECEIVING_HOLD: verify DPI, workarea, scrolling, footer, keyboard and disposable settings; preserve original owner hold.`n`n"+$suffix
+        [IO.File]::WriteAllText($nextStepsFile,$variant,(New-Object Text.UTF8Encoding($false)))
+        $firstProjection=$null
+        foreach($pass in 1..2) {
+            & $sync -Root $fixture -SourceSha $source -RunId $run -EvidencePath $evidenceRelative -ManifestPath $manifestPath -ReleaseJsonPath $releasePath -TagRefJsonPath $tagPath
+            $receiving=Get-Content -LiteralPath $nextStepsFile -Raw -Encoding UTF8
+            $active=Get-ActiveProjectionText $receiving
+            if(-not $receiving.Contains('H2_RECEIVING_HOLD: verify DPI, workarea, scrolling, footer, keyboard and disposable settings; preserve original owner hold.') -or
+               $active.Contains('Publish through the normal path.') -or
+               -not $active.Contains('Unresolved receiving, recovery and ownership obligations')) {
+                throw 'Sync regression: lower receiving criteria were lost or their current acceptance pointer is missing.'
+            }
+            if($pass -eq 1){$firstProjection=$receiving}
+            elseif($receiving -cne $firstProjection){throw 'Sync regression: lower receiving archive changed on repeated publication.'}
+        }
+    }
+    [IO.File]::WriteAllText($nextStepsFile,$publishedSteps,(New-Object Text.UTF8Encoding($false)))
+
     $revisionFile=Join-Path $fixture '_AGENT_CONTEXT\CURRENT_REVISION.json'
     $currentRollback=[pscustomobject]@{sourceSha=$source;updaterBuild=900;installedClientE2ERun=47034908195}
     Add-Member -InputObject $verified -MemberType NoteProperty -Name lastClosedVerification -Value $currentRollback

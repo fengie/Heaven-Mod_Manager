@@ -86,6 +86,15 @@ function Get-CurrentReleasePreambleText([string]$Relative,[string]$Text,[string]
     return $updated
 }
 function Get-CurrentReleaseNextStepsText([string]$Text,[string]$Section,[bool]$Published){
+    # An existing archive is an independent boundary, even when it follows the
+    # receipt. Otherwise the next promotion would consume preserved criteria.
+    $receiptMatches=[regex]::Matches($Text,'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |^<!-- BEGIN RELEASE PREPARATION NOTES -->|\z)')
+    if($receiptMatches.Count -ne 1){
+        throw 'NEXT_STEPS.md must contain exactly one bounded Current release acceptance section.'
+    }
+    $receipt=$receiptMatches[0]
+    $replacement=$Section.TrimEnd()+"`n`n"
+    $Text=$Text.Substring(0,$receipt.Index)+$replacement+$Text.Substring($receipt.Index+$receipt.Length)
     if($Published){
         $preparation=[regex]::Matches($Text,'(?ms)^## Current (?:delivery candidate|physical receiving):[^\r\n]*\r?\n.*?(?=^## |\z)')
         if($preparation.Count -gt 1){throw 'NEXT_STEPS.md has multiple current preparation sections.'}
@@ -95,13 +104,7 @@ function Get-CurrentReleaseNextStepsText([string]$Text,[string]$Section,[bool]$P
             $Text=$Text.Substring(0,$old.Index)+$history+$Text.Substring($old.Index+$old.Length)
         }
     }
-    $matches=[regex]::Matches($text,'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
-    if($matches.Count -ne 1){
-        throw 'NEXT_STEPS.md must contain exactly one bounded Current release acceptance section.'
-    }
-    $match=$matches[0]
-    $replacement=$Section.TrimEnd()+"`n`n"
-    return ($text.Substring(0,$match.Index)+$replacement+$text.Substring($match.Index+$match.Length))
+    return $Text
 }
 function Test-SourceBoundPublication {
     param([string]$ReleasePath,[string]$TagPath,[string]$ArtifactManifestPath,[string]$Version,[string]$Source,[string]$Closure)
@@ -337,6 +340,8 @@ Current v$version Windows verification: source ``$SourceSha``; run ``$RunId`` (0
 $publicationNote$retainedNote
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 "@
 $projectedNextSteps=Get-CurrentReleaseNextStepsText $nextStepsText $nextStepsSection ($null -ne $publication)
 $projectedState=Get-CurrentReleasePreambleText $stateRelative $projectedState $headTitle $stateIntro
