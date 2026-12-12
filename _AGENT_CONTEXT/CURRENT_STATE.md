@@ -1,17 +1,32 @@
-# v8.8.182 — Optional armor textures in Monster Hunter World
+# v8.8.182 - immutable release verified
 
-- A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
-- Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `c52983367747abd9f363417e6c9e57ed76c025fd`. Public immutable [updater-main-748](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-748) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. [Build 747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) is published. Verify installed behavior separately.
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
+> - A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
+> - Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
+> 
+> [Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. [Build 747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) is published. Verify installed behavior separately.
+> 
+> Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+> 
+> [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Verification boundary
 
-Source dd8c685e passed 593 core and 30 focused integration tests. Both initial texture states reproduced the activation bug before correction. Check the published package and installed behavior separately.
+Current hosted-Windows closure: v8.8.182 source `c52983367747abd9f363417e6c9e57ed76c025fd` passed run `48989663098` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.182-heaven-windows-closure.log`.
+
+Verified immutable GitHub release: [updater-main-748](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-748), exact source `c52983367747abd9f363417e6c9e57ed76c025fd`, ZIP SHA-256 `fab23e0dbeeb57b303fc57fadde878e65abf34c7715ec73e2d1cf4b6aa247cde` and manifest SHA-256 `415b68da3cc6656c982ee5aa7d82cbb0ed76ef8ccfbb87b1779005909e52c471`. Public release and tag ref independently match the built artifact.
+
+The tested source remains `c52983367747abd9f363417e6c9e57ed76c025fd` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 

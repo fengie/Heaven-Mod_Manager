@@ -1,8 +1,19 @@
-# v8.8.182 — Optional armor textures in Monster Hunter World
+# v8.8.182 - immutable release verified
 
-Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `c52983367747abd9f363417e6c9e57ed76c025fd`. Public immutable [updater-main-748](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-748) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,7 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-Source dd8c685e passed 593 core and 30 focused integration tests. Both initial texture states reproduced the activation bug before correction. Check the published package and installed behavior separately.
+Windows Gate `48989663098` passed for `c52983367747abd9f363417e6c9e57ed76c025fd`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.182-heaven-windows-closure.log`.
+
+Verified release `updater-main-748`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 
