@@ -2,19 +2,19 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.181
+## Current delivery candidate: v8.8.182
 
 Review the combined changes and verify native gates before normal integration and publication.
 
 ## Current release acceptance
 
-[Build 746](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-746) published v8.8.180 from 3d6ccf3c04e8c12e1dce5ab5900a3ad47543a573. [Windows verification](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48976276209) passed. Check the hosted updater and physical installation separately.
+[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. [Build 747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) is published. Verify installed behavior separately.
 
 ## Installed workflow checks
 
-Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
 
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7651043914) verified the automatic update to build 745, saved profile persistence under competing discovery and explicit relinking in a disposable registry. Ordinary Settings Save and Cancel still need UI confirmation on the repaired version (#1189). Check filters at actual display scaling, keyboard access, Profiles and Coverage (#946, #1194). Compare package revisions and winners against the independent corpus (#1121, #1146). Preserve personal state, recovery and existing holds.
+[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
 
 ## Independent receiving record: v8.8.178
 

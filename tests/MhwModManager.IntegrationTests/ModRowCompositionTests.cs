@@ -7,6 +7,36 @@ namespace MhwModManager.IntegrationTests;
 public sealed class ModRowCompositionTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Inferred_texture_is_not_an_activation_dependency(bool textureEnabled)
+    {
+        static ModDescriptor Source(string id, string title, bool enabled, int priority) =>
+            new(id, title, title, "Installed/" + title + "-1234-1-0-1766850951-" + new string('a', 64), enabled, priority);
+        var main = Source("armor", "Winter", false, 10) with { FamilyId = "manual:local-1", FamilyRole = "Main" };
+        var texture = Source("overlay", "Winter-skin", textureEnabled, 20);
+        const string skin = @"nativePC\pl\ST_Tex\skin_d.tex";
+        var family = Assert.Single(LogicalModFamilies.Build([main, texture],
+            [new(main.Id, @"nativePC\pl\f_equip\pl011_0001\body\mod\body.mod3", new string('a', 64), null, 1, DateTimeOffset.UnixEpoch, FileClass.Structural),
+             new(main.Id, skin, new string('b', 64), null, 1, DateTimeOffset.UnixEpoch, FileClass.Texture),
+             new(texture.Id, skin, new string('c', 64), null, 1, DateTimeOffset.UnixEpoch, FileClass.Texture)],
+            GameProfile.MonsterHunterWorld(@"C:\Test")));
+        var row = new ModRowViewModel(family, () => { });
+        Assert.Empty(row.StagedChanges());
+        Assert.Equal((false, 10), row.ExpandStage()[main.Id]);
+        Assert.Equal((textureEnabled, 20), row.ExpandStage()[texture.Id]);
+        row.StagedEnabled = true;
+        Assert.True(row.ExpandStage()[main.Id].enabled);
+        Assert.Equal(textureEnabled, row.ExpandStage()[texture.Id].enabled);
+        row.StagedEnabled = false;
+        row.SetMemberEnabled(texture.Id, true);
+        Assert.False(row.ExpandStage()[main.Id].enabled);
+        Assert.True(row.ExpandStage()[texture.Id].enabled);
+        row.DiscardStaged();
+        Assert.Empty(row.StagedChanges());
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void UnavailableSourceIsVisibleWithoutChangingSavedActivation(bool enabled)

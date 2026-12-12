@@ -130,6 +130,7 @@ public partial class ModRowViewModel:ObservableObject
     public string IdentityHint{get;}
     public string? Category{get;}
     public IReadOnlyList<ModDescriptor> Members{get;}
+    private readonly IReadOnlyList<ModDescriptor> _compositionMembers;
     public IReadOnlyList<ModDescriptor> ArchivedMembers{get;}
     public ObservableRangeCollection<ModPartRowViewModel> Parts{get;}=[];
     public ObservableRangeCollection<ModFamilySuggestionRow> SuggestedParents{get;}=[];
@@ -280,6 +281,10 @@ public partial class ModRowViewModel:ObservableObject
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         Id=family.Id;Name=family.Name;DisplayName=family.DisplayName;Category=family.Category;Members=family.Members;ArchivedMembers=family.SupersededMembers;
+        // A texture match affects presentation only. It cannot introduce or
+        // satisfy a required dependency, even when the texture is already on.
+        _compositionMembers = family.InferredTextureId is null ? Members
+            : Members.Where(m => !PathRules.Comparer.Equals(m.Id, family.InferredTextureId)).ToArray();
         ImportedAt=Members.Max(member=>member.ImportedAt);
         LibraryPreferenceKey=string.Concat(Members.Select(member=>member.Id).Order(PathRules.Comparer)
             .Select(id=>id.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)+":"+id));
@@ -446,20 +451,20 @@ public partial class ModRowViewModel:ObservableObject
     private void EnsureRequiredCompositionMembers()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if(!_stagedMembers.Values.Any(x=>x.enabled))return;
+        if(!_compositionMembers.Any(m=>_stagedMembers[m.Id].enabled))return;
 
-        foreach(var member in Members.Where(AutoCompatibility.IsRequiredBasePackage))
+        foreach(var member in _compositionMembers.Where(AutoCompatibility.IsRequiredBasePackage))
         {
             if(!_stagedMembers.TryGetValue(member.Id,out var state)||state.enabled)continue;
             _stagedMembers[member.Id]=(true,state.priority);
         }
 
-        var activeMembers=Members
+        var activeMembers=_compositionMembers
             .Where(member=>_stagedMembers.TryGetValue(member.Id,out var state)&&state.enabled)
             .ToArray();
         foreach(var active in activeMembers)
         {
-            var legacy=AutoCompatibility.FindRequiredRetainedLegacyGeneration(Members,active);
+            var legacy=AutoCompatibility.FindRequiredRetainedLegacyGeneration(_compositionMembers,active);
             if(legacy is null||!_stagedMembers.TryGetValue(legacy.Id,out var state)||state.enabled)continue;
             _stagedMembers[legacy.Id]=(true,state.priority);
         }

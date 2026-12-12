@@ -1,14 +1,19 @@
-# v8.8.181 — MHW Manual Mod Manager
+# v8.8.182 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 07:55:59 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 09:13:21 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.181**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.182**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.182 — Optional armor textures in Monster Hunter World
+
+- A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
+- Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
 
 ## v8.8.181 — Shared file explanations and safer mod intake
 
@@ -19,10 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
 - Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
-
-## v8.8.179 — Preserve saved game profiles
-
-- Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location.
 
 ## Current plans & progress
 

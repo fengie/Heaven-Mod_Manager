@@ -11,6 +11,7 @@ public sealed record LogicalModFamily(
     IReadOnlyList<ModDescriptor>? ArchivedMembers = null)
 {
     public bool IsComposite => Members.Count > 1;
+    public string? InferredTextureId { get; init; }
     public int EnabledMembers => Members.Count(x => x.Enabled);
     public IReadOnlyList<ModDescriptor> SupersededMembers => ArchivedMembers ?? Array.Empty<ModDescriptor>();
 }
@@ -67,11 +68,16 @@ public static partial class LogicalModFamilies
         var archivedBySuccessor = mods.Where(m=>m.IsSuperseded&&!string.IsNullOrWhiteSpace(m.SupersededByModId))
             .GroupBy(m=>m.SupersededByModId!,StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.OrdinalIgnoreCase);
-        var inferred = GenericFamilyInference.InferKeys(mods, files ?? Array.Empty<ModFileDescriptor>(), out var familyEvidence, game is null || game.IsMonsterHunterWorld);
+        var textureParents = game?.IsMonsterHunterWorld == true && files is { Count: > 0 }
+            ? TextureParents(mods, files) : new Dictionary<string, string>(PathRules.Comparer);
+        var overlays = mods.Where(m => textureParents.ContainsKey(m.Id))
+            .ToLookup(m => textureParents[m.Id], PathRules.Comparer);
+        var physical = textureParents.Count == 0 ? mods : mods.Where(m => !textureParents.ContainsKey(m.Id)).ToArray();
+        var inferred = GenericFamilyInference.InferKeys(physical, files ?? Array.Empty<ModFileDescriptor>(), out var familyEvidence, game is null || game.IsMonsterHunterWorld);
         foreach (var evidence in familyEvidence)
             MasterDebugLog.Write("FAMILY", $"GENERIC pair={evidence.LeftModId}<->{evidence.RightModId}; score={evidence.Score}; evidence={evidence.Summary}");
 
-        var keyed = mods.Where(m=>!m.IsSuperseded).Select(m => (mod: m, key: m.RequiresLayoutReview ? "review:" + m.Id : FamilyKey(m, inferred))).ToArray();
+        var keyed = physical.Where(m=>!m.IsSuperseded).Select(m => (mod: m, key: m.RequiresLayoutReview ? "review:" + m.Id : FamilyKey(m, inferred))).ToArray();
         var families = new List<LogicalModFamily>();
         foreach (var group in keyed.GroupBy(x => x.key, StringComparer.OrdinalIgnoreCase))
         {
@@ -104,6 +110,8 @@ public static partial class LogicalModFamilies
             var archived=candidates.SelectMany(c=>archivedBySuccessor.GetValueOrDefault(c.Id)??Array.Empty<ModDescriptor>()).ToArray();
             families.Add(CreateFamily(group.Key, candidates, archived));
         }
+
+        if (textureParents.Count > 0) AttachTextures(families, overlays, archivedBySuccessor);
 
         return families
             .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
