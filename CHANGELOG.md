@@ -1,3 +1,8 @@
+# v8.8.178 — December 12, 2026
+
+- Keep Game Settings Save/Cancel reachable outside the scrolling form at compact viewports; bind the dialog to the existing window palette. No changes to save validation, locked game identity, picker or cancel semantics.
+- Regression first reproduced4/4 failures; four layout/theme cases now cover37 discovered profiles at three font sizes, with five inventory and40 existing editor cases passing. Native final-candidate checks, normal release and actual H2 DPI/workarea/keyboard receiving remain open.
+
 # v8.8.177 — December 11, 2026
 
 - Scope an explicit outfit choice to an immutable, verified captured model component. Preserve the original package's global activation, other armor variants and unrelated NPC files.
@@ -7,7 +12,7 @@
 - Rebuild visible indexes per package so a missing source does not abort healthy work; hide only verified deleted empty local shells, preserving raw identity and recovery history.
 - Preserve original outfit dependencies during later Apply, exclude inactive cached copies from automatic selection and protect their originals from duplicate cleanup. Report committed changes separately from refresh errors.
 - Keep STAGED ON and both LOAD ORDER headings readable with saved narrow widths and production-style regressions at three layout scales.
-- H1 combined focused tests: 47 outfit/reindex/UI checks passed with 1 owner-local answer-key case not supplied; 101 duplicate/binding/workspace and 64 automation checks passed; H2 donor f593 independently passed that actual command case and recovery. Final union hosted gates, publication and installed receiving remain required.
+- H1 combined focused tests: 47 outfit/reindex/UI checks passed with 1 owner-local answer-key case not supplied; 101 duplicate/binding/workspace and 64 automation checks passed; H2 donor f593 independently passed that actual command case and recovery. Final native gates, immutable build742 publication, hosted update/rollback and [physical H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) passed their documented scopes. No live Apply/gameplay or nonempty personal-library outfit feedback is implied.
 
 # v8.8.176 — December 11, 2026
 
