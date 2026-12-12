@@ -1,6 +1,17 @@
-# v8.8.179 — Preserve saved game profiles
+# v8.8.179 - immutable release verified
 
-Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location. Independent H2 receiving exposed the root collision; tests-onlyeec03b60 reproduced2fail/2pass, fix5bbc6609 passes4ownership+28multi-game+1all-game relink cases. Source review passed. The final serialized179 union is not yet reviewed, natively verified, released or installed.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `311a7fae6beaf25771ac95c762e41f9957e0f25c`. Public immutable [updater-main-745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location. Independent H2 receiving exposed the root collision; tests-onlyeec03b60 reproduced2fail/2pass, fix5bbc6609 passes4ownership+28multi-game+1all-game relink cases. Source review passed. The final serialized179 union is not yet reviewed, natively verified, released or installed.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Published and physically received v8.8.178
 
@@ -10,7 +21,11 @@ Canonical parent `8e6f4965b7d56b9467107e8badfa01935e5a925e` passed Windows produ
 
 ## Verification boundary
 
-The v179 final release candidate is not yet natively verified or published.33 focused discovery/relink cases passed for source5bbc6609; final metadata changes require fresh exact review and native gates. Canonical parent 8e6f4965b7d56b9467107e8badfa01935e5a925e passed Windows48959244485; that run does not verify this179 candidate. Latest installed178/build743/source5ffde768 and physical receipt7649421979 prove viewport/feedback and preservation, while durable Save remains open. No live personal Apply or gameplay proof.
+Current hosted-Windows closure: v8.8.179 source `311a7fae6beaf25771ac95c762e41f9957e0f25c` passed run `48969034531` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.179-heaven-windows-closure.log`.
+
+Verified immutable GitHub release: [updater-main-745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745), exact source `311a7fae6beaf25771ac95c762e41f9957e0f25c`, ZIP SHA-256 `e6bf57d7133414fd14b19a2555a81f811f0f8183a4942d18baaddad871f02848` and manifest SHA-256 `02d3a2450945ae42f1792079ffcfc18720822c9d742b071d623eb9685958f54f`. Public release and tag ref independently match the built artifact.
+
+The tested source remains `311a7fae6beaf25771ac95c762e41f9957e0f25c` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 

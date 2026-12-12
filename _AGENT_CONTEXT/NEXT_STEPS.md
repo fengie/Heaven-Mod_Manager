@@ -2,15 +2,30 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.179
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-1. Review this final profile-ownership release union, run exact native gates, integrate on fresh expected main and publish normally. Source33focused cases and earlier source review do not replace final native proof.
-2. Receive179 normally on H2, then use the retained private ordinary-app case to prove Save persists across discovery and session recreation, with stable root/label/save path. Verify Cancel, first discovery, same-root repair and explicit relink without changing the personal loadout.
-3. Verify the canonical #817 generator preserves all receiving/recovery criteria while archiving obsolete179 publication instructions after real immutable publication. Preserve existing evidence branches until coherent integration.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> ## Current delivery candidate: v8.8.179
+> 
+> 1. Review this final profile-ownership release union, run exact native gates, integrate on fresh expected main and publish normally. Source33focused cases and earlier source review do not replace final native proof.
+> 2. Receive179 normally on H2, then use the retained private ordinary-app case to prove Save persists across discovery and session recreation, with stable root/label/save path. Verify Cancel, first discovery, same-root repair and explicit relink without changing the personal loadout.
+> 3. Verify the canonical #817 generator preserves all receiving/recovery criteria while archiving obsolete179 publication instructions after real immutable publication. Preserve existing evidence branches until coherent integration.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Current release acceptance
 
-The179 release union is awaiting final review, exact native verification, normal publication and H2 durable Save acceptance. No current179 closure evidence or installed product is claimed. Preserve required receiving, recovery and ownership criteria on promotion.
+Current v8.8.179 Windows verification: source `311a7fae6beaf25771ac95c762e41f9957e0f25c`; run `48969034531` (0 failures).
+
+Verified immutable GitHub release: [updater-main-745](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-745), exact source `311a7fae6beaf25771ac95c762e41f9957e0f25c`, ZIP SHA-256 `e6bf57d7133414fd14b19a2555a81f811f0f8183a4942d18baaddad871f02848` and manifest SHA-256 `02d3a2450945ae42f1792079ffcfc18720822c9d742b071d623eb9685958f54f`. Public release and tag ref independently match the built artifact.
+
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 
 ## Latest verified installed release: v8.8.178
 
