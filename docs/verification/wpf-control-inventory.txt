@@ -53,6 +53,8 @@ MainWindow.xaml |  | Button | Content=Launch Game ; Command={Binding LaunchModde
 MainWindow.xaml |  | Button | Content=Reset Layout ; Click=OnResetWorkspaceLayout ; AutomationProperties.Name=Reset workspace layout
 MainWindow.xaml |  | Button | Content=Settings ; Command={Binding ConfigureGameCommand}
 MainWindow.xaml |  | Button | Content=View Log ; Command={Binding OpenMasterLogCommand} ; parent={Binding BusyVisibility}
+MainWindow.xaml |  | Expander | AutomationProperties.AutomationId=LastApplyResult ; AutomationProperties.Name=Last apply result
+MainWindow.xaml |  | Expander | AutomationProperties.AutomationId=LastLaunchResult ; AutomationProperties.Name=Last launch result
 MainWindow.xaml |  | GameChoiceMenu | ItemsSource={Binding Games} ; Header={Binding ActiveGameDisplayName} ; AutomationProperties.Name=Active game ; AutomationProperties.AutomationId=ActiveGameSelector
 MainWindow.xaml |  | GameChoiceMenu.HeaderTemplate |
 MainWindow.xaml |  | GameChoiceMenu.ItemContainerStyle |
@@ -74,6 +76,8 @@ MainWindow.xaml |  | TabItem | Header=Needs attention
 MainWindow.xaml |  | TabItem | Header=Profiles
 MainWindow.xaml |  | TabItem | Header=Settings
 MainWindow.xaml |  | TabItem | Header=Shared Files
+MainWindow.xaml |  | TextBox | Text={Binding ApplyFeedback,Mode=OneWay} ; AutomationProperties.Name=Apply result details
+MainWindow.xaml |  | TextBox | Text={Binding LaunchFeedback,Mode=OneWay} ; AutomationProperties.Name=Launch result details
 MainWindow.xaml |  | Window | AllowDrop=True ; PreviewDragOver=OnWindowPreviewDragOver ; PreviewDrop=OnWindowPreviewDrop
 MainWindow.xaml |  | WorkspaceNavigationTabs | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | Button | Content=See shared files ; Command={Binding ShowOverlapsCommand}
@@ -108,6 +112,8 @@ MainWindow.xaml | TabItem:Browse Mods | Button | Content=Retry Providers ; Comma
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Search ; Command={Binding SearchCatalogCommand}
 MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogProviderChoices} ; AutomationProperties.Name=Filter cached mods by provider
 MainWindow.xaml | TabItem:Browse Mods | ComboBox | ItemsSource={Binding CatalogSortChoices} ; AutomationProperties.Name=Sort cached catalog results
+MainWindow.xaml | TabItem:Browse Mods | ScrollViewer | AutomationProperties.Name=Catalog installation guidance
+MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Category contains
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogItems} ; SelectedItem={Binding SelectedCatalogItem,Mode=TwoWay} ; IsReadOnly=True ; Visibility={Binding CatalogResultsVisibility} ; AutomationProperties.Name=Provider catalog results
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | ItemsSource={Binding CatalogOriginStatuses} ; IsReadOnly=True ; AutomationProperties.Name=Installed catalog origin status
 MainWindow.xaml | TabItem:Browse Mods | DataGrid | Visibility={Binding CatalogFilesVisibility} ; ItemsSource={Binding CatalogFiles} ; SelectedItem={Binding SelectedCatalogFile,Mode=TwoWay} ; IsReadOnly=True ; AutomationProperties.Name=Exact provider files
@@ -124,6 +130,7 @@ MainWindow.xaml | TabItem:Browse Mods | Expander | Header=Installed catalog orig
 MainWindow.xaml | TabItem:Browse Mods | KeyBinding | Key=Enter ; Command={Binding SearchCatalogCommand}
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Category contains
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search provider catalog
+MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding SelectedCatalogItem.Summary,Mode=OneWay} ; AutomationProperties.Name=Selected mod summary
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | Button | Content=Show provider files ; Command={Binding LoadCatalogFilesCommand}
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=CatalogInstallGuidance, StringFormat='Install options: {0}'}
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedCatalogItem.Name, StringFormat='Mod: {0}'}

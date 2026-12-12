@@ -91,6 +91,129 @@ public sealed class ContextualPageDetailsTests
     });
 
     [Fact]
+    public Task CatalogSummaryAndGuidanceScrollWithoutWrappingTheFileGridInASecondScroller() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var summary = main.Descendants(w + "TextBox")
+            .Single(item => (string?)item.Attribute("AutomationProperties.Name") == "Selected mod summary");
+        var guidance = main.Descendants(w + "ScrollViewer")
+            .Single(item => (string?)item.Attribute("AutomationProperties.Name") == "Catalog installation guidance");
+        var files = main.Descendants(w + "DataGrid")
+            .Single(item => (string?)item.Attribute("AutomationProperties.Name") == "Exact provider files");
+        Assert.Empty(files.Ancestors(w + "ScrollViewer"));
+
+        var resources = theme.Root!.Element(w + "Application.Resources")!.Elements()
+            .Where(item => item.Name == w + "Color" || (string?)item.Attribute(x + "Key") is "ContextDetailLine" or "Text" or "Muted");
+        var markup = new XElement(w + "StackPanel", new XAttribute(XNamespace.Xmlns + "x", x),
+            new XElement(w + "StackPanel.Resources", resources), summary, guidance);
+        var panel = (StackPanel)XamlReader.Parse(markup.ToString());
+        var prose = string.Join("\n", Enumerable.Repeat("A long synthetic provider description.", 30)) + "\nDescription ends.";
+        var help = string.Join("\n", Enumerable.Repeat("A long synthetic explanation of the selected file.", 30));
+        panel.DataContext = new { SelectedCatalogItem = new { Summary = prose },
+            CatalogInstallGuidance = help, CatalogStatusText = "Final status" };
+        using var fixture = new HwndSource(new HwndSourceParameters("Scrollable catalog card fixture")
+        {
+            Width = 270, Height = 220, WindowStyle = 0
+        });
+        fixture.RootVisual = panel;
+        panel.Measure(new Size(270, 220));
+        panel.Arrange(new Rect(0, 0, 270, 220));
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+        var summaryBox = Assert.IsType<TextBox>(panel.Children[0]);
+        var guidanceScroll = Assert.IsType<ScrollViewer>(panel.Children[1]);
+        summaryBox.ScrollToEnd();
+        guidanceScroll.ScrollToBottom();
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.True(summaryBox.VerticalOffset > 0);
+        Assert.True(guidanceScroll.VerticalOffset > 0);
+        Assert.True(summaryBox.IsReadOnly);
+        summaryBox.SelectAll();
+        Assert.Equal(prose, summaryBox.SelectedText);
+        var guidanceContent = Assert.IsType<StackPanel>(guidanceScroll.Content);
+        Assert.Equal("Final status", Assert.IsType<TextBlock>(guidanceContent.Children[1]).Text);
+    });
+
+    [Fact]
+    public Task ProfileAndSupportActionsWrapInsideANarrowWorkspace() => RunStaAsync(() =>
+    {
+        var (_, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        foreach (var (name, count) in new[] { ("Profile actions", 2), ("Support actions", 4) })
+        {
+            var controls = new XElement(main.Descendants(w + "WrapPanel")
+                .Single(item => (string?)item.Attribute("AutomationProperties.Name") == name));
+            foreach (var button in controls.Descendants(w + "Button")) button.Attribute("Style")?.Remove();
+            var panel = (WrapPanel)XamlReader.Parse(controls.ToString());
+            panel.Measure(new Size(178, 400));
+            panel.Arrange(new Rect(0, 0, 178, panel.DesiredSize.Height));
+            Assert.Equal(count, panel.Children.Count);
+            var slots = panel.Children.Cast<Button>().Select(System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot).ToArray();
+            Assert.True(slots[^1].Top > slots[0].Top);
+            Assert.All(slots, slot => Assert.InRange(slot.Right, 1, 178));
+        }
+    });
+
+    [Fact]
+    public Task LongApplyAndLaunchResultsCanBeExpandedScrolledAndSelected() => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var lineStyle = theme.Descendants(w + "Style")
+            .Single(item => (string?)item.Attribute(x + "Key") == "ContextDetailLine");
+        var details = main.Descendants(w + "Expander")
+            .Where(item => (string?)item.Attribute("AutomationProperties.AutomationId") is "LastApplyResult" or "LastLaunchResult")
+            .ToArray();
+        Assert.Equal(2, details.Length);
+        var markup = new XElement(w + "StackPanel", new XAttribute(XNamespace.Xmlns + "x", x),
+            new XElement(w + "StackPanel.Resources",
+                new XElement(w + "SolidColorBrush", new XAttribute(x + "Key", "Text"), new XAttribute("Color", "White")),
+                lineStyle), details);
+        var panel = (StackPanel)XamlReader.Parse(markup.ToString());
+        var apply = string.Join("\n", Enumerable.Repeat("A very long synthetic apply result with a file path and a reason.", 30))
+            + "\nLast apply detail";
+        var launch = string.Join("\n", Enumerable.Repeat("A very long synthetic launch result with a different outcome.", 30))
+            + "\nLast launch detail";
+        panel.DataContext = new { ApplyFeedback = apply, LaunchFeedback = launch };
+        using var fixture = new HwndSource(new HwndSourceParameters("Operation result layout fixture")
+        {
+            Width = 420, Height = 320, WindowStyle = 0
+        });
+        fixture.RootVisual = panel;
+
+        foreach (var (expander, expected) in panel.Children.OfType<Expander>().Zip(new[] { apply, launch }))
+        {
+            Assert.False(expander.IsExpanded);
+            Assert.Equal(expected, AutomationProperties.GetHelpText(expander));
+            var peer = new ExpanderAutomationPeer(expander);
+            ((System.Windows.Automation.Provider.IExpandCollapseProvider)peer).Expand();
+            panel.Measure(new Size(420, 320));
+            panel.Arrange(new Rect(0, 0, 420, 320));
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            var message = Assert.IsType<TextBox>(expander.Content);
+            Assert.True(message.IsReadOnly);
+            Assert.True(message.Focusable);
+            Assert.Equal(TextWrapping.Wrap, message.TextWrapping);
+            Assert.InRange(message.ActualHeight, 1, 112);
+            message.ScrollToEnd();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.True(message.VerticalOffset > 0);
+            message.SelectAll();
+            Assert.Equal(expected, message.SelectedText);
+            ((System.Windows.Automation.Provider.IExpandCollapseProvider)peer).Collapse();
+        }
+
+        panel.DataContext = new { ApplyFeedback = string.Empty, LaunchFeedback = launch };
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.DataBind);
+        Assert.Equal(Visibility.Collapsed, Assert.IsType<Expander>(panel.Children[0]).Visibility);
+        Assert.Equal(Visibility.Visible, Assert.IsType<Expander>(panel.Children[1]).Visibility);
+    });
+
+    [Fact]
     public Task ExpandedDetailsFollowTheCurrentPageAndItsSelectedItem() => RunStaAsync(VerifyPageDetails);
 
     [Fact]
