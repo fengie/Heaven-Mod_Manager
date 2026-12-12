@@ -35,6 +35,8 @@ try{
 
 Canonical state belongs to `fengie/Heaven-Mod_Manager@main`. The latest verified publication is v9.9.8.
 
+Final union review, hosted gates and release remain open. Preserve the original ownership hold.
+
 ## Verification boundary
 
 Predecessor evidence only.
@@ -55,6 +57,8 @@ The latest verified release is [updater-main-998](https://github.com/fengie/Heav
 
 Verify and publish v9.9.9 through the normal updater. Then verify hosted confirmation and rollback and check the packaged changes on Heaven2.
 
+Last released product source: v9.9.8. Do not describe v9.9.9 as released. Keep the exact held-copy acceptance open.
+
 **Mandatory recursive continuity:** The successor must preserve and propagate the protocol to the next agent.
 
 ## Verification boundary
@@ -68,6 +72,11 @@ Predecessor evidence only.
 '@ | Set-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Encoding utf8
     @'
 # Current engineering next steps
+
+## Current delivery candidate: v9.9.9
+
+1. Finish review and publish through the normal path.
+2. Preserve independently unverified H2 receiving, the held-copy criterion and original ownership hold.
 
 ## Current release acceptance
 
@@ -243,6 +252,33 @@ Overall: **PASS** - 26 passed / 0 failed
     $publishedSteps=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\NEXT_STEPS.md') -Raw -Encoding UTF8
     $publishedHandoff=Get-Content -LiteralPath (Join-Path $fixture 'NEXT-AGENT-START-HERE.md') -Raw -Encoding UTF8
     $publishedState=Get-Content -LiteralPath (Join-Path $fixture '_AGENT_CONTEXT\CURRENT_STATE.md') -Raw -Encoding UTF8
+    function Get-ActiveProjectionText([string]$Text) {
+        $inside=$false
+        $active=[Collections.Generic.List[string]]::new()
+        foreach($line in [regex]::Split($Text,'\r?\n')) {
+            if($line -ceq '<!-- BEGIN RELEASE PREPARATION NOTES -->') {
+                if($inside){throw 'Sync regression: nested preparation archive.'}
+                $inside=$true
+            } elseif($line -ceq '<!-- END RELEASE PREPARATION NOTES -->') {
+                if(-not $inside){throw 'Sync regression: unmatched preparation archive close.'}
+                $inside=$false
+            } elseif(-not $inside){$active.Add($line)}
+        }
+        if($inside){throw 'Sync regression: unclosed preparation archive.'}
+        return ($active -join "`n")
+    }
+    foreach($text in @($publishedState,$publishedHandoff,$publishedSteps)) {
+        $active=Get-ActiveProjectionText $text
+        if($active -match 'Final union review, hosted gates and release remain open|Last released product source: v9\.9\.8|Do not describe v9\.9\.9 as released|## Current delivery candidate:|Finish review and publish through the normal path') {
+            throw 'Sync regression: inherited preparation instructions remain active after verified publication.'
+        }
+    }
+    if(-not $publishedState.Contains('Preserve the original ownership hold.') -or
+       -not $publishedHandoff.Contains('Keep the exact held-copy acceptance open.') -or
+       -not $publishedSteps.Contains('Preserve independently unverified H2 receiving, the held-copy criterion and original ownership hold.') -or
+       (Get-ActiveProjectionText $publishedHandoff) -notmatch 'The successor must preserve and propagate') {
+        throw 'Sync regression: preparation context, unresolved obligations or active recursive continuity were lost.'
+    }
     if(-not $publishedState.Contains($zipHash) -or -not $publishedState.Contains($manifestHash)){
         throw 'Sync regression: canonical state lost exact publication artifact hashes.'
     }
