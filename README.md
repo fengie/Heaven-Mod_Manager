@@ -1,14 +1,19 @@
-# v8.8.183 — MHW Manual Mod Manager
+# v8.8.184 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 10:21:11 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 11:37:41 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.183**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.184**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.184 — Readable mod columns and stable operation results
+
+- Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.
+- Opening Coverage and returning to Mods keeps your last operation result visible. Coverage guidance stays on its own page.
 
 ## v8.8.183 — Readable operation status and safer support exports
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
 - Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
-
-## v8.8.181 — Shared file explanations and safer mod intake
-
-- Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
-- Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
 
 ## Current plans & progress
 

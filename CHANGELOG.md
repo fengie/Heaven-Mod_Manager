@@ -1,3 +1,8 @@
+# v8.8.184 — December 12, 2026
+
+- Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.
+- Opening Coverage and returning to Mods keeps your last operation result visible. Coverage guidance stays on its own page.
+
 # v8.8.183 — December 12, 2026
 
 - The footer uses the theme text color so you can read operation results. Timing reports preserve the recorded outcome.

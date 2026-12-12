@@ -1,4 +1,4 @@
-# v8.8.183 — Readable operation status and safer support exports
+# v8.8.184 — Readable mod columns and stable operation results
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
@@ -10,7 +10,7 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-The rendered footer and quoted credential tests reproduced both defects before correction. All 33 focused integration checks passed on source f290dd50 after a multiline continuation also failed and was corrected. Installed behavior and hosted checks remain separate.
+Generic Coverage overwrote the previous operation result. The saved-width test also reproduced clipping at all three scales. After correction, 80 focused WPF, page state, layout and binding checks passed on the changes in 53af59b7 with zero skips. Verify the packaged application and actual installed layout separately.
 
 ## Unresolved risk and acceptance
 
