@@ -1,14 +1,19 @@
-# v8.8.182 — MHW Manual Mod Manager
+# v8.8.183 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 09:13:21 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 10:21:11 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.182**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.183**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.183 — Readable operation status and safer support exports
+
+- The footer uses the theme text color so you can read operation results. Timing reports preserve the recorded outcome.
+- Support exports remove more sensitive details, including quoted credentials, and publish the ZIP only after writing it successfully. Review the contents before sharing.
 
 ## v8.8.182 — Optional armor textures in Monster Hunter World
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
 - Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
-
-## v8.8.180 — Package revisions and library controls
-
-- Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
-- Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
 
 ## Current plans & progress
 
