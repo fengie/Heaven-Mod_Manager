@@ -1282,12 +1282,16 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         return ApplyStagedChangesAsync(confirm:true);
     }
 
-    private static bool IsIoStoreReview(ConflictDecision decision) =>
-        decision.ReasonCode is "unreal-iostore-export-overlap" or "unreal-iostore-coverage-incomplete";
+    private static bool IsIoStoreReview(ConflictDecision decision)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return decision.ReasonCode is "unreal-iostore-export-overlap" or "unreal-iostore-coverage-incomplete";
+    }
 
     private void PresentIoStoreReview(DeploymentPlan plan, Dictionary<string, (bool enabled, int priority)> stage,
         IReadOnlyList<ModDescriptor> current, ConflictDecision warning)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         pendingIoStoreReview = (plan, stage);
         IoStoreReviewDetail = warning.Explanation;
         PendingReviewRows = DeploymentReview.Project(plan, current);
@@ -1298,8 +1302,11 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private Task ApplyReviewedIoStore() =>
-        pendingIoStoreReview is null ? Task.CompletedTask : ApplyStagedChangesAsync(confirm: true, fromIoStoreReview: true);
+    private Task ApplyReviewedIoStore()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return pendingIoStoreReview is null ? Task.CompletedTask : ApplyStagedChangesAsync(confirm: true, fromIoStoreReview: true);
+    }
 
     private async Task ApplyStagedChangesAsync(bool confirm, bool forceConfirm = false, bool fromIoStoreReview = false)
     {

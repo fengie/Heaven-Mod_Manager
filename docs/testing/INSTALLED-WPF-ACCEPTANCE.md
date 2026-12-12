@@ -8,6 +8,11 @@ hosted workflow to verify complete, nonconflicting planner coverage for nested
 collections and the 104/1,000-package libraries. These checks do not replace the
 packaged UI or real-library receiving tests.
 
+The same preflight also checks baseline and comparison packages for every
+registered profile. `ProfilePackagePayload` is shared by ordinary Inbox seeds
+and per-profile comparison imports, so an opaque second PAK cannot silently
+turn a positive automatic-install scenario into an incomplete-coverage case.
+
 InstalledWpfModLifecycleE2ETests is an xUnit v3 suite using real Windows UI Automation on a runnable WPF application published from an exact source revision. It does not call view-model commands as a substitute for UI testing.
 
 ## Exploratory audit on the owning host

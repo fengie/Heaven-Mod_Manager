@@ -79,6 +79,7 @@ internal static class UnrealPakAssetConflicts
 
     private static Claim? FindChangedOverlap(List<Claim> entries)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         if (entries.Count < 2 || !entries.Any(entry => entry.Changed)) return null;
         var byProvider = entries.ToLookup(entry => entry.Item.ModId, PathRules.Comparer);
         if (byProvider.Count < 2) return null;

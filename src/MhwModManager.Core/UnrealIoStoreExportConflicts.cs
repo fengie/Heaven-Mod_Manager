@@ -12,6 +12,7 @@ internal static class UnrealIoStoreExportConflicts
         IReadOnlyDictionary<string, ModDescriptor> enabled,
         Func<ModFileDescriptor, IReadOnlyDictionary<string, string>?> readAssets)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         var tables = effective.Where(item => item.File.Path.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase))
             .Select(item => (Item: item, Changed: !current.TryGetValue(item.File.Path, out var installed) ||
                 !PathRules.Comparer.Equals(installed.BlobSha256, item.File.BlobSha256)))
@@ -72,6 +73,7 @@ internal static class UnrealIoStoreExportConflicts
 
     private static Claim? FindChangedOverlap(List<Claim> entries)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         if (entries.Count < 2 || !entries.Any(entry => entry.Changed)) return null;
         var byProvider = entries.ToLookup(entry => entry.Provider, PathRules.Comparer);
         if (byProvider.Count < 2) return null;

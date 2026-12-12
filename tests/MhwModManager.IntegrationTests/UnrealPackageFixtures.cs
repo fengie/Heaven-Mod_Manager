@@ -13,3 +13,14 @@ internal static class UnrealPackageFixtures
         _ => [(byte)(package + 1), (byte)(member + 1), 37]
     };
 }
+
+public sealed partial class InstalledWpfModLifecycleE2ETests
+{
+    internal static byte[] ProfilePackagePayload(string target, byte[] payload) =>
+        Path.GetExtension(target).ToLowerInvariant() switch
+        {
+            ".pak" => UnrealPackageFixtures.Pak("Acceptance/" + Path.GetFileNameWithoutExtension(target), payload),
+            ".tex" => FixtureTexture(payload),
+            _ => payload
+        };
+}

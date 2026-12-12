@@ -994,9 +994,8 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                 File.Copy(Path.Combine(fullTemp, "mhw-game-launch-probe.exe"), FirstGame.ExecutablePath, overwrite: true);
                 if (FirstGame.SavePath is not null) Directory.CreateDirectory(FirstGame.SavePath);
             }
-            if (FirstGame.SupportsSemanticCoverage) ModBytes = FixtureTexture(ModBytes);
-            if (FirstGame.AdapterId == "unreal-paks")
-                ModBytes = UnrealPackageFixtures.Pak("Acceptance/Inbox", ModBytes);
+            ModBytes = ProfilePackagePayload(FirstGame.AdapterId == "unreal-paks" ? "e2e.pak" :
+                FirstGame.SupportsSemanticCoverage ? "e2e.tex" : "e2e-payload.bin", ModBytes);
             if (FirstGame.SteamAppId is { } steamId)
             {
                 if (!uint.TryParse(steamId, out _)) throw new InvalidDataException("Invalid Steam app ID.");

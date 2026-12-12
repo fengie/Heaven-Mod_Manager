@@ -15,6 +15,7 @@ public static class UnrealIoStoreExportReader
     // https://github.com/trumank/retoc/blob/885a8dae740cb1ce1e41ff2e74f67f9f0c118237/retoc/src/lib.rs
     public static IReadOnlyDictionary<string, string>? Read(Stream input)
     {
+        using var trace = MasterDebugLog.BeginMethod();
         if (!input.CanSeek || input.Length is < HeaderBytes or > MaximumTocBytes) return null;
         input.Position = 0;
         Span<byte> header = stackalloc byte[HeaderBytes];
@@ -53,6 +54,9 @@ public static class UnrealIoStoreExportReader
         return exports;
     }
 
-    private static uint Field(ReadOnlySpan<byte> header, int offset) =>
-        BinaryPrimitives.ReadUInt32LittleEndian(header[offset..]);
+    private static uint Field(ReadOnlySpan<byte> header, int offset)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return BinaryPrimitives.ReadUInt32LittleEndian(header[offset..]);
+    }
 }
