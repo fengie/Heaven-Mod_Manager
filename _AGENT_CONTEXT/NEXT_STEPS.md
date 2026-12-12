@@ -10,11 +10,13 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 
 ## Current release acceptance
 
-Current v8.8.177 Windows verification: source `c3625cb1cb7253056fafd67932a6a50ddd491611`; run `48944940934` (0 failures).
+Current v8.8.178 Windows verification: source `8e6f4965b7d56b9467107e8badfa01935e5a925e`; run `48959244485` (0 failures).
 
-Verified immutable GitHub release: [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), exact source `c3625cb1cb7253056fafd67932a6a50ddd491611`, ZIP SHA-256 `5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78` and manifest SHA-256 `a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31`. Public release and tag ref independently match the built artifact.
+Public release status: **NOT VERIFIED** for source `8e6f4965b7d56b9467107e8badfa01935e5a925e`. Successful build or another source's same-version release is not proof of publication.
 
-Hosted update and injected rollback passed [run48946053649](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48946053649), with [durable receipt](EVIDENCE/updater-installed-client-e2e-v8.8.177.log). The [physical receiving receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) records ordinary742 update and its exact acceptance scope. Hosted proof does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 
 ## Persistent product acceptance
 

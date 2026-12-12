@@ -1,6 +1,17 @@
-# v8.8.178 — Reachable Game Settings candidate
+# v8.8.178 - source verified, publication unverified
 
-#1189 is the next product increment after received177. Reviewed donor18067e99 corrects the scrolling form/fixed footer and derived-window dark style; settings persistence/validation remain unchanged. Four layout/theme cases cover111 measured layouts, five inventory and40 existing editor cases passed. This candidate still requires fresh exact review/native checks, normal release and physical H2 DPI/workarea/keyboard Save/Cancel receiving.
+Canonical state: `fengie/Heaven-Mod_Manager@main` verified at `8e6f4965b7d56b9467107e8badfa01935e5a925e` (Windows Gate 48959244485); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> #1189 is the next product increment after received177. Reviewed donor18067e99 corrects the scrolling form/fixed footer and derived-window dark style; settings persistence/validation remain unchanged. Four layout/theme cases cover111 measured layouts, five inventory and40 existing editor cases passed. This candidate still requires fresh exact review/native checks, normal release and physical H2 DPI/workarea/keyboard Save/Cancel receiving.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Published and physically received v8.8.177
 
@@ -117,11 +128,11 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.177 source `c3625cb1cb7253056fafd67932a6a50ddd491611` passed run `48944940934` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.178 source `8e6f4965b7d56b9467107e8badfa01935e5a925e` passed run `48959244485` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.178-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), exact source `c3625cb1cb7253056fafd67932a6a50ddd491611`, ZIP SHA-256 `5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78` and manifest SHA-256 `a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31`. Public release and tag ref independently match the built artifact.
+Public release status: **NOT VERIFIED** for source `8e6f4965b7d56b9467107e8badfa01935e5a925e`. Successful build or another source's same-version release is not proof of publication.
 
-The tested source remains `c3625cb1cb7253056fafd67932a6a50ddd491611` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `8e6f4965b7d56b9467107e8badfa01935e5a925e` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 
