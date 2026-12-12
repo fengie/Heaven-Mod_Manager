@@ -1,32 +1,26 @@
-# v8.8.178 — Reachable Game Settings candidate
+# v8.8.179 — Preserve saved game profiles
 
-Bootstrap `fengie/heaven-toolbox@main` before other work. Canonical main is `5bcf2c3837a95b286e870d2b2d3cdda641e7fd3b`; this follow-on carries reviewed #1189 source18067e99. Four layout/theme cases cover111 measured layouts, five inventory and40 existing editor cases passed. Finish fresh exact-candidate review/native gates, serialized release and ordinary H2 DPI/workarea/footer/keyboard Save/Cancel receiving. Do not describe178 as released.
+Bootstrap `fengie/heaven-toolbox@main`. Canonical parent `8e6f4965b7d56b9467107e8badfa01935e5a925e` includes the reviewed handoff-generator fix and passed ordinary Windows run48959244485. This v179 candidate repairs #1189 discovery replacing a saved canonical-ID profile from another root.33 focused cases pass and the two-file source review passed; final union review/native gates, normal release and H2 durable Save receiving remain required. Do not call179 released.
 
-Last published and physically received product: v8.8.177/build742/source `c3625cb1cb7253056fafd67932a6a50ddd491611`. [H2 receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) verifies ordinary741→742, actual WUCHANG Rebuild/retained shell identity, dark outfit panel/keyboard navigation, preserved game-file states and released-product disposable bidirectional/Undo replay. Nonempty outfit-specific feedback in the personal-library UI and live Apply/gameplay remain unverified. #1188 is closed; #1187 retains that feedback boundary. Broader #946, held1137/1164 and exact held-copy acceptance remain separate.
+Latest installed product: v8.8.178/build743/source `5ffde768f21d76d330a5ba357cf661b0cf207ef3`. [Independent H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1189#issuecomment-7649421979) verifies update/health, Settings viewport/theme/footer/keyboard and actual wrapped/selectable outfit feedback, with personal registry/settings/manifest and3167game-file states preserved. It also records the failed durable Save postcondition that motivates179. #1187/#1188 are closed; #1189 and broader #946/1137/1164/held-copy/gameplay obligations remain open.
 
-Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and [release resumption](AGENTS.md#resuming-release-work). Preserve source, CI, hosted fixture and physical proof as separate classes.
+Preserve the automatic Windows evidence branch `verification/windows-v8.8.178-run-48959244485` at42546599fd85069d031a20d22168094414f530b5; it is not canonical evidence. The next normal179 publication will exercise the canonical generator against verified publication inputs. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md); do not force republish178 or repeat its completed replay.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
 ## Integrated source and exact evidence
 
-Release742 retains all prior work and now has physical receiving evidence; build741 is the historical preupdate baseline. Earlier releases, rollback evidence and feature history are in [CURRENT_STATE](_AGENT_CONTEXT/CURRENT_STATE.md), [PROJECT_PLAN](_AGENT_CONTEXT/PROJECT_PLAN.md), [CHANGELOG](CHANGELOG.md) and Git history. Do not repeat old release acceptance as current work; verify the current [receiving ledger](https://github.com/fengie/Heaven-Mod_Manager/issues/791#issuecomment-7627140994).
+Canonical parent8e6f4965b7d56b9467107e8badfa01935e5a925e passed Windows Gate48959244485. Its generated evidence42546599 remains on the recorded branch, not merged evidence. Latest shipped product is178/build743/source5ffde768. This179 candidate contains additional profile ownership and metadata changes; neither earlier source verification nor installed178 proves it complete.
 
 ## Verification boundary
 
-Windows Gate `48944940934` passed for `c3625cb1cb7253056fafd67932a6a50ddd491611`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log`.
-
-Hosted update and injected rollback passed run `48946053649` for the same source; see [durable updater receipt](_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.177.log). This is separate from ordinary physical H2 receiving.
-
-Verified release `updater-main-742`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
-
-Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
+The179 final release union is awaiting exact review/native gates, normal publication and H2 durable Save receiving.33focused cases pass for source5bbc6609; the final metadata union needs fresh verification. The actual178 receiving receipt7649421979 proves viewport, feedback and personal-state preservation but records the failed durable Save postcondition. No successful live personal Apply or gameplay proof.
 
 ## Unresolved risk and acceptance
 
 - **Unresolved risk:** [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791) retains genuine hundreds-mod Sifu/Stellar Blade/MHW corpus, large solid RAR/7z, nested mixed-game, installed WPF Explorer drag/drop/progress/cancel and p50/p95 acceptance. Small genuine RAR4/RAR5/7z format regressions merged via #850 and passed [main Windows Release Gate 44047541323](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/44047541323); they do not prove these larger workloads.
 - [#793](https://github.com/fengie/Heaven-Mod_Manager/issues/793) tracks broader on-device endurance and fault cases beyond the verified build 687 installation.
-- [#817](https://github.com/fengie/Heaven-Mod_Manager/issues/817) source-level release continuity repair [PR #852](https://github.com/fengie/Heaven-Mod_Manager/pull/852) is integrated at `main@687607cfa3466bd2f55f29f0a333cceaf4c4b4ec` after all five exact-head gates passed. Bounded source/receipt and next-step sync now reject stale candidate preambles; keep root README/CHANGELOG publication-neutrality for the next serialized version, and distinguish packaged release from physical installation.
+- [#817](https://github.com/fengie/Heaven-Mod_Manager/issues/817): canonical generator repair1192 merged at8e6f4965 and ordinary producer48959244485 passed. Verify publication-phase promotion and conserved receiving/recovery criteria on the next actual179 release; generated evidence branches are not canonical closure.
 
 Preserve security, privacy, publisher ownership, rollback and source-bound verification. Every successor must recursively propagate the continuity protocol and active Learned Rules to the next agent again. Do not break the chain.
 

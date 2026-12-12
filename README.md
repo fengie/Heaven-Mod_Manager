@@ -1,8 +1,8 @@
-# v8.8.178 — MHW Manual Mod Manager
+# v8.8.179 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 02:51:41 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 05:05:40 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.178** (candidate; verified installed release is v8.8.177/build742).
+Current product version: **8.8.179** (release candidate; verified installed release is v8.8.178/build743).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,11 +10,15 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
+## v8.8.179 — Preserve saved game profiles
+
+- Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location.
+- Reproduced the actual receiving failure with durable registry and restart checks. Four new ownership cases plus29 existing discovery/relink checks pass; final review, native gates, release and H2 durable Save receiving remain required.
+
 ## v8.8.178 — Reachable Game Settings
 
-- Keep Save settings and Cancel below a scrolling form so long game settings remain usable in compact windows.
-- Use the existing dark window palette for the dialog and preserve settings validation, profile identity and Save/Cancel behavior.
-- Source layout/theme and existing editor checks passed; exact native release checks and installed H2 DPI/workarea/keyboard acceptance remain required.
+- Released as build743. H2 verified dark scrolling Settings, fixed footer, keyboard Save/Cancel and ordinary wrapped outfit feedback.
+- Independent receiving exposed a discovery collision that could erase a saved profile; v179 addresses it. Viewport acceptance is distinct from durable persistence.
 
 ## v8.8.177 — Reliable outfit switching and readable controls
 
@@ -23,16 +27,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Refresh preferred/deployed outfit labels on the existing selected row; show the complete local action result. Keep nested tabs and selected cells in the dark palette.
 - Expand, scroll and select long Apply/Launch results and catalog details; wrap Profiles/Support actions while preserving Export Mod List.
 - Keep staging/load-order headings readable after restoring old narrow widths. v177 is published as build742; [physical H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) verifies update, resilient Rebuild, dark outfit panel and released-product isolated recovery. Live Apply/gameplay and nonempty personal-library outfit feedback remain outside that proof.
-
-## v8.8.176 — Clarify mod sources, details and compatibility
-
-- Show one library entry for held Unreal packages with identical payloads when the only difference is a recognized Manager review receipt for that game.
-- Keep the layout review hold and both original packages. Avoid repeating the title in inline details.
-- Keep selected mod details in a separate panel below the list or docked to the chosen side, with source context for similarly named entries.
-- Preserve main/optional author instructions explicitly delegated to a package title, while keeping Unreal alternative instructions tied to the note body.
-- Improve framework/category evidence, nested package intake and Unreal asset-conflict review.
-- Show unavailable source files with restore or reconnect guidance while retaining safe disable operations.
-- Avoid blocking a package on overlapping assets in its own PAK files while retaining conflicts between different mods.
 
 ## Current plans & progress
 

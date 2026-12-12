@@ -1,7 +1,12 @@
+# v8.8.179 — December 12, 2026
+
+- Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location.
+- Receiving first demonstrated lost private profile settings after discovery. Behavioral regressions failed2/4 before repair and pass4/4 after;28 existing multi-game and one all-game explicit-relink check also pass. Final native checks and installed durable Save receiving remain pending.
+
 # v8.8.178 — December 12, 2026
 
 - Keep Game Settings Save/Cancel reachable outside the scrolling form at compact viewports; bind the dialog to the existing window palette. No changes to save validation, locked game identity, picker or cancel semantics.
-- Regression first reproduced4/4 failures; four layout/theme cases now cover37 discovered profiles at three font sizes, with five inventory and40 existing editor cases passing. Native final-candidate checks, normal release and actual H2 DPI/workarea/keyboard receiving remain open.
+- Regression first reproduced4/4 failures; four layout/theme cases now cover37 discovered profiles at three font sizes, with five inventory and40 existing editor cases passing. Published immutable build743; hosted update and physical H2 viewport/theme/keyboard/feedback receiving passed their scopes. Durable Save exposed the separate discovery collision addressed by v179.
 
 # v8.8.177 — December 11, 2026
 
