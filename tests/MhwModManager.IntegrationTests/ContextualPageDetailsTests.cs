@@ -23,7 +23,7 @@ public sealed class ContextualPageDetailsTests
     [InlineData(1d)]
     [InlineData(1.5d)]
     [InlineData(2d)]
-    public Task StagingAndLoadOrderHeadersFitAfterNarrowSavedWidthsAreRestored(double scale) => RunStaAsync(() =>
+    public Task LibraryHeadersFitAfterNarrowSavedWidthsAreRestored(double scale) => RunStaAsync(() =>
     {
         var (theme, main) = ReadWorkspaceMarkup();
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
@@ -35,11 +35,11 @@ public sealed class ContextualPageDetailsTests
             new XAttribute(XNamespace.Xmlns + "x", x), resources.Elements().Where(element =>
                 element.Name == w + "Color" || element.Name == w + "SolidColorBrush"), headerStyle).ToString());
         var declarations = main.Descendants().Where(element =>
-            (string?)element.Attribute("Header") is "STAGED ON" or "LOAD ORDER").ToArray();
-        Assert.Equal(3, declarations.Length);
+            (string?)element.Attribute("Header") is "STAGED ON" or "LOAD ORDER" or "INSTALLED FROM" or "PLANNED EFFECT").ToArray();
+        Assert.Equal(5, declarations.Length);
         var grid = new DataGrid
         {
-            AutoGenerateColumns = false, Width = 420, Height = 150,
+            AutoGenerateColumns = false, Width = 760, Height = 150,
             ColumnHeaderStyle = (Style)dictionary[typeof(System.Windows.Controls.Primitives.DataGridColumnHeader)],
             LayoutTransform = new ScaleTransform(scale, scale)
         };
@@ -60,7 +60,7 @@ public sealed class ContextualPageDetailsTests
         var layout = new WorkspaceModColumns(grid);
         using var fixture = new HwndSource(new HwndSourceParameters("Header fit fixture")
         {
-            Width = (int)(420 * scale), Height = (int)(150 * scale), WindowStyle = 0
+            Width = (int)(760 * scale), Height = (int)(150 * scale), WindowStyle = 0
         });
         fixture.RootVisual = grid;
         // Exercise the actual settings-restoration path, including pre-fix widths.

@@ -723,11 +723,11 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="PLANNED EFFECT" Width="155" AutomationProperties.AutomationId="LibraryPlannedEffect">
+                                <DataGridTemplateColumn Header="PLANNED EFFECT" Width="155" MinWidth="150" AutomationProperties.AutomationId="LibraryPlannedEffect">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <StackPanel ToolTip="{Binding EffectiveReason}">
-                                                <TextBlock Text="{Binding EffectLabel}" FontWeight="SemiBold">
+                                            <StackPanel ToolTip="{Binding EffectiveReason}" Margin="0,0,6,0">
+                                                <TextBlock Text="{Binding EffectLabel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
                                                             <Style.Triggers>
@@ -766,7 +766,7 @@
                                                     Binding="{Binding IndexedSizeText,Mode=OneWay}"/>
                                 <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="104" MinWidth="104" IsReadOnly="True"
                                                     AutomationProperties.AutomationId="LibraryLoadOrder"/>
-                                <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary" AutomationProperties.AutomationId="LibrarySource">
+                                <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" MinWidth="140" SortMemberPath="SourceSummary" AutomationProperties.AutomationId="LibrarySource">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding SourceName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding SourceSummary}" VerticalAlignment="Center"/>
