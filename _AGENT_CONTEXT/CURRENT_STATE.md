@@ -3,7 +3,7 @@
 - A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
 - Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
 
-[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
+[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. [Build 747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) is published. Verify installed behavior separately.
 
 Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
 

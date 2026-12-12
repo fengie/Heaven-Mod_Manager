@@ -8,7 +8,7 @@ Review the combined changes and verify native gates before normal integration an
 
 ## Current release acceptance
 
-[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. Check the [release list](https://github.com/fengie/Heaven-Mod_Manager/releases) and updater evidence separately.
+[Windows run 48982936984](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48982936984) covers v8.8.181 source c831d7b35262dbb2ed3bcb90cb2013b408ac2d07. [Build 747](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-747) is published. Verify installed behavior separately.
 
 ## Installed workflow checks
 
