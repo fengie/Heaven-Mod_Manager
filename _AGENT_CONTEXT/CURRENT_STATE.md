@@ -11,7 +11,7 @@ Verify footer contrast after changing tabs, export a disposable support bundle w
 
 ## Verification boundary
 
-The rendered footer and quoted credential tests reproduced both defects before correction. All 33 focused integration checks passed on source 9fdf793b. Installed behavior and hosted checks remain separate.
+The rendered footer and quoted credential tests reproduced both defects before correction. All 33 focused integration checks passed on source f290dd50 after a multiline continuation also failed and was corrected. Installed behavior and hosted checks remain separate.
 
 ## Historical context
 
