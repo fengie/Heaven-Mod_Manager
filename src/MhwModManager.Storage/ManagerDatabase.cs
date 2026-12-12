@@ -305,6 +305,8 @@ public sealed class ManagerDatabase
         OR EXISTS(SELECT 1 FROM armor_outfit_choices WHERE mod_id=m.id)
         OR EXISTS(SELECT 1 FROM mod_family_members WHERE mod_id=m.id)
         OR EXISTS(SELECT 1 FROM family_preferences WHERE selected_mod_id=m.id)
+        OR EXISTS(SELECT 1 FROM settings WHERE key='outfit-component-source:'||m.id
+            OR (substr(key,1,length('outfit-component-source:'))='outfit-component-source:' AND value=m.id))
         """;
 
     public Task<IReadOnlyList<ModDescriptor>> GetModsAsync(CancellationToken ct = default)
@@ -462,6 +464,8 @@ public sealed class ManagerDatabase
                 OR EXISTS(SELECT 1 FROM mod_supersession WHERE mods.id IN (older_mod_id,newer_mod_id))
                 OR EXISTS(SELECT 1 FROM resource_providers WHERE mod_id=mods.id)
                 OR EXISTS(SELECT 1 FROM armor_outfit_choices WHERE mod_id=mods.id)
+                OR EXISTS(SELECT 1 FROM settings WHERE key='outfit-component-source:'||mods.id
+                    OR (substr(key,1,length('outfit-component-source:'))='outfit-component-source:' AND value=mods.id))
             FROM mods
             """;
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -581,6 +585,10 @@ public sealed class ManagerDatabase
             UNION SELECT left_mod_id FROM conflict_rules WHERE left_mod_id IS NOT NULL
             UNION SELECT right_mod_id FROM conflict_rules WHERE right_mod_id IS NOT NULL
             UNION SELECT winner_mod_id FROM conflict_rules WHERE winner_mod_id IS NOT NULL
+            UNION SELECT substr(key,length('outfit-component-source:')+1) FROM settings
+                WHERE substr(key,1,length('outfit-component-source:'))='outfit-component-source:'
+            UNION SELECT value FROM settings
+                WHERE substr(key,1,length('outfit-component-source:'))='outfit-component-source:'
             """;
         var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var reader=await cmd.ExecuteReaderAsync(ct);
