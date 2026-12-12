@@ -1,8 +1,8 @@
-# v8.8.177 — MHW Manual Mod Manager
+# v8.8.178 — MHW Manual Mod Manager
 
 > ⏱️ Last README update: **December 11, 2026 · 11:36:15 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.177** (candidate; installed release remains v8.8.176/build 741).
+Current product version: **8.8.178** (candidate; verified installed release is v8.8.177/build742).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,13 +10,19 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
+## v8.8.178 — Reachable Game Settings
+
+- Keep Save settings and Cancel below a scrolling form so long game settings remain usable in compact windows.
+- Use the existing dark window palette for the dialog and preserve settings validation, profile identity and Save/Cancel behavior.
+- Source layout/theme and existing editor checks passed; exact native release checks and installed H2 DPI/workarea/keyboard acceptance remain required.
+
 ## v8.8.177 — Reliable outfit switching and readable controls
 
 - Choose an armor outfit without enabling unrelated files from its source collection. Captured model components preserve original dependencies, explicit activation, conflict checks and transactional recovery.
 - Rebuild healthy indexes despite unavailable peers and hide verified deleted empty sources while preserving their recovery history.
 - Refresh preferred/deployed outfit labels on the existing selected row; show the complete local action result. Keep nested tabs and selected cells in the dark palette.
 - Expand, scroll and select long Apply/Launch results and catalog details; wrap Profiles/Support actions while preserving Export Mod List.
-- Keep staging/load-order headings readable after restoring old narrow widths. Final combined release and installed receiving remain unverified.
+- Keep staging/load-order headings readable after restoring old narrow widths. v177 is published as build742; [physical H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) verifies update, resilient Rebuild, dark outfit panel and released-product isolated recovery. Live Apply/gameplay and nonempty personal-library outfit feedback remain outside that proof.
 
 ## v8.8.176 — Clarify mod sources, details and compatibility
 
@@ -27,14 +33,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Improve framework/category evidence, nested package intake and Unreal asset-conflict review.
 - Show unavailable source files with restore or reconnect guidance while retaining safe disable operations.
 - Avoid blocking a package on overlapping assets in its own PAK files while retaining conflicts between different mods.
-
-## v8.8.175 — Resolve library copies and simplify the dashboard
-
-- Resolve byte-identical copies in managed Unreal loader folders during library refresh and keep unresolved packages in Library Review.
-- Carry verified author instructions into nested archive and extracted folder import, including optional files and bundled armor effects.
-- Remove empty game directories created by Manager when Undo or recovery restores the baseline.
-- Group dashboard actions around adding mods, game settings and troubleshooting.
-- Clear stale Apply prompts when saved choices already match deployed files, including after an automatic import.
 
 ## Current plans & progress
 

@@ -1,20 +1,16 @@
-# v8.8.177 - immutable release verified
+# v8.8.178 — Reachable Game Settings candidate
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `c3625cb1cb7253056fafd67932a6a50ddd491611`. Public immutable [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Bootstrap `fengie/heaven-toolbox@main` before other work. Canonical main is `5bcf2c3837a95b286e870d2b2d3cdda641e7fd3b`; this follow-on carries reviewed #1189 source18067e99. Four layout/theme cases cover111 measured layouts, five inventory and40 existing editor cases passed. Finish fresh exact-candidate review/native gates, serialized release and ordinary H2 DPI/workarea/footer/keyboard Save/Cancel receiving. Do not describe178 as released.
 
-The coherent #1187/#1186/#1188 source is merged and v177 is published. Exact final native gates and hosted updater/rollback passed; ordinary H2 build742 receiving remains open. Preserve original1137/1164 custody and the separate exact held-copy acceptance.
+Last published and physically received product: v8.8.177/build742/source `c3625cb1cb7253056fafd67932a6a50ddd491611`. [H2 receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) verifies ordinary741→742, actual WUCHANG Rebuild/retained shell identity, dark outfit panel/keyboard navigation, preserved game-file states and released-product disposable bidirectional/Undo replay. Nonempty outfit-specific feedback in the personal-library UI and live Apply/gameplay remain unverified. #1188 is closed; #1187 retains that feedback boundary. Broader #946, held1137/1164 and exact held-copy acceptance remain separate.
 
-Historical v176 / last physically verified product source: `fengie/Heaven-Mod_Manager@main` at `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
-
-Heaven2 verified ordinary update to741, MHW72 enabled/72 effective and unchanged deployed hashes. The exact known held duplicate remains UNVERIFIED: check its hold, nonautomatic activation and both preserved sources. Combined177 outfit/header/theme receiving remains open.
-
-Follow [Resuming release work](AGENTS.md#resuming-release-work), [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) and the [verification boundary](#verification-boundary). Reconcile canonical release evidence before claiming publication or physical adoption.
+Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and [release resumption](AGENTS.md#resuming-release-work). Preserve source, CI, hosted fixture and physical proof as separate classes.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
 ## Integrated source and exact evidence
 
-Release742 retains all prior work; build741 is the last physical receiving baseline, not the current published release. Earlier releases, rollback evidence and feature history are in [CURRENT_STATE](_AGENT_CONTEXT/CURRENT_STATE.md), [PROJECT_PLAN](_AGENT_CONTEXT/PROJECT_PLAN.md), [CHANGELOG](CHANGELOG.md) and Git history. Do not repeat old release acceptance as current work; verify the current [receiving ledger](https://github.com/fengie/Heaven-Mod_Manager/issues/791#issuecomment-7627140994).
+Release742 retains all prior work and now has physical receiving evidence; build741 is the historical preupdate baseline. Earlier releases, rollback evidence and feature history are in [CURRENT_STATE](_AGENT_CONTEXT/CURRENT_STATE.md), [PROJECT_PLAN](_AGENT_CONTEXT/PROJECT_PLAN.md), [CHANGELOG](CHANGELOG.md) and Git history. Do not repeat old release acceptance as current work; verify the current [receiving ledger](https://github.com/fengie/Heaven-Mod_Manager/issues/791#issuecomment-7627140994).
 
 ## Verification boundary
 
