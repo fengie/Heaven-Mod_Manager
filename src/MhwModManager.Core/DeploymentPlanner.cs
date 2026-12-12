@@ -25,6 +25,18 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                     "Shared configuration requires the bound INI composition planner, not a whole-file winner.",
                     Confidence.Explicit)], []);
         var familyBlockers = new List<ConflictDecision>();
+        // Historical copies remain recoverable. Check only enabled providers and never
+        // combine unrelated mods to manufacture a distribution signature.
+        foreach (var group in snapshot.Files.Where(file =>
+                     file.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ||
+                     file.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                 .Where(file => enabled.ContainsKey(file.ModId))
+                 .GroupBy(file => file.ModId, StringComparer.OrdinalIgnoreCase)
+                 .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
+            if (ManagerDistributionLayout.Directories(group.Select(file => file.Path)).Any())
+                familyBlockers.Add(new("<package>", ConflictKind.Incompatible, true, null,
+                    "manager-distribution", $"{enabled[group.Key].DisplayName}: {ManagerDistributionLayout.Reason}",
+                    Confidence.Explicit));
         var authoredFamilies = snapshot.Mods
             .Where(mod => mod.FamilyId?.StartsWith("authored:", StringComparison.Ordinal) == true)
             .GroupBy(mod => mod.FamilyId!, StringComparer.Ordinal)

@@ -1,0 +1,72 @@
+using MhwModManager.Automation;
+using MhwModManager.Core;
+using Xunit;
+
+namespace MhwModManager.IntegrationTests;
+
+public sealed class ManagerDistributionTests
+{
+    private static readonly string[] Product =
+    [
+        "MHW Mod Manager.exe", "MHW Mod Manager.dll", "MhwModManager.Core.dll",
+        "MhwModManager.Storage.dll", "MhwModManager.Filesystem.dll"
+    ];
+
+    [Fact]
+    public void DistributionIsNotAnAutomaticFolderOrDeclaredGameMod()
+    {
+        var game = GameProfile.MonsterHunterWorld(Path.GetTempPath());
+        var files = Product.Select(name => "wrapper/NativePC/plugins/" + name.ToUpperInvariant()).ToArray();
+        var result = ModBoundaryDiscovery.Discover(files);
+        Assert.Equal(ModBoundaryKind.Review, Assert.Single(result.Candidates).Kind);
+        Assert.Equal(files.Length, result.FileInventory!.Count);
+        var detection = GameModIntakeClassifier.Classify([game], "Plugin", files, game.Id);
+        Assert.Null(detection.GameId);
+        Assert.Contains("Manager distribution", detection.Reason);
+    }
+
+    [Fact]
+    public void UnrelatedModBesideManagerStillHasItsOwnBoundary()
+    {
+        var files = Product.Select(name => "Tool/nativePC/plugins/" + name)
+            .Append("Armor/nativePC/pl/model.mod3").ToArray();
+        var result = ModBoundaryDiscovery.Discover(files.Reverse());
+        Assert.Contains(result.Candidates, c => c.RelativePath == "Armor" && c.Kind == ModBoundaryKind.Folder);
+        Assert.Contains(result.Candidates, c => c.RelativePath == "Tool" && c.Kind == ModBoundaryKind.Review);
+    }
+
+    [Fact]
+    public void RootDistributionRequiresAllDistinctMarkersEvenWithDuplicateNames()
+    {
+        Assert.Equal("", Assert.Single(ManagerDistributionLayout.Directories(Product.Reverse())));
+        Assert.Empty(ManagerDistributionLayout.Directories(Product.Skip(1).Concat(Product.Skip(1))));
+    }
+
+    [Fact]
+    public void DisabledHistoricalCopyIsHarmlessButEnablingItStopsWrites()
+    {
+        var files = Product.Select(name => @"nativePC\plugins\" + name).ToArray();
+        Assert.False(Plan(files, false).IsBlocked);
+        var blocked = Plan(files, true);
+        Assert.Contains(blocked.Conflicts, item => item.ReasonCode == "manager-distribution");
+        Assert.Empty(blocked.Changes);
+    }
+
+    [Fact]
+    public void SeparateDirectoriesAndPairedBootstrapsRemainEligible()
+    {
+        var files = Product.Select((name, i) => "nativePC/" + (i < 2 ? "one/" : "two/") + name).ToArray();
+        Assert.False(Plan(files, true).IsBlocked);
+        Assert.False(Plan(files[..2], true).IsBlocked);
+    }
+
+    private static DeploymentPlan Plan(string[] paths, bool enabled)
+    {
+        var mod = new ModDescriptor("fixture", "Plugin", "Plugin", "source", enabled, 1);
+        var files = paths.Select(path => new ModFileDescriptor(mod.Id, path, "digest", null, 1,
+            DateTimeOffset.UnixEpoch, FileClass.Plugin)).ToArray();
+        return new DeploymentPlanner(new ConflictEngine()).Build(new PlannerSnapshot([mod], files, [],
+            new Dictionary<string,string>(), new Dictionary<string,string>(),
+            new Dictionary<string,DeploymentManifestEntry>(), new Dictionary<string,string?>()));
+    }
+}

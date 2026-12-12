@@ -147,7 +147,27 @@ public static class ModBoundaryDiscovery
             .Order(StringComparer.OrdinalIgnoreCase).ToArray();
         if (files.Length != paths.Count)
             throw new InvalidDataException("Duplicate or case-colliding mod file paths require review.");
-        return new(Analyze(files, "", 0, sourceName))
+        var candidates = Analyze(files, "", 0, sourceName);
+        // Keep independent siblings available when one folder contains the application.
+        var unsafeRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var directory in ManagerDistributionLayout.Directories(files))
+        {
+            unsafeRoots.Add(".");
+            var depth = 0;
+            for (var i = 0; i < directory.Length && depth <= MaxLevels; i++)
+            {
+                if (directory[i] != '/') continue;
+                unsafeRoots.Add(directory[..i]);
+                depth++;
+            }
+        }
+        if (unsafeRoots.Count > 0)
+            candidates = candidates.Select(candidate =>
+                candidate.Kind == ModBoundaryKind.Folder && unsafeRoots.Contains(candidate.RelativePath)
+                    ? new ModBoundaryCandidate(candidate.RelativePath, ModBoundaryKind.Review,
+                        ManagerDistributionLayout.Reason, RequiresSelection: true)
+                    : candidate).ToArray();
+        return new(candidates)
         {
             FileInventory = Array.AsReadOnly(files),
             SourceName = sourceName
