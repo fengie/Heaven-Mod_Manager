@@ -1,14 +1,19 @@
-# v8.8.176 — MHW Manual Mod Manager
+# v8.8.177 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 11, 2026 · 3:11:26 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 11, 2026 · 09:37:42 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.176**.
+Current product version: **8.8.177** (candidate; installed release remains v8.8.176/build 741).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.177 — Keep staging and load-order headers readable
+
+- Preserve enough column width for STAGED ON and both LOAD ORDER headings, including old saved narrow widths. Wider user preferences and sorting remain available.
+- Verify the production header style and settings restoration at 100%, 150% and 200% layout scale. This candidate is not yet released or installed.
 
 ## v8.8.176 — Clarify mod sources, details and compatibility
 
@@ -27,12 +32,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Remove empty game directories created by Manager when Undo or recovery restores the baseline.
 - Group dashboard actions around adding mods, game settings and troubleshooting.
 - Clear stale Apply prompts when saved choices already match deployed files, including after an automatic import.
-
-## v8.8.174 — Discover nested mod packages and preserve their install layouts
-
-- Find independent mods in deeply nested folders and ZIPs, including collections with unrelated loose files.
-- Preserve the detected game's deployment paths, including MHW armor effects and older Stellar Blade CNS files.
-- Let reviewed mixed UE4SS packages stage their mod files while keeping shared settings in the original ZIP. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
 
 ## Current plans & progress
 

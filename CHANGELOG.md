@@ -1,3 +1,9 @@
+# v8.8.177 — December 11, 2026
+
+- Keep STAGED ON and both LOAD ORDER column headings readable after restoring narrow saved widths. Preserve wider custom columns, sorting and settings identity.
+- Add a rendered regression using production header styles and actual column declarations at three layout scales; retain existing workspace and selection tests.
+- Candidate only: hosted admission, release publication and installed receiving remain required.
+
 # v8.8.176 — December 11, 2026
 
 - Show one library entry for held Unreal packages with identical payloads when the only difference is a recognized Manager review receipt for that game.

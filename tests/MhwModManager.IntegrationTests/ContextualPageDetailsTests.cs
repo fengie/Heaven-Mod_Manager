@@ -10,12 +10,86 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 using System.Xml.Linq;
+using MhwModManager.App;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 public sealed class ContextualPageDetailsTests
 {
+    private static readonly double[] SavedHeaderWidths = [72d, 76d, 1d, 184d];
+
+    [Theory]
+    [InlineData(1d)]
+    [InlineData(1.5d)]
+    [InlineData(2d)]
+    public Task StagingAndLoadOrderHeadersFitAfterNarrowSavedWidthsAreRestored(double scale) => RunStaAsync(() =>
+    {
+        var (theme, main) = ReadWorkspaceMarkup();
+        XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var resources = theme.Root!.Element(w + "Application.Resources")!;
+        var headerStyle = resources.Elements(w + "Style")
+            .Single(style => (string?)style.Attribute("TargetType") == "DataGridColumnHeader");
+        var dictionary = (ResourceDictionary)XamlReader.Parse(new XElement(w + "ResourceDictionary",
+            new XAttribute(XNamespace.Xmlns + "x", x), resources.Elements().Where(element =>
+                element.Name == w + "Color" || element.Name == w + "SolidColorBrush"), headerStyle).ToString());
+        var declarations = main.Descendants().Where(element =>
+            (string?)element.Attribute("Header") is "STAGED ON" or "LOAD ORDER").ToArray();
+        Assert.Equal(3, declarations.Length);
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false, Width = 420, Height = 150,
+            ColumnHeaderStyle = (Style)dictionary[typeof(System.Windows.Controls.Primitives.DataGridColumnHeader)],
+            LayoutTransform = new ScaleTransform(scale, scale)
+        };
+        foreach (var declaration in declarations)
+        {
+            var column = new DataGridTextColumn
+            {
+                Header = (string)declaration.Attribute("Header")!,
+                Width = (DataGridLength)new DataGridLengthConverter().ConvertFromInvariantString(
+                    (string)declaration.Attribute("Width")!)!
+            };
+            if (declaration.Attribute("MinWidth") is { } minimum)
+                column.MinWidth = double.Parse(minimum.Value, System.Globalization.CultureInfo.InvariantCulture);
+            AutomationProperties.SetAutomationId(column, "Header" + grid.Columns.Count);
+            grid.Columns.Add(column);
+        }
+        grid.Items.Add(new { Value = 1 });
+        var layout = new WorkspaceModColumns(grid);
+        using var fixture = new HwndSource(new HwndSourceParameters("Header fit fixture")
+        {
+            Width = (int)(420 * scale), Height = (int)(150 * scale), WindowStyle = 0
+        });
+        fixture.RootVisual = grid;
+        // Exercise the actual settings-restoration path, including pre-fix widths.
+        foreach (var savedWidth in SavedHeaderWidths)
+        {
+            layout.Apply(grid.Columns.Select(column => new WorkspaceModColumn(
+                AutomationProperties.GetAutomationId(column), savedWidth)).ToArray());
+            foreach (var column in grid.Columns)
+                column.SortDirection = System.ComponentModel.ListSortDirection.Ascending;
+            grid.UpdateLayout();
+            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            grid.UpdateLayout();
+            foreach (var column in grid.Columns)
+            {
+                var header = VisualDescendants(grid)
+                    .OfType<System.Windows.Controls.Primitives.DataGridColumnHeader>()
+                    .Single(element => ReferenceEquals(element.Column, column));
+                var text = new FormattedText((string)column.Header,
+                    System.Globalization.CultureInfo.InvariantCulture, header.FlowDirection,
+                    new Typeface(header.FontFamily, header.FontStyle, header.FontWeight, header.FontStretch),
+                    header.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(header).PixelsPerDip);
+                var needed = Math.Ceiling(text.WidthIncludingTrailingWhitespace +
+                    header.Padding.Left + header.Padding.Right + 16); // Retain room for the sort cue.
+                Assert.True(column.ActualWidth >= needed,
+                    $"{column.Header}: saved {savedWidth}, scale {scale}, needs {needed}, has {column.ActualWidth}");
+            }
+        }
+    });
+
     [Fact]
     public Task ExpandedDetailsFollowTheCurrentPageAndItsSelectedItem() => RunStaAsync(VerifyPageDetails);
 

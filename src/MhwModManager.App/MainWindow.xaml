@@ -625,7 +625,7 @@
                                 </vm:LibraryRowStyleSelector>
                             </DataGrid.ItemContainerStyleSelector>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="STAGED ON" Width="72" AutomationProperties.AutomationId="LibraryStaged">
+                                <DataGridTemplateColumn Header="STAGED ON" Width="104" MinWidth="104" AutomationProperties.AutomationId="LibraryStaged">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <StackPanel HorizontalAlignment="Center">
@@ -754,7 +754,7 @@
                                                     Binding="{Binding ImportedAt,Mode=OneWay,StringFormat={}{0:yyyy-MM-dd},TargetNullValue=—}"/>
                                 <DataGridTextColumn Header="INDEXED SIZE" SortMemberPath="IndexedSizeBytes" Width="104" IsReadOnly="True" AutomationProperties.AutomationId="LibraryIndexedSize"
                                                     Binding="{Binding IndexedSizeText,Mode=OneWay}"/>
-                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="76" IsReadOnly="True"
+                                <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="104" MinWidth="104" IsReadOnly="True"
                                                     AutomationProperties.AutomationId="LibraryLoadOrder"/>
                                 <DataGridTemplateColumn Header="INSTALLED FROM" Width="1.2*" SortMemberPath="SourceSummary" AutomationProperties.AutomationId="LibrarySource">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -1357,7 +1357,7 @@
                                     <DataGridTextColumn Header="MOD" Binding="{Binding DisplayName}" Width="2*"/>
                                     <DataGridCheckBoxColumn Header="WILL USE" Binding="{Binding PlannedWinner}" Width="82"/>
                                     <DataGridCheckBoxColumn Header="IN USE" Binding="{Binding AppliedProvider}" Width="82"/>
-                                    <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="72"/>
+                                    <DataGridTextColumn Header="LOAD ORDER" Binding="{Binding Priority}" Width="104" MinWidth="104"/>
                                     <DataGridTextColumn Header="FAMILY" Binding="{Binding FamilyId}" Width="1.4*"/>
                                     <DataGridTextColumn Header="ROLE" Binding="{Binding FamilyRole}" Width="100"/>
                                     <DataGridTextColumn Header="NEXUS MOD" Binding="{Binding NexusModId}" Width="100"/>

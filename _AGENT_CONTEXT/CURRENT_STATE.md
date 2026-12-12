@@ -1,6 +1,10 @@
-# v8.8.176 - immutable release verified
+# v8.8.177 — Header fit candidate
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` at `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state for this source change is v8.8.177, with release verification still open. Owned branch `fix/791-column-header-fit-177` starts from canonical evidence main `e5182d4d9c9054bf97b993f4799c6fdec774b347`. The change adds minimum widths to three existing headers and a production-style rendered/settings-restoration regression. Baseline failed at all three layout scales; 13 focused UI/layout tests passed after the version metadata update. Hosted177, release and installed receiving are unverified. No game/mod/state changes. Preserve original1137/1164 custody and exact held-copy acceptance.
+
+## Last verified release: v8.8.176
+
+Last released product source: `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 v8.8.174 [build 739](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-739) targets exact source `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. It passed the [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48816284404) and [hosted updater acceptance](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48818613707). The installed binary was verified on Heaven2.
 

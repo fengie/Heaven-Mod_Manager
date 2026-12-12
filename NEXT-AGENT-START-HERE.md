@@ -1,6 +1,8 @@
-# v8.8.176 - immutable release verified
+# v8.8.177 — Header fit candidate
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` at `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Active source work is `fix/791-column-header-fit-177`, based on evidence main `e5182d4d9c9054bf97b993f4799c6fdec774b347`. Complete existing gates/release/receiving for the three column minimums and rendered regression; never claim a candidate or local test as installed. Preserve source ownership and original1137/1164 custody.
+
+Last released product source: `fengie/Heaven-Mod_Manager@main` at `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 v8.8.174 [build 739](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-739) targets exact source `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. It passed the [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48816284404) and [hosted updater acceptance](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48818613707). The installed binary was verified on Heaven2.
 

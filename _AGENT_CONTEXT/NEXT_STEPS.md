@@ -2,6 +2,10 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
+## Current delivery candidate: v8.8.177
+
+Finish exact-head admission, independent review, integration, immediate normal release and installed header receiving for `fix/791-column-header-fit-177`. It corrects the H2 build741 STAGED ON/LOAD ORDER clipping using existing minimum widths. Verify saved72/76 widths, wider preferences and ordinary sorting; do not change the held Preview donor1137 or user library. Local UI/layout tests pass13/13; hosted/released/installed177 remain unverified.
+
 ## Current release acceptance
 
 Current v8.8.176 Windows verification: source `95e914da87d6c18bc2ed6936957aa6d54faf0309`; run `48909070801` (0 failures).
