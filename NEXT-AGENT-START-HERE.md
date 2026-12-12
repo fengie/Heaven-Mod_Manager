@@ -4,9 +4,7 @@ Active source work is `fix/791-column-header-fit-177`, based on evidence main `e
 
 Last released product source: `fengie/Heaven-Mod_Manager@main` at `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-v8.8.174 [build 739](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-739) targets exact source `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. It passed the [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48816284404) and [hosted updater acceptance](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48818613707). The installed binary was verified on Heaven2.
-
-Verify v8.8.176 on Heaven2. Confirm the proven held duplicate appears once in Mods, remains held for layout review, and preserves both source folders.
+Heaven2 verified ordinary update to741, MHW72 enabled/72 effective and unchanged deployed hashes. The exact known held duplicate remains UNVERIFIED: check its hold, nonautomatic activation and both preserved sources. Header177 receiving remains open.
 
 Follow [Resuming release work](AGENTS.md#resuming-release-work), [current release acceptance](_AGENT_CONTEXT/NEXT_STEPS.md#current-release-acceptance) and the [verification boundary](#verification-boundary). Reconcile canonical release evidence before claiming publication or physical adoption.
 
@@ -14,22 +12,7 @@ Follow [Resuming release work](AGENTS.md#resuming-release-work), [current releas
 
 ## Integrated source and exact evidence
 
-- **v8.8.147** — Explicit Apply commits staged choices. Verify publication and update/rollback under #793, then canonical Heaven2 use and preservation of primary and unmanaged bytes under #946.
-
-- **v8.8.146 source:** [#986](https://github.com/fengie/Heaven-Mod_Manager/pull/986) integrated at `5a97cb34242c5b5bf2d1f6791a06cf7bdb6f77bd`; exact-head Feature 45704981417, Startup Performance 45704981205, packaged WPF 45704981295, Product Security 45704981433 and AutoUpdate 45704981269 passed. [Main Windows Gate 45712238130](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/45712238130) passed verification/build; publication skipped for the unchanged version. The subsequent updater workflow classified no new publication and skipped real update/rollback.
-
-- Earlier releases and detailed evidence: see [_AGENT_CONTEXT/CURRENT_STATE.md](_AGENT_CONTEXT/CURRENT_STATE.md), [_AGENT_CONTEXT/PROJECT_PLAN.md](_AGENT_CONTEXT/PROJECT_PLAN.md), and [CHANGELOG.md](CHANGELOG.md). Build 641 (v8.8.142) passed hosted update/rollback; build 639 (v8.8.141) shipped Crimson staging only, with no verified live PAZ/ASI/loader writes. Historical evidence remains in Git and the linked records.
-
-- The **Installed files** tab lists read-only mod evidence from registered games, previous installations, Steam Workshop, and discoverable standalone game folders. Filter the list by game, location, or evidence.
-- The inventory identifies backed Workshop records, known external loader footprints, and Unreal mod containers. Local file evidence does not establish that the game loads a mod. Verify uncertain entries before making changes.
-- Independently selectable Unreal packages in existing library folders now appear as disabled catalog entries. Existing choices and original sources are preserved. Collections with unresolved variants or companion files still require review. [#926](https://github.com/fengie/Heaven-Mod_Manager/pull/926)
-- The real-library source test found both active and older installs, removed 507 stock-file review entries, and retained the expected Workshop and loader evidence. [Inventory change](https://github.com/fengie/Heaven-Mod_Manager/pull/925)
-
-- Empty local folders no longer create catalog entries. Existing rows keep their saved state and show an actionable error if their selected source folder is empty. [#919](https://github.com/fengie/Heaven-Mod_Manager/pull/919)
-- Nested, project-qualified Unreal packages can be identified independently. Ordinary loose PAK groups use the game's mod subdirectory on supported profiles. Explicit mirrored destinations stay intact, and incomplete or ambiguous packages require review. [#920](https://github.com/fengie/Heaven-Mod_Manager/pull/920)
-- To repair an older package index, filter the Mods list to the intended packages and use the scoped index rebuild. Check the matching game paths before choosing a reviewed package.
-
-- Historical v8.8.118 updater proof and closure are retained in [PR #899](https://github.com/fengie/Heaven-Mod_Manager/pull/899).
+Release 741 and the current evidence-only main retain all prior work. Earlier releases, rollback evidence and feature history are in [CURRENT_STATE](_AGENT_CONTEXT/CURRENT_STATE.md), [PROJECT_PLAN](_AGENT_CONTEXT/PROJECT_PLAN.md), [CHANGELOG](CHANGELOG.md) and Git history. Do not repeat old release acceptance as current work; verify the current [receiving ledger](https://github.com/fengie/Heaven-Mod_Manager/issues/791#issuecomment-7627140994).
 
 ## Verification boundary
 
