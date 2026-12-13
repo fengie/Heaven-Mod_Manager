@@ -1,3 +1,8 @@
+# v8.8.195 — December 13, 2026
+
+- Select Details on an ERROR alert to see recovery steps and the matching reference. Select Summary to return.
+- Manager checks the saved report against the failed operation. If storage silently drops it, the alert warns you and keeps the reference visible.
+
 # v8.8.194 — December 13, 2026
 
 - Switching games keeps read-only library references separate from managed choices. External and CNS entries show a read-only badge.
