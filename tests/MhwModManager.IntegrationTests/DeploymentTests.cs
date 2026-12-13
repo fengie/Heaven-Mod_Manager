@@ -70,6 +70,43 @@ public sealed class DeploymentTests : IAsyncDisposable
         Assert.Equal(baseline, Directory.GetDirectories(game, "*", SearchOption.AllDirectories).Order().ToArray());
     }
 
+    [Theory]
+    [InlineData("after-directory-reservation")]
+    [InlineData("before-directory-identity")]
+    [InlineData("after-directory-intent")]
+    public async Task Recovery_preserves_an_empty_replacement_at_the_reserved_scratch_name(string interruption)
+    {
+        var (game, db, hashing, blobs) = await CreateAsync("scratch-replacement");
+        var hash = await BlobAsync(blobs, "scratch", "PAYLOAD");
+        var plan = new DeploymentPlan("scratch", DateTimeOffset.UtcNow,
+            [new(1, ChangeKind.Add, @"nativePC\new\file.tex", null, hash, null, "m", null, null)], [], []);
+        var crashing = new DeploymentExecutor(db, blobs, hashing, game, (phase, _) =>
+        {
+            if (phase == interruption) throw new SimulatedCrashException("reserved scratch");
+        });
+        await Assert.ThrowsAsync<SimulatedCrashException>(() => crashing.ApplyAsync(plan, "Apply", ct: TestToken));
+
+        string stage;
+        await using (var connection = await db.OpenAsync(TestToken))
+        await using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT stage_name FROM operation_created_directories";
+            var name = Assert.IsType<string>(await command.ExecuteScalarAsync(TestToken));
+            Assert.StartsWith(".mhw-deployment-directory-", name, StringComparison.Ordinal);
+            stage = Path.Combine(game, "nativePC", name);
+        }
+        Assert.Equal(interruption != "after-directory-reservation", Directory.Exists(stage));
+        if (Directory.Exists(stage)) Directory.Move(stage, Path.Combine(root, "original-stage"));
+        Directory.CreateDirectory(stage);
+
+        var restarted = new DeploymentExecutor(db, blobs, hashing, game);
+        await restarted.RecoverIncompleteAsync(TestToken);
+        await restarted.RecoverIncompleteAsync(TestToken);
+        Assert.True(Directory.Exists(stage));
+        Assert.Empty(Directory.GetFileSystemEntries(stage));
+        Assert.False(Directory.Exists(Path.Combine(game, "nativePC", "new")));
+    }
+
     [Fact]
     public async Task Undo_does_not_remove_a_replaced_directory_even_if_its_managed_file_still_matches()
     {

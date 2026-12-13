@@ -1,3 +1,8 @@
+# v8.8.193 — December 13, 2026
+
+- Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
+- If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
+
 # v8.8.192 — December 13, 2026
 
 - Press Enter in search to reveal a matching option in the selected collection.
