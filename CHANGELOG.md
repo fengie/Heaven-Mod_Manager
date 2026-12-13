@@ -1,3 +1,8 @@
+# v8.8.188 — December 13, 2026
+
+- Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.
+- Results use the workspace theme and leave room for the file list in small windows. Inspection does not import or enable mods.
+
 # v8.8.187 — December 12, 2026
 
 - The startup window, navigation and mod table use warm black surfaces, ivory text and gold selections.

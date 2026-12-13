@@ -1,14 +1,19 @@
-# v8.8.187 — MHW Manual Mod Manager
+# v8.8.188 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 11:42:47 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 02:07:30 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.187**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.188**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.188 — Nested mod layout inspection
+
+- Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.
+- Results use the workspace theme and leave room for the file list in small windows. Inspection does not import or enable mods.
 
 ## v8.8.187 — Heaven workspace theme
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.
 - Unreadable definitions stay together for review without a suggested destination. Inspection does not move files or activate mods.
-
-## v8.8.185 — Release notifications while Manager is open
-
-- Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
-- Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
 
 ## Current plans & progress
 
