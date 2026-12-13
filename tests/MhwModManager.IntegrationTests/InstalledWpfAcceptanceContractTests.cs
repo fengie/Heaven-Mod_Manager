@@ -229,11 +229,43 @@ public sealed class InstalledWpfAcceptanceContractTests
     }
 
     [Fact]
+    public async Task MonsterHunterFailureRetainsItsDiagnosticBeforeStoppingTheLifecycle()
+    {
+        var directory = Directory.CreateTempSubdirectory("MhwLifecycleFailure-");
+        var visits = new List<string>();
+        try
+        {
+            var failure = await Assert.ThrowsAsync<Xunit.Sdk.TrueException>(() =>
+                InstalledWpfModLifecycleE2ETests.VerifyAllGamesAsync("game", directory.FullName, (game, passed, _) =>
+                {
+                    visits.Add(game.Id);
+                    passed.Add("startup");
+                    if (game.IsMonsterHunterWorld) throw new InvalidOperationException("loader probe failed");
+                    return Task.CompletedTask;
+                }));
+            Assert.Equal("monster-hunter-world", Assert.Single(visits));
+            Assert.Contains("monster-hunter-world after startup: loader probe failed", failure.Message);
+            var receipt = Assert.Single(directory.GetFiles());
+            Assert.Equal("game-monster-hunter-world.json", receipt.Name);
+            using var json = System.Text.Json.JsonDocument.Parse(await File.ReadAllTextAsync(receipt.FullName, TestContext.Current.CancellationToken));
+            var record = json.RootElement;
+            Assert.Equal("loader probe failed", record.GetProperty("error").GetString());
+            Assert.Contains("InvalidOperationException", record.GetProperty("exceptionDetail").GetString());
+            Assert.Equal("startup", Assert.Single(record.GetProperty("passed").EnumerateArray()).GetString());
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void PreviouslyFailingLifecycleProfilesRunFirstAndEveryProfileRunsExactlyOnce()
     {
         var profiles = DiscoveredGameProfiles.Load();
         var lifecycle = InstalledWpfModLifecycleE2ETests.OrderAcceptanceProfiles(profiles, lifecycle: true);
-        Assert.Collection(lifecycle.Take(2).Select(game => game.Id).Order(),
+        Assert.Equal("monster-hunter-world", lifecycle[0].Id);
+        Assert.Collection(lifecycle.Skip(1).Take(2).Select(game => game.Id).Order(),
             id => Assert.Equal("bright-memory-infinite", id),
             id => Assert.Equal("sword-and-fairy-7", id));
         var expected = profiles.Select(game => game.Id).Order();
