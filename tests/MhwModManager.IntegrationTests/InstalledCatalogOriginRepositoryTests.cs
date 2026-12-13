@@ -1,11 +1,12 @@
 using System.Globalization;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class InstalledCatalogOriginRepositoryTests : IDisposable
+public sealed class InstalledCatalogOriginRepositoryTests : IAsyncDisposable
 {
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(
@@ -17,10 +18,9 @@ public sealed class InstalledCatalogOriginRepositoryTests : IDisposable
         Directory.CreateDirectory(root);
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch { }
-    }
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task Exact_origin_round_trips_with_normalized_hash_and_utc_time()
@@ -120,8 +120,7 @@ public sealed class InstalledCatalogOriginRepositoryTests : IDisposable
     private async Task<(ManagerDatabase Db, InstalledCatalogOriginRepository Repository)> CreateAsync(
         string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, name, "manager.db"), TestToken);
         return (db, new InstalledCatalogOriginRepository(db));
     }
 

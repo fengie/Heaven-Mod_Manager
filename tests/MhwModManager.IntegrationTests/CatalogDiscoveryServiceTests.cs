@@ -1,20 +1,20 @@
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class CatalogDiscoveryServiceTests : IDisposable
+public sealed class CatalogDiscoveryServiceTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "mhwmm-discovery-" + Guid.NewGuid().ToString("N"));
 
     public CatalogDiscoveryServiceTests() => Directory.CreateDirectory(root);
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch { }
-    }
+    // Release only this fixture's SQLite pools before removing its files on Windows.
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task One_provider_failure_does_not_block_other_providers()
@@ -171,8 +171,7 @@ public sealed class CatalogDiscoveryServiceTests : IDisposable
 
     private async Task<CatalogRepository> CreateRepositoryAsync(string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, name, "manager.db"), TestToken);
         return new CatalogRepository(db);
     }
 
