@@ -268,6 +268,28 @@ public partial class MainWindow:Window
         if (e.WidthChanged) ArrangeModDetails();
     }
 
+    private bool bottomDetailsCollapsed;
+    private GridLength expandedDetailsHeight = new(2, GridUnitType.Star);
+
+    private void OnToggleBottomDetails(object sender, RoutedEventArgs e)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        bottomDetailsCollapsed = !bottomDetailsCollapsed;
+        ArrangeModDetails();
+    }
+
+    internal static void SizeBottomDetails(RowDefinition list, RowDefinition details, bool belowList,
+        bool collapsed, ref GridLength expandedHeight)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        // A row splitter updates both star weights. Retain the list weight and
+        // restore its matching details weight after collapse or a selection gap.
+        if (details.Height.IsStar) expandedHeight = details.Height;
+        list.MinHeight = belowList && !collapsed ? 90 : 0;
+        details.MinHeight = belowList && !collapsed ? 88 : 0;
+        details.Height = !belowList ? new GridLength(0) : collapsed ? GridLength.Auto : expandedHeight;
+    }
+
     private void ArrangeModDetails()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -283,8 +305,12 @@ public partial class MainWindow:Window
         Grid.SetColumn(ModDetailsPane, docked && !onLeft ? 2 : 0);
         Grid.SetColumnSpan(ModDetailsPane, docked ? 1 : 3);
         Grid.SetRow(ModDetailsPane, docked ? 0 : 1);
-        ModDetailsBottomRow.Height = belowList ? new GridLength(2, GridUnitType.Star) : new GridLength(0);
-        ModDetailsPane.Margin = belowList ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+        SizeBottomDetails(ModDockGrid.RowDefinitions[0], ModDetailsBottomRow, belowList,
+            bottomDetailsCollapsed, ref expandedDetailsHeight);
+        ModBottomToggle.Visibility = belowList ? Visibility.Visible : Visibility.Collapsed;
+        ModBottomToggle.Content = bottomDetailsCollapsed ? "Show details" : "Collapse details";
+        ModBottomSplitter.Visibility = belowList && !bottomDetailsCollapsed ? Visibility.Visible : Visibility.Collapsed;
+        ModDetailsPane.Margin = belowList ? new Thickness(0, 30, 0, 0) : new Thickness(0);
         detailsColumn.MinWidth = docked ? WorkspaceLayout.MinimumModDetailsWidth : 0;
         detailsColumn.MaxWidth = WorkspaceLayout.MaximumModDetailsWidth;
         detailsColumn.Width = new GridLength(width.GetValueOrDefault());
@@ -292,13 +318,16 @@ public partial class MainWindow:Window
         libraryColumn.MaxWidth = double.PositiveInfinity;
         libraryColumn.Width = new GridLength(1, GridUnitType.Star);
         ModDividerColumn.Width = new GridLength(docked ? WorkspaceLayout.ModDetailsDividerWidth : 0);
-        ModDetailsPane.Visibility = singleSelection ? Visibility.Visible : Visibility.Collapsed;
+        ModDetailsPane.Visibility = docked || (belowList && !bottomDetailsCollapsed) ? Visibility.Visible : Visibility.Collapsed;
         ModDetailsSplitter.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnResetWorkspaceLayout(object sender, RoutedEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        bottomDetailsCollapsed = false;
+        ModDockGrid.RowDefinitions[0].Height = new GridLength(3, GridUnitType.Star);
+        ModDetailsBottomRow.Height = expandedDetailsHeight = new GridLength(2, GridUnitType.Star);
         ApplyWorkspaceLayout(WorkspaceLayout.Default);
         workspaceModColumns?.Apply(WorkspaceLayout.Default.ModColumns);
         PersistWorkspaceLayout();

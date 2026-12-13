@@ -826,6 +826,15 @@
                                       Background="{DynamicResource Border}" Cursor="SizeWE" Focusable="True"
                                       Visibility="Collapsed" AutomationProperties.Name="Resize mod details pane"
                                       DragCompleted="OnWorkspaceSplitterCompleted" KeyUp="OnWorkspaceSplitterKeyUp"/>
+                        <GridSplitter x:Name="ModBottomSplitter" Grid.Row="1" Grid.ColumnSpan="3"
+                                      HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0,8,150,0" Height="10"
+                                      ResizeDirection="Rows" ResizeBehavior="PreviousAndCurrent" KeyboardIncrement="12"
+                                      Background="{DynamicResource Border}" Cursor="SizeNS" Focusable="True" Visibility="Collapsed"
+                                      ToolTip="Drag or use Up and Down to resize mod details"
+                                      AutomationProperties.Name="Resize bottom mod details"/>
+                        <Button x:Name="ModBottomToggle" Grid.Row="1" Grid.ColumnSpan="3" HorizontalAlignment="Right"
+                                VerticalAlignment="Top" Padding="8,2" MinHeight="26" Width="144" Visibility="Collapsed"
+                                Content="Collapse details" Click="OnToggleBottomDetails"/>
                         <Border x:Name="ModDetailsPane" Grid.Row="1" Grid.ColumnSpan="3" CornerRadius="9" ClipToBounds="True"
                                 Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Border}" BorderThickness="1"
                                 Visibility="Collapsed">
