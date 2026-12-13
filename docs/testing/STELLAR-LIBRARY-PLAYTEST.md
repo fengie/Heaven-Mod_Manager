@@ -17,6 +17,19 @@ Use this procedure alongside unit, performance and packaged UI tests. A clean pl
 4. Try Auto Select separately. Compare proposed IDs to explicit choices and check counts in the footer and confirmation. Discard surprises. Rebuild the index, inspect review results and compare retained source hashes. Never use a real game launch as a fixture check.
 5. Record the first unexpected screen and the underlying file outcome separately. Turn each reproducible failure into a regression at the boundary that failed. Repeat with an official installed build before claiming delivery.
 
+## Auto Select acceptance
+
+The selector test passes explicit exclusions directly. Verify the button independently. In the disposable collection, compare the staged IDs against the initial per-package enabled flags and priorities.
+
+| Starting selection | Expected optional IDs after Auto Select |
+| --- | --- |
+| None | None, including when only the first option has arrived |
+| One explicitly chosen | Only that ID |
+| One explicitly turned off | That ID stays off |
+| One enabled and a different sibling staged on | Preserve both choices or explain the conflict before changing either |
+
+Keep unrelated eligible packages selectable. Compare the exact changed ID count with the footer, preview, Apply confirmation and Discard confirmation. A swap changes two packages even when the enabled total is unchanged. Priority-only edits count once per changed package. Cancel or discard and verify the original manifest and priorities. Reopen to check that discovery does not replay the proposed choices.
+
 ## H2 development run, 2026-12-13
 
 The live catalog had 164 raw rows, 156 uncategorized and two tagged CNS. The independent source inventory had 164 definition files, 605 strict records with 382 distinct IDs, 25 additional tolerant-only references and one unreadable definition. No CNS definition files were found in the checked live Paks tree. This does not establish whether another runtime location supplies them.

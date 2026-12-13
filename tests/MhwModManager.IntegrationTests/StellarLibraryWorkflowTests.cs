@@ -45,6 +45,19 @@ public sealed class StellarLibraryWorkflowTests
             var mods = await s.Database.GetModsAsync(ct);
             Assert.Equal(count,mods.Count);
             Assert.All(mods, m => Assert.False(m.Enabled));
+            // Exercise the selector's existing exclusion contract independently of the UI command.
+            // A retained explicit choice is allowed. Other optional packages cannot be inferred.
+            var selector = new AutoPopulateService(s.PlannerSnapshots, s.Planner, s.Dependencies,
+                s.Paths.GameRoot, game, s.Blobs, s.Scanner);
+            foreach (var preferred in new[] { Array.Empty<string>(), new[] { mods[^1].Id } })
+            {
+                var excluded = mods.Where(m => LogicalModFamilies.RequiresAddonChoice(game, m) &&
+                    !preferred.Contains(m.Id, PathRules.Comparer)).Select(m => m.Id).ToArray();
+                var preview = await selector.BuildAsync(preferred, excluded, ct);
+                Assert.Equal(preferred, preview.State.Where(pair => pair.Value.Enabled).Select(pair => pair.Key));
+                Assert.All(mods, m => Assert.Equal(m.Priority, preview.State[m.Id].Priority));
+                Assert.Empty((await s.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
+            }
             var files = await s.Database.GetModFilesAsync(ct);
             var families = LogicalModFamilies.Build(mods,files,s.Paths.Game);
             var family = Assert.Single(families);
