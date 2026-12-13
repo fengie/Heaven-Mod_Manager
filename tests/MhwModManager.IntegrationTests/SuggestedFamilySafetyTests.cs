@@ -1,12 +1,14 @@
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 /// <summary>Review suggestions must not silently remove a previously saved human rule.</summary>
-public sealed class SuggestedFamilySafetyTests : IDisposable
+public sealed class SuggestedFamilySafetyTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-suggested-family-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -144,18 +146,11 @@ public sealed class SuggestedFamilySafetyTests : IDisposable
 
     private async Task<ManagerDatabase> NewDatabaseAsync()
     {
-        var db = new ManagerDatabase(Path.Combine(root, Guid.NewGuid().ToString("N") + ".db"));
-        await db.InitializeAsync(Ct);
+        var db = await databases.CreateAsync(Path.Combine(root, Guid.NewGuid().ToString("N") + ".db"), Ct);
         await db.UpsertModAsync(new ModDescriptor("base", "Base", "Base", Path.Combine(root, "a"), false, 1), Ct);
         await db.UpsertModAsync(new ModDescriptor("addon", "Addon", "Addon", Path.Combine(root, "b"), false, 2), Ct);
         return db;
     }
 
-    public void Dispose()
-    {
-        try { if (Directory.Exists(root)) Directory.Delete(root, true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

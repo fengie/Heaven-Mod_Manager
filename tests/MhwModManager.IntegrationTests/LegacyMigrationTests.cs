@@ -2,20 +2,37 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class LegacyMigrationTests : IDisposable
+public sealed class LegacyMigrationTests : IAsyncDisposable
 {
     private static CancellationToken TestToken=>TestContext.Current.CancellationToken;
     private readonly string root=Path.Combine(Path.GetTempPath(),"umm-legacy-migration-"+Guid.NewGuid().ToString("N"));
 
     public LegacyMigrationTests()=>Directory.CreateDirectory(root);
 
-    public void Dispose()
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync()
     {
-        try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+        // Migration protects its backup copies. Only undo that on this fixture's own copies.
+        var backup = Path.Combine(root, "tool", "State", "NextMigrationBackup");
+        if (Directory.Exists(backup))
+        {
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = false
+            };
+            foreach (var file in new DirectoryInfo(backup).EnumerateFiles("*", options))
+                file.IsReadOnly = false;
+        }
+
+        return databases.DeleteFixtureAsync(root);
     }
 
     [Fact]
@@ -56,8 +73,7 @@ public sealed class LegacyMigrationTests : IDisposable
         var destinationBlob=Path.Combine(nextBlobs,hash);
         await File.WriteAllTextAsync(destinationBlob,"CORRUPT",TestToken);
 
-        var db=new ManagerDatabase(Path.Combine(nextRoot,"manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(nextRoot,"manager.db"), TestToken);
         var migrator=new LegacyV7Migrator(db,toolRoot,nextBlobs);
 
         var first=await migrator.MigrateIfNeededAsync(TestToken);
