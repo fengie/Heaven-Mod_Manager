@@ -1,8 +1,19 @@
-# v8.8.192 — Armor outfit status and switch feedback
+# v8.8.192 - source verified, publication unverified
 
-Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+Canonical source: `fengie/Heaven-Mod_Manager@main` verified at `3e779b91701fa1d77205df7014037b532238f6f9` (Windows Gate 49142042569); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,9 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
+Windows Gate `49142042569` passed for `3e779b91701fa1d77205df7014037b532238f6f9`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.192-heaven-windows-closure.log`.
 
-[Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
+Exact immutable release **NOT VERIFIED**.
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 
