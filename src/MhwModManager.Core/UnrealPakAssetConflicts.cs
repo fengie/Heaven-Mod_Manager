@@ -15,7 +15,8 @@ internal static class UnrealPakAssetConflicts
             .OrderByDescending(item => item.Changed).ThenBy(item => item.Item.File.Path, PathRules.Comparer).ToArray();
         if (paks.Length < 2 || !paks[0].Changed) return [];
 
-        const long byteBudget = 128L * 1024 * 1024;
+        // Allow a pair of full-size supported replacements, still bounded per plan.
+        const long byteBudget = 768L * 1024 * 1024;
         const int claimBudget = 262_144;
         var bytesLeft = byteBudget;
         var unavailable = 0;
@@ -72,7 +73,7 @@ internal static class UnrealPakAssetConflicts
         if (unavailable > 0)
             decisions.Add(new("<unreal-pak-coverage>", ConflictKind.PossibleOverlay, false, null,
                 "unreal-pak-coverage-incomplete",
-                $"Internal asset coverage is unavailable for {unavailable} of {paks.Length} selected PAK files.",
+                $"Could not check {unavailable} of {paks.Length} selected PAK files for overlapping assets. Compatibility is unknown. Preview fewer packages at a time or check for unsupported containers.",
                 Confidence.Low));
         return decisions;
     }

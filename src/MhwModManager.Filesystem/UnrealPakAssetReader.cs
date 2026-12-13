@@ -14,7 +14,8 @@ public static class UnrealPakAssetReader
     private const int DataHeaderBytes = 53;
     private const int MaximumIndexBytes = 4 * 1024 * 1024;
     private const int MaximumEntries = 16_384;
-    public const int MaximumContainerBytes = 32 * 1024 * 1024;
+    public const int MaximumContainerBytes = 384 * 1024 * 1024;
+    private const int MaximumCompressedEntryBytes = 32 * 1024 * 1024;
     private const uint Magic = 0x5A6F12E1;
     private static readonly Encoding StrictUtf8 = new UTF8Encoding(false, true);
     private static readonly Encoding StrictUtf16 = new UnicodeEncoding(false, false, true);
@@ -117,9 +118,15 @@ public static class UnrealPakAssetReader
 
         var inventory = new Dictionary<string, string>(count, PathRules.Comparer);
         var storedBudget = indexStart;
-        var decodedBudget = Math.Min(MaximumContainerBytes, input.Length * 8);
+        // Small compressed maps can exceed 8:1. Limit the extra allowance to 4 MiB
+        // and retain both the normal ratio and absolute ceiling on larger files.
+        var smallArchiveBudget = Math.Min(4L * 1024 * 1024, input.Length * 16);
+        var decodedBudget = Math.Min(MaximumContainerBytes, Math.Max(smallArchiveBudget, input.Length * 8));
         var scratch = new byte[16 * 1024];
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+#pragma warning disable CA5350 // PAK v3 mandates SHA-1 for the stored data checksum only.
+        using var checksum = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+#pragma warning restore CA5350
         for (var i = 0; i < count; i++)
         {
             ct.ThrowIfCancellationRequested();
@@ -165,19 +172,21 @@ public static class UnrealPakAssetReader
             if (BinaryPrimitives.ReadInt64LittleEndian(dataHeader) != 0 ||
                 !dataHeader.AsSpan(sizeof(long)).SequenceEqual(indexedHeader)) return null;
 
-            var bytes = new byte[(int)stored];
-            input.ReadExactly(bytes);
-#pragma warning disable CA5350
-            if (!SHA1.HashData(bytes).AsSpan().SequenceEqual(storedDigest)) return null;
-#pragma warning restore CA5350
             storedBudget -= stored;
             decodedBudget -= decoded;
             if (method == 0)
             {
-                hash.AppendData(bytes);
+                AppendPayload(input, stored, hash, scratch, ct, checksum);
+                if (!checksum.GetHashAndReset().AsSpan().SequenceEqual(storedDigest)) return null;
             }
             else
             {
+                // Preserve the original allocation ceiling even for large archives.
+                if (stored > MaximumCompressedEntryBytes) return null;
+                var bytes = new byte[(int)stored];
+                input.ReadExactly(bytes);
+                checksum.AppendData(bytes);
+                if (!checksum.GetHashAndReset().AsSpan().SequenceEqual(storedDigest)) return null;
                 var blockOffset = 0;
                 foreach (var length in blockLengths)
                 {
@@ -252,7 +261,7 @@ public static class UnrealPakAssetReader
     }
 
     private static void AppendPayload(Stream input, long length, IncrementalHash hasher, byte[] scratch,
-        CancellationToken ct)
+        CancellationToken ct, IncrementalHash? checksum = null)
     {
         using var trace = MasterDebugLog.BeginMethod();
         while (length > 0)
@@ -261,6 +270,7 @@ public static class UnrealPakAssetReader
             var chunk = scratch.AsSpan(0, (int)Math.Min(length, scratch.Length));
             input.ReadExactly(chunk);
             hasher.AppendData(chunk);
+            checksum?.AppendData(chunk);
             length -= chunk.Length;
         }
     }
