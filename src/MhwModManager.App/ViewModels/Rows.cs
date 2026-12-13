@@ -171,6 +171,7 @@ public partial class ModRowViewModel:ObservableObject
             using var __mhwTrace = MasterDebugLog.BeginMethod();
             var hint = HasUnavailableSource ? "Source unavailable · restore the source folder or reconnect its drive" :
                 !CanEditParts ? "Needs layout review" :
+                parameterHint is not null ? parameterHint :
                 addonLabels is not null ? $"{MemberCount} options · Edit individually in Components and add-ons" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
                 : IdentityHint;
@@ -211,12 +212,13 @@ public partial class ModRowViewModel:ObservableObject
     public ObservableRangeCollection<string> GalleryPaths{get;}=[];
     [ObservableProperty]private bool isPreviewGalleryExpanded;
     private readonly IReadOnlyDictionary<string,string>? addonLabels;
+    private readonly string? parameterHint;
     public bool CanStage
     {
         get
         {
             using var trace = MasterDebugLog.BeginMethod();
-            return addonLabels is null && CanEditParts;
+            return addonLabels is null && parameterHint is null && CanEditParts;
         }
     }
     public bool CanEditParts
@@ -317,6 +319,22 @@ public partial class ModRowViewModel:ObservableObject
         // A texture match affects presentation only. It cannot introduce or
         // satisfy a required dependency, even when the texture is already on.
         addonLabels = family.AddonLabels;
+        // A parameter family has no base switch. Its independent choices must
+        // not be reduced to a single checkbox that only stages the extras.
+        IEnumerable<ModDescriptor> displayOrder = Members;
+        if (Members.Count > 1 && Members.All(m => m.FamilyId?.StartsWith("authored:", StringComparison.Ordinal) == true &&
+            m.AuthoredPartLabel is not null && (m.FamilyRole == "Option" && !string.IsNullOrWhiteSpace(m.ChoiceGroup) ||
+            m.FamilyRole == "Optional" && m.ChoiceGroup is null)))
+        {
+            var groups = Members.Where(m => m.ChoiceGroup is not null).GroupBy(m => m.ChoiceGroup, StringComparer.Ordinal).ToArray();
+            if (groups.Length > 1)
+            {
+                var extras = Members.Where(m => m.ChoiceGroup is null).ToArray();
+                var suffix = extras.Length switch { 0 => "", 1 => " + 1 extra", _ => $" + {extras.Length} extras" };
+                parameterHint = $"{Members.Count - extras.Length} options in {groups.Length} groups{suffix} · Choose in Components and add-ons";
+                displayOrder = groups.SelectMany(group => group).Concat(extras);
+            }
+        }
         _compositionMembers = addonLabels is not null ? [] : family.InferredTextureId is null ? Members
             : Members.Where(m => !PathRules.Comparer.Equals(m.Id, family.InferredTextureId)).ToArray();
         ImportedAt=Members.Max(member=>member.ImportedAt);
@@ -349,7 +367,7 @@ public partial class ModRowViewModel:ObservableObject
                 if (pending.TryGetValue(member.Id, out var stage)) _stagedMembers[member.Id] = stage;
         EnsureRequiredCompositionMembers();
         ThumbnailPath=family.Members.Select(m=>m.PreviewPath).FirstOrDefault(p=>!string.IsNullOrWhiteSpace(p)&&System.IO.File.Exists(p));
-        foreach(var member in Members)Parts.Add(new ModPartRowViewModel(member,addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName),_stagedMembers[member.Id].enabled,OnPartChanged));
+        foreach(var member in displayOrder)Parts.Add(new ModPartRowViewModel(member,addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName),_stagedMembers[member.Id].enabled,OnPartChanged));
         SetSummaryFromMembers();
     }
 
