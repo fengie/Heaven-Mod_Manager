@@ -259,10 +259,10 @@ MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneW
 MainWindow.xaml | TabItem:Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedMod.PartsLabel, StringFormat='Components: {0}'}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | Expander | Header=Preview gallery ; AutomationProperties.Name=Preview gallery ; IsExpanded={Binding IsPreviewGalleryExpanded,Mode=TwoWay}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding GalleryPaths} ; AutomationProperties.Name=Mod preview gallery
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanStage}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanEditParts}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title, StringFormat='Attach as add-on to {0}'}
-MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanStage}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanEditParts}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Find Mod Causing Startup Crash ; Command={Binding AutoDiagnoseCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report game crash ; Command={Binding ReportGameCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report GPU/graphics crash ; Command={Binding ReportGpuGraphicsCrashCommand}

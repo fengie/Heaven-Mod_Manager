@@ -49,6 +49,15 @@ public sealed partial class MainWindowViewModel
 
     private readonly ObservableRangeCollection<object> libraryRows = [];
     public ICollectionView LibraryView { get; }
+    public string LibraryCountLabel
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            var references = libraryRows.Count - Mods.Count;
+            return references > 0 ? $"{Mods.Count} managed · {references} read-only" : InstalledCountLabel;
+        }
+    }
     public int VisibleLibraryCount
     {
         get
@@ -103,6 +112,7 @@ public sealed partial class MainWindowViewModel
         libraryRows.ReplaceAll(Mods.Cast<object>().Concat(rows).Concat(outfits).Concat(unindexed));
         OnPropertyChanged(nameof(InstalledCount));
         OnPropertyChanged(nameof(InstalledCountLabel));
+        OnPropertyChanged(nameof(LibraryCountLabel));
         OnPropertyChanged(nameof(AllViewLabel));
         OnPropertyChanged(nameof(VisibleLibraryCount));
     }
@@ -286,7 +296,7 @@ public sealed partial class MainWindowViewModel
                 }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
                 {
-                    s.Log.Warning(ex, "Could not save the discovered mod library for the next startup.");
+                    await s.Telemetry.ReportBackgroundFailureAsync("Saving the discovered library for next startup", ex);
                 }
                 var references = library.SelectMany(row => row.Locations.Select(path => (path,row.DisplayName))).ToLookup(item=>item.path,item=>item.DisplayName,PathRules.Comparer);
                 var annotated = result.Select(entry => entry with
@@ -319,15 +329,19 @@ public sealed partial class MainWindowViewModel
             LocalModInventoryStatus = $"{result.Length:N0} inventory entries · checked {DateTime.Now:t}";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException
+            or System.Text.Json.JsonException or System.Data.Common.DbException or System.IO.InvalidDataException)
         {
+            var id = await s.Telemetry.ReportBackgroundFailureAsync("Checking installed files", ex);
+            if (ct.IsCancellationRequested) return;
+            if (selectedExternal is CnsLibraryRow or NestedReviewItem) SelectedLibraryItem = null;
             cnsRows = [];
             nestedReviews = [];
             previousLibrary = (previousLibrary ?? localPackageRows).Select(row => row with { OwnerLabel = "Previously discovered · verification unavailable" }).ToArray();
             CheckingDiscoveredLibrary = false;
             OnPropertyChanged(nameof(CheckingDiscoveredLibrary));
             RebuildLibraryRows();
-            LocalModInventoryStatus = "Inventory scan incomplete. " + ex.Message;
+            LocalModInventoryStatus = $"ERROR · Inventory scan incomplete. Reopen Installed files to retry. Reference {id}";
         }
         OnPropertyChanged(nameof(LocalModInventoryStatus));
     }

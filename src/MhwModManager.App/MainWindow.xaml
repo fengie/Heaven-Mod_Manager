@@ -480,7 +480,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="Mods" Style="{StaticResource PageTitle}"/>
                             <Border Margin="10,0,0,0" Style="{StaticResource StatusBadge}" VerticalAlignment="Center">
-                                <TextBlock Foreground="{DynamicResource Muted}" FontSize="11" FontWeight="SemiBold" Text="{Binding InstalledCountLabel,Mode=OneWay}"/>
+                                <TextBlock Foreground="{DynamicResource Muted}" FontSize="11" FontWeight="SemiBold" Text="{Binding LibraryCountLabel,Mode=OneWay}"/>
                             </Border>
                         </StackPanel>
                         <TextBlock Grid.Column="1"
