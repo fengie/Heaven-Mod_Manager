@@ -105,6 +105,21 @@ public sealed class ModLayoutPreviewTests
         Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("CustomNanosuitSystem/Cosmetics", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("Pack/CustomNanosuitSystem/Leaf", true)]
+    [InlineData("Pack/SB/CustomNanosuitSystem/Leaf", true)]
+    [InlineData("SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/Leaf", false)]
+    [InlineData("Pack/SB/Content/Paks/~mods/CustomNanosuitSystem", false)]
+    public void Loose_cns_review_distinguishes_wrapper_names_from_original_targets(string directory, bool loose)
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] paths = [$"{directory}/fit.dekcns.json", $"{directory}/part.pak", $"{directory}/part.utoc", $"{directory}/part.ucas"];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.Equal(loose, result.Groups.Any(group => group.Files.Count == 4 &&
+            group.Reason.Contains("Possible CNS outfit", StringComparison.Ordinal)));
+    }
+
     private static void AssertConserved(string[] paths, ModLayoutInspection inspection)
     {
         var expected = paths.Select(path => path.Replace('\\', '/'))

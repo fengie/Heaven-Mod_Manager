@@ -67,7 +67,7 @@ public static class ModLayoutPreview
         var useUnrealAdapter = profile is null && unrealAdapter;
         var (scopes, looseUe4ssScopes) = ReviewScopes(files, discovery.SourceName, unrealAdapter, ct);
         if (CnsPackageLayout.SupportsProfile(game))
-            AddLooseOutfitScopes(files, scopes, heldFiles, ct);
+            AddLooseOutfitScopes(game, files, scopes, heldFiles, ct);
         var buckets = new Dictionary<string, Bucket>(StringComparer.OrdinalIgnoreCase);
         var mount = unrealAdapter ? UnrealPakLayout.ProjectMount(game.ModRootRelativePath) : null;
         var project = mount?[..mount.IndexOf('/')];
@@ -184,7 +184,7 @@ public static class ModLayoutPreview
     // A loose CNS definition and one complete trio are a placement candidate.
     // Leave discovery and capture unchanged. Neither the manifest nor the assets
     // have been validated by this filename-only preview.
-    private static void AddLooseOutfitScopes(IReadOnlyList<string> files,
+    private static void AddLooseOutfitScopes(GameProfile game, IReadOnlyList<string> files,
         Dictionary<string, string> scopes, HashSet<string> heldFiles, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -206,8 +206,6 @@ public static class ModLayoutPreview
         {
             ct.ThrowIfCancellationRequested();
             if (nonLeaves.Contains(leaf.Key) || leaf.Count() != 4 ||
-                leaf.Key.Split('/').Any(part => part.Equals("CustomNanosuitSystem", StringComparison.OrdinalIgnoreCase) ||
-                    part.Equals("SB", StringComparison.OrdinalIgnoreCase)) ||
                 leaf.Any(file => heldFiles.Contains(file) || !Parent(file).Equals(leaf.Key, StringComparison.Ordinal))) continue;
             var assets = leaf.Where(UnrealPakLayout.IsMember).ToArray();
             if (assets.Length != 3 || !UnrealPakLayout.Complete(assets, singleStem: true) ||
@@ -216,6 +214,11 @@ public static class ModLayoutPreview
                 !assets.Any(file => file.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ||
                 !leaf.Any(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) &&
                     Path.GetFileName(file).Length > suffix.Length)) continue;
+            // A wrapper can share a project or framework name without supplying
+            // the actual mounted target. Preserve all recognized target layouts.
+            var manifest = leaf.Single(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+            var mounted = ("/" + manifest).LastIndexOf("/SB/Content/Paks/", StringComparison.OrdinalIgnoreCase);
+            if (mounted >= 0 && CnsPackageLayout.IsSidecarTarget(game, @"root\" + manifest[mounted..])) continue;
             scopes.TryAdd(leaf.Key, "Possible CNS outfit. Keep all four files together. Suggested folder: " +
                 "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics. Verify the manifest, CNS runtime and conflicts before installing.");
         }
