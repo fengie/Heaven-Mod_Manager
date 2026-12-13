@@ -14,17 +14,22 @@ public sealed partial class MainWindowViewModel
     private StagedUpdate? stagedProgramUpdate;
     private Task? stagedProgramHandoffTask;
     private bool programUpdaterStarted;
+    private int programUpdateFailures;
+    private readonly Func<TimeSpan, CancellationToken, Task>? waitForUpdateCheck;
+    private CancellationTokenSource? liveUpdates;
     private bool stagedProgramUpdateRequestedManually;
     private readonly string? programUpdateInstallRoot;
     private readonly Func<CancellationToken, Task<StagedUpdate?>>? checkAndStageProgramUpdate;
 
     internal MainWindowViewModel(
-        AppServices services, string installRoot, Func<CancellationToken, Task<StagedUpdate?>> checkAndStage)
+        AppServices services, string installRoot, Func<CancellationToken, Task<StagedUpdate?>> checkAndStage,
+        Func<TimeSpan, CancellationToken, Task>? waitForCheck = null)
         : this(services)
     {
         using var trace = MasterDebugLog.BeginMethod();
         programUpdateInstallRoot = installRoot;
         checkAndStageProgramUpdate = checkAndStage;
+        waitForUpdateCheck = waitForCheck ?? Task.Delay;
     }
 
     [ObservableProperty] private string currentProgramBuildText = "Program build unavailable";
@@ -41,8 +46,17 @@ public sealed partial class MainWindowViewModel
                 ProgramUpdateStatus = "Automatic program updates are off. Manual checks remain available.";
             return;
         }
+        if (!UpdateClientService.CanSelfUpdate(programUpdateInstallRoot ?? UpdateClientService.GetInstallRoot())) return;
         programUpdaterStarted = true;
-        _ = ProgramUpdateLoopAsync(backgroundCts.Token);
+        liveUpdates = CancellationTokenSource.CreateLinkedTokenSource(backgroundCts.Token);
+        _ = ProgramUpdateLoopAsync(liveUpdates);
+    }
+
+    private void StopProgramUpdater()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        programUpdaterStarted = false;
+        liveUpdates?.Cancel();
     }
 
     [RelayCommand]
@@ -52,28 +66,49 @@ public sealed partial class MainWindowViewModel
         await CheckAndStageProgramUpdateAsync(manual: true, backgroundCts.Token);
     }
 
-    private async Task ProgramUpdateLoopAsync(CancellationToken ct)
+    private async Task ProgramUpdateLoopAsync(CancellationTokenSource lifetime)
     {
-        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        using var trace = MasterDebugLog.BeginMethod();
+        var ct = lifetime.Token;
+        var wait = waitForUpdateCheck ?? new ReleaseHintListener(s.BuildIdentity.BuildNumber).WaitAsync;
         try
         {
-            if (AutoUpdateEnabled)
-                await CheckAndStageProgramUpdateAsync(manual: false, ct);
-            while (!ct.IsCancellationRequested)
+            while (!ct.IsCancellationRequested && AutoUpdateEnabled && stagedProgramUpdate is null)
             {
-                await Task.Delay(TimeSpan.FromHours(6), ct);
-                if (AutoUpdateEnabled)
+                try
+                {
                     await CheckAndStageProgramUpdateAsync(manual: false, ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    programUpdateFailures = Math.Min(4, programUpdateFailures + 1);
+                    ProgramUpdateStatus = "Background update check interrupted. Manager will retry automatically.";
+                    s.Log.Warning(ex, "Background update check interrupted.");
+                }
+                if (stagedProgramUpdate is not null || ct.IsCancellationRequested) return;
+                var fallback = programUpdateFailures == 0
+                    ? TimeSpan.FromDays(1)
+                    : TimeSpan.FromMinutes(Math.Min(60, 5 << programUpdateFailures));
+                try
+                {
+                    await wait(fallback, ct);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    s.Log.Warning(ex, "Release notifications unavailable. Retaining scheduled fallback.");
+                    await Task.Delay(fallback, ct);
+                }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        finally
         {
-        }
-        catch (Exception ex)
-        {
-            ProgramUpdateStatus =
-                $"Background program updater stopped ({ex.GetType().Name}). The current build remains active.";
-            s.Log.Warning(ex,"Background program updater loop stopped non-fatally.");
+            if (ReferenceEquals(liveUpdates, lifetime))
+            {
+                liveUpdates = null;
+                programUpdaterStarted = false;
+            }
+            lifetime.Dispose();
         }
     }
 
@@ -91,7 +126,8 @@ public sealed partial class MainWindowViewModel
         bool entered;
         try
         {
-            entered = await programUpdateGate.WaitAsync(0, ct);
+            // An older cancelled check may still be unwinding after an off/on toggle.
+            entered = await programUpdateGate.WaitAsync(manual ? 0 : Timeout.Infinite, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -103,6 +139,12 @@ public sealed partial class MainWindowViewModel
             return;
         }
 
+        if (!manual && (ct.IsCancellationRequested || !AutoUpdateEnabled || stagedProgramUpdate is not null))
+        {
+            programUpdateGate.Release();
+            return;
+        }
+
         ProgramUpdateCheckInProgress = true;
         try
         {
@@ -110,11 +152,14 @@ public sealed partial class MainWindowViewModel
             var staged = checkAndStageProgramUpdate is null
                 ? await s.Updater.CheckAndStageAsync(s.BuildIdentity, ct)
                 : await checkAndStageProgramUpdate(ct);
+            programUpdateFailures = 0;
             if (staged is null)
             {
                 LatestProgramBuildText =
                     $"Latest build: {s.BuildIdentity.DisplayId}";
-                ProgramUpdateStatus = "Program is up to date.";
+                ProgramUpdateStatus = AutoUpdateEnabled
+                    ? "Program is up to date. Live release alerts enabled. Daily backup check while open."
+                    : "Program is up to date.";
                 return;
             }
 
@@ -140,17 +185,20 @@ public sealed partial class MainWindowViewModel
         }
         catch (UpdateStorageCapacityException ex)
         {
+            programUpdateFailures = Math.Min(4, programUpdateFailures + 1);
             ProgramUpdateStatus = ex.Message + " The current build remains active.";
             s.Log.Warning(ex,"Program updater could not stage the update because available space is insufficient.");
         }
         catch (UnauthorizedAccessException)
         {
+            programUpdateFailures = Math.Min(4, programUpdateFailures + 1);
             ProgramUpdateStatus =
                 $"Automatic updates need one-time GitHub access in Windows Credential Manager ({UpdateProtocol.CredentialTarget}). The manager will continue normally.";
             s.Log.Warning("Program updater authentication is not configured or was rejected.");
         }
         catch (Exception ex)
         {
+            programUpdateFailures = Math.Min(4, programUpdateFailures + 1);
             ProgramUpdateStatus =
                 $"Program update check failed ({ex.GetType().Name}). The current build remains active.";
             s.Log.Warning(ex,"Program updater check/stage failed non-fatally.");
@@ -193,6 +241,14 @@ public sealed partial class MainWindowViewModel
                     ProgramUpdateStatus =
                         $"Verified update build {staged.Manifest.BuildNumber} remains staged; automatic installation is off.";
                     return;
+                }
+
+                if (HasStagedChanges)
+                {
+                    ProgramUpdateStatus =
+                        $"Verified update build {staged.Manifest.BuildNumber} is ready. Apply or discard your staged mods before restart.";
+                    await DelayForSafeUpdateRetryAsync(ct);
+                    continue;
                 }
 
                 if (CriticalOperation || BusyVisibility == Visibility.Visible)
@@ -244,7 +300,7 @@ public sealed partial class MainWindowViewModel
                     continue;
                 }
 
-                if (CriticalOperation
+                if (HasStagedChanges || CriticalOperation
                     || BusyVisibility == Visibility.Visible
                     || HasActiveGameProcess())
                 {
@@ -280,7 +336,7 @@ public sealed partial class MainWindowViewModel
                         return;
                     }
 
-                    if (CriticalOperation
+                    if (HasStagedChanges || CriticalOperation
                         || BusyVisibility == Visibility.Visible
                         || HasActiveGameProcess())
                         continue;
@@ -298,7 +354,7 @@ public sealed partial class MainWindowViewModel
                         // No RunBusy operation can begin after the handoff gate is armed,
                         // and no update check can replace stagedProgramUpdate while
                         // programUpdateGate is held. Do not yield before helper launch.
-                        if (CriticalOperation
+                        if (HasStagedChanges || CriticalOperation
                             || BusyVisibility == Visibility.Visible
                             || HasActiveGameProcess()
                             || !AutoUpdateEnabled && !stagedProgramUpdateRequestedManually

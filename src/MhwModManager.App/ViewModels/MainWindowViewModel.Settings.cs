@@ -61,7 +61,7 @@ public sealed partial class MainWindowViewModel
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"value={value}");
         s.Settings.Update(settings=>settings.AutoUpdateEnabled=value);
-        if(!UpdateClientService.CanSelfUpdate(UpdateClientService.GetInstallRoot()))
+        if(!UpdateClientService.CanSelfUpdate(programUpdateInstallRoot ?? UpdateClientService.GetInstallRoot()))
         {
             ProgramUpdateStatus="Self-update is disabled for this development/unmanaged installation.";
             return;
@@ -69,6 +69,7 @@ public sealed partial class MainWindowViewModel
 
         if(!value)
         {
+            StopProgramUpdater();
             ProgramUpdateStatus="Automatic program updates are off. Manual checks remain available.";
             return;
         }
@@ -76,10 +77,7 @@ public sealed partial class MainWindowViewModel
         ProgramUpdateStatus="Automatic program updates are on. Checking for updates…";
         if(stagedProgramUpdate is not null&&!stagedProgramUpdateRequestedManually)
             ScheduleStagedProgramHandoff();
-        if(programUpdaterStarted)
-            _=CheckAndStageProgramUpdateAsync(manual:false,backgroundCts.Token);
-        else
-            StartProgramUpdater();
+        StartProgramUpdater();
     }
 
     partial void OnUiAnimationsEnabledChanged(bool value)
