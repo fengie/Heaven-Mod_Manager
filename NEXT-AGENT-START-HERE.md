@@ -1,4 +1,4 @@
-# v8.8.194 — Larger Sifu package conflict checks
+# v8.8.194 — Game switching and larger Sifu package checks
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 

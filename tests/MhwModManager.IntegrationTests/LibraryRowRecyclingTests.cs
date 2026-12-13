@@ -6,6 +6,9 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using System.Xml.Linq;
 using MhwModManager.Filesystem;
+using MhwModManager.App.ViewModels;
+using MhwModManager.Core;
+using CommunityToolkit.Mvvm.Input;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -21,7 +24,7 @@ public sealed class LibraryRowRecyclingTests
     [Fact]
     public Task ScrollingMixedLibraryKeepsReviewAndStageControlsOnTheirOwnRows() => RunStaAsync(() =>
     {
-        var grid = ReadGrid();
+        var grid = ReadGrid(includeEffect: false);
         var items = Enumerable.Range(0, 32).Select(i => i % 5 == 2
             ? (object)new ExternalLibraryReference($"item{i}", $"External {i}", "External owner", ["location"])
             : new Managed($"Package {i}", i % 2 == 0)).ToArray();
@@ -52,7 +55,49 @@ public sealed class LibraryRowRecyclingTests
         Assert.True(crossed);
     });
 
-    private static DataGrid ReadGrid()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task PlannedEffectCommandSurvivesChangingGames(bool cns) => RunStaAsync(() =>
+    {
+        var grid = ReadGrid(includeEffect: true);
+        var descriptor = new ModDescriptor("a", "a", "Managed", "source", false, 1);
+        var managed = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([descriptor])), () => { });
+        ExternalLibraryReference reference = cns
+            ? new CnsLibraryRow("hair", "Style", "CNS review", ["item"], ["source"], true)
+            : new ExternalLibraryReference("item", "External", "External owner", ["location"]);
+        var command = new RelayCommand<ModRowViewModel>(_ => throw new InvalidOperationException("Unexpected action"));
+        var window = new Window
+        {
+            ShowActivated = false, ShowInTaskbar = false, Opacity = 0, Width = 460, Height = 300,
+            Content = grid, DataContext = new { ReviewModChoiceCommand = command }
+        };
+        try
+        {
+            grid.ItemsSource = new object[] { managed };
+            window.Show();
+            Drain(grid);
+            var button = Assert.Single(Descendants<Button>(grid), b => b.Command == command);
+            Assert.Same(managed, button.CommandParameter);
+            // The content changes before WPF retires the previous cell template.
+            // Even a collapsed button calls CanExecute on this transition.
+            button.DataContext = reference;
+            Drain(grid);
+            Assert.Null(button.CommandParameter);
+            button.ClearValue(FrameworkElement.DataContextProperty);
+            grid.ItemsSource = new object[] { reference };
+            Drain(grid);
+            Assert.Empty(Descendants<CheckBox>(grid));
+            Assert.Contains(Descendants<TextBlock>(grid), t => t.Text == "Read-only");
+            grid.ItemsSource = new object[] { managed };
+            Drain(grid);
+            Assert.Same(managed, Assert.Single(Descendants<Button>(grid), b => b.Command == command).CommandParameter);
+            Assert.False(managed.StagedEnabled);
+        }
+        finally { window.Close(); }
+    });
+
+    private static DataGrid ReadGrid(bool includeEffect = false)
     {
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -64,7 +109,11 @@ public sealed class LibraryRowRecyclingTests
             source.Attributes().Where(a => a.Name.LocalName is "IsReadOnly" or "AutoGenerateColumns" or "RowHeight"),
             new XElement(w + "DataGrid.Resources", new XElement(w + "Style", new XAttribute("TargetType", "DataGridRow"))),
             source.Elements().Where(e => e.Name.LocalName is "DataGrid.ItemContainerStyleSelector" or "DataGrid.RowStyle"),
-            new XElement(w + "DataGrid.Columns", source.Element(w + "DataGrid.Columns")!.Elements().First()));
+            new XElement(w + "DataGrid.Columns", source.Element(w + "DataGrid.Columns")!.Elements()
+                .Where(e => (string?)e.Attribute("Header") == "STAGED ON" ||
+                    (includeEffect && (string?)e.Attribute("Header") == "PLANNED EFFECT"))));
+        grid.Element(w + "DataGrid.Resources")!.Add(new XElement(w + "Style",
+            new XAttribute(x + "Key", "QuietButton"), new XAttribute("TargetType", "Button")));
         var markup = grid.ToString().Replace(vm.NamespaceName, vm.NamespaceName + ";assembly=MHW Mod Manager", StringComparison.Ordinal);
         return (DataGrid)XamlReader.Parse(markup);
     }

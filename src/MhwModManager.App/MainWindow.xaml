@@ -630,10 +630,17 @@
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="DataGridRow">
                                                         <Border Padding="12,5" Background="{TemplateBinding Background}" ToolTip="{Binding SourceSummary}">
-                                                            <StackPanel VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
-                                                                <TextBlock Text="{Binding OwnerLabel}" Foreground="{DynamicResource Muted}"/>
-                                                            </StackPanel>
+                                                            <DockPanel>
+                                                                <Border DockPanel.Dock="Left" Width="80" Margin="0,0,12,0" VerticalAlignment="Center"
+                                                                        CornerRadius="6" BorderBrush="{DynamicResource Muted}" BorderThickness="1" Padding="4,3"
+                                                                        ToolTip="This is a reference, not a separate package. Select the row to inspect its sources.">
+                                                                    <TextBlock Text="Read-only" HorizontalAlignment="Center" FontSize="12"/>
+                                                                </Border>
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                                    <TextBlock Text="{Binding OwnerLabel}" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
+                                                            </DockPanel>
                                                         </Border>
                                                     </ControlTemplate>
                                                 </Setter.Value>
@@ -748,7 +755,7 @@
                                                 </TextBlock>
                                                 <Button Content="{Binding EffectLabel}" HorizontalAlignment="Left" Padding="4,1"
                                                         Command="{Binding DataContext.ReviewModChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}}"
-                                                        CommandParameter="{Binding}"
+                                                        CommandParameter="{Binding Converter={x:Static vm:ManagedChoiceParameterConverter.Instance},Mode=OneWay}"
                                                         AutomationProperties.Name="{Binding DisplayName,StringFormat='Review choices for {0}'}">
                                                     <Button.Style>
                                                         <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">

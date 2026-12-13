@@ -1,6 +1,6 @@
 # v8.8.194 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 03:50:48 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 03:54:51 PM EST** _(repo-enforced)_
 
 Current product version: **8.8.194**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
@@ -10,8 +10,9 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
-## v8.8.194 — Larger Sifu package conflict checks
+## v8.8.194 — Game switching and larger Sifu package checks
 
+- Switching games keeps read-only library references separate from managed choices. External and CNS entries show a read-only badge.
 - Preview checks larger supported PAK files for conflicting assets, including Sifu character replacements with different filenames.
 - Incomplete checks report how many packages could not be inspected. Review those packages before applying. Unchanged deployments are not rescanned automatically.
 

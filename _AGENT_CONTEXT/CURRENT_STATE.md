@@ -1,9 +1,10 @@
-# v8.8.194 — Larger Sifu package conflict checks
+# v8.8.194 — Game switching and larger Sifu package checks
 
+- Switching games keeps read-only library references separate from managed choices. External and CNS entries show a read-only badge.
 - Preview checks larger supported PAK files for conflicting assets, including Sifu character replacements with different filenames.
 - Incomplete checks report how many packages could not be inspected. Review those packages before applying. Unchanged deployments are not rescanned automatically.
 
-Verify #1180 with installed assemblies and disposable Sifu sources. Compare staged collisions, clear pairs and incomplete coverage. Preserve active choices and confirm refusal leaves game files untouched.
+Verify #1121 by switching WUCHANG and Stellar Blade in both directions, scrolling and checking read-only rows and managed controls. Verify #1180 with installed assemblies and disposable Sifu sources. Compare staged collisions, clear pairs and incomplete coverage. Preserve active choices and confirm refusal leaves game files untouched.
 
 Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
 
