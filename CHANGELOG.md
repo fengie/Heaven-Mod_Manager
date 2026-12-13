@@ -1,3 +1,9 @@
+# v8.8.192 — December 13, 2026
+
+- Armor details distinguish a preferred provider, normal load order, mixed providers and partial coverage.
+- Switching between identical outfit files now reports the provider change. Repeating a choice reports when nothing changed.
+- If the saved choice cannot be confirmed, check History before retrying. Manager logs the failure.
+
 # v8.8.191 — December 13, 2026
 
 - Stellar Blade keeps named optional add-ons off during discovery. Choose components individually. Sifu groups authored options without toggling an unrelated extra.
