@@ -2,12 +2,14 @@ using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class StartupMaintenanceScaleTests : IDisposable
+public sealed class StartupMaintenanceScaleTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-maintenance-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -187,16 +189,9 @@ public sealed class StartupMaintenanceScaleTests : IDisposable
 
     private async Task<ManagerDatabase> CreateDatabaseAsync(string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name));
-        await db.InitializeAsync(Token);
+        var db = await databases.CreateAsync(Path.Combine(root, name), Token);
         return db;
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }
