@@ -2,7 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.195
+## Current delivery candidate: v8.8.196
+
+Verify #1147 in the installed build with two different errors. Use Older and Newer by keyboard, match each reference and storage status, and verify dismissal and switching games clear the list.
 
 Verify #1147 with released assemblies and disposable storage. Exercise saved, rejected, ignored and removed reports, matching references, recovery details and game changes.
 

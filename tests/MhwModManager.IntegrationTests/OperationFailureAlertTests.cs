@@ -106,10 +106,44 @@ public sealed class OperationFailureAlertTests
                         command.Parameters.AddWithValue("$next", next);
                         Assert.Equal(next, await command.ExecuteScalarAsync(ct));
                         Assert.DoesNotContain("sensitive", alert.Details.Text);
+                        surface.UpdateLayout();
+                        var older = Assert.IsType<Button>(alert.FindName("Older"));
+                        var newer = Assert.IsType<Button>(alert.FindName("Newer"));
+                        Assert.True(older.IsVisible && older.IsEnabled && older.ActualWidth > 0);
+                        Assert.False(newer.IsEnabled);
+                        older.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.Contains("Reference " + id, alert.Details.Text);
+                        Assert.DoesNotContain(next, alert.Details.Text);
+                        Assert.Contains(writable ? "Local report verified" : "Local report unconfirmed", alert.Details.Text);
+                        Assert.False(older.IsEnabled);
+                        Assert.True(newer.IsEnabled);
+                        newer.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.Contains("Reference " + next, alert.Details.Text);
+                        Assert.DoesNotContain(id!, alert.Details.Text);
                         Assert.Single(panel.Children.OfType<Button>(), b => Equals(b.Content, "Dismiss"))
                             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         Assert.Empty(alert.Details.Text);
                         Assert.Equal(Visibility.Collapsed, alert.Visibility);
+                        if (writable)
+                        {
+                            var refs = new List<string>();
+                            for (int i = 0; i < 21; i++)
+                                refs.Add(await telemetry.ReportBackgroundFailureAsync("Index scan", new InvalidDataException("private")));
+                            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                            Assert.Contains("Error 21 of 21", alert.Details.Text);
+                            Assert.Contains("latest 20", alert.Details.Text);
+                            for (int i = 0; i < 19; i++)
+                                older.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                            Assert.Contains("Reference " + refs[1], alert.Details.Text);
+                            Assert.False(older.IsEnabled);
+                            alert.Observe(telemetry);
+                            Assert.Empty(alert.Details.Text);
+                            var fresh = await telemetry.ReportBackgroundFailureAsync("New scan", cause);
+                            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                            Assert.Contains(fresh, alert.Details.Text);
+                            Assert.Equal(Visibility.Collapsed, older.Visibility);
+                            Assert.Equal(Visibility.Collapsed, newer.Visibility);
+                        }
                         alert.Observe(null);
                         await Assert.ThrowsAsync<FileNotFoundException>(() =>
                             telemetry.TrackAsync("catalog.reindex", (_,_) => throw cause, metadata, ct));

@@ -1,4 +1,4 @@
-# v8.8.195 — Verified error reports and recovery details
+# v8.8.196 — Review recent errors without losing the original reference
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
