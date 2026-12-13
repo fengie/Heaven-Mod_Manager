@@ -3,21 +3,21 @@ using System.Net.Sockets;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class RemotePreviewNetworkTrustTests : IDisposable
+public sealed class RemotePreviewNetworkTrustTests : IAsyncDisposable
 {
     private readonly string root = Path.Combine(Path.GetTempPath(), "mhwmm-network-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
     public RemotePreviewNetworkTrustTests() => Directory.CreateDirectory(root);
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch { }
-    }
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Theory]
     [InlineData("http")]
@@ -37,8 +37,7 @@ public sealed class RemotePreviewNetworkTrustTests : IDisposable
             $$"""{"previewUrl":"{{scheme}}://127.0.0.1:{{port}}/preview.png"}""",
             TestToken);
 
-        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(state, "manager.db"), TestToken);
         await db.UpsertModAsync(
             new ModDescriptor("m-" + scheme, "m", "Local Preview", source, true, 1),
             TestToken);

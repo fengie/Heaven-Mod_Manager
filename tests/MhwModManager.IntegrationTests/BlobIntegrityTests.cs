@@ -1,23 +1,25 @@
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using System.Security.Cryptography;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class BlobIntegrityTests : IDisposable
+public sealed class BlobIntegrityTests : IAsyncDisposable
 {
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "mhwmm-cas-" + Guid.NewGuid().ToString("N"));
 
-    public void Dispose() { try { Directory.Delete(root, true); } catch { } }
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     private async Task<(ManagerDatabase db, BlobStore blobs, string source, string hash)> CreateAsync()
     {
         Directory.CreateDirectory(root);
-        var db = new ManagerDatabase(Path.Combine(root, "state", "m.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "state", "m.db"), TestToken);
         var blobs = new BlobStore(Path.Combine(root, "state", "blobs"), db);
         var source = Path.Combine(root, "source");
         await File.WriteAllTextAsync(source, "CORRECT", TestToken);
@@ -121,8 +123,7 @@ public sealed class BlobIntegrityTests : IDisposable
     public async Task Capture_rejects_equal_length_same_timestamp_source_mutation_before_publication()
     {
         Directory.CreateDirectory(root);
-        var db = new ManagerDatabase(Path.Combine(root, "state", "m.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "state", "m.db"), TestToken);
         var blobs = new BlobStore(Path.Combine(root, "state", "blobs"), db);
         var source = Path.Combine(root, "source");
         await File.WriteAllTextAsync(source, "ORIGINAL", TestToken);
@@ -147,8 +148,7 @@ public sealed class BlobIntegrityTests : IDisposable
     public async Task Capture_refuses_equal_length_mutation_after_final_source_certification()
     {
         Directory.CreateDirectory(root);
-        var db = new ManagerDatabase(Path.Combine(root, "state", "m.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "state", "m.db"), TestToken);
         var blobs = new BlobStore(Path.Combine(root, "state", "blobs"), db);
         var source = Path.Combine(root, "source");
         await File.WriteAllTextAsync(source, "ORIGINAL", TestToken);
@@ -179,8 +179,7 @@ public sealed class BlobIntegrityTests : IDisposable
     public async Task Capture_prevents_source_rename_until_successful_publication_and_releases_handle()
     {
         Directory.CreateDirectory(root);
-        var db = new ManagerDatabase(Path.Combine(root, "state", "m.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "state", "m.db"), TestToken);
         var blobs = new BlobStore(Path.Combine(root, "state", "blobs"), db);
         var source = Path.Combine(root, "source");
         var moved = Path.Combine(root, "moved");

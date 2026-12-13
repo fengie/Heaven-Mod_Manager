@@ -5,11 +5,12 @@ using Microsoft.Data.Sqlite;
 using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class CatalogScaleRegressionTests : IDisposable
+public sealed class CatalogScaleRegressionTests : IAsyncDisposable
 {
     private const int FixtureRowCount = 10_000;
     private const int BrowseCapacity = 1_000;
@@ -22,16 +23,14 @@ public sealed class CatalogScaleRegressionTests : IDisposable
 
     public CatalogScaleRegressionTests() => Directory.CreateDirectory(root);
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch { }
-    }
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task Ten_thousand_row_browse_uses_game_sort_index_and_returns_full_capacity()
     {
-        var db = new ManagerDatabase(Path.Combine(root, "scale.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "scale.db"), TestToken);
         var repository = new CatalogRepository(db);
         await repository.UpsertSourceAsync(
             "Nexus Mods",

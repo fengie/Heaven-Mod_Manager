@@ -1,24 +1,26 @@
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using MhwModManager.Filesystem;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class DeploymentTests : IDisposable
+public sealed class DeploymentTests : IAsyncDisposable
 {
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "mhwmm-v8-test-" + Guid.NewGuid().ToString("N"));
     public DeploymentTests() => Directory.CreateDirectory(root);
-    public void Dispose() { try { Directory.Delete(root, true); } catch { } }
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     private async Task<(string game, ManagerDatabase db, HashingService hashing, BlobStore blobs)> CreateAsync(string name)
     {
         var game = Path.Combine(root, name, "game");
         var state = Path.Combine(root, name, "state");
         Directory.CreateDirectory(Path.Combine(game, "nativePC"));
-        var db = new ManagerDatabase(Path.Combine(state, "m.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(state, "m.db"), TestToken);
         var hashing = new HashingService();
         var blobs = new BlobStore(Path.Combine(state, "blobs"), db);
         return (game, db, hashing, blobs);
