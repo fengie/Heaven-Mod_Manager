@@ -1,3 +1,8 @@
+# v8.8.186 — December 12, 2026
+
+- Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.
+- Unreadable definitions stay together for review without a suggested destination. Inspection does not move files or activate mods.
+
 # v8.8.185 — December 12, 2026
 
 - Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.

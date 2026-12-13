@@ -2,9 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.185
+## Current delivery candidate: v8.8.186
 
-[Release notification tests](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7662083551) passed 66 focused checks and an isolated relay smoke test on e1e9124. Confirm the production notification step after publication and keep an updated client open through the next release to verify receiving without clicking Check.
+[Managed review evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covers source 6fabaf4d. H2 matched 98 valid groups and 113 outfit IDs, with no placement suggestions for 16 invalid groups and all 610 files accounted for once. Verify the installed review window after publication without importing or activating anything. [Build 751](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7663727826) reached H2. Check whether an already running 751 receives the next release automatically and preserves staged changes.
 
 ## Current release acceptance
 
