@@ -1,4 +1,4 @@
-# v8.8.188 — Nested mod layout inspection
+# v8.8.189 — Visible operation errors
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
@@ -9,6 +9,8 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 [Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
 
 ## Verification boundary
+
+H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
 
 [Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
 

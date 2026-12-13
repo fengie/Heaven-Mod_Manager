@@ -1,3 +1,8 @@
+# v8.8.189 — December 13, 2026
+
+- A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
+- Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
+
 # v8.8.188 — December 13, 2026
 
 - Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.

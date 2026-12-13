@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.189 | December 13, 2026 · 07:14:53 AM EST | Visible operation errors |
 | 8.8.188 | December 13, 2026 · 02:07:30 AM EST | Nested mod layout inspection |
 | 8.8.187 | December 12, 2026 · 11:42:47 PM EST | Heaven workspace theme |
 | 8.8.186 | December 12, 2026 · 09:47:12 PM EST | Stellar Blade outfit review |
