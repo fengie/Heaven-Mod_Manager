@@ -1,14 +1,19 @@
-# v8.8.188 — MHW Manual Mod Manager
+# v8.8.189 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 02:07:30 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 07:14:53 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.188**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.189**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.189 — Visible operation errors
+
+- A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
+- Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
 
 ## v8.8.188 — Nested mod layout inspection
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - The startup window, navigation and mod table use warm black surfaces, ivory text and gold selections.
 - The red app mark stays distinct from actions. Keyboard focus and operation details follow the same palette.
-
-## v8.8.186 — Stellar Blade outfit review
-
-- Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.
-- Unreadable definitions stay together for review without a suggested destination. Inspection does not move files or activate mods.
 
 ## Current plans & progress
 

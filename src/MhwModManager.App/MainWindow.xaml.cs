@@ -20,6 +20,7 @@ public partial class MainWindow:Window
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         InitializeComponent();
         DataContext=new MainWindowViewModel(App.Services);
+        FailureAlert.Observe(App.Services.Telemetry);
         Activated+=(_,_)=>{ if(DataContext is MainWindowViewModel vm)vm.ResumeDeferredDiscovery(); };
         Closing+=OnClosing;
         Closed+=OnClosed;
@@ -75,6 +76,7 @@ public partial class MainWindow:Window
             throw;
         }
 
+        FailureAlert.Observe(next.Telemetry);
         // This is after commit; failures during old-session cleanup must not roll back the
         // new active window/database to a disposed previous session.
         try
@@ -477,6 +479,7 @@ public partial class MainWindow:Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         PersistWorkspaceLayout();
+        FailureAlert.Observe(null);
         if(DataContext is IDisposable disposable)disposable.Dispose();
     }
 

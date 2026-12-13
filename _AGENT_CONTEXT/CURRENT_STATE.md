@@ -1,7 +1,9 @@
-# v8.8.188 — Nested mod layout inspection
+# v8.8.189 — Visible operation errors
 
-- Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.
-- Results use the workspace theme and leave room for the file list in small windows. Inspection does not import or enable mods.
+- A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
+- Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
+
+H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
 
 [Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
 
