@@ -1,29 +1,44 @@
-# v8.8.193 — Safer interrupted deployment recovery
+# v8.8.193 - source verified, publication unverified
 
-- Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
-- If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
+Canonical state: `fengie/Heaven-Mod_Manager@main` verified at `2a50128bbae624bce02d7e75e30d149d6d014970` (Windows Gate 49149756703); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Verify #1121 installed switches between identical providers, row state, journal and Undo on disposable copies. Compare the preferred source and deployed bytes independently. Test refresh failures without repeating an already committed switch.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
-Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
+> - Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
+> - If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
+> 
+> Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
+> 
+> Verify #1121 installed switches between identical providers, row state, journal and Undo on disposable copies. Compare the preferred source and deployed bytes independently. Test refresh failures without repeating an already committed switch.
+> 
+> Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
+> 
+> Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
+> 
+> H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
+> 
+> [Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
+> 
+> [Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+> 
+> Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+> 
+> [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
 
-Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
-
-H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
-
-[Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
-
-[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
-
-Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
-
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Verification boundary
 
-Generic Coverage overwrote the previous operation result. The saved-width test also reproduced clipping at all three scales. After correction, 80 focused WPF, page state, layout and binding checks passed on the changes in 53af59b7 with zero skips. Verify the packaged application and actual installed layout separately.
+Current hosted-Windows closure: v8.8.193 source `2a50128bbae624bce02d7e75e30d149d6d014970` passed run `49149756703` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.193-heaven-windows-closure.log`.
+
+Public release status: **NOT VERIFIED** for source `2a50128bbae624bce02d7e75e30d149d6d014970`. Successful build or another source's same-version release is not proof of publication.
+
+The tested source remains `2a50128bbae624bce02d7e75e30d149d6d014970` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 
