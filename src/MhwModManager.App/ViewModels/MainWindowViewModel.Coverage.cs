@@ -45,6 +45,7 @@ public sealed partial class MainWindowViewModel
             var previousPending=s.Database.GetPendingModIds();
             try
             {
+            var requestedSource = selection.ModId;
             var armor = SelectedOutfit;
             if (!HasSemanticCoverage || armor?.ModelId != selection.ModelId)
                 throw new InvalidOperationException("Select an armor in the current game's Coverage page.");
@@ -112,7 +113,21 @@ public sealed partial class MainWindowViewModel
                 await RefreshActivity(ct);
             }
             await LoadOutfits(ct);
-            StatusText = OutfitFeedback = selection.ModId is null ? "Armor uses the normal load order." : "Outfit applied.";
+            var unchanged = plan.Changes.Count > 0 && outside.Count == 0 && plan.Changes.All(change =>
+                change.Kind == ChangeKind.Replace && change.BeforeBlobSha256 is { Length: 64 } before &&
+                string.Equals(before, change.AfterBlobSha256, StringComparison.OrdinalIgnoreCase));
+            var refreshed = OutfitRows.FirstOrDefault(r => r.ModelId == armor.ModelId && r.Armor == armor.Armor);
+            var preferred = refreshed?.Options.FirstOrDefault(o => o.IsPreferred);
+            var confirmed = refreshed is not null && (requestedSource is null
+                ? preferred is null
+                : preferred?.ModId == requestedSource && preferred.WinningFiles > 0);
+            MasterDebugLog.Write("OUTFIT-RESULT",
+                $"model={armor.ModelId} committed={committed} confirmed={confirmed} changes={plan.Changes.Count} identical={unchanged} status={refreshed?.Status} preferredFiles={preferred?.WinningFiles}/{preferred?.FileCount}");
+            StatusText = OutfitFeedback = !confirmed ? "Could not confirm the outfit after refresh. Check the armor details and History." :
+                requestedSource is null ? "Armor uses the normal load order." :
+                !committed ? "This outfit is already preferred. No changes were needed." :
+                unchanged ? $"Provider changed to {preferred!.DisplayName}. The outfit files have identical contents." :
+                "Outfit applied.";
             }
             catch(OperationCanceledException)
             {
