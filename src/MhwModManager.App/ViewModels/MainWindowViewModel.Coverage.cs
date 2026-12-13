@@ -123,21 +123,23 @@ public sealed partial class MainWindowViewModel
                 : preferred?.ModId == requestedSource && preferred.WinningFiles > 0);
             MasterDebugLog.Write("OUTFIT-RESULT",
                 $"model={armor.ModelId} committed={committed} confirmed={confirmed} changes={plan.Changes.Count} identical={unchanged} status={refreshed?.Status} preferredFiles={preferred?.WinningFiles}/{preferred?.FileCount}");
-            StatusText = OutfitFeedback = !confirmed ? "Could not confirm the outfit after refresh. Check the armor details and History." :
-                requestedSource is null ? "Armor uses the normal load order." :
+            if (!confirmed)
+                throw new InvalidOperationException("Could not confirm the outfit after refresh. Check the armor details and History before retrying.");
+            StatusText = OutfitFeedback = requestedSource is null ? "Armor uses the normal load order." :
                 !committed ? "This outfit is already preferred. No changes were needed." :
+                plan.Changes.Count == 0 ? "Preference saved. No game files needed updating." :
                 unchanged ? $"Provider changed to {preferred!.DisplayName}. The outfit files have identical contents." :
                 "Outfit applied.";
             }
             catch(OperationCanceledException)
             {
-                OutfitFeedback=committed ? "Outfit applied, but refreshing the view was cancelled. Refresh the armor view before another change."
+                OutfitFeedback=committed ? "Outfit change saved, but refreshing the view was cancelled. Refresh the armor view before another change."
                     : "Outfit operation cancelled. Refresh the armor view to check its current state.";
                 throw;
             }
             catch(Exception ex)
             {
-                OutfitFeedback=(committed ? "Outfit applied, but refreshing the view failed. Refresh the armor view before another change. "
+                OutfitFeedback=(committed ? "Outfit change saved, but refreshing the view failed. Refresh the armor view before another change. "
                     : "Outfit operation failed. ")+ex.Message;
                 throw;
             }

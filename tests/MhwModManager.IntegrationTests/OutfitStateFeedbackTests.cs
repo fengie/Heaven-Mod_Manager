@@ -99,6 +99,17 @@ public sealed class OutfitStateFeedbackTests
             await vm.ClearOutfitChoiceCommand.ExecuteAsync(row);
             Assert.False(row.HasPreference);
             await Check("Load order");
+
+            // A stale selection may disappear during refresh even after the journal commits.
+            vm.SelectedOutfit = new OutfitRow("Removed alias",model,2,"","",null,"");
+            await vm.ChooseOutfitCommand.ExecuteAsync(row.Options.Single(o=>o.ModId=="B"));
+            Assert.Contains("Could not confirm",vm.OutfitFeedback);
+            Assert.Contains("History",vm.OutfitFeedback);
+            Assert.DoesNotContain("Outfit applied",vm.OutfitFeedback);
+            Assert.Contains("Could not confirm",vm.StatusText);
+            Assert.StartsWith("Changing armor outfit failed",vm.FooterText);
+            Assert.Empty(s.Database.GetPendingModIds());
+            Assert.Equal("B",Assert.Single(row.Options,o=>o.IsPreferred).ModId);
         },DiscoveredGameProfiles.Load().Single(p=>p.IsMonsterHunterWorld));
 
     private static DataGrid ReadColumns()

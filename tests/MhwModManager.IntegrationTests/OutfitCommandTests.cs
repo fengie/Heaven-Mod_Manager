@@ -205,7 +205,7 @@ public sealed class OutfitCommandTests
             vm.Mods.CollectionChanged+=failRefresh;
             await vm.ChooseOutfitCommand.ExecuteAsync(original);
             vm.Mods.CollectionChanged-=failRefresh;
-            Assert.StartsWith("Outfit applied, but refreshing the view failed.",vm.OutfitFeedback);
+            Assert.StartsWith("Outfit change saved, but refreshing the view failed.",vm.OutfitFeedback);
             Assert.Contains("Synthetic postcommit",vm.OutfitFeedback);
             Assert.Equal("original",await File.ReadAllTextAsync(services.Executor.Destination(target),ct));
             Assert.Equal("npc replacement",await File.ReadAllTextAsync(services.Executor.Destination(other),ct));
