@@ -519,7 +519,15 @@ public partial class ModRowViewModel:ObservableObject
         var labels=Members.Select(m=>addonLabels?[m.Id] ?? PartName(m.DisplayName)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();return labels.Length<=4?string.Join(" + ",labels):string.Join(" + ",labels.Take(4))+$" +{labels.Length-4}";}
     private string PartName(string value){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if(StringComparer.OrdinalIgnoreCase.Equals(value,DisplayName))return "Main";if(value.StartsWith(DisplayName,StringComparison.OrdinalIgnoreCase)){var suffix=value[DisplayName.Length..].Trim(' ','-',':','|','–','—');if(suffix.Length>0)return suffix;}return value;}
+        if (Members.Count == 1) value = ModDisplayNames.StripTransportDigest(value);
+        if (StringComparer.OrdinalIgnoreCase.Equals(value, DisplayName)) return "Main";
+        if (value.StartsWith(DisplayName, StringComparison.OrdinalIgnoreCase))
+        {
+            var suffix = value[DisplayName.Length..].Trim(' ', '-', ':', '|', '–', '—');
+            if (suffix.Length > 0) return suffix;
+        }
+        return value;
+    }
 }
 
 public sealed record ConflictOptionRow(string Token,string DisplayName,string? PreviewPath,string Detail,IReadOnlyList<string> MemberIds,bool CanSeparate=false);
