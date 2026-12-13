@@ -3,12 +3,14 @@ using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class SmartInboxProgressTests : IDisposable
+public sealed class SmartInboxProgressTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-inbox-progress-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
 
@@ -133,8 +135,7 @@ public sealed class SmartInboxProgressTests : IDisposable
 
     private async Task<ManagerDatabase> CreateDatabaseAsync()
     {
-        var db = new ManagerDatabase(Path.Combine(root, "state", "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "state", "manager.db"), TestToken);
         return db;
     }
 
@@ -153,9 +154,5 @@ public sealed class SmartInboxProgressTests : IDisposable
         public void Report(T value) => notify(value);
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }
