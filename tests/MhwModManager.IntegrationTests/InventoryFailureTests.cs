@@ -1,4 +1,9 @@
 using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using MhwModManager.App;
 using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using MhwModManager.Diagnostics;
@@ -23,6 +28,12 @@ public sealed class InventoryFailureTests
             using var vm = new MainWindowViewModel(services);
             var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { });
             vm.Mods.Add(row);
+            using var host = new HwndSource(new HwndSourceParameters("Inventory failure")
+                { Width = 620, Height = 220, WindowStyle = 0 });
+            var alert = new OperationFailureAlert();
+            var surface = new Grid { Children = { alert } };
+            host.RootVisual = surface;
+            alert.Observe(services.Telemetry);
             var failures = new List<OperationFailure>();
             services.Telemetry.OperationFailed += failures.Add;
             var scan = typeof(MainWindowViewModel).GetMethod("ScanLocalModInventoryAsync",
@@ -43,6 +54,15 @@ public sealed class InventoryFailureTests
                 await Refresh(ct);
                 var partial = Assert.Single(failures);
                 Assert.True(partial.ReportSaved);
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                surface.Measure(new Size(620, 220));
+                surface.Arrange(new Rect(0, 0, 620, 220));
+                surface.UpdateLayout();
+                Assert.True(alert.IsVisible);
+                Assert.True(alert.Details.ActualHeight > 0);
+                Assert.Contains("Checking installed files failed", alert.Details.Text);
+                Assert.Contains(partial.Id, alert.Details.Text);
+                Assert.DoesNotContain(folder.FullName, alert.Details.Text);
                 Assert.Contains("ERROR", vm.LocalModInventoryStatus);
                 Assert.Contains(partial.Id, vm.LocalModInventoryStatus);
                 Assert.Contains(vm.LibraryView.OfType<CnsLibraryRow>(), item => item.Key == "Ocean");
