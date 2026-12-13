@@ -95,8 +95,16 @@ public sealed class OutfitCommandTests
             var normal=new Dictionary<string,string>(baseline,PathRules.Comparer);
             foreach(var choice in new[]{original,replacement.ModId})
             {
-                await vm.ChooseOutfitCommand.ExecuteAsync(row.Options.Single(option=>option.ModId==choice));
-                Assert.True(vm.OutfitFeedback=="Outfit applied.",vm.OutfitFeedback);
+                var option = row.Options.Single(o => o.ModId == choice);
+                var targets = answers[choice].Where(file =>
+                    PathRules.TryGetArmorComponent(file.Key,out var id,out _) && id==model).ToArray();
+                Assert.NotEmpty(targets);
+                var identical = targets.All(file => normal.TryGetValue(file.Key,out var previous) &&
+                    StringComparer.OrdinalIgnoreCase.Equals(previous,file.Value));
+                await vm.ChooseOutfitCommand.ExecuteAsync(option);
+                Assert.Equal(identical
+                    ? $"Provider changed to {option.DisplayName}. The outfit files have identical contents."
+                    : "Outfit applied.",vm.OutfitFeedback);
                 Assert.Same(row,vm.SelectedOutfit);
                 Assert.Equal(2,row.Available);
                 Assert.True(row.Options.Single(option=>option.ModId==choice).IsPreferred);
@@ -197,7 +205,7 @@ public sealed class OutfitCommandTests
             vm.Mods.CollectionChanged+=failRefresh;
             await vm.ChooseOutfitCommand.ExecuteAsync(original);
             vm.Mods.CollectionChanged-=failRefresh;
-            Assert.StartsWith("Outfit applied, but refreshing the view failed.",vm.OutfitFeedback);
+            Assert.StartsWith("Outfit change saved, but refreshing the view failed.",vm.OutfitFeedback);
             Assert.Contains("Synthetic postcommit",vm.OutfitFeedback);
             Assert.Equal("original",await File.ReadAllTextAsync(services.Executor.Destination(target),ct));
             Assert.Equal("npc replacement",await File.ReadAllTextAsync(services.Executor.Destination(other),ct));

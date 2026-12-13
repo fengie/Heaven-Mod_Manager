@@ -506,7 +506,7 @@
                                     <TextBlock Text="SEARCH MODS" Style="{StaticResource Eyebrow}"/>
                                     <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Muted}" FontSize="10" Text="Ctrl+F"/>
                                 </StackPanel>
-                                <TextBox x:Name="ModSearchBox" Grid.Column="1" Text="{Binding SearchText,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search mods" ToolTip="Search mod name, add-on, category, source, or problem. Ctrl+F jumps here. Enter selects a result.">
+                                <TextBox x:Name="ModSearchBox" Grid.Column="1" Text="{Binding SearchText,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search mods" ToolTip="Search mod name, add-on, category, source, or problem. Ctrl+F jumps here. Enter selects a result and reveals a matching option.">
                                     <TextBox.InputBindings>
                                         <KeyBinding Key="Enter" Command="{Binding SubmitModSearchCommand}"/>
                                     </TextBox.InputBindings>
@@ -557,7 +557,7 @@
                                 <TextBlock Text="ROW SELECTION" Style="{StaticResource Eyebrow}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <Button Content="Select All" Click="OnSelectAllVisibleMods" IsEnabled="{Binding HasVisibleMods}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0"
                                         ToolTip="Select managed rows shown by the current filters. Does not change activation." AutomationProperties.Name="Select all visible mods" AutomationProperties.HelpText="{Binding VisibleBulkScopeHelp}"/>
-                                <Button Content="Deselect All" Click="OnDeselectAllMods" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0"
+                                <Button Content="Deselect All" Click="OnDeselectAllMods" IsEnabled="{Binding HasLibrarySelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0"
                                         ToolTip="Clear row selection. Does not change activation." AutomationProperties.Name="Deselect all selected mods" AutomationProperties.HelpText="{Binding VisibleBulkScopeHelp}"/>
                                 <Button Content="Stage enable selected" Command="{Binding EnableSelectedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource PrimaryButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage selected mods on. Apply Mod Changes is required to write game files."/>
                                 <Button Content="Stage disable selected" Command="{Binding DisableSelectedCommand}" CommandParameter="{Binding SelectedItems,ElementName=ModLibraryGrid}" IsEnabled="{Binding HasBulkSelection}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="0,0,6,0" ToolTip="Stage selected mods off. Apply Mod Changes is required to write game files."/>

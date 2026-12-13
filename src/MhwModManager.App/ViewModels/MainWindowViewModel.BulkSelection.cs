@@ -35,13 +35,41 @@ public sealed partial class MainWindowViewModel
         }
     }
 
+    private int selectedCollections;
+    private int selectedReadOnly;
+
+    public bool HasLibrarySelection
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return HasBulkSelection || selectedCollections + selectedReadOnly > 0;
+        }
+    }
+
+    private int PendingPackageCount
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return Mods.Where(row => row.HasStagedChanges).Sum(row => row.StagedChanges().Count());
+        }
+    }
+
     public string BulkSelectionSummary
     {
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            var selected = BulkSelectedCount;
-            return $"{selected} managed row(s) selected. Ctrl/Shift selects multiple rows. Selection does not change game files.";
+            var bulk = BulkSelectedCount;
+            var selected = bulk + selectedCollections + selectedReadOnly;
+            var pending = PendingPackageCount;
+            var summary = $"{selected} selected";
+            if (selectedCollections > 0) summary += selectedCollections == 1 ? " · 1 collection. Choose parts in details" : $" · {selectedCollections} collections. Choose parts in details";
+            if (selectedReadOnly > 0) summary += $" · {selectedReadOnly} read-only";
+            if (bulk > 0 && bulk != selected) summary += $" · {bulk} eligible for bulk changes";
+            if (pending > 0) summary += pending == 1 ? " · 1 package pending" : $" · {pending} packages pending";
+            return summary;
         }
     }
 
@@ -51,6 +79,7 @@ public sealed partial class MainWindowViewModel
         if (suppressBulkSelectionNotifications) return;
         OnPropertyChanged(nameof(BulkSelectedCount));
         OnPropertyChanged(nameof(HasBulkSelection));
+        OnPropertyChanged(nameof(HasLibrarySelection));
         OnPropertyChanged(nameof(BulkSelectionSummary));
     }
 
@@ -58,6 +87,12 @@ public sealed partial class MainWindowViewModel
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var visible = ModsView.Cast<ModRowViewModel>().ToHashSet();
+        // Inspection is allowed even when activation requires a specific part or a review.
+        selectedCollections = selection.OfType<ModRowViewModel>()
+            .Count(row => visible.Contains(row) && !row.CanStage && row.CanEditParts);
+        selectedReadOnly = selection.OfType<ModRowViewModel>()
+            .Count(row => visible.Contains(row) && !row.CanEditParts)
+            + selection.OfType<MhwModManager.Filesystem.ExternalLibraryReference>().Count();
         var targets = selection.OfType<ModRowViewModel>().Where(row => row.CanStage && visible.Contains(row)).ToHashSet();
         suppressBulkSelectionNotifications = true;
         try { foreach (var row in Mods) row.BulkSelected = targets.Contains(row); }
@@ -80,6 +115,7 @@ public sealed partial class MainWindowViewModel
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         suppressBulkSelectionNotifications = true;
+        selectedCollections = selectedReadOnly = 0;
         try { foreach (var row in Mods) row.BulkSelected = false; }
         finally { suppressBulkSelectionNotifications = false; NotifyBulkSelection(); }
         StatusText = "Cleared bulk selection. No game files changed.";
@@ -109,7 +145,9 @@ public sealed partial class MainWindowViewModel
         var targets = Mods.Where(row => row.BulkSelected && row.CanStage).ToArray();
         if (targets.Length == 0)
         {
-            StatusText = "Select one or more managed mod rows first.";
+            StatusText = selectedCollections > 0
+                ? "Choose individual parts in the selected collection’s details."
+                : "Select one or more managed mod rows first.";
             return;
         }
         if (busyCts is not null)
@@ -124,7 +162,7 @@ public sealed partial class MainWindowViewModel
         try { foreach (var row in targets) row.StagedEnabled = enabled; }
         finally { suppressChanged = false; Changed(); }
         StatusText = HasPendingDeployment
-            ? $"Staged {targets.Length} selected mod(s) {(enabled ? "on" : "off")}. {StagedCount} pending. Apply Mod Changes commits the setup."
+            ? $"Staged {targets.Length} selected mod(s) {(enabled ? "on" : "off")}. {PendingPackageCount} package(s) pending. Apply Mod Changes commits the setup."
             : "Selected mods already match the requested activation. No game files changed.";
     }
 }

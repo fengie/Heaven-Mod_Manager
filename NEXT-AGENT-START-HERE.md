@@ -1,4 +1,4 @@
-# v8.8.191 — Library choices and inventory recovery
+# v8.8.192 — Armor outfit status and switch feedback
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
