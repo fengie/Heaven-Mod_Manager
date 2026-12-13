@@ -24,6 +24,41 @@ public sealed class NestedReviewInventoryTests : IDisposable
         new(new LogicalModFamily(mod.Id,mod.Name,mod.Name,[mod],null),() => { });
 
     [Fact]
+    public Task DashboardReviewShowsUnindexedSetsAlongsideTheirCollection() =>
+        IsolatedWpfSession.RunAsync(async (services, _) =>
+        {
+            services.Settings.Update(settings => settings.BackgroundMetadataRefreshEnabled = false);
+            using var vm = new MainWindowViewModel(services);
+            try
+            {
+                var held = Row(Source("collection", true));
+                var tracked = Row(Source("collection/active", false, "live.pak"));
+                var rows = (System.Collections.IList)vm.LibraryView.SourceCollection;
+                foreach (var row in new[] { held, tracked })
+                {
+                    vm.Mods.Add(row);
+                    rows.Add(row);
+                }
+                var pair = new NestedReviewItem("path", "coat", "Review · missing PAK", ["coat.utoc", "coat.ucas"], false);
+                rows.Add(pair);
+                vm.SearchText = "old query";
+                vm.ShowLibraryReviewsCommand.Execute(null);
+
+                Assert.Equal("LayoutReview", vm.ModViewMode);
+                Assert.Equal(1, vm.LayoutReviewCount);
+                Assert.Equal(new object[] { held, pair }, vm.LibraryView.Cast<object>());
+                vm.SearchText = "coat";
+                vm.SubmitModSearchCommand.Execute(null);
+                Assert.Same(pair, vm.SelectedLibraryItem);
+                Assert.Same(pair, Assert.Single(vm.LibraryView.Cast<object>()));
+                vm.ModViewMode = "Enabled";
+                Assert.Empty(vm.LibraryView.Cast<object>());
+                Assert.False(vm.HasStagedChanges);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        });
+
+    [Fact]
     public void MixedParentReportsLeftoversWithoutDuplicatingTrackedOrHiddenChildren()
     {
         var parent = Source("New folder",true,"coat.pak","coat.utoc","coat.ucas","notes.txt");

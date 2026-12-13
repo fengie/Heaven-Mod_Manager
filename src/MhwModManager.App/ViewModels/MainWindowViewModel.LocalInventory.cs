@@ -175,7 +175,7 @@ public sealed partial class MainWindowViewModel
     internal static bool MatchesNestedReview(NestedReviewItem item, string framework, string category, string mode, string search)
     {
         using var trace = MasterDebugLog.BeginMethod();
-        if (mode is not ("All" or "Issues") || framework != AllFrameworks ||
+        if (mode is not ("All" or "Issues" or "LayoutReview") || framework != AllFrameworks ||
             category is not (AllCategories or "Needs layout review")) return false;
         var query = search.Trim();
         return query.Length == 0 || item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
