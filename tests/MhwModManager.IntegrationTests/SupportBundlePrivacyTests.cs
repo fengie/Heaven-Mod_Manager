@@ -3,21 +3,20 @@ using System.Text.Json;
 using MhwModManager.Diagnostics;
 using MhwModManager.Storage;
 using Serilog;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class SupportBundlePrivacyTests : IDisposable
+public sealed class SupportBundlePrivacyTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root=Path.Combine(Path.GetTempPath(),"mhwmm-support-privacy-"+Guid.NewGuid().ToString("N"));
 
     public SupportBundlePrivacyTests() => Directory.CreateDirectory(root);
 
-    public void Dispose()
-    {
-        try{Directory.Delete(root,true);}catch{}
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task Support_bundle_sanitizes_exported_structured_logs_without_mutating_local_log()
@@ -25,8 +24,7 @@ public sealed class SupportBundlePrivacyTests : IDisposable
         var state=Path.Combine(root,"state");
         var output=Path.Combine(root,"out");
         Directory.CreateDirectory(output);
-        var db=new ManagerDatabase(Path.Combine(state,"manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(state,"manager.db"), TestToken);
 
         var logDir=Path.Combine(state,"Next","Logs");
         Directory.CreateDirectory(logDir);
@@ -95,8 +93,7 @@ public sealed class SupportBundlePrivacyTests : IDisposable
     [Fact]
     public async Task Support_bundle_reads_the_running_managers_log_while_the_writer_remains_open()
     {
-        var db = new ManagerDatabase(Path.Combine(root, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "manager.db"), TestToken);
         var logger = AppLogging.Create(root);
         try
         {
@@ -118,8 +115,7 @@ public sealed class SupportBundlePrivacyTests : IDisposable
     public async Task PersistedDiagnosticExportRedactsPrivateTextAndPreservesCorrelation()
     {
         var state = Path.Combine(root, "state");
-        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(state, "manager.db"), TestToken);
         using var logger = new LoggerConfiguration().CreateLogger();
         var telemetry = new DiagnosticTelemetry(db, logger);
         const string correlation = "fixture-preview-correlation";
@@ -185,8 +181,7 @@ public sealed class SupportBundlePrivacyTests : IDisposable
     {
         var state = Path.Combine(root, "state");
         var output = Path.Combine(root, "export");
-        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(state, "manager.db"), TestToken);
         using var logger = new LoggerConfiguration().CreateLogger();
         var service = new SupportBundleService(db, state, new DiagnosticTelemetry(db, logger));
         var exports = await Task.WhenAll(service.CreateAsync(output, TestToken),
@@ -207,8 +202,7 @@ public sealed class SupportBundlePrivacyTests : IDisposable
     public async Task MalformedDiagnosticPayloadNeverFallsBackToRawExport(string payload)
     {
         var state = Path.Combine(root, "state");
-        var db = new ManagerDatabase(Path.Combine(state, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(state, "manager.db"), TestToken);
         await db.ExecuteAsync(
             "INSERT INTO diagnostics(time,operation_id,kind,data_json) VALUES($time,$id,'operation.failed',$data)",
             new Dictionary<string, object?>
@@ -231,8 +225,7 @@ public sealed class SupportBundlePrivacyTests : IDisposable
     [Fact]
     public async Task CancelledSupportExportPreservesExistingArchive()
     {
-        var db = new ManagerDatabase(Path.Combine(root, "state", "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "state", "manager.db"), TestToken);
         var output = Path.Combine(root, "export");
         using var logger = new LoggerConfiguration().CreateLogger();
         var service = new SupportBundleService(db, Path.Combine(root, "state"), new DiagnosticTelemetry(db, logger));
