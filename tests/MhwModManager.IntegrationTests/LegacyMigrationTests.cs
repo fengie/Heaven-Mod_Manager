@@ -16,7 +16,24 @@ public sealed class LegacyMigrationTests : IAsyncDisposable
 
     private readonly FixtureDatabases databases = new();
 
-    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
+    public ValueTask DisposeAsync()
+    {
+        // Migration protects its backup copies. Only undo that on this fixture's own copies.
+        var backup = Path.Combine(root, "tool", "State", "NextMigrationBackup");
+        if (Directory.Exists(backup))
+        {
+            var options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                AttributesToSkip = FileAttributes.ReparsePoint,
+                IgnoreInaccessible = false
+            };
+            foreach (var file in new DirectoryInfo(backup).EnumerateFiles("*", options))
+                file.IsReadOnly = false;
+        }
+
+        return databases.DeleteFixtureAsync(root);
+    }
 
     [Fact]
     public async Task Migration_repairs_corrupt_existing_CAS_object_without_retry_livelock()
