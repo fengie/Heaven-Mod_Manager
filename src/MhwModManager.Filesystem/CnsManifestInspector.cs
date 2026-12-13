@@ -6,8 +6,17 @@ namespace MhwModManager.Filesystem;
 
 /// <summary>Bounded inspection of exact captured CNS data bytes. This establishes
 /// supported record identities, not asset existence, DLC ownership or loader startup.</summary>
-internal static class CnsManifestInspector
+public static class CnsManifestInspector
 {
+    public static int CountOutfits(string path, long length, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var ids = ReadIdentities(path, false, length, null, ct);
+        if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Count)
+            throw new InvalidDataException("Duplicate CNS outfit identity.");
+        return ids.Count;
+    }
+
     internal const int MaxBytes = 1024 * 1024;
 
     internal static IReadOnlyList<string> ReadIdentities(string path, bool animation, CancellationToken ct)

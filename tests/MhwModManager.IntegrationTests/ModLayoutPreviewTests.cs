@@ -71,7 +71,8 @@ public sealed class ModLayoutPreviewTests
         Assert.All(result.Groups, group =>
         {
             Assert.Equal(ModLayoutGroupKind.PackageReview, group.Kind);
-            Assert.Contains("CustomNanosuitSystem/Cosmetics", group.Reason);
+            Assert.Contains("CNS", group.Reason);
+            Assert.DoesNotContain("Suggested folder", group.Reason);
             Assert.Equal(4, group.Files.Count);
             Assert.Single(group.Files.Select(Path.GetDirectoryName).Distinct());
         });
@@ -88,7 +89,7 @@ public sealed class ModLayoutPreviewTests
         string[] paths = ["one.dekcns.json", "part.pak", "part.utoc", "part.ucas", extra];
         var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
         AssertConserved(paths, result);
-        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("CustomNanosuitSystem/Cosmetics", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("Possible CNS outfit", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -102,7 +103,7 @@ public sealed class ModLayoutPreviewTests
         string[] paths = ["kit/one.dekcns.json", "kit/part.pak", "kit/part.utoc", last];
         var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
         AssertConserved(paths, result);
-        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("CustomNanosuitSystem/Cosmetics", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("Possible CNS outfit", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -118,6 +119,37 @@ public sealed class ModLayoutPreviewTests
         AssertConserved(paths, result);
         Assert.Equal(loose, result.Groups.Any(group => group.Files.Count == 4 &&
             group.Reason.Contains("Possible CNS outfit", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Managed_review_checks_each_definition_before_showing_any_placement()
+    {
+        var home = Directory.CreateTempSubdirectory("cns-preview-");
+        try
+        {
+            var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+            var source = Path.Combine(home.FullName, "Mods by Game", game.Id, "Installed", "Shelf");
+            const string wrapped = "pack/SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/Set";
+            foreach (var directory in new[] { "Loose", "Broken", wrapped })
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(source, directory)).FullName;
+                File.WriteAllText(Path.Combine(folder, "fit.dekcns.json"), directory == "Broken" ? "{"
+                    : """[{"UniqueFitID":"one","OutfitPaths":["/Game/Example"]}]""");
+                foreach (var name in new[] { "part.pak", "part.utoc", "part.ucas" })
+                    File.WriteAllText(Path.Combine(folder, name), name);
+            }
+            var intake = new GameModIntakeService(home.FullName, Path.Combine(home.FullName, "State"), () => [game]);
+            var review = intake.PreviewManagedCollectionLayoutWithEvidence(source, game, TestContext.Current.CancellationToken);
+            Assert.Equal(3, review.Groups.Count);
+            Assert.All(review.Groups, group => Assert.Equal(4, group.Files.Count));
+            Assert.Contains("Suggested folder", Assert.Single(review.Groups, g => g.RelativePath == "Loose").Reason);
+            Assert.Contains("Keep the original", Assert.Single(review.Groups, g => g.RelativePath == wrapped).Reason);
+            var broken = Assert.Single(review.Groups, g => g.RelativePath == "Broken");
+            Assert.Contains("unreadable or invalid", broken.Reason);
+            Assert.DoesNotContain("Suggested folder", broken.Reason);
+            Assert.False(Directory.Exists(Path.Combine(home.FullName, "State")));
+        }
+        finally { home.Delete(true); }
     }
 
     private static void AssertConserved(string[] paths, ModLayoutInspection inspection)
