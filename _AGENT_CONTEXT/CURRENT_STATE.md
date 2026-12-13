@@ -1,9 +1,9 @@
-# v8.8.187 — Heaven workspace theme
+# v8.8.188 — Nested mod layout inspection
 
-- The startup window, navigation and mod table use warm black surfaces, ivory text and gold selections.
-- The red app mark stays distinct from actions. Keyboard focus and operation details follow the same palette.
+- Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.
+- Results use the workspace theme and leave room for the file list in small windows. Inspection does not import or enable mods.
 
-[Workspace theme](https://github.com/fengie/Heaven-Mod_Manager/pull/1203) has 61 focused Windows passes on dde1661e502dd8961c69551bfd6b79be39190cd9. Check installed startup, table selection, focus, outfit feedback and the footer after updating (#1079). [Previous build 753](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covered the target Stellar Blade collection. Inspecting the other 152 refused sources remains open.
+[Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
 
 [Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
 

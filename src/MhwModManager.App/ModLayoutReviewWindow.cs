@@ -8,7 +8,7 @@ using MhwModManager.Core;
 namespace MhwModManager.App;
 
 public sealed record ModLayoutReviewSource(
-    string Source, ModLayoutInspection? Inspection, string? Error);
+    string Source, ModLayoutInspection? Inspection, string? Error, int SourceCount = 1);
 
 public sealed record ModLayoutReviewRow(
     string Source, string Group, string Profile, string Kind, int FilesCount,
@@ -27,6 +27,7 @@ public sealed class ModLayoutReviewWindow : Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ArgumentNullException.ThrowIfNull(sources);
+        SetResourceReference(StyleProperty, typeof(Window));
         Title = "Existing mod layouts — read-only preview";
         Width = 1100;
         Height = 690;
@@ -58,10 +59,10 @@ public sealed class ModLayoutReviewWindow : Window
 
         var scanned = sources.Where(source => source.Inspection is not null).ToArray();
         var files = scanned.Sum(source => source.Inspection!.FileCount);
-        var errors = sources.Count(source => source.Inspection is null);
+        var errors = sources.Where(source => source.Inspection is null).Sum(source => source.SourceCount);
         var heading = new TextBlock
         {
-            Text = $"Inspected {scanned.Length} of {sources.Count} managed packages, " +
+            Text = $"Inspected {scanned.Sum(s => s.SourceCount)} of {sources.Sum(s => s.SourceCount)} managed packages in {scanned.Length} top-level folders, " +
                 $"{files:N0} files, {rows.Count:N0} result groups, {errors} inaccessible sources.",
             FontSize = 16,
             FontWeight = FontWeights.SemiBold,
@@ -71,9 +72,7 @@ public sealed class ModLayoutReviewWindow : Window
 
         var note = new TextBlock
         {
-            Text = "No original files are changed. A filename companion pattern is not proof " +
-                "of an independent mod. Review dependent components and optional variants " +
-                "before importing. Existing deployment, activation and rollback state are untouched.",
+            Text = "No original files are changed. Select a group to review its files. Matching names alone do not prove compatibility.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -106,12 +105,14 @@ public sealed class ModLayoutReviewWindow : Window
         grid.Columns.Add(new DataGridTextColumn
         {
             Header = "EVIDENCE",
+            MinWidth = 104,
             Binding = new Binding(nameof(ModLayoutReviewRow.Kind)),
             Width = new DataGridLength(1, DataGridLengthUnitType.Star)
         });
         grid.Columns.Add(new DataGridTextColumn
         {
             Header = "FILES",
+            MinWidth = 68,
             Binding = new Binding(nameof(ModLayoutReviewRow.FilesCount)),
             Width = new DataGridLength(0.55, DataGridLengthUnitType.Star)
         });
@@ -122,19 +123,15 @@ public sealed class ModLayoutReviewWindow : Window
             Width = new DataGridLength(2.5, DataGridLengthUnitType.Star)
         });
 
-        var detailsTitle = new TextBlock
-        {
-            Text = "Select a group above to inspect its exact relative file members.",
-            Margin = new Thickness(0, 10, 0, 5)
-        };
         var details = new TextBox
         {
             IsReadOnly = true,
             AcceptsReturn = true,
-            TextWrapping = TextWrapping.NoWrap,
+            TextWrapping = TextWrapping.Wrap,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Height = 150
+            Margin = new Thickness(0, 8, 0, 0),
+            VerticalContentAlignment = VerticalAlignment.Top
         };
         AutomationProperties.SetName(details, "Selected group complete relative file list");
         grid.SelectionChanged += (_, _) =>
@@ -159,19 +156,17 @@ public sealed class ModLayoutReviewWindow : Window
         };
         close.Click += (_, _) => Close();
 
-        var root = new DockPanel { Margin = new Thickness(16) };
-        var header = new StackPanel();
-        header.Children.Add(heading);
-        header.Children.Add(note);
-        DockPanel.SetDock(header, Dock.Top);
-        root.Children.Add(header);
-        var bottom = new StackPanel();
-        bottom.Children.Add(detailsTitle);
-        bottom.Children.Add(details);
-        bottom.Children.Add(close);
-        DockPanel.SetDock(bottom, Dock.Bottom);
-        root.Children.Add(bottom);
-        root.Children.Add(grid);
+        var root = new Grid { Margin = new Thickness(14) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star), MaxHeight = 180 });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (var element in new FrameworkElement[] { heading, note, grid, details, close })
+        {
+            Grid.SetRow(element, root.Children.Count);
+            root.Children.Add(element);
+        }
         Content = root;
     }
 }
