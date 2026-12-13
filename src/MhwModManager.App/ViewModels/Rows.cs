@@ -146,6 +146,10 @@ public partial class ModRowViewModel:ObservableObject
     [NotifyPropertyChangedFor(nameof(FamilyHint))]
     private string? sourceContext;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FamilyHint))]
+    private string? cnsInventoryHint;
+
     public string FamilyHint
     {
         get
@@ -155,6 +159,8 @@ public partial class ModRowViewModel:ObservableObject
                 !CanStage ? "Needs layout review" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
                 : IdentityHint;
+            if (CnsInventoryHint is not null)
+                hint = hint == "Single package" ? CnsInventoryHint : $"{CnsInventoryHint} · {hint}";
             if (string.IsNullOrWhiteSpace(SourceContext)) return hint;
             return hint == "Single package" ? SourceContext : $"{SourceContext} · {hint}";
         }
