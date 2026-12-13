@@ -109,7 +109,14 @@ public sealed partial class MainWindowViewModel
         var outfits = CnsPackageLayout.SupportsProfile(s.Paths.Game) ? ProjectCnsRows(Mods, cnsRows) : [];
         var unindexed = s.Paths.Game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase)
             ? ProjectNestedReviews(Mods, nestedReviews) : [];
+        var selection = SelectedLibraryItem as ExternalLibraryReference;
         libraryRows.ReplaceAll(Mods.Cast<object>().Concat(rows).Concat(outfits).Concat(unindexed));
+        if (selection is CnsLibraryRow or NestedReviewItem)
+        {
+            // A rescan replaces the objects. Never leave stale details or select a different kind of entry.
+            SelectedLibraryItem = LibraryView.OfType<ExternalLibraryReference>().FirstOrDefault(item =>
+                item.GetType() == selection.GetType() && PathRules.Comparer.Equals(item.ItemId, selection.ItemId));
+        }
         OnPropertyChanged(nameof(InstalledCount));
         OnPropertyChanged(nameof(InstalledCountLabel));
         OnPropertyChanged(nameof(LibraryCountLabel));

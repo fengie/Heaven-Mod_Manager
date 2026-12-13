@@ -46,6 +46,9 @@ public sealed class InventoryFailureTests
             Assert.Empty(failures);
             Assert.Single(vm.LibraryView.OfType<CnsLibraryRow>());
 
+            vm.SelectedLibraryItem = Assert.Single(vm.LibraryView.OfType<CnsLibraryRow>());
+            File.WriteAllText(Path.Combine(folder.FullName, "blue.dekcns.json"),
+                """[{"UniqueFitID":"Ocean","DisplayName":"Azure","OutfitPaths":["x"]}]""");
             var lockedPath = Path.Combine(folder.FullName, "locked.dekcns.json");
             var secondPath = Path.Combine(folder.FullName, "second.dekcns.json");
             using (File.Open(secondPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -65,13 +68,17 @@ public sealed class InventoryFailureTests
                 Assert.DoesNotContain(folder.FullName, alert.Details.Text);
                 Assert.Contains("ERROR", vm.LocalModInventoryStatus);
                 Assert.Contains(partial.Id, vm.LocalModInventoryStatus);
-                Assert.Contains(vm.LibraryView.OfType<CnsLibraryRow>(), item => item.Key == "Ocean");
+                var updated = Assert.Single(vm.LibraryView.OfType<CnsLibraryRow>(), item => item.Key == "Ocean");
+                Assert.Equal("Azure", updated.Title);
+                Assert.Same(updated, vm.SelectedLibraryItem);
+                vm.SelectedLibraryItem = Assert.Single(vm.LibraryView.OfType<CnsLibraryRow>(), item => item.Key == lockedPath);
                 Assert.Equal(2, vm.LibraryView.OfType<CnsLibraryRow>().Count(item => item.NeedsReview));
             }
             File.Delete(lockedPath);
             File.Delete(secondPath);
             await Refresh(ct);
             Assert.DoesNotContain("ERROR", vm.LocalModInventoryStatus);
+            Assert.Null(vm.SelectedLibraryItem);
             Assert.Single(failures);
             failures.Clear();
 
