@@ -53,6 +53,105 @@ public sealed class ModLayoutPreviewTests
         Assert.All(result.Groups, x => Assert.Equal(ModLayoutGroupKind.Unclassified, x.Kind));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(98)]
+    public void Loose_cns_outfits_keep_each_sidecar_with_its_own_trio_for_review(int count)
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        var paths = Enumerable.Range(1, count).SelectMany(index =>
+        {
+            var dir = count == 1 ? "" : $"Collection/Set {index}/";
+            return new[] { dir + "fit.dekcns.json", dir + "part.pak", dir + "part.utoc", dir + "part.ucas" };
+        }).ToArray();
+        var discovery = ModBoundaryDiscovery.Discover(paths.Reverse());
+        var result = ModLayoutPreview.Inspect(discovery, game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.Equal(count, result.Groups.Count);
+        Assert.All(result.Groups, group =>
+        {
+            Assert.Equal(ModLayoutGroupKind.PackageReview, group.Kind);
+            Assert.Contains("CNS", group.Reason);
+            Assert.DoesNotContain("Suggested folder", group.Reason);
+            Assert.Equal(4, group.Files.Count);
+            Assert.Single(group.Files.Select(Path.GetDirectoryName).Distinct());
+        });
+    }
+
+    [Theory]
+    [InlineData("extra.dll")]
+    [InlineData("another.dekcns.json")]
+    [InlineData("child/extra.txt")]
+    [InlineData("manifest.json")]
+    public void Extra_members_prevent_loose_cns_placement_hints(string extra)
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] paths = ["one.dekcns.json", "part.pak", "part.utoc", "part.ucas", extra];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("Possible CNS outfit", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("sifu", "kit/part.ucas")]
+    [InlineData("stellar-blade", "kit/other.ucas")]
+    [InlineData("stellar-blade", "kit/part.sig")]
+    [InlineData("stellar-blade", "Kit/part.ucas")]
+    public void Wrong_profile_or_ambiguous_trios_cannot_suggest_cns(string id, string last)
+    {
+        var game = Game(id) with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] paths = ["kit/one.dekcns.json", "kit/part.pak", "kit/part.utoc", last];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("Possible CNS outfit", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Pack/CustomNanosuitSystem/Leaf", true)]
+    [InlineData("Pack/SB/CustomNanosuitSystem/Leaf", true)]
+    [InlineData("SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/Leaf", false)]
+    [InlineData("Pack/SB/Content/Paks/~mods/CustomNanosuitSystem", false)]
+    public void Loose_cns_review_distinguishes_wrapper_names_from_original_targets(string directory, bool loose)
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] paths = [$"{directory}/fit.dekcns.json", $"{directory}/part.pak", $"{directory}/part.utoc", $"{directory}/part.ucas"];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.Equal(loose, result.Groups.Any(group => group.Files.Count == 4 &&
+            group.Reason.Contains("Possible CNS outfit", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Managed_review_checks_each_definition_before_showing_any_placement()
+    {
+        var home = Directory.CreateTempSubdirectory("cns-preview-");
+        try
+        {
+            var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+            var source = Path.Combine(home.FullName, "Mods by Game", game.Id, "Installed", "Shelf");
+            const string wrapped = "pack/SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/Set";
+            foreach (var directory in new[] { "Loose", "Broken", wrapped })
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(source, directory)).FullName;
+                File.WriteAllText(Path.Combine(folder, "fit.dekcns.json"), directory == "Broken" ? "{"
+                    : """[{"UniqueFitID":"one","OutfitPaths":["/Game/Example"]}]""");
+                foreach (var name in new[] { "part.pak", "part.utoc", "part.ucas" })
+                    File.WriteAllText(Path.Combine(folder, name), name);
+            }
+            var intake = new GameModIntakeService(home.FullName, Path.Combine(home.FullName, "State"), () => [game]);
+            var review = intake.PreviewManagedCollectionLayoutWithEvidence(source, game, TestContext.Current.CancellationToken);
+            Assert.Equal(3, review.Groups.Count);
+            Assert.All(review.Groups, group => Assert.Equal(4, group.Files.Count));
+            Assert.Contains("Suggested folder", Assert.Single(review.Groups, g => g.RelativePath == "Loose").Reason);
+            Assert.Contains("Keep the original", Assert.Single(review.Groups, g => g.RelativePath == wrapped).Reason);
+            var broken = Assert.Single(review.Groups, g => g.RelativePath == "Broken");
+            Assert.Contains("unreadable or invalid", broken.Reason);
+            Assert.DoesNotContain("Suggested folder", broken.Reason);
+            Assert.False(Directory.Exists(Path.Combine(home.FullName, "State")));
+        }
+        finally { home.Delete(true); }
+    }
+
     private static void AssertConserved(string[] paths, ModLayoutInspection inspection)
     {
         var expected = paths.Select(path => path.Replace('\\', '/'))

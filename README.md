@@ -1,14 +1,19 @@
-# v8.8.185 — MHW Manual Mod Manager
+# v8.8.186 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 07:30:08 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 09:47:12 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.185**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.186**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.186 — Stellar Blade outfit review
+
+- Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.
+- Unreadable definitions stay together for review without a suggested destination. Inspection does not move files or activate mods.
 
 ## v8.8.185 — Release notifications while Manager is open
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.
 - Opening Coverage and returning to Mods keeps your last operation result visible. Coverage guidance stays on its own page.
-
-## v8.8.183 — Readable operation status and safer support exports
-
-- The footer uses the theme text color so you can read operation results. Timing reports preserve the recorded outcome.
-- Support exports remove more sensitive details, including quoted credentials, and publish the ZIP only after writing it successfully. Review the contents before sharing.
 
 ## Current plans & progress
 

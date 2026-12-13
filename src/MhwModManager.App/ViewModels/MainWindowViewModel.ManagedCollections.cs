@@ -41,7 +41,7 @@ public sealed partial class MainWindowViewModel
                     try
                     {
                         var snapshot = await Task.Run(
-                            () => intake.PreviewManagedCollectionLayout(source, s.Paths.Game, ct), ct);
+                            () => intake.PreviewManagedCollectionLayoutWithEvidence(source, s.Paths.Game, ct), ct);
                         inspections.Add(new ModLayoutReviewSource(source, snapshot, null));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException

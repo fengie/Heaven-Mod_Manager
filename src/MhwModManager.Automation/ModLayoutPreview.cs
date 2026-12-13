@@ -1,4 +1,5 @@
 using MhwModManager.Core;
+using MhwModManager.Filesystem;
 
 namespace MhwModManager.Automation;
 
@@ -54,6 +55,22 @@ public static class ModLayoutPreview
         ModBoundaryResult discovery, GameProfile game, CancellationToken ct = default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return InspectCore(discovery, game, null, ct);
+    }
+
+    public static ModLayoutInspection PreviewManagedCollectionLayoutWithEvidence(
+        this GameModIntakeService intake, string sourcePath, GameProfile game, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var root = Path.GetFullPath(sourcePath);
+        var inventory = intake.PreviewManagedCollection(root, game, ct);
+        return InspectCore(inventory, game, root, ct);
+    }
+
+    private static ModLayoutInspection InspectCore(ModBoundaryResult discovery, GameProfile game,
+        string? managedRoot, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
         ArgumentNullException.ThrowIfNull(discovery);
         ArgumentNullException.ThrowIfNull(game);
         var files = discovery.FileInventory ?? throw new InvalidOperationException(
@@ -70,6 +87,9 @@ public static class ModLayoutPreview
         var mount = unrealAdapter ? UnrealPakLayout.ProjectMount(game.ModRootRelativePath) : null;
         var project = mount?[..mount.IndexOf('/')];
         var wrapper = project is null ? string.Empty : SharedTransportWrapper(files, project);
+
+        if (CnsPackageLayout.SupportsProfile(game))
+            AddLooseOutfitScopes(game, files, scopes, heldFiles, wrapper, managedRoot, ct);
 
         foreach (var file in files)
         {
@@ -177,6 +197,76 @@ public static class ModLayoutPreview
             IsArchiveExtension(Path.GetExtension(candidate.RelativePath));
         return new(candidate.RelativePath, transport ? ModLayoutGroupKind.ArchiveReview : ModLayoutGroupKind.PackageReview,
             members, candidate.Evidence) { SharedDestinations = candidate.SharedDestinations };
+    }
+
+    // A loose CNS definition and one complete trio are a placement candidate.
+    // Only the registered managed-source action can read a manifest. No asset is opened.
+    private static void AddLooseOutfitScopes(GameProfile game, IReadOnlyList<string> files,
+        Dictionary<string, string> scopes, HashSet<string> heldFiles, string wrapper, string? managedRoot, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        const string suffix = ".dekcns.json";
+        if (!files.Any(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))) return;
+
+        var nonLeaves = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            var last = path.LastIndexOf('/');
+            if (last < 0) continue;
+            nonLeaves.Add(string.Empty);
+            for (var slash = path.IndexOf('/'); slash < last; slash = path.IndexOf('/', slash + 1))
+                nonLeaves.Add(path[..slash]);
+        }
+
+        long remaining = 32L * 1024 * 1024;
+        foreach (var leaf in files.GroupBy(Parent, StringComparer.OrdinalIgnoreCase))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (nonLeaves.Contains(leaf.Key) || leaf.Count() != 4 ||
+                leaf.Any(file => heldFiles.Contains(file) || !Parent(file).Equals(leaf.Key, StringComparison.Ordinal))) continue;
+            var assets = leaf.Where(UnrealPakLayout.IsMember).ToArray();
+            if (assets.Length != 3 || !UnrealPakLayout.Complete(assets, singleStem: true) ||
+                !assets.Any(file => file.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)) ||
+                !assets.Any(file => file.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)) ||
+                !assets.Any(file => file.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ||
+                !leaf.Any(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) &&
+                    Path.GetFileName(file).Length > suffix.Length)) continue;
+            // A wrapper can share a project or framework name without supplying
+            // the actual mounted target. Preserve all recognized target layouts.
+            var manifest = leaf.Single(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+            if (CnsPackageLayout.IsSidecarTarget(game, @"root\" + manifest[wrapper.Length..]) ||
+                FindReviewScope(manifest, scopes) is not null) continue;
+            var mounted = ("/" + manifest).LastIndexOf("/SB/Content/Paks/", StringComparison.OrdinalIgnoreCase);
+            var hasTarget = mounted >= 0 && CnsPackageLayout.IsSidecarTarget(game, @"root\" + manifest[mounted..]);
+            var reason = "Possible CNS outfit. Inspect the managed source to verify the definition.";
+            if (managedRoot is not null)
+            {
+                var file = Path.GetFullPath(Path.Combine(managedRoot, manifest));
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    GameModIntakeService.RefuseReparseComponents(file);
+                    var length = new FileInfo(file).Length;
+                    if (length > remaining)
+                        reason = "CNS definition exceeds the remaining inspection budget. Review separately.";
+                    else
+                    {
+                        remaining -= length;
+                        var count = CnsManifestInspector.CountOutfits(file, length, ct);
+                        reason = $"CNS outfit IDs: {count}. Keep all four files together. " +
+                            (hasTarget ? "Keep the original CNS path. " :
+                                "Suggested folder: SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics. ") +
+                            "Check the runtime, assets and conflicts before installing.";
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    reason = "CNS definition unreadable or invalid. Check the original package before choosing a destination.";
+                }
+            }
+            scopes.TryAdd(leaf.Key, reason);
+        }
     }
 
     private static bool IsArchiveExtension(string extension)
