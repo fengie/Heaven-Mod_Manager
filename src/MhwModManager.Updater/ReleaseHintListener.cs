@@ -23,7 +23,10 @@ public sealed class ReleaseHintListener
     private readonly Queue<string> recentIds = new();
     private long? lastWake;
 
-    public ReleaseHintListener(long installedBuild) : this(installedBuild, Relay, Task.Delay) { }
+    public ReleaseHintListener(long installedBuild) : this(installedBuild, Relay, Task.Delay)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+    }
 
     internal ReleaseHintListener(long installedBuild, HttpClient client, Func<TimeSpan, CancellationToken, Task> retry)
     {
