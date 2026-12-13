@@ -195,6 +195,27 @@ foreach($entry in @($stageStatus.stages)){
 }
 
 & (Join-Path $Root 'scripts\testing\Test-HeavenToolboxOwnership.ps1') -Root $Root
+# Local early feedback only. Hosted verification independently runs WpfControlInventoryTests.
+if ($env:GITHUB_ACTIONS -ne 'true' -and (Test-Path -LiteralPath (Join-Path $Root '.git'))) {
+    $inventory = 'docs/verification/wpf-control-inventory.txt'
+    $scanner = 'scripts/Get-WpfControlInventory.ps1'
+    $inputs = @('src/MhwModManager.App/*.xaml','src/MhwModManager.App/*.cs',$inventory,$scanner)
+    $null = git -C $Root rev-parse --verify --quiet refs/remotes/origin/main
+    $scan = $LASTEXITCODE -ne 0
+    if (!$scan) {
+        git -C $Root diff --quiet refs/remotes/origin/main -- @inputs
+        $scan = $LASTEXITCODE -ne 0
+        if (!$scan) {
+            $newFiles = git -C $Root ls-files --others --exclude-standard -- @inputs
+            $scan = $LASTEXITCODE -ne 0 -or [bool]$newFiles
+        }
+    }
+    if ($scan) {
+        $shell = if (Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+        & $shell -NoLogo -NoProfile -NonInteractive -File (Join-Path $Root $scanner) -VerifyAgainst (Join-Path $Root $inventory)
+        if ($LASTEXITCODE) { throw 'WPF control inventory preflight failed.' }
+    }
+}
 if($FeatureCandidate){
     Write-Host 'INFO: feature-candidate mode defers canonical release-version surface parity to the exact-main release gate.' -ForegroundColor Yellow
 }

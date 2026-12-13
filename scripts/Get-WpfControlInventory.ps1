@@ -1,7 +1,7 @@
 # Use the existing Windows desktop tooling. PowerShell 7 bundles Roslyn; Windows PowerShell uses the installed MSBuild compiler.
 # Emit one stable, reviewable line per source site. Never start Manager or run its code.
 [CmdletBinding()]
-param([string]$AppRoot)
+param([string]$AppRoot, [string]$VerifyAgainst)
 if (-not $AppRoot) { $AppRoot = Join-Path $PSScriptRoot '../src/MhwModManager.App' }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -139,7 +139,24 @@ $rows = foreach ($file in $files) {
         }
     }
 }
-$rows | Sort-Object -CaseSensitive -Culture en-US
+if ($VerifyAgainst) {
+    # Match the integration test's ordinal multiset, including repeated sites.
+    $delta = [Collections.Generic.Dictionary[string,int]]::new([StringComparer]::Ordinal)
+    foreach ($site in [IO.File]::ReadAllLines((Resolve-Path -LiteralPath $VerifyAgainst).Path)) {
+        $delta[$site] = $delta[$site] - 1
+    }
+    foreach ($site in $rows) {
+        $delta[$site] = $delta[$site] + 1
+    }
+    $changes = @($delta.GetEnumerator() | Where-Object Value -ne 0)
+    if ($changes.Count) {
+        $sample = $changes | Select-Object -First 8 | ForEach-Object { '{0:+#;-#} {1}' -f $_.Value,$_.Key }
+        throw "ERROR: $($changes.Count) WPF inventory differences. Review scripts/Get-WpfControlInventory.ps1 output against $VerifyAgainst before pushing.$([Environment]::NewLine)$($sample -join [Environment]::NewLine)"
+    }
+    Write-Host "PASS: $($rows.Count) reviewed WPF control sites."
+} else {
+    $rows | Sort-Object -CaseSensitive -Culture en-US
+}
 } finally {
     if ($resolver) { [AppDomain]::CurrentDomain.remove_AssemblyResolve($resolver) }
 }
