@@ -305,6 +305,16 @@ public sealed partial class GameProfileRegistry
                     profile=GameProfile.MonsterHunterWorld(candidateRoot);
                 }
                 else profile=CreateFromDiscoveredGame(item with{Root=candidateRoot},fullExecutable);
+                // Discovery may find a second installation with the same canonical
+                // identity (notably MHW). It must not replace a saved root, label,
+                // or save location. Same-root repairs were handled above; moving
+                // a registered identity requires the existing explicit relink path.
+                if(existing.Any(x=>x.Id.Equals(profile.Id,StringComparison.OrdinalIgnoreCase)))
+                {
+                    MasterDebugLog.Write("GAME-DISCOVERY",
+                        $"Kept registered profile '{profile.Id}'; a different discovered root requires explicit relinking.");
+                    continue;
+                }
                 Upsert(profile);
                 existing.Add(profile);
                 added.Add(profile);

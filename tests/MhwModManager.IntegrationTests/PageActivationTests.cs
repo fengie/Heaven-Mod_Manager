@@ -46,6 +46,35 @@ public sealed class PageActivationTests
         });
 
     [Fact]
+    public Task ReturningToModsAfterTheShelfReadCompletesDoesNotLoseTheVisit() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services);
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(5));
+            var field = typeof(MainWindowViewModel).GetField("refreshingPages",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            var inFlightPages = Assert.IsType<HashSet<int>>(field!.GetValue(vm));
+            // The completed shelf read has no remaining loop iteration, but its
+            // outer page continuation still owns this tab until it resumes.
+            Assert.False(vm.PageReadsInProgress);
+            Assert.True(inFlightPages.Add(1));
+            try
+            {
+                var source = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, "Late copy"));
+                File.WriteAllText(Path.Combine(source.FullName, "fixture.txt"), "copied while the page was hidden");
+                vm.SelectedTab = 1;
+                await WaitUntilAsync(() => vm.Mods.Any(row => row.SourcePath == source.FullName), deadline.Token);
+                Assert.False(services.Catalog.TopLevelFoldersChanged());
+            }
+            finally
+            {
+                inFlightPages.Remove(1);
+                await vm.StopPageReadsAsync();
+            }
+        });
+
+    [Fact]
     public Task ReturningToModsFindsCopiedFolderAndPreservesCurrentEdit() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {

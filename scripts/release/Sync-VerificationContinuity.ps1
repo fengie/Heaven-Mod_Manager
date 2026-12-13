@@ -29,6 +29,47 @@ function Write-Utf8NoBom([string]$Path,[string]$Text){
         Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
     }
 }
+function Protect-PreparationNotes([string]$Text,[bool]$KeepContinuity=$false){
+    $begin='<!-- BEGIN RELEASE PREPARATION NOTES -->'
+    $end='<!-- END RELEASE PREPARATION NOTES -->'
+    $pattern='(?ms)^'+[regex]::Escape($begin)+'\r?\n.*?^'+[regex]::Escape($end)+'[ \t]*(?:\r?\n)?'
+    $archives=[regex]::Matches($Text,$pattern)
+    if($archives.Count -gt 1 -or
+       ([regex]::Matches($Text,'(?m)^'+[regex]::Escape($begin)+'\r?$')).Count -ne $archives.Count -or
+       ([regex]::Matches($Text,'(?m)^'+[regex]::Escape($end)+'\r?$')).Count -ne $archives.Count){
+        throw 'Malformed or duplicate release preparation archive.'
+    }
+    $archive=''
+    if($archives.Count -eq 1){
+        $archive=$archives[0].Value.Replace("`r`n","`n").TrimEnd()
+        $Text=$Text.Remove($archives[0].Index,$archives[0].Length)
+    }
+    $continuity=''
+    if($KeepContinuity){
+        $continuityMatches=[regex]::Matches($Text,'(?ms)^\*\*Mandatory recursive continuity:\*\*.*?(?=\r?\n[ \t]*\r?\n|\z)')
+        if($continuityMatches.Count -ne 1){throw 'Startup preamble must contain exactly one mandatory recursive continuity paragraph.'}
+        $continuity=$continuityMatches[0].Value.TrimEnd()+"`n`n"
+        $Text=$Text.Remove($continuityMatches[0].Index,$continuityMatches[0].Length)
+    }
+    $notes=$Text.Trim()
+    $closing="</details>`n$end"
+    if($archive -and (-not $archive.StartsWith($begin+"`n<details>`n<summary>") -or -not $archive.EndsWith($closing))){
+        throw 'Malformed release preparation archive frame.'
+    }
+    if($notes){
+        # Quote headings as well as prose: old phase sections must not remain
+        # active sections or be rediscovered as current work on the next pass.
+        $quoted=([regex]::Split($notes,'\r?\n') | ForEach-Object { '> '+$_ }) -join "`n"
+        if($archive){
+            $archive=$archive.Substring(0,$archive.Length-$closing.Length).TrimEnd()+"`n`n"+$quoted+"`n`n"+$closing
+        }else{
+            $archive=$begin+"`n<details>`n<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>`n`n"+
+                "Unresolved acceptance, risks and ownership constraints remain open until independently verified.`n`n"+$quoted+"`n`n"+$closing
+        }
+    }
+    if($archive){$archive+="`n`n"}
+    return $continuity+$archive
+}
 function Get-CurrentReleasePreambleText([string]$Relative,[string]$Text,[string]$Title,[string]$CanonicalLine){
     $firstSection=[regex]::Match($text,'(?m)^## ')
     if(-not $firstSection.Success){throw "$Relative is missing its first bounded section."}
@@ -40,18 +81,30 @@ function Get-CurrentReleasePreambleText([string]$Relative,[string]$Text,[string]
     # remain available for rollback and evidence review.
     $tail=[regex]::Replace($preamble.Substring($headline.Length),
         '(?m)^(?:Canonical (?:pre-release )?(?:source|state):|Canonical state belongs to |The latest verified publication is v[0-9]+\.[0-9]+\.[0-9]+\b|The latest verified release is \[updater-main-[0-9]+\]\(|Verify and publish v[0-9]+\.[0-9]+\.[0-9]+ through the normal updater\.)[^\r\n]*(?:\r?\n)?','')
-    $tail=$tail.TrimStart([char[]]@([char]13,[char]10))
+    $tail=Protect-PreparationNotes $tail ($Relative -ceq 'NEXT-AGENT-START-HERE.md')
     $updated=$Title+"`n`n"+$CanonicalLine+"`n`n"+$tail+$text.Substring($firstSection.Index)
     return $updated
 }
-function Get-CurrentReleaseNextStepsText([string]$Text,[string]$Section){
-    $matches=[regex]::Matches($text,'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
-    if($matches.Count -ne 1){
+function Get-CurrentReleaseNextStepsText([string]$Text,[string]$Section,[bool]$Published){
+    # An existing archive is an independent boundary, even when it follows the
+    # receipt. Otherwise the next promotion would consume preserved criteria.
+    $receiptMatches=[regex]::Matches($Text,'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |^<!-- BEGIN RELEASE PREPARATION NOTES -->|\z)')
+    if($receiptMatches.Count -ne 1){
         throw 'NEXT_STEPS.md must contain exactly one bounded Current release acceptance section.'
     }
-    $match=$matches[0]
+    $receipt=$receiptMatches[0]
     $replacement=$Section.TrimEnd()+"`n`n"
-    return ($text.Substring(0,$match.Index)+$replacement+$text.Substring($match.Index+$match.Length))
+    $Text=$Text.Substring(0,$receipt.Index)+$replacement+$Text.Substring($receipt.Index+$receipt.Length)
+    if($Published){
+        $preparation=[regex]::Matches($Text,'(?ms)^## Current (?:delivery candidate|physical receiving):[^\r\n]*\r?\n.*?(?=^## |\z)')
+        if($preparation.Count -gt 1){throw 'NEXT_STEPS.md has multiple current preparation sections.'}
+        if($preparation.Count -eq 1){
+            $old=$preparation[0]
+            $history=Protect-PreparationNotes $old.Value
+            $Text=$Text.Substring(0,$old.Index)+$history+$Text.Substring($old.Index+$old.Length)
+        }
+    }
+    return $Text
 }
 function Test-SourceBoundPublication {
     param([string]$ReleasePath,[string]$TagPath,[string]$ArtifactManifestPath,[string]$Version,[string]$Source,[string]$Closure)
@@ -287,8 +340,10 @@ Current v$version Windows verification: source ``$SourceSha``; run ``$RunId`` (0
 $publicationNote$retainedNote
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 "@
-$projectedNextSteps=Get-CurrentReleaseNextStepsText $nextStepsText $nextStepsSection
+$projectedNextSteps=Get-CurrentReleaseNextStepsText $nextStepsText $nextStepsSection ($null -ne $publication)
 $projectedState=Get-CurrentReleasePreambleText $stateRelative $projectedState $headTitle $stateIntro
 $projectedHandoff=Get-CurrentReleasePreambleText $handoffRelative $projectedHandoff $headTitle $intro
 Assert-ProjectedHandoffBudget $projectedHandoff

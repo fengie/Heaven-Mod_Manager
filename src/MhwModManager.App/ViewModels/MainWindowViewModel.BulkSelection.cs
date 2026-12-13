@@ -13,7 +13,7 @@ public sealed partial class MainWindowViewModel
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return HasStagedChanges || rulesNeedApply;
+            return HasStagedChanges || RulesNeedApply;
         }
     }
 

@@ -3,9 +3,9 @@
   "continuityRequired": true,
   "propagateToNextAgent": true,
   "project": "MHW Manual Mod Manager",
-  "currentVersion":  "8.8.169",
+  "currentVersion": "8.8.191",
   "originalBaselineVersion": "8.7.0",
-  "immediateParentRevision": "160f8451ee1c7c02e203f7dabde48b256a41e364",
+  "immediateParentRevision": "938ea0bf62289a8ca431d14bd0125593b035aa1a",
   "canonicalRepository": "fengie/Heaven-Mod_Manager",
   "canonicalBranch": "main",
   "agentInstructions": "AGENTS.md",
@@ -91,7 +91,7 @@
     ".verification/trusted-v8.7.0-files.json",
     ".verification/trusted-v8.7.0-src.zip"
   ],
-  "nextAgentObligation":  "Read the current release acceptance in _AGENT_CONTEXT/NEXT_STEPS.md before scheduling release or installed verification. Inherit and recursively propagate the full continuity constitution and active Learned Rules.",
+  "nextAgentObligation": "Read _AGENT_CONTEXT/NEXT_STEPS.md and reconcile current releases with independent receiving evidence. Preserve unresolved ownership and recovery obligations. Inherit and recursively propagate the full continuity constitution and active Learned Rules.",
   "requiredToolingFiles": [
     "scripts/testing/Test-AgentHandoff.ps1",
     "scripts/build/Build-Source-Handoff.ps1",

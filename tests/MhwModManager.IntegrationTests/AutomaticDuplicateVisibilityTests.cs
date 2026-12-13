@@ -10,6 +10,49 @@ public sealed class AutomaticDuplicateVisibilityTests
     private static readonly string[] ManualArchiveNames = ["A","B"];
     public static TheoryData<string> Profiles => new(DiscoveredGameProfiles.Load().Select(game => game.Id));
 
+    [Fact]
+    public async Task HeldUnrealCopiesIgnoreOnlyMatchingGameReviewReceipt()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var workspace = Directory.CreateTempSubdirectory("manager-held-unreal-copies-");
+        try
+        {
+            var original = Directory.CreateDirectory(Path.Combine(workspace.FullName, "original")).FullName;
+            var duplicate = Directory.CreateDirectory(Path.Combine(workspace.FullName, "duplicate")).FullName;
+            foreach (var file in new[] { "base.pak", "option-a.pak", "option-b.pak" })
+            {
+                File.WriteAllText(Path.Combine(original, file), file);
+                File.WriteAllText(Path.Combine(duplicate, file), file);
+            }
+
+            const string gameId = "wuchang-fallen-feathers";
+            const string validReceipt = """{"gameId":"wuchang-fallen-feathers","review":"Needs package layout review."}""";
+            var manifest = Path.Combine(duplicate, "mod-intake.json");
+            var originals = new ModDescriptor("a", "A", "A", original, false, 1) { RequiresLayoutReview = true };
+            var copy = new ModDescriptor("b", "B", "B", duplicate, false, 2) { RequiresLayoutReview = true };
+            var copies = new ExactPackageCopies(unrealGameId: gameId);
+            File.WriteAllText(manifest, validReceipt);
+            Assert.Collection(Assert.Single(await copies.FindAsync([originals, copy], ct)),
+                id => Assert.Equal("a", id), id => Assert.Equal("b", id));
+            Assert.Empty(await copies.FindAsync([originals with { RequiresLayoutReview = false }, copy], ct));
+            Assert.False(await ExactPackageCopies.SameContentsAsync(original, duplicate, ct));
+
+            File.WriteAllText(manifest, """{"gameId":"sifu","review":"Needs package layout review."}""");
+            Assert.Empty(await copies.FindAsync([originals, copy], ct));
+            File.WriteAllText(manifest, """{"gameId":"wuchang-fallen-feathers","review":"Hold","variants":["A"]}""");
+            Assert.Empty(await copies.FindAsync([originals, copy], ct));
+
+            File.WriteAllText(manifest, validReceipt);
+            File.WriteAllText(Path.Combine(duplicate, "option-b.pak"), "rewritten!!");
+            Assert.Empty(await copies.FindAsync([originals, copy], ct));
+            Assert.Equal(validReceipt, File.ReadAllText(manifest));
+        }
+        finally
+        {
+            workspace.Delete(true);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Profiles))]
     public async Task RefreshOnlyCollapsesCompleteExactPeersAndShowsChangedPeersAgain(string id)

@@ -251,8 +251,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         var archive = Path.Combine(Path.GetDirectoryName(run.ArchivePath)!, alternateName + ".zip");
         var alternateLive = Path.Combine(Path.GetDirectoryName(run.LiveModPath)!, "independent-" + Path.GetFileName(run.LiveModPath));
         var relative = Path.GetRelativePath(run.FirstGame.GameRoot, alternateLive).Replace(Path.DirectorySeparatorChar, '/');
-        byte[] payload = [21, 41, 67, 101, 149];
-        if (Path.GetExtension(alternateLive).Equals(".tex", StringComparison.OrdinalIgnoreCase)) payload = FixtureTexture(payload);
+        var payload = ProfilePackagePayload(alternateLive, [21, 41, 67, 101, 149]);
         using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create))
         using (var stream = zip.CreateEntry(relative).Open())
             stream.Write(payload);
@@ -452,6 +451,12 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         Invoke(await Button("Undo Last Applied Change"));
         await WaitForAsync(()=>File.Exists(run.LiveModPath)&&File.Exists(alternateLive),UiTimeout,"Undo restored both installed mods",ct);
         passed.Add("Stage bulk changes, verify separate Dashboard applied and pending states, explicitly apply, then undo");
+
+        const string toolsLabel = "Library organization and range selection";
+        var tools = await WaitForElementAsync(() => Find(window, item => item.Current.Name == toolsLabel &&
+            item.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out _)), UiTimeout, toolsLabel, ct);
+        var expansion = (ExpandCollapsePattern)tools.GetCurrentPattern(ExpandCollapsePattern.Pattern);
+        if (expansion.Current.ExpandCollapseState == ExpandCollapseState.Collapsed) expansion.Expand();
 
         const string review = "Existing mod layouts — read-only preview";
         var inspect = await Button("Inspect nested mod package layouts without making changes");

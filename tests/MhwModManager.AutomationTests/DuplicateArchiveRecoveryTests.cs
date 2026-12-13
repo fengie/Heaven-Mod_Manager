@@ -1,6 +1,7 @@
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
@@ -10,8 +11,9 @@ namespace MhwModManager.AutomationTests;
 /// directory publication to Archive and its SQLite retirement transaction.
 /// The durable pending intent must make the next startup lossless.
 /// </summary>
-public sealed class DuplicateArchiveRecoveryTests : IDisposable
+public sealed class DuplicateArchiveRecoveryTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-archive-recovery-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -101,8 +103,7 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
 
     private async Task<(ManagerDatabase Db, string Source, string Keeper, string Archive)> SeedDuplicatePairAsync(string fileName)
     {
-        var db = new ManagerDatabase(Path.Combine(root, fileName));
-        await db.InitializeAsync(Token);
+        var db = await databases.CreateAsync(Path.Combine(root, fileName), Token);
         var source = Path.Combine(root, Path.GetFileNameWithoutExtension(fileName) + "-old");
         var keeper = Path.Combine(root, Path.GetFileNameWithoutExtension(fileName) + "-new");
         var archive = Path.Combine(root, Path.GetFileNameWithoutExtension(fileName) + "-archive");
@@ -119,11 +120,5 @@ public sealed class DuplicateArchiveRecoveryTests : IDisposable
         return (db, source, keeper, archive);
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

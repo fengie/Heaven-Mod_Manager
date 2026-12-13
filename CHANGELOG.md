@@ -1,3 +1,133 @@
+# v8.8.191 — December 13, 2026
+
+- Stellar Blade keeps named optional add-ons off during discovery. Choose components individually. Sifu groups authored options without toggling an unrelated extra.
+- Search outfit references and incomplete packages. All clears filters. Resize or collapse bottom details without discarding staged changes.
+- Inventory read failures show an ERROR reference. Reopen Installed files to retry.
+- Known issue: Auto Select can propose unchosen add-ons and count a collection as one change. Review individual components before applying.
+
+# v8.8.190 — December 13, 2026
+
+- Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
+- Scrolling past external references keeps staging checkboxes and review actions on managed mods.
+
+# v8.8.189 — December 13, 2026
+
+- A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
+- Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
+
+# v8.8.188 — December 13, 2026
+
+- Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.
+- Results use the workspace theme and leave room for the file list in small windows. Inspection does not import or enable mods.
+
+# v8.8.187 — December 12, 2026
+
+- The startup window, navigation and mod table use warm black surfaces, ivory text and gold selections.
+- The red app mark stays distinct from actions. Keyboard focus and operation details follow the same palette.
+
+# v8.8.186 — December 12, 2026
+
+- Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.
+- Unreadable definitions stay together for review without a suggested destination. Inspection does not move files or activate mods.
+
+# v8.8.185 — December 12, 2026
+
+- Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
+- Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
+
+# v8.8.184 — December 12, 2026
+
+- Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.
+- Opening Coverage and returning to Mods keeps your last operation result visible. Coverage guidance stays on its own page.
+
+# v8.8.183 — December 12, 2026
+
+- The footer uses the theme text color so you can read operation results. Timing reports preserve the recorded outcome.
+- Support exports remove more sensitive details, including quoted credentials, and publish the ZIP only after writing it successfully. Review the contents before sharing.
+
+# v8.8.182 — December 12, 2026
+
+- A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
+- Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
+
+# v8.8.181 — December 12, 2026
+
+- Shared Files shows how many files and mods belong to a group. Review choice opens the affected file, even when it appears later in the group. Changing the selection clears the previous explanation.
+- Manager recognizes its own application files during mod intake and blocks deployment of a matching distribution. Existing disabled entries and their history stay intact.
+- Updated Serilog to 4.4.2 and Serilog.Sinks.File to 8.0.0 with matching dependency locks and notices.
+
+# v8.8.180 — December 12, 2026
+
+- Moving a library between dated or versioned folders no longer changes package revisions or texture priority. Manager reads revision clues from the package itself.
+- Restoring a small tools pane keeps search and filters visible. Profiles require a selection before use. Operation feedback stays separate from setup information, and other games no longer show an empty armor table.
+
+# v8.8.179 — December 12, 2026
+
+- Preserve saved game settings when discovery finds another installation with the same canonical identity. Keep same-root repairs and explicit relinking; never silently replace the selected root, label or save location.
+- Receiving first demonstrated lost private profile settings after discovery. Behavioral regressions failed2/4 before repair and pass4/4 after;28 existing multi-game and one all-game explicit-relink check also pass. Published as build 745.
+
+# v8.8.178 — December 12, 2026
+
+- Keep Game Settings Save/Cancel reachable outside the scrolling form at compact viewports; bind the dialog to the existing window palette. No changes to save validation, locked game identity, picker or cancel semantics.
+- Regression first reproduced4/4 failures; four layout/theme cases now cover37 discovered profiles at three font sizes, with five inventory and40 existing editor cases passing. Published immutable build743; hosted update and physical H2 viewport/theme/keyboard/feedback receiving passed their scopes. Durable Save exposed the separate discovery collision addressed by v179.
+
+# v8.8.177 — December 11, 2026
+
+- Scope an explicit outfit choice to an immutable, verified captured model component. Preserve the original package's global activation, other armor variants and unrelated NPC files.
+- Reuse exact component identity/content, preserve visibility through explicit custody, and use ordinary capture/planner/metadata journaling for switching, normal order and Undo. Existing saved choices gain no new activation authority.
+- Refresh existing outfit rows/options in place and expose actionable wrapped/selectable local feedback. Match nested tabs and selected cells to the existing palette.
+- Preserve and reconcile #1168's expandable Apply/Launch results, scrollable catalog details and wrapped actions, including the later Export Mod List action.
+- Rebuild visible indexes per package so a missing source does not abort healthy work; hide only verified deleted empty local shells, preserving raw identity and recovery history.
+- Preserve original outfit dependencies during later Apply, exclude inactive cached copies from automatic selection and protect their originals from duplicate cleanup. Report committed changes separately from refresh errors.
+- Keep STAGED ON and both LOAD ORDER headings readable with saved narrow widths and production-style regressions at three layout scales.
+- H1 combined focused tests: 47 outfit/reindex/UI checks passed with 1 owner-local answer-key case not supplied; 101 duplicate/binding/workspace and 64 automation checks passed; H2 donor f593 independently passed that actual command case and recovery. Final native gates, immutable build742 publication, hosted update/rollback and [physical H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) passed their documented scopes. No live Apply/gameplay or nonempty personal-library outfit feedback is implied.
+
+# v8.8.176 — December 11, 2026
+
+- Show one library entry for held Unreal packages with identical payloads when the only difference is a recognized Manager review receipt for that game.
+- Keep the layout review hold and both original packages. Avoid repeating the title in inline details.
+- Keep selected mod details in a separate panel below the list or docked to the chosen side, with source context for similarly named entries.
+- Preserve main/optional author instructions explicitly delegated to a package title, while keeping Unreal alternative instructions tied to the note body.
+- Improve framework/category evidence, nested package intake and Unreal asset-conflict review.
+- Show unavailable source files with restore or reconnect guidance while retaining safe disable operations.
+- Avoid blocking a package on overlapping assets in its own PAK files while retaining conflicts between different mods.
+
+# v8.8.175 — December 11, 2026
+
+- Resolve byte-identical copies in managed Unreal loader folders during library refresh and keep unresolved packages in Library Review.
+- Carry verified author instructions into nested archive and extracted folder import, including optional files and bundled armor effects.
+- Remove empty game directories created by Manager when Undo or recovery restores the baseline.
+- Group dashboard actions around adding mods, game settings and troubleshooting.
+- Clear stale Apply prompts when saved choices already match deployed files, including after an automatic import.
+
+# v8.8.174 — December 11, 2026
+
+- Find independent mods in deeply nested folders and ZIPs, including collections with unrelated loose files.
+- Preserve the detected game's deployment paths, including MHW armor effects and older Stellar Blade CNS files.
+- Let reviewed mixed UE4SS packages stage their mod files while keeping shared settings in the original ZIP. [#791](https://github.com/fengie/Heaven-Mod_Manager/issues/791)
+
+# v8.8.173 — December 11, 2026
+
+- Keep the previous winner's rule when Undo restores its files or an interrupted Apply rolls back. Older journals can still recover without inventing missing rule history. [#1178](https://github.com/fengie/Heaven-Mod_Manager/issues/1178)
+
+# v8.8.172 — December 11, 2026
+
+- Require the current process's import workspace lease before publishing or removing a scratch directory.
+- Preserve missing, malformed, or foreign lease workspaces for the existing maintenance and recovery path.
+- Keep normal owned cleanup and import publication available. [#1174](https://github.com/fengie/Heaven-Mod_Manager/pull/1174)
+
+# v8.8.171 — December 11, 2026
+
+- Route a named loose UE4SS package through the selected game's installed loader while preserving its authored folder structure.
+- Reject mixed payloads inside UE4SS source folders before Smart Inbox publishes the package or moves the original archive. Separately mirrored game content keeps its own destination.
+- Preserve the original archive and unrelated loader registrations. Actual Heaven2 and real-library acceptance remain open. [#1172](https://github.com/fengie/Heaven-Mod_Manager/pull/1172)
+
+# v8.8.170 — December 10, 2026
+
+- Group recognized Unreal PAK and IoStore containers in the layout preview, including a root-level WUCHANG PAK.
+- Recognize supported UE4SS entrypoints and preserve separate PAK, installer, and archive groups within mixed folders.
+- Keep ambiguous and incomplete package layouts visible for review. Exact installed behavior with the Heaven2 library remains open.
+
 # v8.8.169 — December 8, 2026
 
 - Persist verified authored-main evidence after a main package or its generated rule is removed. Preview and Auto Populate hold missing or ambiguous prerequisites without guessing an unrelated base. Preserve independently selectable helpers. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160)

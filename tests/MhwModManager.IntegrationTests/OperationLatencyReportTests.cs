@@ -1,11 +1,74 @@
+using System.Text.Json;
 using MhwModManager.Diagnostics;
 using MhwModManager.Storage;
+using Serilog;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
 public sealed class OperationLatencyReportTests
 {
+    [Theory]
+    [InlineData("completed")]
+    [InlineData("failed")]
+    [InlineData("cancelled")]
+    public async Task Caller_metadata_preserves_actual_operation_identity_and_outcome(string outcome)
+    {
+        var root = Directory.CreateTempSubdirectory("mhwmm-telemetry-identity-");
+        var ct = TestContext.Current.CancellationToken;
+        var database = new ManagerDatabase(Path.Combine(root.FullName, "manager.db"));
+        try
+        {
+            await database.InitializeAsync(ct);
+            using var logger = new LoggerConfiguration().CreateLogger();
+            var telemetry = new DiagnosticTelemetry(database, logger);
+            string? observedId = null;
+            var metadata = new Dictionary<string, object?>
+            {
+                ["Operation"] = "unrelated.operation",
+                ["OUTCOME"] = "invalid-outcome",
+                ["CPUms"] = -123,
+                ["phase"] = "inspect"
+            };
+            Task RunOperation() => telemetry.TrackAsync("deployment.preview", (id, _) =>
+            {
+                observedId = id;
+                return outcome switch
+                {
+                    "failed" => Task.FromException(new InvalidDataException("fixture failure")),
+                    "cancelled" => Task.FromCanceled(new CancellationToken(true)),
+                    _ => Task.CompletedTask
+                };
+            }, metadata, ct);
+
+            if (outcome == "failed")
+                await Assert.ThrowsAsync<InvalidDataException>(RunOperation);
+            else if (outcome == "cancelled")
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(RunOperation);
+            else
+                await RunOperation();
+
+            await using var connection = await database.OpenAsync(ct);
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT operation_id, kind, data_json FROM diagnostics";
+            await using var reader = await command.ExecuteReaderAsync(ct);
+            Assert.True(await reader.ReadAsync(ct));
+            Assert.Equal(observedId, reader.GetString(0));
+            Assert.Equal("operation." + outcome, reader.GetString(1));
+            using var data = JsonDocument.Parse(reader.GetString(2));
+            Assert.Equal("deployment.preview", data.RootElement.GetProperty("operation").GetString());
+            Assert.Equal(outcome, data.RootElement.GetProperty("outcome").GetString());
+            Assert.InRange(data.RootElement.GetProperty("cpuMs").GetDouble(), 0, double.MaxValue);
+            Assert.Equal("inspect", data.RootElement.GetProperty("phase").GetString());
+            Assert.False(await reader.ReadAsync(ct));
+        }
+        finally
+        {
+            database.ClearConnectionPool();
+            root.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void Grouped_completed_latencies_compute_nearest_rank_p50_p95_and_keep_failures_separate()
     {

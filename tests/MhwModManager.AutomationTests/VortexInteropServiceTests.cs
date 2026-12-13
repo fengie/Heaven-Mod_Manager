@@ -2,12 +2,14 @@ using System.Text.Json;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class VortexInteropServiceTests : IDisposable
+public sealed class VortexInteropServiceTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static readonly JsonSerializerOptions WebJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly string root = Path.Combine(
@@ -37,8 +39,7 @@ public sealed class VortexInteropServiceTests : IDisposable
     public async Task ExportPreviewAndImportAsProfileRoundTripLocalIdentity()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "roundtrip.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "roundtrip.db"), ct);
         await db.UpsertModAsync(new ModDescriptor(
             "local-a",
             "Local A",
@@ -73,8 +74,7 @@ public sealed class VortexInteropServiceTests : IDisposable
     public async Task PreviewRejectsTraversalBeforeMatching()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "traversal.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "traversal.db"), ct);
         var service = new VortexInteropService(
             db,
             GameProfile.MonsterHunterWorld(Path.Combine(root, "game")));
@@ -105,8 +105,7 @@ public sealed class VortexInteropServiceTests : IDisposable
     public async Task ExportDoesNotCarryCredentialBearingSourceUrls()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "credential-export.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "credential-export.db"), ct);
         await db.UpsertModAsync(new ModDescriptor(
             "local-secret",
             "Local Secret",
@@ -136,8 +135,7 @@ public sealed class VortexInteropServiceTests : IDisposable
     public async Task PreviewRejectsCredentialUrlFieldsAndUnknownFields()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "credential-import.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "credential-import.db"), ct);
         var service = new VortexInteropService(
             db,
             GameProfile.MonsterHunterWorld(Path.Combine(root, "game")));
@@ -179,8 +177,7 @@ public sealed class VortexInteropServiceTests : IDisposable
     public async Task ExportAtomicallyReplacesExistingHandoffWithoutLeavingPartials()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "atomic-export.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "atomic-export.db"), ct);
         await db.UpsertModAsync(new ModDescriptor(
             "atomic-local",
             "Atomic Local",
@@ -210,8 +207,7 @@ public sealed class VortexInteropServiceTests : IDisposable
     public async Task PreviewRejectsUnsafeGameContractPaths(string modPath, string executable)
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, $"unsafe-game-{Guid.NewGuid():N}.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, $"unsafe-game-{Guid.NewGuid():N}.db"), ct);
         var service = new VortexInteropService(
             db,
             GameProfile.MonsterHunterWorld(Path.Combine(root, "game")));
@@ -233,8 +229,7 @@ public sealed class VortexInteropServiceTests : IDisposable
     public async Task PreviewRejectsDifferentVortexGameContract()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "wrong-game.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "wrong-game.db"), ct);
         var service = new VortexInteropService(
             db,
             GameProfile.MonsterHunterWorld(Path.Combine(root, "game")));
@@ -251,15 +246,5 @@ public sealed class VortexInteropServiceTests : IDisposable
             () => service.PreviewAsync(path, ct));
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(root, true);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

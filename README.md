@@ -1,8 +1,8 @@
-# v8.8.169 — MHW Manual Mod Manager
+# v8.8.191 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 8, 2026 · 6:27:52 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 09:26:28 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.169**.
+Current product version: **8.8.191**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
@@ -10,26 +10,22 @@ Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
 
-## v8.8.169 — Preserve authored prerequisites and original source evidence
+## v8.8.191 — Library choices and inventory recovery
 
-- Persist verified authored-main evidence after a main package or its generated rule is removed. Preview and Auto Populate hold missing or ambiguous prerequisites without guessing an unrelated base. Preserve independently selectable helpers. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160)
-- Reject malformed explicit requirement lists, preserve unrelated eligible mods, and scope native loader requirements to the correct game. [#1160](https://github.com/fengie/Heaven-Mod_Manager/pull/1160) [#1162](https://github.com/fengie/Heaven-Mod_Manager/pull/1162)
-- Verify original archive member identity before promoting an extracted authored family; preserve independent siblings and review ambiguous source paths. [#1159](https://github.com/fengie/Heaven-Mod_Manager/pull/1159)
-- Publish private source-inspection reports and INI previews atomically without replacing existing files. [#1161](https://github.com/fengie/Heaven-Mod_Manager/pull/1161)
-- Physical Heaven2 and actual source-corpus acceptance remain separate.
+- Stellar Blade keeps named optional add-ons off during discovery. Choose components individually. Sifu groups authored options without toggling an unrelated extra.
+- Search outfit references and incomplete packages. All clears filters. Resize or collapse bottom details without discarding staged changes.
+- Inventory read failures show an ERROR reference. Reopen Installed files to retry.
+- Known issue: Auto Select can propose unchosen add-ons and count a collection as one change. Review individual components before applying.
 
-## v8.8.168 — Preserve archive and loader identity; improve library controls and maintenance
+## v8.8.190 — Outfit providers and stable library rows
 
-- Preserve exact reviewed archive members, INI key section ownership and nested CNS/UE4SS directory topology. [#1156](https://github.com/fengie/Heaven-Mod_Manager/pull/1156) [#1157](https://github.com/fengie/Heaven-Mod_Manager/pull/1157) [#1158](https://github.com/fengie/Heaven-Mod_Manager/pull/1158)
-- Put selected mod relationships and component staging first in the library inspector, and keep artwork in its own disclosure. [#1122](https://github.com/fengie/Heaven-Mod_Manager/pull/1122)
-- Improve independent storage cleanup, bounded verification continuity, disposable test cleanup, native acceptance diagnostics and planner timing evidence. [#1114](https://github.com/fengie/Heaven-Mod_Manager/pull/1114)
-- Physical Heaven2, real corpus and measured installed acceptance remain separate.
+- Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
+- Scrolling past external references keeps staging checkboxes and review actions on managed mods.
 
-## v8.8.167 — Explain deployment blockers and preserve original package boundaries
+## v8.8.189 — Visible operation errors
 
-- Show the actual blocking planner decision and affected source packages in Preview and Apply without discarding staged choices. [#1145](https://github.com/fengie/Heaven-Mod_Manager/pull/1145)
-- Inspect original and nested archive sources independently of Manager State; preserve project-qualified package boundaries and ambiguous cases for review. [#1135](https://github.com/fengie/Heaven-Mod_Manager/pull/1135)
-- Add explicit UE4SS loader routing, CNS content/identity validation, and bounded INI and UE4SS registration composition. Live configuration enrollment and real-library acceptance remain separate.
+- A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
+- Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
 
 ## Current plans & progress
 

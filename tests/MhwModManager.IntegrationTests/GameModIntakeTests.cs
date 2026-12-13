@@ -20,6 +20,28 @@ public sealed class GameModIntakeTests : IDisposable
     ];
 
     [Fact]
+    public void Published_wuchang_name_routes_only_to_the_matching_registered_game()
+    {
+        // Directory metadata of the author's v1.0 release. No package contents are needed.
+        var wuchang = GameProfile.Generic("wuchang-fallen-feathers", "WUCHANG: Fallen Feathers",
+            Path.Combine(home, "Wuchang"), @"Project_Plague\Binaries\Win64\Project_Plague-Win64-Shipping.exe",
+            @"Project_Plague\Content\Paks") with { AdapterId = "unreal-paks" };
+        var games = Games.Append(wuchang).ToArray();
+        const string archive = "Wuchang_ForcePS5Icons_v1.0.zip";
+        string[] files = ["ForcePS5Icons/enabled.txt", "ForcePS5Icons/Scripts/main.lua"];
+
+        var matched = GameModIntakeClassifier.Classify(games, archive, files);
+        var reordered = GameModIntakeClassifier.Classify(games.Reverse().ToArray(), archive, files.Reverse().ToArray());
+        Assert.Equal(GameModIntakeKind.Identified, matched.Kind);
+        Assert.Equal(wuchang.Id, matched.GameId);
+        Assert.Equal(matched.GameId, reordered.GameId);
+        Assert.Equal(GameModIntakeKind.Unknown, GameModIntakeClassifier.Classify(Games, archive, files).Kind);
+        Assert.Equal(GameModIntakeKind.Unknown, GameModIntakeClassifier.Classify(games, "NotWuchang.zip", files).Kind);
+        var conflicting = GameModIntakeClassifier.Classify(games, archive, ["nativePC/pl/armor/example.tex", .. files]);
+        Assert.Equal(GameModIntakeKind.Ambiguous, conflicting.Kind);
+    }
+
+    [Fact]
     public void Recognizes_unique_game_signatures_but_not_shared_mod_extensions()
     {
         var games = Games;
@@ -134,6 +156,114 @@ public sealed class GameModIntakeTests : IDisposable
             nierOnly, "unlabelled.zip", nativePcPayload, "nier-automata");
         Assert.Equal(GameModIntakeKind.Ambiguous, fromManifest.Kind);
         Assert.Null(fromManifest.GameId);
+    }
+
+    [Fact]
+    public void Mixed_unreal_layout_reports_missing_registration_without_guessing_a_game()
+    {
+        string[] paths = ["SB/Binaries/Win64/ue4ss/Mods/Coop/Scripts/main.lua",
+            "SB/Content/Paks/~mods/Lobby.pak", "SB/Content/Paks/~mods/Lobby.ucas", "SB/Content/Paks/~mods/Lobby.utoc"];
+        var missing = GameModIntakeClassifier.Classify(Games, "Coop.zip", paths);
+        Assert.Equal(GameModIntakeKind.Unknown, missing.Kind);
+        Assert.Null(missing.GameId);
+        Assert.Contains("registered game", missing.Reason, StringComparison.Ordinal);
+
+        var stellar = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+            "SB/Binaries/Win64/SB-Win64-Shipping.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+        var registered = GameModIntakeClassifier.Classify([.. Games, stellar], "Coop.zip", paths);
+        Assert.Equal(GameModIntakeKind.Identified, registered.Kind);
+        Assert.Equal(stellar.Id, registered.GameId);
+
+        paths[0] = "OtherProject/Binaries/Win64/ue4ss/Mods/Coop/Scripts/main.lua";
+        var mixed = GameModIntakeClassifier.Classify(Games, "Coop.zip", paths);
+        Assert.Equal(GameModIntakeKind.Ambiguous, mixed.Kind);
+        Assert.Null(mixed.GameId);
+    }
+
+    [Fact]
+    public void Mixed_unreal_layout_uses_project_identity_instead_of_ue4ss_directory_spelling()
+    {
+        var stellar = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+            "LauncherProject/Binaries/Win64/Launcher.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+        string[] matching = ["SB/Binaries/Win64/ue4ss/Mods/Modern/Scripts/main.lua",
+            "sb/Binaries/Win64/Mods/Legacy/Scripts/main.lua", "SB/Content/Paks/~mods/Lobby.pak"];
+        string[] conflicting = ["LauncherProject/Binaries/Win64/Mods/Legacy/Scripts/main.lua",
+            "SB/Content/Paks/~mods/Lobby.pak"];
+
+        foreach (var paths in new[] { matching, matching.Reverse().ToArray() })
+        {
+            var registered = GameModIntakeClassifier.Classify([.. Games, stellar], "Coop.zip", paths);
+            Assert.Equal(GameModIntakeKind.Identified, registered.Kind);
+            Assert.Equal(stellar.Id, registered.GameId);
+            var missing = GameModIntakeClassifier.Classify(Games, "Coop.zip", paths);
+            Assert.Equal(GameModIntakeKind.Unknown, missing.Kind);
+            Assert.Null(missing.GameId);
+            Assert.Contains("registered game", missing.Reason, StringComparison.Ordinal);
+        }
+
+        foreach (var paths in new[] { conflicting, conflicting.Reverse().ToArray() })
+        {
+            var detected = GameModIntakeClassifier.Classify([.. Games, stellar], "Coop.zip", paths);
+            Assert.Equal(GameModIntakeKind.Ambiguous, detected.Kind);
+            Assert.Null(detected.GameId);
+        }
+    }
+
+    [Fact]
+    public async Task Mixed_ue4ss_folder_keeps_all_files_in_review_until_loader_selection_is_resolved()
+    {
+        var source = Directory.CreateTempSubdirectory("umm-intake-ue4ss-");
+        try
+        {
+            var package = source.CreateSubdirectory("Coop package");
+            string[] members = ["SB/Binaries/Win64/ue4ss/Mods/Modern/Scripts/main.lua",
+                "SB/Binaries/Win64/Mods/Legacy/Scripts/main.lua", "SB/Content/Paks/~mods/Lobby.pak"];
+            foreach (var member in members)
+            {
+                var path = Path.Combine(package.FullName, member);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                await File.WriteAllTextAsync(path, member, TestToken);
+            }
+
+            var stellar = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+                "SB/Binaries/Win64/SB-Win64-Shipping.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+            var state = Path.Combine(home, "State");
+            IReadOnlyList<GameProfile> RegisteredGames() => [.. Games, stellar];
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var sorter = new GameModIntakeService(home, state, RegisteredGames);
+                var result = await sorter.ImportPathAsync(package.FullName, TestToken);
+                Assert.Equal(0, result.Routed);
+                var review = Assert.Single(result.Items);
+                Assert.Equal(GameModIntakeStatus.NeedsReview, review.Status);
+                Assert.Contains("UE4SS working roots", review.Reason, StringComparison.Ordinal);
+                foreach (var member in members)
+                    Assert.Equal(member, await File.ReadAllTextAsync(Path.Combine(package.FullName, member), TestToken));
+            }
+
+            var selected = source.CreateSubdirectory("Selected loader");
+            foreach (var member in new[] { members[0], members[2] })
+            {
+                var target = Path.Combine(selected.FullName, member);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(Path.Combine(package.FullName, member), target);
+            }
+            var accepted = await new GameModIntakeService(home, state, RegisteredGames)
+                .ImportPathAsync(selected.FullName, TestToken);
+            var routed = Assert.Single(accepted.Items);
+            Assert.Equal(GameModIntakeStatus.Routed, routed.Status);
+            Assert.Equal(stellar.Id, routed.GameId);
+            var inbox = Path.Combine(home, "Mods by Game", stellar.Id, "Inbox");
+            var saved = Assert.Single(Directory.GetDirectories(inbox));
+            Assert.True(File.Exists(Path.Combine(saved, members[0])));
+            Assert.True(File.Exists(Path.Combine(saved, members[2])));
+            Assert.False(File.Exists(Path.Combine(saved, members[1])));
+            Assert.True(File.Exists(Path.Combine(package.FullName, members[1])));
+        }
+        finally
+        {
+            source.Delete(recursive: true);
+        }
     }
 
     [Fact]
@@ -504,6 +634,68 @@ public sealed class GameModIntakeTests : IDisposable
         Assert.Contains("OnWindowPreviewDrop", window);
         Assert.Contains("ImportModPathsAsync", window);
         Assert.Contains("Multiselect=true", importer);
+    }
+
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Explicit_mixed_zip_staging_preserves_shared_settings_and_the_original_zip(bool loaderPresent)
+    {
+        Directory.CreateDirectory(home);
+        var game = GameProfile.Generic("stellar-blade", "Stellar Blade", Path.Combine(home, "Stellar"),
+            "SB/Binaries/Win64/SB-Win64-Shipping.exe", "SB/Content/Paks/~mods") with { AdapterId = "unreal-paks" };
+        var loader = Path.Combine(game.GameRoot, "SB", "Binaries", "Win64", "ue4ss");
+        var settings = Path.Combine(loader, "UE4SS-settings.ini");
+        if (loaderPresent)
+        {
+            Directory.CreateDirectory(Path.Combine(loader, "Mods"));
+            await File.WriteAllTextAsync(Path.Combine(loader, "UE4SS.dll"), "inert test reference", TestToken);
+            await File.WriteAllTextAsync(settings, "preserve it", TestToken);
+        }
+        var downloads = MhwModManager.Filesystem.GameModStorage.Resolve(home, game).DownloadsRoot;
+        Directory.CreateDirectory(downloads);
+        var path = Path.Combine(downloads, "Mixed.zip");
+        string[] kept = [
+            "SB/Binaries/Win64/ue4ss/Mods/Example/Scripts/main.lua",
+            "SB/Content/Paks/~mods/CustomNanosuitSystem/definition.dekcns.json",
+            "SB/Content/Paks/~mods/CustomNanosuitSystem/example.pak"
+        ];
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+            foreach (var member in kept.Append("SB/Binaries/Win64/ue4ss/UE4SS-settings.ini"))
+                using (var output = zip.CreateEntry("transport/" + member).Open())
+                    output.WriteByte(42);
+        var original = await File.ReadAllBytesAsync(path, TestToken);
+
+        var intake = new GameModIntakeService(home, Path.Combine(home, "State"), () => [game]);
+        var review = Assert.Single((await intake.ImportPathAsync(path, TestToken)).Items);
+        var evidence = Assert.IsType<SharedLoaderArchiveReview>(review.SharedLoaderReview);
+        Assert.Equal(kept.Length, evidence.IncludedFiles);
+        Assert.Equal(GameModIntakeStatus.NeedsReview, review.Status);
+        var inbox = MhwModManager.Filesystem.GameModStorage.Resolve(home, game).InboxRoot;
+        Assert.False(Directory.Exists(inbox));
+        if (!loaderPresent)
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() => intake.AssignReviewedPackageAsync(review, game.Id, TestToken));
+            Assert.False(Directory.Exists(inbox));
+            Assert.Equal(original, await File.ReadAllBytesAsync(path, TestToken));
+            return;
+        }
+
+        var stage = Assert.Single((await intake.AssignReviewedPackageAsync(review, game.Id, TestToken)).Items);
+        Assert.Equal(GameModIntakeStatus.Routed, stage.Status);
+        var directory = Assert.Single(Directory.EnumerateDirectories(inbox));
+        var published = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(directory, file).Replace('\\', '/')).Order().ToArray();
+        Assert.Equal(kept.Order(), published);
+        Assert.Equal("preserve it", await File.ReadAllTextAsync(settings, TestToken));
+        var again = Assert.Single((await intake.AssignReviewedPackageAsync(review, game.Id, TestToken)).Items);
+        Assert.Equal(GameModIntakeStatus.AlreadyPresent, again.Status);
+        Assert.Equal(original, await File.ReadAllBytesAsync(path, TestToken));
+
+        await using (var stream = File.Open(path, FileMode.Append)) stream.WriteByte(0);
+        await Assert.ThrowsAsync<InvalidDataException>(() => intake.AssignReviewedPackageAsync(review, game.Id, TestToken));
+        Assert.Single(Directory.EnumerateDirectories(inbox));
     }
 
     private sealed class ImmediateProgress<T> : IProgress<T>

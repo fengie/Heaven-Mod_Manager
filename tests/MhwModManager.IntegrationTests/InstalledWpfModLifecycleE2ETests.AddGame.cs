@@ -16,18 +16,18 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         const string pickerTitle = "Select a game executable";
         const string packageName = "E2E Inbox Fixture";
 
-        AutomationElement? CurrentDashboard() => window.FindFirst(TreeScope.Descendants, new AndCondition(
+        AutomationElement? CurrentSettings() => window.FindFirst(TreeScope.Descendants, new AndCondition(
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
-            new PropertyCondition(AutomationElement.NameProperty, "Dashboard")));
+            new PropertyCondition(AutomationElement.AutomationIdProperty, "SettingsTab")));
 
         async Task<Task> OpenAddGameAsync()
         {
-            var dashboard = await WaitForElementAsync(CurrentDashboard,
-                UiTimeout, "Dashboard game management", ct);
-            ((SelectionItemPattern)dashboard.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+            var settings = await WaitForElementAsync(CurrentSettings,
+                UiTimeout, "Settings game management", ct);
+            ((SelectionItemPattern)settings.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
             var add = await WaitForElementAsync(() =>
             {
-                if (CurrentDashboard() is not { } selected ||
+                if (CurrentSettings() is not { } selected ||
                     !selected.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selection) ||
                     selection is not SelectionItemPattern state || !state.Current.IsSelected)
                     return null;
@@ -36,7 +36,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                     new PropertyCondition(AutomationElement.NameProperty, "Add Game"),
                     new PropertyCondition(AutomationElement.IsEnabledProperty, true),
                     new PropertyCondition(AutomationElement.IsOffscreenProperty, false)));
-            }, UiTimeout, "selected Dashboard and visible Add Game control", ct);
+            }, UiTimeout, "selected Settings and visible Add Game control", ct);
             return Task.Run(() => Invoke(add), ct);
         }
         async Task<AutomationElement> Dialog(string title) => await WaitForElementAsync(

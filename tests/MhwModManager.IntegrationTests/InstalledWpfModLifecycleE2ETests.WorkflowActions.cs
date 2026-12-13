@@ -10,11 +10,11 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         AutomationElement main, CancellationToken ct)
     {
         const string title = "Advanced Tools & Diagnostics";
-        var dashboard = await WaitForElementAsync(() => Find(main, e => e.Current.ControlType == ControlType.TabItem &&
-            e.Current.Name == "Dashboard"), UiTimeout, "dashboard", ct);
-        ((SelectionItemPattern)dashboard.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
-        var tools = await WaitForElementAsync(() => Find(main, e => e.Current.Name == "More tools" &&
-            e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out _)), UiTimeout, "dashboard tools", ct);
+        var settings = await WaitForElementAsync(() => Find(main, e => e.Current.ControlType == ControlType.TabItem &&
+            e.Current.Name == "Settings"), UiTimeout, "settings", ct);
+        ((SelectionItemPattern)settings.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        var tools = await WaitForElementAsync(() => Find(main, e => e.Current.Name == "Guides and diagnostics" &&
+            e.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out _)), UiTimeout, "guides and diagnostics", ct);
         var expander = (ExpandCollapsePattern)tools.GetCurrentPattern(ExpandCollapsePattern.Pattern);
         if (expander.Current.ExpandCollapseState == ExpandCollapseState.Collapsed) expander.Expand();
         var open = await WaitForElementAsync(() => FindButton(main, title, enabled: true), UiTimeout, title, ct);

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 
 namespace MhwModManager.App.ViewModels;
@@ -76,12 +77,22 @@ public partial class ModRowViewModel:ObservableObject
     private string? customCategory;
 
     public string LibraryPreferenceKey { get; }
+    public bool HasIndexedCnsContent { get; init; }
+    public IReadOnlyList<string> Frameworks { get; init; } = [];
+    public string FrameworkSummary
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return Frameworks.Count == 0 ? "" : " · " + string.Join(", ", Frameworks);
+        }
+    }
     public string DisplayCategory
     {
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return CustomCategory ?? Category ?? "Uncategorized";
+            return CustomCategory ?? (HasIndexedCnsContent ? AutoCategoryService.CnsCategoryName : Category) ?? "Uncategorized";
         }
     }
 
@@ -94,7 +105,21 @@ public partial class ModRowViewModel:ObservableObject
 
     public string Id{get;}
     public string Name{get;}
-    public string DisplayName{get;}
+    private readonly string packageTitle;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(FamilyHint))]
+    private NestedReviewInventory? nestedReview;
+
+    public string DisplayName
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return NestedReview is { } review
+                ? $"Collection · {review.Tracked.Length} tracked · {packageTitle}" : packageTitle;
+        }
+    }
     public DateTimeOffset? ImportedAt { get; }
     public long? IndexedSizeBytes { get; init; }
     public string IndexedSizeText
@@ -112,12 +137,14 @@ public partial class ModRowViewModel:ObservableObject
             };
         }
     }
+    public bool HasUnavailableSource { get; init; }
     public string SourcePath{get;}
     public string SourceSummary{get;}
     public string SourceName{get;}
     public string IdentityHint{get;}
     public string? Category{get;}
     public IReadOnlyList<ModDescriptor> Members{get;}
+    private readonly IReadOnlyList<ModDescriptor> _compositionMembers;
     public IReadOnlyList<ModDescriptor> ArchivedMembers{get;}
     public ObservableRangeCollection<ModPartRowViewModel> Parts{get;}=[];
     public ObservableRangeCollection<ModFamilySuggestionRow> SuggestedParents{get;}=[];
@@ -129,19 +156,72 @@ public partial class ModRowViewModel:ObservableObject
             return SuggestedParents.Count>0;
         }
     }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FamilyHint))]
+    private string? sourceContext;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FamilyHint))]
+    private string? cnsInventoryHint;
+
     public string FamilyHint
     {
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return HasSuggestedParents
+            var hint = HasUnavailableSource ? "Source unavailable · restore the source folder or reconnect its drive" :
+                !CanEditParts ? "Needs layout review" :
+                parameterHint is not null ? parameterHint :
+                addonLabels is not null ? $"{MemberCount} options · Edit individually in Components and add-ons" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
                 : IdentityHint;
+            if (!HasUnavailableSource && NestedReview is { } nested)
+                hint = nested.Items.Length == 0 ? $"Needs layout review · {nested.OtherFiles} other files"
+                    : $"{nested.Items.Length} sets for review · {nested.OtherFiles} other files";
+            if (CnsInventoryHint is not null)
+                hint = hint == "Single package" ? CnsInventoryHint : $"{CnsInventoryHint} · {hint}";
+            if (string.IsNullOrWhiteSpace(SourceContext)) return hint;
+            return hint == "Single package" ? SourceContext : $"{SourceContext} · {hint}";
+        }
+    }
+
+    public static void DisambiguateSources(IEnumerable<ModRowViewModel> rows)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        foreach (var group in rows.Where(row => !row.IsComposite)
+            .GroupBy(row => row.DisplayName, PathRules.Comparer).Where(group => group.Skip(1).Any()))
+        {
+            var sources = group.Select(row => (Row: row, Parts: row.SourcePath.Split(['\\', '/'],
+                StringSplitOptions.RemoveEmptyEntries).Select(ModDisplayNames.StripTransportDigest).ToArray())).ToArray();
+            var maxDepth = sources.Max(item => item.Parts.Length);
+            for (var depth = 1; depth <= maxDepth && sources.Any(item => item.Row.SourceContext is null); depth++)
+            {
+                var suffixes = sources.Where(item => item.Parts.Length >= depth)
+                    .ToLookup(item => string.Join(" / ", item.Parts[^depth..]), PathRules.Comparer);
+                foreach (var unique in suffixes.Where(label => label.Count() == 1))
+                {
+                    var (row, parts) = unique.Single();
+                    if (row.SourceContext is not null || PathRules.Comparer.Equals(unique.Key, row.DisplayName)) continue;
+                    // Use the shortest unique source suffix without repeating the displayed title.
+                    row.SourceContext = depth > 1 && PathRules.Comparer.Equals(parts[^1], row.DisplayName)
+                        ? string.Join(" / ", parts[^depth..^1]) : unique.Key;
+                }
+            }
         }
     }
     public ObservableRangeCollection<string> GalleryPaths{get;}=[];
     [ObservableProperty]private bool isPreviewGalleryExpanded;
+    private readonly IReadOnlyDictionary<string,string>? addonLabels;
+    private readonly string? parameterHint;
     public bool CanStage
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return addonLabels is null && parameterHint is null && CanEditParts;
+        }
+    }
+    public bool CanEditParts
     {
         get
         {
@@ -180,7 +260,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            if (!CanStage) return "Needs layout review";
+            if (!CanEditParts) return "Needs layout review";
             return AppliedEnabledMembers switch
             {
                 0 => "Disabled",
@@ -208,6 +288,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if (HasUnavailableSource) return "Source unavailable";
             return EffectiveState switch
             {
                 EffectiveModState.FullyEffective=>"Working",
@@ -234,7 +315,28 @@ public partial class ModRowViewModel:ObservableObject
         Action? bulkSelectionChanged = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        Id=family.Id;Name=family.Name;DisplayName=family.DisplayName;Category=family.Category;Members=family.Members;ArchivedMembers=family.SupersededMembers;
+        Id=family.Id;Name=family.Name;packageTitle=family.DisplayName;Category=family.Category;Members=family.Members;ArchivedMembers=family.SupersededMembers;
+        // A texture match affects presentation only. It cannot introduce or
+        // satisfy a required dependency, even when the texture is already on.
+        addonLabels = family.AddonLabels;
+        // A parameter family has no base switch. Its independent choices must
+        // not be reduced to a single checkbox that only stages the extras.
+        IEnumerable<ModDescriptor> displayOrder = Members;
+        if (Members.Count > 1 && Members.All(m => m.FamilyId?.StartsWith("authored:", StringComparison.Ordinal) == true &&
+            m.AuthoredPartLabel is not null && (m.FamilyRole == "Option" && !string.IsNullOrWhiteSpace(m.ChoiceGroup) ||
+            m.FamilyRole == "Optional" && m.ChoiceGroup is null)))
+        {
+            var groups = Members.Where(m => m.ChoiceGroup is not null).GroupBy(m => m.ChoiceGroup, StringComparer.Ordinal).ToArray();
+            if (groups.Length > 1)
+            {
+                var extras = Members.Where(m => m.ChoiceGroup is null).ToArray();
+                var suffix = extras.Length switch { 0 => "", 1 => " + 1 extra", _ => $" + {extras.Length} extras" };
+                parameterHint = $"{Members.Count - extras.Length} options in {groups.Length} groups{suffix} · Choose in Components and add-ons";
+                displayOrder = groups.SelectMany(group => group).Concat(extras);
+            }
+        }
+        _compositionMembers = addonLabels is not null ? [] : family.InferredTextureId is null ? Members
+            : Members.Where(m => !PathRules.Comparer.Equals(m.Id, family.InferredTextureId)).ToArray();
         ImportedAt=Members.Max(member=>member.ImportedAt);
         LibraryPreferenceKey=string.Concat(Members.Select(member=>member.Id).Order(PathRules.Comparer)
             .Select(id=>id.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)+":"+id));
@@ -260,12 +362,12 @@ public partial class ModRowViewModel:ObservableObject
         _appliedMembers=family.Members.ToDictionary(x=>x.Id,x=>(x.Enabled,x.Priority),StringComparer.OrdinalIgnoreCase);
         _stagedMembers=new(_appliedMembers,StringComparer.OrdinalIgnoreCase);_changed=changed;this.userEdited=userEdited;
         this.bulkSelectionChanged=bulkSelectionChanged;
-        if (pending is not null && CanStage)
+        if (pending is not null && CanEditParts)
             foreach (var member in Members)
                 if (pending.TryGetValue(member.Id, out var stage)) _stagedMembers[member.Id] = stage;
         EnsureRequiredCompositionMembers();
         ThumbnailPath=family.Members.Select(m=>m.PreviewPath).FirstOrDefault(p=>!string.IsNullOrWhiteSpace(p)&&System.IO.File.Exists(p));
-        foreach(var member in Members)Parts.Add(new ModPartRowViewModel(member,member.AuthoredPartLabel ?? PartName(member.DisplayName),_stagedMembers[member.Id].enabled,OnPartChanged));
+        foreach(var member in displayOrder)Parts.Add(new ModPartRowViewModel(member,addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName),_stagedMembers[member.Id].enabled,OnPartChanged));
         SetSummaryFromMembers();
     }
 
@@ -314,7 +416,7 @@ public partial class ModRowViewModel:ObservableObject
     public void SetMemberEnabled(string memberId,bool enabled)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!CanStage || !_stagedMembers.TryGetValue(memberId,out var current)) return;
+        if (!CanEditParts || !_stagedMembers.TryGetValue(memberId,out var current)) return;
         var before = userEdited is null ? null : new Dictionary<string,(bool enabled,int priority)>(_stagedMembers,PathRules.Comparer);
         var member = Members.First(item => StringComparer.OrdinalIgnoreCase.Equals(item.Id,memberId));
         if (enabled && !string.IsNullOrWhiteSpace(member.ChoiceGroup))
@@ -342,7 +444,7 @@ public partial class ModRowViewModel:ObservableObject
     public void ApplyProfileState(IReadOnlyDictionary<string,(bool enabled,int priority)> state)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!CanStage) return;
+        if (!CanEditParts) return;
         foreach(var member in Members)_stagedMembers[member.Id]=state.TryGetValue(member.Id,out var value)?value:(false,member.Priority);
         EnsureRequiredCompositionMembers();
         SetSummaryFromMembers();_changed();
@@ -394,27 +496,27 @@ public partial class ModRowViewModel:ObservableObject
 
     private void OnPartChanged(string id,bool enabled){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if(!CanStage) { SyncParts(); return; }
+        if(!CanEditParts) { SyncParts(); return; }
         SetMemberEnabled(id,enabled);
     }
 
     private void EnsureRequiredCompositionMembers()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if(!_stagedMembers.Values.Any(x=>x.enabled))return;
+        if(!_compositionMembers.Any(m=>_stagedMembers[m.Id].enabled))return;
 
-        foreach(var member in Members.Where(AutoCompatibility.IsRequiredBasePackage))
+        foreach(var member in _compositionMembers.Where(AutoCompatibility.IsRequiredBasePackage))
         {
             if(!_stagedMembers.TryGetValue(member.Id,out var state)||state.enabled)continue;
             _stagedMembers[member.Id]=(true,state.priority);
         }
 
-        var activeMembers=Members
+        var activeMembers=_compositionMembers
             .Where(member=>_stagedMembers.TryGetValue(member.Id,out var state)&&state.enabled)
             .ToArray();
         foreach(var active in activeMembers)
         {
-            var legacy=AutoCompatibility.FindRequiredRetainedLegacyGeneration(Members,active);
+            var legacy=AutoCompatibility.FindRequiredRetainedLegacyGeneration(_compositionMembers,active);
             if(legacy is null||!_stagedMembers.TryGetValue(legacy.Id,out var state)||state.enabled)continue;
             _stagedMembers[legacy.Id]=(true,state.priority);
         }
@@ -429,10 +531,21 @@ public partial class ModRowViewModel:ObservableObject
     private void RaiseStateChanged(){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         OnPropertyChanged(nameof(Priority));OnPropertyChanged(nameof(AppliedEnabled));OnPropertyChanged(nameof(AppliedEnabledMembers));OnPropertyChanged(nameof(HasStagedChanges));OnPropertyChanged(nameof(StagedEnabledMembers));OnPropertyChanged(nameof(WillEnable));OnPropertyChanged(nameof(WillDisable));OnPropertyChanged(nameof(PendingStateLabel));OnPropertyChanged(nameof(StateLabel));OnPropertyChanged(nameof(PartsLabel));}
-    private string BuildPartsLabel(){var labels=Members.Select(m=>PartName(m.DisplayName)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();return labels.Length<=4?string.Join(" + ",labels):string.Join(" + ",labels.Take(4))+$" +{labels.Length-4}";}
+    private string BuildPartsLabel()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var labels=Members.Select(m=>addonLabels?[m.Id] ?? PartName(m.DisplayName)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();return labels.Length<=4?string.Join(" + ",labels):string.Join(" + ",labels.Take(4))+$" +{labels.Length-4}";}
     private string PartName(string value){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if(StringComparer.OrdinalIgnoreCase.Equals(value,DisplayName))return "Main";if(value.StartsWith(DisplayName,StringComparison.OrdinalIgnoreCase)){var suffix=value[DisplayName.Length..].Trim(' ','-',':','|','–','—');if(suffix.Length>0)return suffix;}return value;}
+        if (Members.Count == 1) value = ModDisplayNames.StripTransportDigest(value);
+        if (StringComparer.OrdinalIgnoreCase.Equals(value, DisplayName)) return "Main";
+        if (value.StartsWith(DisplayName, StringComparison.OrdinalIgnoreCase))
+        {
+            var suffix = value[DisplayName.Length..].Trim(' ', '-', ':', '|', '–', '—');
+            if (suffix.Length > 0) return suffix;
+        }
+        return value;
+    }
 }
 
 public sealed record ConflictOptionRow(string Token,string DisplayName,string? PreviewPath,string Detail,IReadOnlyList<string> MemberIds,bool CanSeparate=false);
@@ -469,8 +582,29 @@ public sealed record ConflictRow(
     }
 }
 
-public sealed record OutfitRow(string Armor,string ModelId,int Available,string WinningPieces,string Status,string? PreviewPath,string Providers)
+public sealed class OutfitRow(string armor,string modelId,int available,string winningPieces,string status,string? previewPath,string providers) : ObservableObject
 {
+    public string Armor { get; } = armor;
+    public string ModelId { get; } = modelId;
+    public int Available { get; private set; } = available;
+    public string WinningPieces { get; private set; } = winningPieces;
+    public string Status { get; private set; } = status;
+    public string? PreviewPath { get; private set; } = previewPath;
+    public string Providers { get; private set; } = providers;
+
+    public void RefreshFrom(OutfitRow current)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        Available=current.Available;
+        WinningPieces=current.WinningPieces;
+        Status=current.Status;
+        PreviewPath=current.PreviewPath;
+        Providers=current.Providers;
+        Options=current.Options;
+        // Keep the selected row and its details container alive. Replacing the
+        // collection can leave a recycled RowDetails presenter on the old row.
+        OnPropertyChanged(string.Empty);
+    }
     public string OptionsLabel
     {
         get
@@ -487,9 +621,12 @@ public sealed record OutfitRow(string Armor,string ModelId,int Available,string 
             return Options.Any(option => option.IsPreferred);
         }
     }
-    public IReadOnlyList<MhwModManager.Storage.ArmorOutfitOption> Options { get; init; } = [];
+    public IReadOnlyList<MhwModManager.Storage.ArmorOutfitOption> Options { get; set; } = [];
 }
-public sealed record AssetOverlapRow(string AssetKey,string DisplayName,int ProviderCount,string Providers,string Resolution,string Detail,string PrimaryPath);
+public sealed record AssetOverlapRow(string AssetKey,string DisplayName,int ProviderCount,string Providers,string Resolution,string Detail,string PrimaryPath)
+{
+    public int PathCount { get; init; } = 1;
+}
 public sealed record ActivityRow(string Id,string State,string Description,string Started);
 public sealed record ModIssueRow(string ModId,string DisplayName,string Kind,int Score,string Reason,string LastSeen,int FailureCount,bool Confirmed)
 {

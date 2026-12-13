@@ -54,6 +54,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     [ObservableProperty]private bool hasPendingReview;
     [ObservableProperty]private IReadOnlyList<DeploymentReviewRow> pendingReviewRows=[];
     private int pendingReviewGeneration;
+    [ObservableProperty] private string? ioStoreReviewDetail;
+    private (DeploymentPlan Plan, Dictionary<string, (bool enabled, int priority)> Stage)? pendingIoStoreReview;
     [ObservableProperty]private string statusText="Ready.";
     [ObservableProperty]private string footerText="Ready";
     [ObservableProperty]private string applyFeedback=string.Empty;
@@ -168,6 +170,22 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     public int FullyEffectiveCount=>Mods.Count(x=>x.EffectiveState==EffectiveModState.FullyEffective);
     public int ComposedCount=>Mods.Count(x=>x.EffectiveState==EffectiveModState.PartiallyOverridden);
     public int RevalidationCount=>Mods.Count(x=>x.EffectiveState==EffectiveModState.NeedsRevalidation);
+    public int LayoutReviewCount
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return Mods.Count(row => row.Members.Any(member => member.RequiresLayoutReview));
+        }
+    }
+    public string LayoutReviewLabel
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return $"Review mod layouts ({LayoutReviewCount})";
+        }
+    }
     public int IssueCount=>IssueSuspects.Count;
     public int UpdateCount=>Mods.Count(x=>x.HasUpdate);
     public string FamilySuggestionsViewLabel
@@ -236,7 +254,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            if (rulesNeedApply) return $"{StagedCount} activation change(s) plus saved overwrite choices pending Apply.";
+            if (RulesNeedApply) return $"{StagedCount} activation change(s). Saved deployment choices are pending Apply.";
             return HasStagedChanges
                 ? $"{StagedCount} pending {(StagedCount==1?"mod change":"mod changes")}. Preview the plan or discard changes. Apply checks the current setup."
                 : "No pending mod changes to preview, discard, or apply.";
@@ -248,7 +266,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return (StagedCount==0?"No pending activation changes":$"{StagedCount} pending • {StagedEnableCount} turning on • {StagedDisableCount} turning off") + (rulesNeedApply?" • overwrite rules pending":"");
+            return (StagedCount==0?"No pending activation changes":$"{StagedCount} pending • {StagedEnableCount} turning on • {StagedDisableCount} turning off") + (RulesNeedApply?" • saved choices pending":"");
         }
     }
     public string AllViewLabel
@@ -416,7 +434,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         using var __mhwTrace = MasterDebugLog.BeginMethod($"tab={tab}");
         if (!refreshingPages.Add(tab))
         {
-            if (tab==1) managedVisitRequested=true;
+            if (tab==1)
+            {
+                // The inner shelf read can finish before the outer page visit
+                // releases this tab. Join a running read or start the next one.
+                managedVisitRequested=true;
+                await ReconcileManagedPageAsync(ct);
+            }
             return;
         }
         try
@@ -635,12 +659,15 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             "FamilyLinks"=>m.HasSuggestedParents,
             "Issues"=>m.HasIssue,
             "Revalidate"=>m.EffectiveState==EffectiveModState.NeedsRevalidation,
+            "LayoutReview"=>m.Members.Any(member=>member.RequiresLayoutReview),
             "Superseded"=>m.EffectiveState==EffectiveModState.FullySuperseded,
             _=>true
         };
         if(!modeMatch)return false;
         if (!PathRules.Comparer.Equals(CategoryFilter, AllCategories) &&
             !PathRules.Comparer.Equals(CategoryFilter, m.DisplayCategory)) return false;
+        if (!PathRules.Comparer.Equals(FrameworkFilter, AllFrameworks) &&
+            !m.Frameworks.Contains(FrameworkFilter, PathRules.Comparer)) return false;
         if(string.IsNullOrWhiteSpace(SearchText))return true;
         var q=SearchText.Trim();
         return m.DisplayName.Contains(q,StringComparison.OrdinalIgnoreCase)||
@@ -648,6 +675,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
                m.PartsLabel.Contains(q,StringComparison.OrdinalIgnoreCase)||
                m.Members.Any(x=>x.DisplayName.Contains(q,StringComparison.OrdinalIgnoreCase)||x.Name.Contains(q,StringComparison.OrdinalIgnoreCase)||x.SourcePath.Contains(q,StringComparison.OrdinalIgnoreCase))||
                m.DisplayCategory.Contains(q,StringComparison.OrdinalIgnoreCase)||
+               m.Frameworks.Any(framework => framework.Contains(q, StringComparison.OrdinalIgnoreCase))||
                (m.IssueBadge?.Contains(q,StringComparison.OrdinalIgnoreCase)??false)||
                (m.IssueReason?.Contains(q,StringComparison.OrdinalIgnoreCase)??false);
     }
@@ -684,6 +712,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         OnPropertyChanged(nameof(PendingActionsHelp));
         OnPropertyChanged(nameof(UpdateCount));
         OnPropertyChanged(nameof(AllViewLabel));
+        OnPropertyChanged(nameof(LayoutReviewCount));
+        OnPropertyChanged(nameof(LayoutReviewLabel));
         OnPropertyChanged(nameof(EnabledViewLabel));
         OnPropertyChanged(nameof(DisabledViewLabel));
         NotifyBulkSelection();
@@ -714,9 +744,21 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             var suggestions=ModRelationshipInference.Suggest(models,files);
             var packageSizes=files.GroupBy(file=>file.ModId,PathRules.Comparer)
                 .ToDictionary(group=>group.Key,group=>group.Sum(file=>file.Length),PathRules.Comparer);
-            return (models,updateSettings,logical,suggestions,packageSizes);
+            var cnsPackages=files.Where(file=>CnsPackageLayout.IsSidecarTarget(s.Paths.Game,file.Path))
+                .Select(file=>file.ModId).ToHashSet(StringComparer.Ordinal);
+            var pathsByMod=files.ToLookup(file=>file.ModId,file=>file.Path,StringComparer.Ordinal);
+            var frameworks=new Dictionary<string,string[]>(StringComparer.Ordinal);
+            var unavailableSources = models.Where(mod => !Directory.Exists(mod.SourcePath) && !File.Exists(mod.SourcePath))
+                .Select(mod => mod.Id).ToHashSet(StringComparer.Ordinal);
+            foreach(var mod in models)
+            {
+                ct.ThrowIfCancellationRequested();
+                frameworks.Add(mod.Id,await ModFrameworkEvidence.ForPackageAsync(
+                    s.Paths.Game,mod,pathsByMod[mod.Id].ToArray(),ct));
+            }
+            return (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks,unavailableSources);
         },ct);
-        var (models,updateSettings,logical,suggestions,packageSizes)=loaded;
+        var (models,updateSettings,logical,suggestions,packageSizes,cnsPackages,frameworks,unavailableSources)=loaded;
         var published=false;
         await viewDispatcher.InvokeAsync(()=>
         {
@@ -737,9 +779,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             // recreate hidden selection from rows replaced by a refresh.
             var rows=logical.Select(m=>new ModRowViewModel(m,Changed,pending,RecordUserChoice,NotifyBulkSelection)
             {
+                HasUnavailableSource=m.Members.Any(member=>unavailableSources.Contains(member.Id)),
+                HasIndexedCnsContent=m.Members.Any(member=>cnsPackages.Contains(member.Id)),
+                Frameworks=m.Members.SelectMany(member=>frameworks[member.Id]).Distinct(PathRules.Comparer).ToArray(),
                 IndexedSizeBytes=m.Members.All(member=>packageSizes.ContainsKey(member.Id))
                     ? m.Members.Sum(member=>packageSizes[member.Id]) : null
             }).ToArray();
+            ModRowViewModel.DisambiguateSources(rows);
             var rowsByMember=rows.SelectMany(row=>row.Members.Select(member=>(member.Id,row)))
                 .ToDictionary(x=>x.Id,x=>x.row,StringComparer.OrdinalIgnoreCase);
             foreach(var group in suggestions.GroupBy(s=>s.ChildModId,StringComparer.OrdinalIgnoreCase))
@@ -996,12 +1042,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         await viewDispatcher.InvokeAsync(()=>
         {
             if (generation!=conflictPreviewGeneration || ct.IsCancellationRequested) return;
-            // Saved rule choices can survive a process restart while their game files
-            // still represent the old deployment. Expose an explicit Apply for that
-            // persisted difference, not just in-memory checkbox edits.
-            if (!HasPendingDeployment && !analysis.plan.IsBlocked && analysis.plan.Changes.Count > 0)
+            // A plan for the saved choices can become current after discovery,
+            // Undo, or a restore. Keep this observation separate from a user request.
+            var savedPlanDiffers = analysis.plan.Changes.Count > 0;
+            if (!HasStagedChanges && !analysis.plan.IsBlocked && savedDeploymentDiffers != savedPlanDiffers)
             {
-                rulesNeedApply = true;
+                savedDeploymentDiffers = savedPlanDiffers;
+                if (!HasPendingDeployment) ReviewRetryVisibility=Visibility.Collapsed;
                 OnPropertyChanged(nameof(HasPendingDeployment));
                 OnPropertyChanged(nameof(PendingActionsHelp));
                 OnPropertyChanged(nameof(StagedSummary));
@@ -1068,11 +1115,19 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void ShowLibraryReviews()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        ClearModFilters();
+        SetModView("LayoutReview");
+    }
+
+    [RelayCommand]
     private void ClearModFilters()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         suppressLibraryFilterRefresh = true;
-        try { SearchText=string.Empty; ModViewMode="All"; CategoryFilter=AllCategories; }
+        try { SearchText=string.Empty; ModViewMode="All"; CategoryFilter=AllCategories; FrameworkFilter=AllFrameworks; }
         finally { suppressLibraryFilterRefresh = false; }
         RefreshLibraryFilters();
         NotifyVisibleModState();
@@ -1097,8 +1152,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         try{foreach(var row in Mods)row.DiscardStaged();}
         finally{suppressChanged=false;Changed();}
         PlanPreviewText="No change preview yet.";
-        StatusText=rulesNeedApply
-            ? "Discarded staged activation changes. Saved relationship rules are still pending Apply. No game files changed."
+        StatusText=RulesNeedApply
+            ? "Discarded staged activation changes. Saved deployment choices are still pending Apply. No game files changed."
             : "Discarded all pending changes. Your installed game files were not changed.";
         ScheduleAutomaticChanges();
     }
@@ -1107,6 +1162,8 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         pendingReviewGeneration = unchecked(pendingReviewGeneration + 1);
+        pendingIoStoreReview = null;
+        IoStoreReviewDetail = null;
         if (!HasPendingReview) return;
         HasPendingReview = false;
         PendingReviewRows = [];
@@ -1119,6 +1176,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         // No new plan has been certified. Clear the previous interactive
         // choices and publish only the current capture blockers, not stale
         // file winners or an executable partial deployment.
+        InvalidatePendingReview();
         Conflicts.ReplaceAll([]);
         PendingReviewRows = blockers.Select(blocker => new DeploymentReviewRow(
             "Source capture blocked", blocker.ModName, blocker.ModId, "Not evaluated",
@@ -1180,7 +1238,17 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             else
             {
                 PlanPreviewText=$"Ready • {changes.Count} file change(s): {changes.Count(x=>x.Kind==ChangeKind.Add)} add • {changes.Count(x=>x.Kind==ChangeKind.Replace)} replace • {changes.Count(x=>x.Kind==ChangeKind.Remove)} remove • {changes.Count(x=>x.Kind==ChangeKind.RestoreOriginal)} restore";
-                StatusText="Dry run passed. "+PlanPreviewText+".";
+                var coverage = analysis.plan.Conflicts.FirstOrDefault(decision =>
+                    decision.ReasonCode is "unreal-pak-coverage-incomplete" or "sideloader-identity-coverage-incomplete" or
+                        "unreal-iostore-coverage-incomplete" or "unreal-iostore-export-overlap");
+                StatusText = coverage is null ? "Dry run passed. " + PlanPreviewText + "." : PlanPreviewText + ". " + coverage.Explanation;
+            }
+            if (!analysis.plan.IsBlocked && dependencyBlockers.Length == 0 &&
+                analysis.plan.Conflicts.FirstOrDefault(IsIoStoreReview) is { } ioStoreWarning)
+            {
+                foreach (var mod in current) stage.TryAdd(mod.Id, (mod.Enabled, mod.Priority));
+                PresentIoStoreReview(analysis.plan, stage, current, ioStoreWarning);
+                return;
             }
             PendingReviewRows=rows;
             HasPendingReview=true;
@@ -1214,7 +1282,33 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         return ApplyStagedChangesAsync(confirm:true);
     }
 
-    private async Task ApplyStagedChangesAsync(bool confirm, bool forceConfirm = false)
+    private static bool IsIoStoreReview(ConflictDecision decision)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return decision.ReasonCode is "unreal-iostore-export-overlap" or "unreal-iostore-coverage-incomplete";
+    }
+
+    private void PresentIoStoreReview(DeploymentPlan plan, Dictionary<string, (bool enabled, int priority)> stage,
+        IReadOnlyList<ModDescriptor> current, ConflictDecision warning)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        pendingIoStoreReview = (plan, stage);
+        IoStoreReviewDetail = warning.Explanation;
+        PendingReviewRows = DeploymentReview.Project(plan, current);
+        HasPendingReview = true;
+        PlanPreviewText = "Review required • no game files have changed";
+        SelectedTab = 0;
+        StatusText = "Review the IoStore files before applying the pending changes.";
+    }
+
+    [RelayCommand]
+    private Task ApplyReviewedIoStore()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return pendingIoStoreReview is null ? Task.CompletedTask : ApplyStagedChangesAsync(confirm: true, fromIoStoreReview: true);
+    }
+
+    private async Task ApplyStagedChangesAsync(bool confirm, bool forceConfirm = false, bool fromIoStoreReview = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
 
@@ -1225,7 +1319,9 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             else StatusText=message;
         }
 
-        if(confirm&&(ConfirmBeforeApply||forceConfirm)&&HasPendingDeployment&&MessageBox.Show(
+        var reviewed = fromIoStoreReview ? pendingIoStoreReview : null;
+        var reviewGeneration = pendingReviewGeneration;
+        if(confirm&&!fromIoStoreReview&&(ConfirmBeforeApply||forceConfirm)&&HasPendingDeployment&&MessageBox.Show(
             $"Apply all {StagedCount} pending mod change(s) and saved overwrite choices to {s.Paths.Game.DisplayName}?",
             "Apply mod changes",
             MessageBoxButton.YesNo,
@@ -1253,7 +1349,6 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         // inventing a pending activation or removing their existing files.
         foreach(var id in stage.Keys.Where(id=>!currentIds.Contains(id)).ToArray())stage.Remove(id);
         foreach(var mod in current)stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
-        if(explicitIds.Length>0)await s.Database.FinishDiscoveryAsync(explicitIds,ct);
         var enabling=current.Where(m=>stage.TryGetValue(m.Id,out var v)&&v.enabled&&(!m.Enabled || m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)).Select(m=>m with{Enabled=true}).ToArray();
         var captureBlockers=await s.Catalog.CaptureForDeploymentAsync(enabling,ct);
         if(captureBlockers.Count>0)
@@ -1269,6 +1364,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         await viewDispatcher.InvokeAsync(()=>Conflicts.ReplaceAll(displayRows));
         if(analysis.plan.IsBlocked)
         {
+            InvalidatePendingReview();
             var blockingCount=analysis.plan.Conflicts.Count(x=>x.Blocking);
             if(analysis.rows.Length>0)
             {
@@ -1292,9 +1388,32 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         var dependencyBlockers=await GetDependencyBlockersAsync(stage,analysis.plan,ct);
         if(dependencyBlockers.Length>0)
         {
+            InvalidatePendingReview();
             ReportOutcome("Apply blocked. Your changes are still pending. "+DescribeDependencyBlockers(dependencyBlockers));
             MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply blocked before commit: dependency preflight.");
             SelectedTab=1;
+            return;
+        }
+
+        var ioStoreWarning = analysis.plan.Conflicts.FirstOrDefault(IsIoStoreReview);
+        if (fromIoStoreReview && (reviewed is null || reviewGeneration != pendingReviewGeneration))
+        {
+            ReportOutcome("The setup changed during review. Preview the pending changes again.");
+            return;
+        }
+        if (ioStoreWarning is not null && (reviewed is not { } acknowledged ||
+            !analysis.plan.Changes.SequenceEqual(acknowledged.Plan.Changes) ||
+            !analysis.plan.Conflicts.Where(IsIoStoreReview).SequenceEqual(acknowledged.Plan.Conflicts.Where(IsIoStoreReview)) ||
+            stage.Count != acknowledged.Stage.Count ||
+            stage.Any(entry => !acknowledged.Stage.TryGetValue(entry.Key, out var choice) || choice != entry.Value)))
+        {
+            PresentIoStoreReview(analysis.plan, stage, current, ioStoreWarning);
+            return;
+        }
+        if (fromIoStoreReview && ioStoreWarning is null)
+        {
+            InvalidatePendingReview();
+            ReportOutcome("The IoStore review changed. Preview the pending changes again.");
             return;
         }
 
@@ -1306,12 +1425,13 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
         }
         if (analysis.plan.Changes.Count == 0 && explicitIds.Length == 0)
         {
-            rulesNeedApply=false;
+            ClearPendingRuleApply();
             Changed();
             ReportOutcome("Game files already match your choices.");
             MasterDebugLog.Write("DEPLOYMENT-RESULT", "Apply had no deployment changes to commit.");
             return;
         }
+        if(explicitIds.Length>0)await s.Database.FinishDiscoveryAsync(explicitIds,ct);
         var audits=analysis.plan.Conflicts.Where(d=>d.Inferred&&d.ResolverScore>0)
             .Select(d=>new ResolverAudit(d.Path,d.WinnerModId,d.ResolverScore,d.ReasonCode,d.Explanation,d.Evidence??string.Empty)).ToArray();
         if(audits.Length>0)await s.Database.RecordResolverAuditAsync(audits,ct);
@@ -1335,7 +1455,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             await viewDispatcher.InvokeAsync(()=>
             {
                 Interlocked.Increment(ref committedStageGeneration);
-                rulesNeedApply=false;
+                ClearPendingRuleApply();
                 foreach(var row in Mods)row.CommitApplied(stage);
                 Changed();
                 PlanPreviewText="Last deployment applied.";
@@ -1353,7 +1473,7 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             ReportOutcome(committedMessage+" Status refresh failed; use Refresh Mod Status to retry the read.");
         }
     },feedback:confirm?ForegroundFeedback.Apply:ForegroundFeedback.None);
-        if(StagedCount>0 || rulesNeedApply)ReviewRetryVisibility=Visibility.Visible;
+        if(HasPendingDeployment)ReviewRetryVisibility=Visibility.Visible;
     }
 
     [RelayCommand]
@@ -1774,16 +1894,26 @@ public sealed partial class MainWindowViewModel:ObservableObject, IDisposable
             ReportForegroundFeedback(ForegroundFeedback.Launch,"Launch blocked. The registered game executable is unavailable. Review the game installation path.");
             return;
         }
-        if(HasPendingDeployment)
+        if(HasStagedChanges || explicitRuleApplyRequested)
         {
-            ReportForegroundFeedback(ForegroundFeedback.Launch,rulesNeedApply
-                ? "Launch blocked. Apply saved overwrite choices before launching."
+            ReportForegroundFeedback(ForegroundFeedback.Launch,explicitRuleApplyRequested
+                ? "Launch blocked. Apply saved deployment choices before launching."
                 : "Launch blocked. Apply or discard pending mod changes before launching.");
             SelectedTab=1;
             return;
         }
         await RunBusy("game.just-play","Launch Game","Backing up your save, checking the mod setup, and then launching the game…",true,async ct=>
         {
+            if (savedDeploymentDiffers)
+            {
+                await RefreshAnalysis(ct);
+                if (HasPendingDeployment)
+                {
+                    ReportForegroundFeedback(ForegroundFeedback.Launch,"Launch blocked. Review and apply pending deployment choices before launching.");
+                    SelectedTab=1;
+                    return;
+                }
+            }
             var dependencyBlockers=await GetDependencyBlockersAsync(CaptureStage(),null,ct);
             if(dependencyBlockers.Length>0)
             {

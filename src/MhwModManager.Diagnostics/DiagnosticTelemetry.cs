@@ -9,6 +9,8 @@ using Serilog.Context;
 
 namespace MhwModManager.Diagnostics;
 
+public sealed record OperationFailure(string Id, string Title, ExceptionAssessment Assessment, bool ReportSaved);
+
 public sealed record ActiveOperation(string CorrelationId,string Name,DateTimeOffset StartedUtc);
 
 /// <summary>
@@ -18,6 +20,7 @@ public sealed record ActiveOperation(string CorrelationId,string Name,DateTimeOf
 public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
 {
     private readonly ConcurrentDictionary<string,ActiveOperation> active = new(StringComparer.OrdinalIgnoreCase);
+    public event Action<OperationFailure>? OperationFailed;
     public bool DetailedMode { get; } = string.Equals(Environment.GetEnvironmentVariable("MOD_MANAGER_DIAGNOSTIC") ?? Environment.GetEnvironmentVariable("MHWMM_DIAGNOSTIC"),"1",StringComparison.OrdinalIgnoreCase);
     public IReadOnlyCollection<ActiveOperation> ActiveOperations => active.Values.ToArray();
 
@@ -58,7 +61,13 @@ public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
             var assessment=ExceptionPolicy.Assess(ex);
             log.Error(ex,"Operation failed with category {FailureCategory}",assessment.Category);
             await RecordCompletionAsync(id,operation,"failed",sw,cpuBefore,allocatedBefore,metadata,ex,CancellationToken.None);
-            await RecordExceptionAsync(id,assessment,ex,CancellationToken.None);
+            var saved = await RecordExceptionAsync(id,assessment,ex,CancellationToken.None);
+            // UI commands supply a display title. Do not forward exceptions, paths or other metadata.
+            if (metadata?.TryGetValue("title", out var value) == true && value is string title &&
+                !string.IsNullOrWhiteSpace(title) && operation != "startup.ui")
+            {
+                NotifyFailure(new(id, title, assessment, saved));
+            }
             __operationTrace.Fail(ex,$"category={assessment.Category}; correlationId={id}");
             throw;
         }
@@ -112,12 +121,36 @@ public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
             ["processHandles"]=Process.GetCurrentProcess().HandleCount,
             ["exceptionType"]=ex?.GetType().FullName
         };
-        if(metadata is not null)foreach(var kv in metadata)data[kv.Key]=kv.Value;
+        if (metadata is not null)
+        {
+            // Evidence captured here owns its identity, outcome and measured counters.
+            foreach (var entry in metadata)
+                data.TryAdd(entry.Key, entry.Value);
+        }
         log.Information("Operation {Outcome} in {ElapsedMs} ms",outcome,sw.Elapsed.TotalMilliseconds);
         await RecordSignalAsync("operation."+outcome,id,sw.Elapsed.TotalMilliseconds,data,ct);
     }
 
-    private async Task RecordExceptionAsync(string operationId,ExceptionAssessment assessment,Exception ex,CancellationToken ct)
+    // Background refreshes have no interactive command. Keep normal scans write-free.
+    public async Task<string> ReportBackgroundFailureAsync(string title, Exception error)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var id = Guid.NewGuid().ToString("N");
+        var assessment = ExceptionPolicy.Assess(error);
+        log.Error(error, "{Title} failed. Reference {Reference}", title, id);
+        var saved = await RecordExceptionAsync(id, assessment, error, CancellationToken.None);
+        NotifyFailure(new(id, title, assessment, saved));
+        return id;
+    }
+
+    private void NotifyFailure(OperationFailure failure)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        try { OperationFailed?.Invoke(failure); }
+        catch (Exception observerError) { log.Warning(observerError, "Could not notify operation failure observer"); }
+    }
+
+    private async Task<bool> RecordExceptionAsync(string operationId,ExceptionAssessment assessment,Exception ex,CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         try
@@ -130,7 +163,12 @@ public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
                     ["$c"]=assessment.Category.ToString(),["$x"]=ex.GetType().FullName??ex.GetType().Name,["$m"]=ex.Message,
                     ["$d"]=ex.ToString(),["$n"]=assessment.NativeCode
                 },ct);
+            return true;
         }
-        catch(Exception diagnosticFailure){log.Warning(diagnosticFailure,"Could not persist exception report");}
+        catch(Exception diagnosticFailure)
+        {
+            log.Warning(diagnosticFailure,"Could not persist exception report");
+            return false;
+        }
     }
 }

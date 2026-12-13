@@ -1,8 +1,66 @@
-# v8.8.169 - release acceptance pending
+# v8.8.191 — Library choices and inventory recovery
 
-Canonical state: `fengie/Heaven-Mod_Manager@main`. Bootstrap `fengie/heaven-toolbox@main` before other work. Prior verified immutable build 732 (v8.8.168) targets `6e82d118db79824193f941c2485eae3a9de9e496`; see the verification boundary.
+- Stellar Blade keeps named optional add-ons off during discovery. Choose components individually. Sifu groups authored options without toggling an unrelated extra.
+- Search outfit references and incomplete packages. All clears filters. Resize or collapse bottom details without discarding staged changes.
+- Inventory read failures show an ERROR reference. Reopen Installed files to retry.
+- Known issue: Auto Select can propose unchosen add-ons and count a collection as one change. Review individual components before applying.
 
-v8.8.169 preserves authored-main prerequisites, rejects malformed requirement lists, scopes native loader checks to the correct game, verifies original archive identities and publishes private reports atomically. Physical Heaven2 and real corpus acceptance remain open.
+Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
+
+Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
+
+H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
+
+[Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
+
+[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+
+Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+
+[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
+
+## Verification boundary
+
+Generic Coverage overwrote the previous operation result. The saved-width test also reproduced clipping at all three scales. After correction, 80 focused WPF, page state, layout and binding checks passed on the changes in 53af59b7 with zero skips. Verify the packaged application and actual installed layout separately.
+
+## Historical context
+
+<details>
+<summary>Historical pre-v179 state; superseded above, unresolved obligations retained</summary>
+
+# v8.8.178 — Reachable Game Settings candidate
+
+#1189 is the next product increment after received177. Reviewed donor18067e99 corrects the scrolling form/fixed footer and derived-window dark style; settings persistence/validation remain unchanged. Four layout/theme cases cover111 measured layouts, five inventory and40 existing editor cases passed. This candidate still requires fresh exact review/native checks, normal release and physical H2 DPI/workarea/keyboard Save/Cancel receiving.
+
+## Published and physically received v8.8.177
+
+[H2 receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7647481237) verifies build742/+c362, health/journal and enabled automatic updates; WUCHANG normal Rebuild completes, healthy peers index, deleted empty shell hides while raw identity remains. MHW73/73effective and3167 tracked file states unchanged. Released-product5assembly identities plus87-file isolated command replay3/3 prove bidirectional/normal/Undo without enabling broad original or changing unrelated files. Actual dark controls/keyboard navigation observed. Nonempty personal-library outfit feedback, live Apply and gameplay remain unverified; keep #1187 that narrow gap, broader #946 and exact held-copy separate. #1188 acceptance met and closed.
+
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `c3625cb1cb7253056fafd67932a6a50ddd491611`. Public immutable [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+
+Source work combines the existing #1186 header correction, preserved #1168 result/catalog/action UI, and #1187's actual H2 outfit-switch repair. The selected model becomes an explicitly enabled captured component; the broad original source stays unchanged. Ordinary journaling, outside-model checks, normal load order and Undo remain authoritative. Existing saved choices do not activate disabled sources on upgrade.
+
+H1 combined focused verification passed 47 outfit/reindex/UI checks with one owner-local answer-key case unsupplied, plus 101 duplicate/binding/workspace and 64 automation checks. H2 donor f593 independently passed the real command sequence and recovery with frozen source answers; see [owning receipt](https://github.com/fengie/Heaven-Mod_Manager/issues/1187#issuecomment-7644356643). The earlier header-only c664 native gates passed, but do not verify this combined revision. Final union review, all eight exact native checks, release48944940934 and hosted update/rollback48946053649 passed. Ordinary installed build742 receiving is documented above; see [hosted updater receipt](EVIDENCE/updater-installed-client-e2e-v8.8.177.log). Preserve original1137/1164 custody and exact held-copy acceptance; no live game deployment or gameplay proof is implied.
+
+The final source also integrates #1188: continue healthy-source indexing despite unavailable peers; hide only verified missing disabled empty local shells through reversible metadata, retaining raw identities and recovery history. Normal catalog refresh and the actual Rebuild index button share this path. Review repairs retain original outfit requirement sidecars/authored-main checks on every ordinary dependency scan, exclude inactive cached outfit components from automatic selection, protect originals/components from duplicate archival, and distinguish a committed outfit from a subsequent view-refresh failure. The authored-main test first reproduced an invalid synthetic capture setup; capturing before attaching its explicit family fixture corrected the test without changing production safety.
+
+Independent c2fb review found that the visibility API discarded canonical `HasSavedReferences`, so resource-provider-only and newer-version references could be falsely counted hidden while SQL kept them visible. The API now preserves those references; all 15 reindex cases pass, including both new saved-reference cases reporting unavailable rather than hidden. Independent final a8a8 review and exact native gates supersede the c2fb review hold. Physical receiving is documented above; it does not expand the stated scope.
+
+The first full union feature run `48937105436` at `6cfb72a3` passed 25/26 stages. Its integration suite had 1 failure, 1,998 passes and 21 explicit skips: `ModLibraryVisibleScopeTests` still expected the old `ReindexVisibleCommand` binding. The existing assertion now names the actual tested `RebuildModInfoCommand`, preserving its visible-scope contract. No production change or gate relaxation; final a8a8 exact native checks passed before merge c362. The disjoint #1189 Settings follow-on is reviewed and pushed at18067e99 with49 focused passes, but is not in177 or installed.
+
+## Historical v8.8.176 / prior physical receiving baseline
+
+Historical released product source: `95e914da87d6c18bc2ed6936957aa6d54faf0309`. Public immutable [updater-main-741](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-741) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+
+v8.8.174 [build 739](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-739) targets exact source `180cdf54fd3aa47af8b6fa34c1acf81dc685d695`. It passed the [Windows release gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48816284404) and [hosted updater acceptance](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48818613707). The installed binary was verified on Heaven2.
+
+Heaven2 verified ordinary update to741, MHW72/72 effective and unchanged deployed bytes. Build742 receiving is documented above, superseding this prior baseline. The exact known held duplicate conjunction remains UNVERIFIED: check its hold, nonautomatic activation and both preserved source folders separately.
+
+v8.8.172 requires a matching process lease before publishing or cleaning import scratch. Exact release verification and physical acceptance remain open.
+
+Version 8.8.171 integrated at `21ab11e9622c5776f85931bfea34d14af185e990`. [Windows Release Gate](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48732248236) owns its separate publication evidence.
+
+Published [build 735](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-735) (v8.8.170) targets exact source `ae5339d386cb85c3f98ada3eff9d61086ebd286f` and passed hosted Windows update and rollback. See the later build 739 receipt above.
 
 The updater marker-preservation fix is merged in [#1105](https://github.com/fengie/Heaven-Mod_Manager/pull/1105). [#1107](https://github.com/fengie/Heaven-Mod_Manager/pull/1107) repaired the handoff metadata. The [hosted installed-client receipt](EVIDENCE/updater-installed-client-e2e-v8.8.158.log) confirms build 711 and restores build 60 after an injected failure. Physical Heaven2 acceptance remains open.
 
@@ -87,13 +145,13 @@ Canonical state: `fengie/Heaven-Mod_Manager@main` at `fb13129a1b876b6da4cf020cad
 
 - #839 safely rejects family pairs that cannot satisfy the existing strong-evidence predicate before root intersection/formatting, with negative identical-path and uniform-stem regressions. Synthetic same-runner 500 shared-root case: 281.974 â†’ 223.461 ms and 507.76 â†’ 420.2 MB allocated in three benchmark iterations; real WPF p95 remains unknown.
 
-## Verification boundary
+### Historical verification boundary
 
-Predecessor v8.8.168 Windows Gate `48043469677` passed for `6e82d118db79824193f941c2485eae3a9de9e496` with 0 failed checks. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.168-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.177 source `c3625cb1cb7253056fafd67932a6a50ddd491611` passed run `48944940934` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.177-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-732](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-732), exact source `6e82d118db79824193f941c2485eae3a9de9e496`, ZIP SHA-256 `fe96597d5fc11cd28b9f64c699517d30b5b7a750d0261a5068dae1511083de07` and manifest SHA-256 `78576a772edfecb5957077473583a3b8556dc845475503ce1c1bdea523c1cdc1`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), exact source `c3625cb1cb7253056fafd67932a6a50ddd491611`, ZIP SHA-256 `5b7d39af672cb1e8381e89e9ee73ef3ff2ccc217d5c059c2fa3b9eaf786ebb78` and manifest SHA-256 `a280c95914226429a617e8c1892d45de73887b53ad5fc16683c5994e65437a31`. Public release and tag ref independently match the built artifact.
 
-Hosted update/rollback run 48045366360 passed for build 732; exact evidence `_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.168.log`. The tested source remains `6e82d118db79824193f941c2485eae3a9de9e496` even though persistence creates later evidence-only commits. Any source, workflow, test or release-input change requires fresh exact-input verification.
+The tested source remains `c3625cb1cb7253056fafd67932a6a50ddd491611` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Remaining acceptance and risks
 
@@ -105,3 +163,5 @@ Hosted update/rollback run 48045366360 passed for build 732; exact evidence `_AG
 Next: Verify the immutable v8.8.147 release and its packaged update and rollback. Under #793 verify the actual Heaven2 launcher, installed process and build. Under #946 verify that applying one alternate removal clears pending changes and preserves the primary and unmanaged files. Preserve the broader #946 workflow, performance and physical-game obligations.
 
 Auto Populate checks pre-Iceborne armor materials since v8.8.119. See product PR #913 for profile recovery and verification.
+
+</details>

@@ -17,6 +17,19 @@ public sealed partial class XamlBindingSafetyTests
     }
 
     [Fact]
+    public void FrameworkAndCategoryFiltersAreVisibleWithTheOrganizationPanelClosed()
+    {
+        var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));
+        XNamespace wpf = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var visibleFilters = Assert.Single(document.Descendants(wpf + "WrapPanel"),
+            panel => (string?)panel.Attribute(xaml + "Name") == "ModLibraryToolbar");
+        Assert.Collection(visibleFilters.Elements(wpf + "ComboBox"),
+            filter => Assert.Equal("{Binding CategoryFilter,Mode=TwoWay}", (string?)filter.Attribute("SelectedItem")),
+            filter => Assert.Equal("{Binding FrameworkFilter,Mode=TwoWay}", (string?)filter.Attribute("SelectedItem")));
+    }
+
+    [Fact]
     public void LibraryViewRefreshCannotOverlapGridRowEdits()
     {
         var document = XDocument.Load(Path.Combine(FindRepositoryRoot(), "src", "MhwModManager.App", "MainWindow.xaml"));
@@ -32,10 +45,22 @@ public sealed partial class XamlBindingSafetyTests
             template => (string?)template.Attribute(xaml + "Key") == "ModDetailsTemplate");
         Assert.Contains(details.Descendants(wpf + "CheckBox"), box =>
             (string?)box.Attribute("IsChecked") == "{Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}");
-        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)library.Attribute("RowDetailsTemplate"));
+        Assert.Null(library.Attribute("RowDetailsTemplate"));
+        Assert.Empty(library.Elements(wpf + "DataGrid.RowDetailsTemplate"));
         var docked = Assert.Single(document.Descendants(wpf + "ContentControl"),
             content => (string?)content.Attribute(xaml + "Name") == "DockedModDetails");
-        Assert.Equal((string?)library.Attribute("RowDetailsTemplate"), (string?)docked.Attribute("ContentTemplate"));
+        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)docked.Attribute("ContentTemplate"));
+        Assert.Equal("{Binding SelectedLibraryItem}", (string?)docked.Attribute("Content"));
+
+        var title = Assert.Single(details.Descendants(wpf + "TextBlock"),
+            text => (string?)text.Attribute("Text") == "{Binding DisplayName}");
+        var inline = Assert.Single(title.Descendants(wpf + "DataTrigger"),
+            trigger => (string?)trigger.Attribute("Binding") ==
+                "{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}");
+        Assert.Equal("True", (string?)inline.Attribute("Value"));
+        var visibility = Assert.Single(inline.Elements(wpf + "Setter"));
+        Assert.Equal("Visibility", (string?)visibility.Attribute("Property"));
+        Assert.Equal("Collapsed", (string?)visibility.Attribute("Value"));
     }
 
     [Fact]
@@ -66,7 +91,7 @@ public sealed partial class XamlBindingSafetyTests
         Assert.Equal("True", (string?)focus.Attribute("Value"));
         var focusSetter = Assert.Single(focus.Elements(wpf + "Setter"));
         Assert.Equal("BorderBrush", (string?)focusSetter.Attribute("Property"));
-        Assert.Equal("{StaticResource FocusRing}", (string?)focusSetter.Attribute("Value"));
+        Assert.Equal("{DynamicResource FocusRing}", (string?)focusSetter.Attribute("Value"));
         Assert.Equal("32", (string?)stagingControl.Attribute("MinHeight"));
         Assert.Equal("{Binding Enabled}", (string?)componentLabel.Descendants(wpf + "DataTrigger").Single().Attribute("Binding"));
         Assert.Equal("{Binding Label}", (string?)stagingControl.Attribute("AutomationProperties.Name"));
@@ -245,9 +270,12 @@ public sealed partial class XamlBindingSafetyTests
         Assert.Contains("ContentStringFormat=\"{TemplateBinding ItemStringFormat}\"", appXaml);
         Assert.DoesNotContain("ContentTemplate=\"{TemplateBinding SelectionBoxItemTemplate}\"", appXaml);
         Assert.DoesNotContain("ContentStringFormat=\"{TemplateBinding SelectionBoxItemStringFormat}\"", appXaml);
-        Assert.Contains("Property=\"Foreground\" Value=\"{StaticResource Text}\"", appXaml);
-        Assert.Contains("Property=\"Background\" Value=\"#0C1015\"", appXaml);
-        Assert.Contains("Background=\"{StaticResource Panel2}\"", appXaml);
+        Assert.Contains("Property=\"Foreground\" Value=\"{DynamicResource Text}\"", appXaml);
+        var style = System.Xml.Linq.XDocument.Parse(appXaml).Descendants()
+            .Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "ComboBox" && !e.Attributes().Any(a => a.Name.LocalName == "Key"));
+        var background = style.Elements().Single(e => (string?)e.Attribute("Property") == "Background");
+        Assert.Equal("{DynamicResource Bg}", (string?)background.Attribute("Value"));
+        Assert.Contains("Background=\"{DynamicResource Panel2}\"", appXaml);
         Assert.DoesNotContain("SystemColors.ControlBrushKey", appXaml);
         Assert.DoesNotContain("SystemColors.ControlTextBrushKey", appXaml);
     }

@@ -2,6 +2,7 @@ using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
@@ -11,8 +12,9 @@ namespace MhwModManager.AutomationTests;
 /// original is archived. Its next startup must not create another package or
 /// delete either copy on the basis of an unverified assumption.
 /// </summary>
-public sealed class InboxPublicationRecoveryTests : IDisposable
+public sealed class InboxPublicationRecoveryTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(),
         "umm-inbox-recovery-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -128,8 +130,7 @@ public sealed class InboxPublicationRecoveryTests : IDisposable
 
     private async Task<ManagerDatabase> CreateDatabaseAsync(string file)
     {
-        var db = new ManagerDatabase(Path.Combine(root, file));
-        await db.InitializeAsync(Token);
+        var db = await databases.CreateAsync(Path.Combine(root, file), Token);
         return db;
     }
 
@@ -144,11 +145,5 @@ public sealed class InboxPublicationRecoveryTests : IDisposable
             new AutoCategoryService(db), inbox, mods);
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

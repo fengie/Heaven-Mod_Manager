@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using MhwModManager.Filesystem;
+using MhwModManager.Mhw;
 
 namespace MhwModManager.SelfTest;
 
@@ -21,9 +22,10 @@ internal static class SourceInspectionCommand
               (command == "read" && args.Length == 5) ||
               (command == "read-range" && args.Length == 7) ||
               (command == "list-nested" && args.Length >= 5) ||
-              (command == "read-nested-range" && args.Length >= 8)))
+              (command == "read-nested-range" && args.Length >= 8) ||
+              (command == "mrl3-textures" && args.Length >= 5)))
         {
-            Console.Error.WriteLine("Usage: --inspect-mod-source list|census|read|read-range|list-nested|read-nested-range <source> [archive members...] [member] [offset count] <private-report.json>");
+            Console.Error.WriteLine("Usage: --inspect-mod-source list|census|read|read-range|list-nested|read-nested-range|mrl3-textures <source> [archive members...] [member] [offset count] <private-report.json>");
             return 2;
         }
 
@@ -53,6 +55,20 @@ internal static class SourceInspectionCommand
                 report = await SourceModInspector.ReadAsync(source, args[3], token).ConfigureAwait(false);
             else if (command == "list-nested")
                 report = await SourceModInspector.InspectNestedAsync(source, args[3..^1], token).ConfigureAwait(false);
+            else if (command == "mrl3-textures")
+            {
+                var member = args[^2];
+                if (!member.EndsWith(".mrl3", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Select an MHW material file.");
+                var material = args.Length == 5
+                    ? await SourceModInspector.ReadRangeAsync(source, member, 0,
+                        MhwMaterialTextureReferences.MaximumFileBytes, token).ConfigureAwait(false)
+                    : await SourceModInspector.ReadNestedRangeAsync(source, args[3..^2], member, 0,
+                        MhwMaterialTextureReferences.MaximumFileBytes, token).ConfigureAwait(false);
+                if (!material.Complete) throw new InvalidDataException("MHW material read is incomplete.");
+                report = new { material.RelativePath, material.FileLength, material.Sha256, material.ArchiveChain,
+                    TexturePaths = MhwMaterialTextureReferences.Read(material.Bytes) };
+            }
             else
             {
                 if (!long.TryParse(args[^3], NumberStyles.None, CultureInfo.InvariantCulture, out var offset) ||

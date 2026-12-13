@@ -24,6 +24,10 @@ public sealed class DuplicateCleanupService(
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var mods = await db.GetModsAsync(includeShelfSources:false,includeExactCopies:true,ct);
+        var custody=await db.GetSettingsByPrefixAsync(ArmorOutfitPreference.ComponentSourcePrefix,ct);
+        var outfitIds=custody.Select(pair=>pair.Key[ArmorOutfitPreference.ComponentSourcePrefix.Length..])
+            .Concat(custody.Values).ToHashSet(StringComparer.Ordinal);
+        mods=mods.Where(mod=>!outfitIds.Contains(mod.Id)).ToArray();
         var activeIds = mods.Where(mod => !mod.IsSuperseded)
             .Select(mod => mod.Id).ToHashSet(StringComparer.Ordinal);
         var fingerprintsByMod = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -148,6 +152,9 @@ public sealed class DuplicateCleanupService(
         foreach (var id in candidates)
         {
             ct.ThrowIfCancellationRequested();
+            // Recheck custody at the destructive boundary, not only in the analysis snapshot.
+            var custody=await db.GetSettingsByPrefixAsync(ArmorOutfitPreference.ComponentSourcePrefix,ct);
+            if(custody.ContainsKey(ArmorOutfitPreference.ComponentSourcePrefix+id) || custody.Values.Contains(id,StringComparer.Ordinal)) continue;
             if (!mods.TryGetValue(id, out var mod) || mod.Enabled || !Directory.Exists(mod.SourcePath) ||
                 overlapping.Contains(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.SourcePath)))) continue;
             if (keepers.TryGetValue(id, out var keeperId) &&

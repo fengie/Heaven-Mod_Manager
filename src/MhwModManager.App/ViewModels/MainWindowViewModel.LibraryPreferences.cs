@@ -1,6 +1,7 @@
 using System.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MhwModManager.Automation;
 using MhwModManager.Core;
 
 namespace MhwModManager.App.ViewModels;
@@ -8,6 +9,7 @@ namespace MhwModManager.App.ViewModels;
 public sealed partial class MainWindowViewModel
 {
     private const string AllCategories = "All categories";
+    private const string AllFrameworks = "All frameworks";
     private static readonly HashSet<string> ViewModes = new(PathRules.Comparer)
     {
         "All", "Enabled", "Disabled", "Favorites", "Staged", "Updates", "FamilyLinks",
@@ -19,6 +21,18 @@ public sealed partial class MainWindowViewModel
     private bool suppressLibraryFilterRefresh;
 
     [ObservableProperty] private string categoryFilter = AllCategories;
+    [ObservableProperty] private string frameworkFilter = AllFrameworks;
+
+    public IReadOnlyList<string> LibraryFrameworks { get; } = [AllFrameworks, .. ModFrameworkEvidence.KnownFrameworks];
+
+    partial void OnFrameworkFilterChanged(string value)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (suppressLibraryFilterRefresh) return;
+        if (string.IsNullOrWhiteSpace(value)) { FrameworkFilter = AllFrameworks; return; }
+        RefreshLibraryFilters();
+        NotifyVisibleModState();
+    }
     [ObservableProperty] private string newSavedViewName = "";
     [ObservableProperty] private SavedLibraryView? selectedSavedLibraryView;
     [ObservableProperty] private string customCategoryText = "";
@@ -100,7 +114,8 @@ public sealed partial class MainWindowViewModel
             StatusText = "Enter a view name of 1–64 characters and use a valid filter (search up to 512 characters).";
             return;
         }
-        var view = new SavedLibraryView(name, ModViewMode, SearchText, CategoryFilter);
+        var view = new SavedLibraryView(name, ModViewMode, SearchText, CategoryFilter,
+            FrameworkFilter == AllFrameworks ? null : FrameworkFilter);
         SavedLibraryViews.ReplaceAll(SavedLibraryViews.Where(item=>!PathRules.Comparer.Equals(item.Name,name))
             .Append(view).OrderBy(item=>item.Name,PathRules.Comparer).ToArray());
         SelectedSavedLibraryView=view;
@@ -119,7 +134,14 @@ public sealed partial class MainWindowViewModel
         }
         if (!LibraryCategories.Contains(view.Category,PathRules.Comparer)) LibraryCategories.Add(view.Category);
         suppressLibraryFilterRefresh = true;
-        try { ModViewMode=view.Mode; SearchText=view.Query; CategoryFilter=view.Category; }
+        try
+        {
+            ModViewMode=view.Mode;
+            SearchText=view.Query;
+            CategoryFilter=view.Category;
+            FrameworkFilter = view.Framework is not null && LibraryFrameworks.Contains(view.Framework)
+                ? view.Framework : AllFrameworks;
+        }
         finally { suppressLibraryFilterRefresh=false; }
         searchCts?.Cancel();
         RefreshLibraryFilters();

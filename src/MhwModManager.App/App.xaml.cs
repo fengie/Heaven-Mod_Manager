@@ -17,6 +17,7 @@ namespace MhwModManager.App;
 public sealed partial class App:Application, IDisposable
 {
     public static AppServices Services {get;private set;}=null!;
+    internal WorkspaceTheme Appearance { get; private set; } = null!;
     private DispatcherWatchdog? watchdog;
     private FileChangeHintService? changeHints;
     private bool disposed;
@@ -80,6 +81,9 @@ public sealed partial class App:Application, IDisposable
         var startup=StartupDiagnosticSession.Start(bootstrapRoot);
         startup.Info("startup.begin", $"Arguments: {UpdateHealthProtocol.FormatArgumentsForDiagnostics(e.Args)}; MasterLog={UnifiedDebugLog.FilePath}");
 
+        var themeRoot = AppPaths.ResolveToolRoot(Environment.GetEnvironmentVariable("MOD_MANAGER_HOME"),
+            Environment.GetEnvironmentVariable("MHW_MANAGER_HOME"), AppContext.BaseDirectory);
+        Appearance = new WorkspaceTheme(Resources, Path.Combine(themeRoot, "State", "appearance.txt"));
         var splash=new StartupWindow();
         splash.Show();
         await Dispatcher.Yield(DispatcherPriority.Background);
@@ -285,6 +289,14 @@ public sealed partial class App:Application, IDisposable
         }
     }
 
+    internal static DeploymentPlanner CreateDeploymentPlanner(GameProfile game, BlobStore blobs)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return new(new ConflictEngine(game), game,
+            new CnsCapturedContentReader(blobs).ReadIdentities, new CapturedUnrealPakAssets(blobs).Read,
+            SideloaderZipmod.SupportsProfile(game) ? new CapturedSideloaderIdentity(blobs).Read : null);
+    }
+
     private static async Task<AppServices> LoadGameSessionAsync(
         AppPaths paths,
         StartupDiagnosticSession startup,
@@ -314,8 +326,7 @@ public sealed partial class App:Application, IDisposable
             var catalog=startup.Run("services.catalog",()=>new CatalogService(db,scanner,paths.ModsRoot,paths.LegacyModsRoot,
                 inspectShelf: paths.Game.AdapterId == "unreal-paks" ? (dir, ct) => collectionIntake.InspectManagedShelf(dir, paths.Game, ct) : null,
                 discoverChildren: paths.Game.AdapterId == "unreal-paks" ? (dir, ct) => collectionIntake.SelectableManagedFolders(dir, paths.Game, ct) : null));
-            var planner=startup.Run("services.deployment-planner",()=>new DeploymentPlanner(new ConflictEngine(paths.Game),paths.Game,
-                new CnsCapturedContentReader(blobs).ReadIdentities));
+            var planner=startup.Run("services.deployment-planner",()=>CreateDeploymentPlanner(paths.Game,blobs));
             var executor=startup.Run("services.deployment-executor",()=>new DeploymentExecutor(db,blobs,hash,paths.GameRoot));
             var guard=startup.Run("services.game-process-guard",()=>new GameProcessGuard(paths.Game));
             var health=startup.Run("services.health",()=>new HealthService(db,plannerSnapshots,hash,blobs,executor.Destination,paths.Game));

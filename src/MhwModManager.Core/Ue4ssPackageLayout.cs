@@ -18,6 +18,14 @@ public static class Ue4ssPackageLayout
         return count == 0 || !PathRules.IsSafeArchiveRelativePath(path) ? null : string.Join('/', parts.Take(count));
     }
 
+    public static bool IsProjectSharedSettingsPath(string path, string project)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return !string.IsNullOrEmpty(project) && PathRules.IsSafeArchiveRelativePath(path) &&
+            path.Replace('\\', '/').Equals(project + "/Binaries/Win64/ue4ss/UE4SS-settings.ini",
+                StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string[] ModRoots(GameProfile profile)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -41,12 +49,22 @@ public static class Ue4ssPackageLayout
         return roots.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    public static bool IsSeparatePayload(string memberPath)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var normalized = memberPath.Replace('\\', '/');
+        return UnrealPakLayout.IsMember(normalized) ||
+            Path.GetExtension(normalized).ToLowerInvariant() is ".zip" or ".7z" or ".rar" ||
+            normalized.EndsWith("fomod/ModuleConfig.xml", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static bool IsEntrypoint(string modName, string modRelativePath)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var member = modRelativePath.Replace('\\', '/');
         return member.Equals("Scripts/main.lua", StringComparison.OrdinalIgnoreCase) ||
             member.Equals("dlls/main.dll", StringComparison.OrdinalIgnoreCase) ||
-            member.Equals("dlls/" + modName + ".dll", StringComparison.OrdinalIgnoreCase);
+            (!string.IsNullOrWhiteSpace(modName) &&
+                member.Equals("dlls/" + modName + ".dll", StringComparison.OrdinalIgnoreCase));
     }
 }

@@ -14,6 +14,12 @@ public static class AuthoredPackageFamily
             extension.Equals(".md", StringComparison.OrdinalIgnoreCase) && ManagedCollectionNotes.IsNote(path);
     }
 
+    public static bool IsPackageNote(string path)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return ManagedCollectionNotes.IsNote(path) || Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static IReadOnlyList<AuthoredPart> Read(string root, GameProfile? game, CancellationToken ct)
     {
         using var trace = MasterDebugLog.BeginMethod();
@@ -26,7 +32,7 @@ public static class AuthoredPackageFamily
         var rootFiles = Directory.EnumerateFiles(root).Take(18).ToArray();
         var notes = rootFiles.Where(path => !Path.GetFileName(path).Equals("mod-intake.json", StringComparison.OrdinalIgnoreCase)).ToArray();
         if (notes.Length is 0 or > 16 || rootFiles.Length - notes.Length > 1 ||
-            !notes.All(path => ManagedCollectionNotes.IsNote(path) || Path.GetExtension(path).Equals(".txt", StringComparison.OrdinalIgnoreCase))) return [];
+            !notes.All(IsPackageNote)) return [];
         if (dirs.Concat(rootFiles).Any(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)) return [];
         var labels = dirs.Select(Path.GetFileName).ToArray();
         if (labels.Distinct(PathRules.Comparer).Count() != labels.Length) return [];
@@ -40,9 +46,7 @@ public static class AuthoredPackageFamily
             return game?.AdapterId=="unreal-paks" && labels.Count(name=>name is {Length:>0} && char.IsAsciiDigit(name[0]))>1
                 ? ParameterFamilyReader.Read(root,ct) : [];
 
-        // A note name can identify the file to read. Relationship evidence comes from its contents.
-        var text = string.Join("\n", notes.Where(IsInstructionNote)
-            .Select(ReadBoundedNote)).ToLowerInvariant();
+        var text = string.Join("\n", notes.Where(IsInstructionNote).Select(ReadBoundedNote)).ToLowerInvariant();
         if (alternatives)
         {
             var feature = contrast[0]!.Value.Feature;
@@ -55,6 +59,14 @@ public static class AuthoredPackageFamily
             }
             return dirs.Select(dir => new AuthoredPart(Path.GetFileName(dir), dir, "Option", feature)).ToArray();
         }
+        // Some authors explicitly put the instruction in the note title and
+        // refer to it from the body. A filename alone supplies no relationship.
+        text = string.Join("\n", notes.Where(IsInstructionNote).Select(path =>
+        {
+            var body = ReadBoundedNote(path);
+            var refersToTitle = body.Trim().TrimEnd('.', '!').Equals("title says it all", StringComparison.OrdinalIgnoreCase);
+            return refersToTitle ? Path.GetFileNameWithoutExtension(path) + "\n" + body : body;
+        })).ToLowerInvariant();
         var statements = text.Split(['.', '!', '?', ';', '\n', '\r'],
                 StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(statement => statement.TrimStart('-', '*', ' ')).ToArray();
@@ -103,9 +115,9 @@ public static class AuthoredPackageFamily
         using var trace = MasterDebugLog.BeginMethod();
         // Recognize explicit author instructions and leave ambiguous prose for review.
         return statements.Any(statement => statement is
-            "install the main file first" or "install main file first" or "requires the main file" or
+            "install the main file first" or "install main file first" or "download main file first" or "requires the main file" or
             "requires main file" or "main file required" or "the main file is required" or
-            "this optional file requires the main file" or
+            "this optional file requires the main file" or "the optional file requires the main file" or
             "use this add-on together with the main files" or
             "use this add-on together with the main files to activate it") &&
             !statements.Any(statement => statement is

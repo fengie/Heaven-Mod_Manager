@@ -8,6 +8,54 @@ namespace MhwModManager.App.ViewModels;
 
 public sealed partial class MainWindowViewModel
 {
+    internal static string[] InspectionSources(IEnumerable<ModRowViewModel> rows)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return rows.SelectMany(row => row.Members).Select(member => member.SourcePath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    internal static IReadOnlyList<ModLayoutReviewSource> PreviewManagedCollectionLayouts(
+        GameModIntakeService intake, string home, GameProfile game, IReadOnlyList<GameProfile> registered,
+        IEnumerable<string> sources, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var results = new List<ModLayoutReviewSource>();
+        var packages = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var source in sources)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var root = ModLayoutPreview.InspectionRoot(home, source, game, registered);
+                packages[root] = packages.GetValueOrDefault(root) + 1;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       or InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                results.Add(new ModLayoutReviewSource(source, null, ex.Message));
+            }
+        }
+        foreach (var (root, count) in packages)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var snapshot = intake.PreviewManagedCollectionLayoutWithEvidence(root, game, ct);
+                results.Add(new ModLayoutReviewSource(root, snapshot, null, count));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       or InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                MasterDebugLog.Write("MOD-INTAKE", "Existing package layout could not be inspected.", ex);
+                results.Add(new ModLayoutReviewSource(root, null, ex.Message, count));
+            }
+        }
+        return results;
+    }
+
     /// <summary>
     /// Inspect all existing tracked source packages, including one-package,
     /// enabled and pending-change items. This command never stages, enables,
@@ -18,10 +66,7 @@ public sealed partial class MainWindowViewModel
     private async Task InspectExistingModCollections()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var sources = Mods.Select(row => row.SourcePath)
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        var sources = InspectionSources(Mods);
         if (sources.Length == 0)
         {
             StatusText = "There are no tracked source packages to inspect.";
@@ -34,30 +79,16 @@ public sealed partial class MainWindowViewModel
             {
                 EnsureGameIntake();
                 var intake = gameIntake!;
-                var inspections = new List<ModLayoutReviewSource>(sources.Length);
-                foreach (var source in sources)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    try
-                    {
-                        var snapshot = await Task.Run(
-                            () => intake.PreviewManagedCollectionLayout(source, s.Paths.Game, ct), ct);
-                        inspections.Add(new ModLayoutReviewSource(source, snapshot, null));
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
-                                               or InvalidDataException or ArgumentException
-                                               or InvalidOperationException)
-                    {
-                        MasterDebugLog.Write("MOD-INTAKE",
-                            "Existing managed package layout could not be inspected.", ex);
-                        inspections.Add(new ModLayoutReviewSource(source, null, ex.Message));
-                    }
-                }
+                var game = s.Paths.Game;
+                var home = s.Paths.ToolRoot;
+                var registered = s.GameRegistry.Load().ToArray();
+                var inspections = await Task.Run(() =>
+                    PreviewManagedCollectionLayouts(intake, home, game, registered, sources, ct), ct);
 
-                var successes = inspections.Count(result => result.Inspection is not null);
+                var successes = inspections.Where(result => result.Inspection is not null).Sum(result => result.SourceCount);
                 var fileCount = inspections.Sum(result => result.Inspection?.FileCount ?? 0);
                 var groupCount = inspections.Sum(result => result.Inspection?.Groups.Count ?? 0);
-                StatusText = $"Read-only layout inspection: {successes}/{sources.Length} source packages, " +
+                StatusText = $"Read-only layout inspection: {successes}/{sources.Length} tracked sources, " +
                     $"{fileCount:N0} files, {groupCount:N0} groups. No original files or state changed.";
                 new ModLayoutReviewWindow(inspections)
                 {

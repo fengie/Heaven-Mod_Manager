@@ -19,15 +19,21 @@ public sealed class GameProfileEditorWindow : Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"game={profile.Id}");
         original=profile;
+        // Implicit Window styles do not match this derived dialog's type.
+        SetResourceReference(StyleProperty,typeof(Window));
         Title=$"Game settings — {profile.DisplayName}";
         Width=680;Height=600;MinWidth=580;MinHeight=540;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         ResizeMode=ResizeMode.CanResizeWithGrip;
-        var root=new Grid{Margin=new Thickness(28)};
+        var layout=new Grid{Margin=new Thickness(28)};
+        layout.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
+        layout.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        Content=layout;
+        var root=new Grid();
         for(var i=0;i<8;i++)root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
-        root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        Content=root;
+        var form=new ScrollViewer{Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+        layout.Children.Add(form);
         var row=0;
         var heading=new StackPanel();
         heading.Children.Add(new TextBlock{Text="Game settings",FontSize=24,FontWeight=FontWeights.SemiBold});
@@ -59,7 +65,7 @@ public sealed class GameProfileEditorWindow : Window
         var footer=new Grid{Margin=new Thickness(0,22,0,0)};
         footer.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         footer.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        var keyHint=new TextBlock{Text="Enter saves changes  •  Esc cancels",VerticalAlignment=VerticalAlignment.Center,FontSize=11};
+        var keyHint=new TextBlock{Text="Enter saves changes  •  Esc cancels",VerticalAlignment=VerticalAlignment.Center,FontSize=11,TextWrapping=TextWrapping.Wrap};
         keyHint.SetResourceReference(TextBlock.ForegroundProperty,"Muted");
         footer.Children.Add(keyHint);
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
@@ -68,7 +74,7 @@ public sealed class GameProfileEditorWindow : Window
         save.SetResourceReference(Button.StyleProperty,"PrimaryButton");
         buttons.Children.Add(cancel);buttons.Children.Add(save);
         Grid.SetColumn(buttons,1);footer.Children.Add(buttons);
-        Grid.SetRow(footer,9);root.Children.Add(footer);
+        Grid.SetRow(footer,1);layout.Children.Add(footer);
         save.Click+=(_,_)=>Save();
     }
 

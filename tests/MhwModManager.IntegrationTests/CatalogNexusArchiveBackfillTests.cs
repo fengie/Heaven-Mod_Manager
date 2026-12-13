@@ -1,12 +1,14 @@
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class CatalogNexusArchiveBackfillTests : IDisposable
+public sealed class CatalogNexusArchiveBackfillTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-nexus-backfill-" + Guid.NewGuid().ToString("N"));
 
@@ -144,16 +146,11 @@ public sealed class CatalogNexusArchiveBackfillTests : IDisposable
 
     private async Task<(ManagerDatabase Db, CatalogService Catalog)> CreateCatalogAsync()
     {
-        var db = new ManagerDatabase(Path.Combine(root, "state", "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, "state", "manager.db"), TestToken);
         var game = GameProfile.MonsterHunterWorld(Path.Combine(root, "game"));
         var scanner = new ModScanner(db, new BlobStore(Path.Combine(root, "blobs"), db), new HashingService(), game);
         return (db, new CatalogService(db, scanner, Path.Combine(root, "Installed")));
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

@@ -27,9 +27,9 @@ function Continuity([string]$Text,[string]$Name){
 }
 
 function VerificationSection([string]$Text,[string]$Name){
-    $match=[regex]::Match($Text,'(?ms)^## Verification boundary\s*\r?\n.*?(?=^## |\z)')
-    if(-not $match.Success){throw "$Name must contain a bounded Verification boundary section."}
-    return $match.Value
+    $boundarySections=[regex]::Matches($Text,'(?ms)^## Verification boundary\s*\r?\n.*?(?=^## |\z)')
+    if($boundarySections.Count -ne 1){throw "$Name must contain exactly one bounded Verification boundary section."}
+    return $boundarySections[0].Value
 }
 foreach($forbidden in @('_AGENT_TRAINING','plugins','heaven-bridge','tools','GLOBAL_GIT_DIRECTIVE.md')){
     if(Test-Path -LiteralPath (Join-Path $Root $forbidden)){throw "MHW must not contain migrated global ownership path: $forbidden"}
@@ -123,8 +123,9 @@ Continuity $start 'Current handoff'
 # release will fail the synthetic evidence-closure synchronization fixture.
 $stateVerification=VerificationSection $currentState 'CURRENT_STATE'
 $handoffVerification=VerificationSection $start 'Current handoff'
-$nextStepsVerification=[regex]::Match((Active '_AGENT_CONTEXT/NEXT_STEPS.md'),'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
-if(-not $nextStepsVerification.Success){throw 'NEXT_STEPS must contain a bounded Current release acceptance section.'}
+$nextStepsVerificationSections=[regex]::Matches((Active '_AGENT_CONTEXT/NEXT_STEPS.md'),'(?ms)^## Current release acceptance[ \t]*\r?\n.*?(?=^## |\z)')
+if($nextStepsVerificationSections.Count -ne 1){throw 'NEXT_STEPS must contain exactly one bounded Current release acceptance section.'}
+$nextStepsVerification=$nextStepsVerificationSections[0]
 
 $currentClosureRelative="_AGENT_CONTEXT/EVIDENCE/v$version-heaven-windows-closure.log"
 $currentClosurePath=Join-Path $Root ($currentClosureRelative.Replace([char]47,[char]92))
@@ -194,6 +195,52 @@ foreach($entry in @($stageStatus.stages)){
 }
 
 & (Join-Path $Root 'scripts\testing\Test-HeavenToolboxOwnership.ps1') -Root $Root
+# Local early feedback only. Hosted verification independently runs WpfControlInventoryTests.
+if ($env:GITHUB_ACTIONS -ne 'true' -and (Test-Path -LiteralPath (Join-Path $Root '.git'))) {
+    # The fast syntax check cannot detect a missing trace. Run the same
+    # fingerprint verifier as CI, which writes its scan state even on failure.
+    $changes = git -C $Root ls-files --others --exclude-standard -- 'src/*.cs'
+    $checkTrace = $LASTEXITCODE -ne 0 -or [bool]$changes
+    if (!$checkTrace) {
+        git -C $Root diff --quiet refs/remotes/origin/main -- 'src/*.cs'
+        $checkTrace = $LASTEXITCODE -ne 0
+    }
+    if ($checkTrace) {
+        $scratch = Join-Path ([IO.Path]::GetTempPath()) ('mhw-trace-' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $scratch -ErrorAction Stop
+        $baseline = Join-Path $scratch 'baseline.json'
+        $report = Join-Path $scratch 'report.json'
+        try {
+            Copy-Item -LiteralPath (Join-Path $Root '.verification/function-status.json') -Destination $baseline
+            $project = Join-Path $Root 'tests/MhwModManager.FunctionVerifier/MhwModManager.FunctionVerifier.csproj'
+            & dotnet run -c Release --project $project -- --root $Root --mode scan --baseline $baseline --report $report
+            if ($LASTEXITCODE) { throw 'ERROR: Function fingerprint preflight failed. Review the trace diagnostics above.' }
+        } finally {
+            foreach ($file in @($baseline,$report)) {
+                if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
+            }
+            [IO.Directory]::Delete($scratch, $false)
+        }
+    }
+    $inventory = 'docs/verification/wpf-control-inventory.txt'
+    $scanner = 'scripts/Get-WpfControlInventory.ps1'
+    $inputs = @('src/MhwModManager.App/*.xaml','src/MhwModManager.App/*.cs',$inventory,$scanner)
+    $null = git -C $Root rev-parse --verify --quiet refs/remotes/origin/main
+    $scan = $LASTEXITCODE -ne 0
+    if (!$scan) {
+        git -C $Root diff --quiet refs/remotes/origin/main -- @inputs
+        $scan = $LASTEXITCODE -ne 0
+        if (!$scan) {
+            $newFiles = git -C $Root ls-files --others --exclude-standard -- @inputs
+            $scan = $LASTEXITCODE -ne 0 -or [bool]$newFiles
+        }
+    }
+    if ($scan) {
+        $shell = if (Get-Command pwsh.exe -CommandType Application -ErrorAction SilentlyContinue) { 'pwsh.exe' } else { 'powershell.exe' }
+        & $shell -NoLogo -NoProfile -NonInteractive -File (Join-Path $Root $scanner) -VerifyAgainst (Join-Path $Root $inventory)
+        if ($LASTEXITCODE) { throw 'WPF control inventory preflight failed.' }
+    }
+}
 if($FeatureCandidate){
     Write-Host 'INFO: feature-candidate mode defers canonical release-version surface parity to the exact-main release gate.' -ForegroundColor Yellow
 }

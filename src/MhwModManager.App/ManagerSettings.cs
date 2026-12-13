@@ -4,7 +4,7 @@ using MhwModManager.Core;
 
 namespace MhwModManager.App;
 
-public sealed record SavedLibraryView(string Name, string Mode, string Query, string Category);
+public sealed record SavedLibraryView(string Name, string Mode, string Query, string Category, string? Framework = null);
 
 public sealed class ManagerSettings
 {

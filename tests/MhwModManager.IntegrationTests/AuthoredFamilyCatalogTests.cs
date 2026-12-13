@@ -102,6 +102,26 @@ public sealed class AuthoredFamilyCatalogTests
     }
 
     [Fact]
+    public async Task ReferencedNoteTitleCannotEstablishUnrealAlternativeChoices()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Directory.CreateTempSubdirectory("family-title-contrast-");
+        try
+        {
+            var game = DiscoveredGameProfiles.Load().First(profile => profile.AdapterId == "unreal-paks");
+            foreach (var label in new[] { "WITH_Cape", "NO_Cape" })
+            {
+                var folder = root.CreateSubdirectory(label);
+                await File.WriteAllTextAsync(Path.Combine(folder.FullName, "outfit.pak"), label, ct);
+            }
+            await File.WriteAllTextAsync(Path.Combine(root.FullName, "Do not choose one.txt"),
+                "title says it all", ct);
+            Assert.Empty(AuthoredPackageFamily.Read(root.FullName, game, ct));
+        }
+        finally { root.Delete(true); }
+    }
+
+    [Fact]
     public async Task NestedChoicesShareTheirExistingShelfOwnershipAcrossRefreshes()
     {
         var ct=TestContext.Current.CancellationToken;
@@ -219,8 +239,10 @@ public sealed class AuthoredFamilyCatalogTests
         }
     }
 
-    [Fact]
-    public async Task ActiveLegacyPackagePreviewsItsMainAndOptionalOverlayAndSurvivesChangedSource()
+    [Theory]
+    [InlineData("Main file required.")]
+    [InlineData("title says it all")]
+    public async Task ActiveLegacyPackagePreviewsItsMainAndOptionalOverlayAndSurvivesChangedSource(string authorInstructions)
     {
         var ct = TestContext.Current.CancellationToken;
         var temp = Directory.CreateTempSubdirectory("family-legacy-");
@@ -235,7 +257,8 @@ public sealed class AuthoredFamilyCatalogTests
             var overlay=Path.Combine(root,"Optional File - Alternate","nativePC","npc");
             Directory.CreateDirectory(main);
             Directory.CreateDirectory(overlay);
-            await File.WriteAllTextAsync(Path.Combine(root,"Download main file first..txt"), "Main file required.",ct);
+            var instructions = Path.Combine(root,"Download main file first..txt");
+            await File.WriteAllTextAsync(instructions, authorInstructions,ct);
             await File.WriteAllTextAsync(Path.Combine(main,"body.mod3"),"base",ct);
             await File.WriteAllTextAsync(Path.Combine(main,"other.mod3"),"other",ct);
             await File.WriteAllTextAsync(Path.Combine(overlay,"body.mod3"),"alternate",ct);
@@ -278,6 +301,19 @@ public sealed class AuthoredFamilyCatalogTests
             await File.WriteAllTextAsync(unexpected,"unattributed",ct);
             await Assert.ThrowsAsync<InvalidDataException>(()=>scanner.CaptureAsync(extra,ct));
             File.Delete(unexpected);
+            await File.WriteAllTextAsync(instructions, "Alternate appearance.", ct);
+            await catalog.RefreshFoldersAsync(ct);
+            var held = planner.Build(await repo.LoadAsync(ct));
+            Assert.Empty(held.Changes);
+            var reason = Assert.Single(held.Conflicts, decision => decision.Blocking);
+            Assert.Equal("changed-package-layout", reason.ReasonCode);
+            Assert.Contains("could not verify the saved layout", reason.Explanation);
+            Assert.Equal("base", await File.ReadAllTextAsync(Path.Combine(main,"body.mod3"),ct));
+            Assert.Equal("alternate", await File.ReadAllTextAsync(Path.Combine(overlay,"body.mod3"),ct));
+            Assert.Equal("alternate", await File.ReadAllTextAsync(Path.Combine(game.GameRoot,"nativePC","npc","body.mod3"),ct));
+            await File.WriteAllTextAsync(instructions, authorInstructions, ct);
+            await catalog.RefreshFoldersAsync(ct);
+            Assert.DoesNotContain(await db.GetModsAsync(ct),mod=>mod.RequiresLayoutReview);
             var optionalDir=Directory.GetParent(Directory.GetParent(overlay)!.FullName)!.FullName;
             var parked=Path.Combine(temp.FullName,"offline");
             Directory.Move(optionalDir,parked);

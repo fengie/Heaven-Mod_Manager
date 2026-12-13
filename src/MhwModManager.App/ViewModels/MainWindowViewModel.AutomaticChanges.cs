@@ -10,12 +10,28 @@ public sealed partial class MainWindowViewModel
 {
     private bool discoveryRequested;
     private bool retryDiscoveryOnActivation;
-    private bool rulesNeedApply;
+    private bool explicitRuleApplyRequested;
+    private bool savedDeploymentDiffers;
+    private bool RulesNeedApply
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return explicitRuleApplyRequested || savedDeploymentDiffers;
+        }
+    }
+
+    private void ClearPendingRuleApply()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        explicitRuleApplyRequested = false;
+        savedDeploymentDiffers = false;
+    }
 
     private void RequestRuleApply()
     {
         using var trace = MasterDebugLog.BeginMethod();
-        rulesNeedApply = true;
+        explicitRuleApplyRequested = true;
         Changed();
     }
     private bool automaticChangesScheduled;
@@ -69,7 +85,7 @@ public sealed partial class MainWindowViewModel
             StatusText = "New mods are waiting for the current operation to finish. They will be checked when the window is activated.";
             return;
         }
-        if (operationName != "deployment.apply" || (StagedCount == 0 && !rulesNeedApply)) return;
+        if (operationName != "deployment.apply" || !HasPendingDeployment) return;
         StatusText = "Your mod changes are still pending. Apply after the current operation finishes.";
     }
 
@@ -149,6 +165,7 @@ public sealed partial class MainWindowViewModel
         var protectedIds = await s.Database.GetDiscoveryProtectedIdsAsync(ct);
         var candidates = mods.Where(m => pending.Contains(m.Id) && !protectedIds.Contains(m.Id) && !m.Enabled && !m.IsSuperseded &&
             !m.RequiresLayoutReview && !m.NeedsRevalidation && m.FamilyId is null &&
+            !LogicalModFamilies.RequiresAddonChoice(s.Paths.Game,m) &&
             Directory.Exists(m.SourcePath)).Select(m => m.Id).ToHashSet(PathRules.Comparer);
         if (candidates.Count == 0)
         {
@@ -176,7 +193,10 @@ public sealed partial class MainWindowViewModel
             {
                 Mods=snapshot.Mods.Select(m=>stage.TryGetValue(m.Id,out var choice) ? m with {Enabled=choice.enabled} : m).ToArray()
             });
-            if (!plan.IsBlocked && plan.Changes.Count>0 && plan.Changes.All(change=>change.Kind==ChangeKind.Add &&
+            // A distinct container filename cannot prove its assets coexist with the applied setup.
+            if (!plan.IsBlocked && !plan.Conflicts.Any(decision => decision.ReasonCode is
+                "unreal-pak-coverage-incomplete" or "unreal-iostore-coverage-incomplete" or "unreal-iostore-export-overlap") &&
+                plan.Changes.Count>0 && plan.Changes.All(change=>change.Kind==ChangeKind.Add &&
                 change.ProviderAfter is not null && permitted.Contains(change.ProviderAfter)) &&
                 permitted.SetEquals(plan.Changes.Select(change=>change.ProviderAfter!)) &&
                 (await s.Dependencies.ScanStageAsync(stage.Where(p=>p.Value.enabled).Select(p=>p.Key).ToHashSet(PathRules.Comparer),plan,ct)).All(d=>d.Ready))

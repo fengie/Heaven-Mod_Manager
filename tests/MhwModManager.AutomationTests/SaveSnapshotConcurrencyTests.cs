@@ -1,12 +1,14 @@
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class SaveSnapshotConcurrencyTests : IDisposable
+public sealed class SaveSnapshotConcurrencyTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(),
         "MhwSaveSnapshotConcurrency-" + Guid.NewGuid().ToString("N"));
 
@@ -16,8 +18,7 @@ public sealed class SaveSnapshotConcurrencyTests : IDisposable
     public async Task ActiveCaptureRejectsConcurrentPruningAndCaptureUntilIndexed()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "snapshots.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "snapshots.db"), ct);
         var game = await CreateGameAsync(ct);
         var state = Path.Combine(root, "state");
         var owner = new SaveBackupService(db, state, game);
@@ -55,8 +56,7 @@ public sealed class SaveSnapshotConcurrencyTests : IDisposable
     public async Task FailedCaptureReleasesLeaseWithoutPublishingPartialSnapshot()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "failed.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "failed.db"), ct);
         var game = await CreateGameAsync(ct);
         var state = Path.Combine(root, "failed-state");
         var owner = new SaveBackupService(db, state, game);
@@ -77,8 +77,7 @@ public sealed class SaveSnapshotConcurrencyTests : IDisposable
     public async Task LinkedSnapshotRootCannotBeUsedForCaptureOrPrune()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "linked.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "linked.db"), ct);
         var game = await CreateGameAsync(ct);
         var service = new SaveBackupService(db, Path.Combine(root, "linked-state"), game);
         var external = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
@@ -125,11 +124,5 @@ public sealed class SaveSnapshotConcurrencyTests : IDisposable
         return (long)(await command.ExecuteScalarAsync(ct))!;
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

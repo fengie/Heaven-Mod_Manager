@@ -42,7 +42,14 @@ public static class DeploymentReview
         {
             if (decision.Kind == ConflictKind.None || changed.Contains(decision.Path)) continue;
             var winner = ProviderLabel(decision.WinnerModId, names, "No managed provider");
-            rows.Add(new("Resolved (no file change)", decision.Path, winner, winner,
+            var action = decision.ReasonCode switch
+            {
+                "unreal-pak-coverage-incomplete" or "sideloader-identity-coverage-incomplete" or
+                    UnrealIoStoreExportConflicts.CoverageIncomplete => "Coverage incomplete",
+                UnrealIoStoreExportConflicts.PossibleOverlap => "Review overlap",
+                _ => "Resolved (no file change)"
+            };
+            rows.Add(new(action, decision.Path, winner, winner,
                 null, null, decision.ReasonCode, DescribeDecision(decision)));
         }
         return rows;

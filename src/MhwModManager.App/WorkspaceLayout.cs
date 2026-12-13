@@ -14,7 +14,8 @@ public sealed record WorkspaceLayout(IReadOnlyList<string> NavigationOrder, doub
     public const double DefaultSidebarWidth = 216;
     public const double MinimumSidebarWidth = 160;
     public const double MaximumSidebarWidth = 340;
-    public const double MinimumToolsHeight = 80;
+    // Reserve room for the card chrome, search and first filter row on restored layouts.
+    public const double MinimumToolsHeight = 152;
     public const double MaximumToolsHeight = 340;
     internal const double DefaultModDetailsWidth = 340;
     internal const double MinimumModDetailsWidth = 240;

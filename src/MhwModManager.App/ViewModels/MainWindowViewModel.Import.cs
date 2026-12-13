@@ -14,9 +14,9 @@ public sealed partial class MainWindowViewModel
     private async Task ImportArchive()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var dlg=new OpenFileDialog{Filter="Mod archives|*.zip;*.7z;*.rar|All files|*.*",Multiselect=true};
+        var dlg=new OpenFileDialog{Filter="Mod archives|*.zip;*.7z;*.rar;*.zipmod|All files|*.*",Multiselect=true};
         if(dlg.ShowDialog()!=true)return;
-        if(dlg.FileNames.Length>1)
+        if(dlg.FileNames.Length>1 || SideloaderZipmod.IsContainerPath(dlg.FileName))
         {
             await ImportModPathsAsync(dlg.FileNames);
             return;
@@ -31,11 +31,8 @@ public sealed partial class MainWindowViewModel
             var originalHash=await s.Hashing.HashFileAsync(dlg.FileName,true,ct);
             var hasFomod=inspection.Entries.Any(entry =>
                 entry.Key.Replace('/','\\').EndsWith(@"fomod\ModuleConfig.xml",StringComparison.OrdinalIgnoreCase));
-            var boundaries = ModBoundaryDiscovery.Discover(
-                inspection.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key), Path.GetFileNameWithoutExtension(dlg.FileName));
-            if (boundaries.Candidates.Count > 1 ||
-                boundaries.Candidates.Any(candidate => candidate.Kind == ModBoundaryKind.Archive) ||
-                (!hasFomod && boundaries.NeedsReview))
+            if (ModBoundaryDiscovery.RequiresGlobalArchiveIntake(inspection,
+                Path.GetFileNameWithoutExtension(dlg.FileName), s.Paths.Game, hasFomod))
             {
                 EnsureGameIntake();
                 var report = await gameIntake!.ImportPathAsync(dlg.FileName, ct);
@@ -102,6 +99,8 @@ public sealed partial class MainWindowViewModel
             };
             review.EnableManualAssignment(s.GameRegistry.Load(), (candidate, gameId) =>
                 Task.Run(() => sorter.AssignReviewedPackageAsync(candidate, gameId,
+                    backgroundCts.Token), backgroundCts.Token),
+                (candidate, instructions) => Task.Run(() => sorter.StageWithAuthorInstructionsAsync(candidate, instructions,
                     backgroundCts.Token), backgroundCts.Token));
             review.ShowDialog();
         }

@@ -145,6 +145,8 @@ public sealed partial class MainWindowViewModel
             };
             review.EnableManualAssignment(s.GameRegistry.Load(), (candidate, gameId) =>
                 Task.Run(() => sorter.AssignReviewedPackageAsync(candidate, gameId,
+                    backgroundCts.Token), backgroundCts.Token),
+                (candidate, instructions) => Task.Run(() => sorter.StageWithAuthorInstructionsAsync(candidate, instructions,
                     backgroundCts.Token), backgroundCts.Token));
             review.ShowDialog();
         }

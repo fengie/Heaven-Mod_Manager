@@ -36,25 +36,43 @@ public static class GameModIntakeClassifier
             return new(GameModIntakeKind.Unknown, null,
                 "Package identity inventory exceeds 50,000 paths; review smaller groups.", []);
 
+        if (ManagerDistributionLayout.Directories(relativePaths).Any())
+            return new(GameModIntakeKind.Unknown, null, ManagerDistributionLayout.Reason, []);
+
+        if (string.IsNullOrWhiteSpace(declaredGame) && PlatinumPlayerPairLayout.Read(relativePaths) is not null)
+            return new(GameModIntakeKind.Unknown, null,
+                "Found a paired player asset package. Select the game installation before importing.", []);
+
         // A familiar archive title must never override a different game's strongly
         // characteristic payload, even if that game is not registered locally.
         // Documentation and screenshots may quote another game's directory layout.
         // They are not deployable payload evidence for automatic game routing.
         var payloadPaths = relativePaths.Where(IsDeployablePayloadEvidencePath).ToArray();
-        var hasNativePcSignature = payloadPaths.Any(HasNativePcSegment);
+        var hasNativePcSignature = payloadPaths.Any(HasNativePcSegment) || MhwNativePcArmorLayout.IsPackage(payloadPaths);
         var hasStellarBladeSignature = payloadPaths.Any(HasStellarBladeSignature);
+        var movies = UnrealMovieLayout.Read(relativePaths);
         var mounts = payloadPaths.Where(UnrealPakLayout.IsMember)
             .Select(UnrealPakLayout.ProjectMount).OfType<string>()
+            .Concat(movies is null ? [] : [movies.PakMount])
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var mountedGames = games.Where(game => mounts.Contains(
+        var mountedGames = games.Where(game => (movies is null || movies.Matches(game)) && mounts.Contains(
             UnrealPakLayout.ProjectMount(game.ModRootRelativePath ?? ""), StringComparer.OrdinalIgnoreCase)).ToArray();
         var scriptMounts = payloadPaths.Select(Ue4ssPackageLayout.ProjectModRoot).OfType<string>()
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        // Modern and legacy UE4SS roots can name the same Unreal project.
+        var scriptProjects = scriptMounts.Select(root => root[..root.IndexOf('/')])
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var scriptGames = games.Where(game => Ue4ssPackageLayout.ModRoots(game)
             .Any(root => scriptMounts.Contains(root, StringComparer.OrdinalIgnoreCase))).ToArray();
-        if (scriptMounts.Length > 1 || scriptGames.Length > 1 ||
+        // One project's Content/Paks and UE4SS directories corroborate each
+        // other even when neither layout matches a registered game.
+        var sameProject = scriptProjects.Length == 1 && mounts.Length == 1 &&
+            scriptProjects[0].Equals(mounts[0][..mounts[0].IndexOf('/')], StringComparison.OrdinalIgnoreCase);
+        var sameUnregisteredProject = sameProject && scriptGames.Length == 0 &&
+            mountedGames.Length == 0 && string.IsNullOrWhiteSpace(declaredGame);
+        if (scriptProjects.Length > 1 || scriptGames.Length > 1 ||
             (scriptMounts.Length > 0 && (hasNativePcSignature ||
-                (mounts.Length > 0 && (scriptGames.Length != 1 || mountedGames.Length != 1 ||
+                (mounts.Length > 0 && !sameUnregisteredProject && (!sameProject || scriptGames.Length != 1 || mountedGames.Length != 1 ||
                     scriptGames[0].Id != mountedGames[0].Id)))))
             return new(GameModIntakeKind.Ambiguous, null, "Conflicting project-qualified UE4SS and other loader identities.",
                 scriptGames.Concat(mountedGames).Select(game => game.Id)
@@ -142,6 +160,8 @@ public static class GameModIntakeClassifier
                 && games.Count(other => other.Id.Contains("nier", StringComparison.OrdinalIgnoreCase)) == 1)
                 aliases.Add("nier");
             if (game.IsMonsterHunterWorld) aliases.Add("mhw");
+            if (game.Id.Equals("wuchang-fallen-feathers", StringComparison.OrdinalIgnoreCase))
+                aliases.Add("wuchang");
 
             aliases.RemoveWhere(alias => alias.Length < 4 && alias != "mhw");
             var matchedName = aliases.Any(alias => HasTokenSequence(normalizedName, alias));

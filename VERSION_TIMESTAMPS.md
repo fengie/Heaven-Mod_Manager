@@ -4,6 +4,28 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.191 | December 13, 2026 · 09:26:28 AM EST | Library choices and inventory recovery |
+| 8.8.190 | December 13, 2026 · 08:19:00 AM EST | Outfit providers and stable library rows |
+| 8.8.189 | December 13, 2026 · 07:14:53 AM EST | Visible operation errors |
+| 8.8.188 | December 13, 2026 · 02:07:30 AM EST | Nested mod layout inspection |
+| 8.8.187 | December 12, 2026 · 11:42:47 PM EST | Heaven workspace theme |
+| 8.8.186 | December 12, 2026 · 09:47:12 PM EST | Stellar Blade outfit review |
+| 8.8.185 | December 12, 2026 · 07:30:08 PM EST | Release notifications while Manager is open |
+| 8.8.184 | December 12, 2026 · 11:37:41 AM EST | Readable mod columns and stable operation results |
+| 8.8.183 | December 12, 2026 · 10:21:11 AM EST | Readable operation status and safer support exports |
+| 8.8.182 | December 12, 2026 · 09:13:21 AM EST | Optional armor textures in Monster Hunter World |
+| 8.8.181 | December 12, 2026 · 07:55:59 AM EST | Shared file explanations and safer mod intake |
+| 8.8.180 | December 12, 2026 · 06:49:45 AM EST | Package revisions and library controls |
+| 8.8.179 | December 12, 2026 · 05:05:40 AM EST | Saved profile discovery repair in build 745 |
+| 8.8.178 | December 12, 2026 · 02:47:08 AM EST | Source metadata prepared for Settings viewport/theme; later published as build743 and received on H2; durable Save gap continues in179 |
+| 8.8.177 | December 11, 2026 · 09:39:15 PM EST | Source metadata prepared for header fit; expanded with scoped outfit recovery and readable controls; later published as [build742](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-742), received on H2 per #1187 |
+| 8.8.176 | December 11, 2026 · 3:11:26 PM EST | Version metadata prepared for held Unreal package copy visibility |
+| 8.8.175 | December 11, 2026 · 11:18:04 AM EST | Version metadata prepared for library discovery, dashboard, and Undo |
+| 8.8.174 | December 11, 2026 · 9:26:35 AM EST | Version metadata prepared for nested archive and folder discovery |
+| 8.8.173 | December 11, 2026 · 8:14:56 AM EST | Version metadata prepared for conflict winner recovery and Undo |
+| 8.8.172 | December 11, 2026 · 2:09:29 AM EST | Version metadata prepared for import workspace ownership |
+| 8.8.171 | December 11, 2026 · 1:03:32 AM EST | Version metadata prepared for named UE4SS source intake |
+| 8.8.170 | December 10, 2026 · 9:53:25 PM EST | Version metadata prepared for Unreal container and mixed loader preview |
 | 8.8.169 | December 8, 2026 · 6:27:52 AM EST | Version metadata prepared for authored prerequisites, archive identity and private report repairs |
 | 8.8.168 | December 8, 2026 · 3:30:04 AM EST | Version metadata prepared for consolidated format, inspector and maintenance repairs |
 | 8.8.167 | December 7, 2026 · 2:54:17 PM EST | Version metadata prepared for blocker diagnostics and original-source format integration |

@@ -6,8 +6,17 @@ namespace MhwModManager.Filesystem;
 
 /// <summary>Bounded inspection of exact captured CNS data bytes. This establishes
 /// supported record identities, not asset existence, DLC ownership or loader startup.</summary>
-internal static class CnsManifestInspector
+public static class CnsManifestInspector
 {
+    public static int CountOutfits(string path, long length, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var ids = ReadIdentities(path, false, length, null, ct);
+        if (ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Count)
+            throw new InvalidDataException("Duplicate CNS outfit identity.");
+        return ids.Count;
+    }
+
     internal const int MaxBytes = 1024 * 1024;
 
     internal static IReadOnlyList<string> ReadIdentities(string path, bool animation, CancellationToken ct)
@@ -18,6 +27,21 @@ internal static class CnsManifestInspector
 
     internal static IReadOnlyList<string> ReadIdentities(string path, bool animation,
         long? expectedLength, string? expectedSha256, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return ReadRecords(path, animation, expectedLength, expectedSha256, null, false, ct);
+    }
+
+    internal static void ReadLibrary(string path, long length,
+        List<(string Id, string Title)> names, bool previewTrailingCommas, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        ReadRecords(path, false, length, null, names, previewTrailingCommas, ct);
+    }
+
+    private static List<string> ReadRecords(string path, bool animation,
+        long? expectedLength, string? expectedSha256,
+        List<(string Id, string Title)>? library, bool previewTrailingCommas, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ct.ThrowIfCancellationRequested();
@@ -37,7 +61,7 @@ internal static class CnsManifestInspector
         var offset = (bytes.Length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf) ? 3 : 0;
         try
         {
-            using var document = JsonDocument.Parse(bytes.AsMemory(offset), new JsonDocumentOptions { MaxDepth = 64 });
+            using var document = JsonDocument.Parse(bytes.AsMemory(offset), new JsonDocumentOptions { MaxDepth = 64, AllowTrailingCommas = library is not null && previewTrailingCommas });
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Array || root.GetArrayLength() == 0)
                 throw new InvalidDataException("CNS data must contain a nonempty array of records.");
@@ -63,6 +87,12 @@ internal static class CnsManifestInspector
                     if (!HasNonemptyArray(record, "OutfitPaths") && !HasNonemptyArray(record, "OutfitDatas"))
                         throw new InvalidDataException("CNS outfit has no recognized nonempty asset-reference array.");
                     result.Add("outfit:" + id);
+                    if (library is not null)
+                    {
+                        var title = record.TryGetProperty("DisplayName", out var name) && name.ValueKind == JsonValueKind.String
+                            ? name.GetString()?.Trim() : null;
+                        library.Add((id, string.IsNullOrWhiteSpace(title) ? id : title));
+                    }
                 }
             }
             return result;

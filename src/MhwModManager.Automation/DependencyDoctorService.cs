@@ -76,15 +76,49 @@ public sealed class DependencyDoctorService(ManagerDatabase db, string gameRoot,
         // for unrelated loaders; retain their explicit dependency checks below.
         var usesMhwLoader = game is null || game.IsMonsterHunterWorld;
         var specs = new Dictionary<string,ModRequirementSpec>(PathRules.Comparer);
+        var outfitSources=await db.GetSettingsByPrefixAsync(ArmorOutfitPreference.ComponentSourcePrefix,ct);
+        var rawMods=outfitSources.Count==0 ? mods : await db.GetModsAsync(true,ct);
         foreach (var id in selected.Order(StringComparer.OrdinalIgnoreCase))
         {
             ct.ThrowIfCancellationRequested();
             var mod = modsById[id];
-            specs[id] = await ModRequirementReader.ReadAsync(
-                mod,
+            var requirementSource=mod;
+            var sourceErrors=new List<string>();
+            if(outfitSources.TryGetValue(ArmorOutfitPreference.ComponentSourcePrefix+id,out var sourceId))
+            {
+                var original=rawMods.SingleOrDefault(candidate=>candidate.Id==sourceId);
+                if(original is null || original.IsSuperseded || original.RequiresLayoutReview || original.NeedsRevalidation)
+                    sourceErrors.Add("The outfit's original source is unavailable or needs review; restore and review it before deployment.");
+                else
+                {
+                    requirementSource=original;
+                    // Re-read the original contract on every ordinary Apply/Auto Select scan.
+                    // A scoped copy must never erase a disabled source's dependencies.
+                    var readable=Directory.Exists(original.SourcePath);
+                    for(var path=Path.GetFullPath(original.SourcePath);readable && !string.IsNullOrEmpty(path);path=Path.GetDirectoryName(path))
+                        readable=(File.GetAttributes(path)&FileAttributes.ReparsePoint)==0;
+                    if(!readable) sourceErrors.Add("The outfit's original requirements source is missing or redirected. Restore it before deployment.");
+                    if(readable)
+                        foreach(var name in new[]{"mod-manager.requirements.json","mhw-manager.requirements.json"})
+                        {
+                            var path=Path.Combine(original.SourcePath,name);
+                            if(File.Exists(path) && (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
+                                sourceErrors.Add("The outfit's requirements file is redirected. Restore the ordinary source file before deployment.");
+                        }
+                    if(original.FamilyRole=="Optional" && original.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true)
+                    {
+                        var requirement=AuthoredMainRequirement.Describe(rawMods.Where(candidate=>candidate.FamilyId==original.FamilyId));
+                        if(requirement.Required && (requirement.CurrentMains.Count!=1 || !selected.Contains(requirement.CurrentMains[0].Id)))
+                            sourceErrors.Add("The selected outfit still requires its authored main package to be enabled.");
+                    }
+                }
+            }
+            var spec = sourceErrors.Count>0 ? new ModRequirementSpec(id,[],[],[],false,[],[]) : await ModRequirementReader.ReadAsync(
+                requirementSource,
                 filesByMod.GetValueOrDefault(id) ?? [],
                 usesMhwLoader,
                 ct);
+            specs[id]=spec with { ModId=id, Errors=spec.Errors.Concat(sourceErrors).ToArray() };
         }
 
         var cycleEvidence = BuildCycleEvidence(selected, mods, specs);

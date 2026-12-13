@@ -37,7 +37,11 @@ public sealed class PlannerInvariantTests
         Assert.Collection(forward.Conflicts,
             conflict => Assert.Equal("Enable the main package 'Alpha base' with its optional overlay.", conflict.Explanation),
             conflict => Assert.Equal("Enable the main package 'Zulu base' with its optional overlay.", conflict.Explanation),
-            conflict => Assert.Equal("Review the changed authored package before deployment: Zulu overlay.", conflict.Explanation),
+            conflict =>
+            {
+                Assert.Equal("changed-package-layout", conflict.ReasonCode);
+                Assert.Equal("Manager could not verify the saved layout for Zulu overlay. Review the current package files and author instructions before applying.", conflict.Explanation);
+            },
             conflict => Assert.Equal("Choose one option in 'Width': Narrow, Wide.", conflict.Explanation));
     }
 

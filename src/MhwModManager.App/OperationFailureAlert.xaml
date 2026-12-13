@@ -1,0 +1,18 @@
+<UserControl x:Class="MhwModManager.App.OperationFailureAlert"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Visibility="Collapsed" Focusable="False">
+    <Border Padding="12,8" Margin="0,0,0,5" Background="{DynamicResource DangerPanel}"
+            BorderBrush="{DynamicResource Bad}" BorderThickness="4,1,1,1">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Text="ERROR" Foreground="{DynamicResource Bad}"
+                       FontWeight="Bold" FontSize="21" VerticalAlignment="Center" Margin="0,0,14,0"/>
+            <Button DockPanel.Dock="Right" Content="Dismiss" Click="Dismiss" Margin="12,0,0,0"
+                    AutomationProperties.Name="Dismiss operation error" VerticalAlignment="Center"/>
+            <TextBox x:Name="Details" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="112"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                     Foreground="{DynamicResource Bad}" Background="Transparent" BorderThickness="0"
+                     AutomationProperties.Name="Operation error details" AutomationProperties.LiveSetting="Assertive"/>
+        </DockPanel>
+    </Border>
+</UserControl>

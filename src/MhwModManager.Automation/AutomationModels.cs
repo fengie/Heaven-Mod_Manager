@@ -3,7 +3,7 @@ namespace MhwModManager.Automation;
 public enum AutomationSeverity { Info, Warning, Blocker }
 public enum LaunchMode { Modded, Vanilla, Diagnostic }
 public enum ModIssueKind { StartupCrash, GameCrash, GpuGraphicsCrash, BisectIsolated }
-public enum AutomationCategory { Armor, Weapon, Npc, Handler, Palico, Body, Texture, Ui, Audio, Plugin, Gameplay, QuestData, Mixed, Unknown }
+public enum AutomationCategory { Armor, Weapon, Npc, Handler, Palico, Body, Texture, Ui, Audio, Plugin, Gameplay, QuestData, Mixed, Unknown, Cns }
 
 public sealed record AutomationFinding(string Code, AutomationSeverity Severity, string Summary, string Detail, string? ModId = null);
 public sealed record AutomationEvent(string Id, DateTimeOffset Time, string Kind, AutomationSeverity Severity, string Message, string? DataJson);

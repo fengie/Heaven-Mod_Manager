@@ -45,6 +45,49 @@ public sealed class ImportWorkspaceLeaseRecoveryTests
         Assert.Equal("INBOX", File.ReadAllText(Path.Combine(destination, "payload.txt")));
     }
 
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("exited")]
+    [InlineData("malformed")]
+    public void Immediate_cleanup_and_publication_require_the_current_process_lease(string ownership)
+    {
+        using var temp = new TemporaryWorkspace();
+        var staging = ImportPublicationWorkspace.Allocate(temp.ModsRoot, "archive");
+        var leasePath = staging + ImportWorkspaceMaintenance.LeaseSuffix;
+        Directory.CreateDirectory(staging);
+        var payload = Path.Combine(staging, "keep.txt");
+        File.WriteAllText(payload, "PRESERVE");
+        if (ownership == "missing") File.Delete(leasePath);
+        else if (ownership == "exited") MakeOwnerExited(staging);
+        else File.WriteAllText(leasePath, "not-json");
+
+        ImportPublicationWorkspace.Cleanup(temp.ModsRoot, staging);
+
+        Assert.True(File.Exists(payload));
+        var destination = Path.Combine(temp.ModsRoot, "new-package");
+        if (ownership == "malformed")
+            Assert.Throws<JsonException>(() => ImportPublicationWorkspace.Publish(temp.ModsRoot, staging, destination));
+        else
+            Assert.Throws<InvalidDataException>(() => ImportPublicationWorkspace.Publish(temp.ModsRoot, staging, destination));
+        Assert.False(Directory.Exists(destination));
+        Assert.Equal("PRESERVE", File.ReadAllText(payload));
+        Assert.Equal(ownership != "missing", File.Exists(leasePath));
+    }
+
+    [Fact]
+    public void Immediate_cleanup_reclaims_owned_work_and_its_lease()
+    {
+        using var temp = new TemporaryWorkspace();
+        var staging = ImportPublicationWorkspace.Allocate(temp.ModsRoot, "archive");
+        Directory.CreateDirectory(staging);
+        File.WriteAllText(Path.Combine(staging, "scratch.txt"), "DISCARD");
+
+        ImportPublicationWorkspace.Cleanup(temp.ModsRoot, staging);
+
+        Assert.False(Directory.Exists(staging));
+        Assert.False(File.Exists(staging + ImportWorkspaceMaintenance.LeaseSuffix));
+    }
+
     [Fact]
     public void Dead_owner_work_is_reclaimed_after_grace_period_but_unleased_work_is_preserved()
     {

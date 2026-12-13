@@ -11,12 +11,27 @@ public enum GameModIntakeStatus { Routed, AlreadyPresent, NeedsReview, Skipped }
 
 public sealed record ArchiveReviewMember(string RelativePath, ModBoundaryKind Kind);
 public sealed record ArchiveReviewIdentity(string ArchivePath, string Sha256, IReadOnlyList<ArchiveReviewMember> Members);
+public sealed record FolderReviewIdentity(string FolderPath, string Sha256);
+public sealed record SharedLoaderArchiveReview(string ArchivePath, string Sha256, string GameId, int IncludedFiles);
 
 public sealed record GameModIntakeItem(
     string SourcePath, string? GameId, GameModIntakeStatus Status, string Reason)
 {
     public string? ArchivedSourcePath { get; init; }
     public ArchiveReviewIdentity? ArchiveReview { get; init; }
+    public ArchiveReviewIdentity? AuthoredArchiveReview { get; init; }
+    public FolderReviewIdentity? AuthoredFolderReview { get; init; }
+    public SharedLoaderArchiveReview? SharedLoaderReview { get; init; }
+    public ModLayoutGroup? LayoutReview { get; init; }
+    public bool RequiresLayoutReview { get { using var __mhwTrace = MasterDebugLog.BeginMethod(); return LayoutReview is not null; } }
+    public bool CanSupplyAuthorInstructions
+    {
+        get
+        {
+            using var __mhwTrace = MasterDebugLog.BeginMethod();
+            return AuthoredArchiveReview is not null || AuthoredFolderReview is not null;
+        }
+    }
 }
 
 public sealed record GameModIntakeProgress(int Completed, int Total, string CurrentPath, string Stage);
@@ -296,7 +311,8 @@ public sealed class GameModIntakeService
                         await ScanSourceAsync(full, games, items, receipts, ct,
                             progressCandidate: (completed, total, candidate) =>
                                 progress?.Report(new(index, inputs.Length, candidate,
-                                    $"Scanning folder {completed}/{total}"))).ConfigureAwait(false);
+                                    $"Scanning folder {completed}/{total}")),
+                            independentSelectedArchives: independentArchiveFolder).ConfigureAwait(false);
                     }
                 }
                 else
@@ -307,7 +323,7 @@ public sealed class GameModIntakeService
                     foreach (var game in games)
                         if (ContainsPath(game.GameRoot, full))
                             throw new InvalidDataException("Cannot import directly from a live game installation.");
-                    if (IsSupportedArchive(full))
+                    if (IsSupportedArchive(full) || SideloaderZipmod.IsContainerPath(full))
                         await ClassifyAndRouteAsync(Path.GetDirectoryName(full)!, full, false,
                             games, items, receipts, ct,
                             copyProgress: (copied, length) => progress?.Report(new(
@@ -371,12 +387,102 @@ public sealed class GameModIntakeService
         ArgumentNullException.ThrowIfNull(candidate);
         if (candidate.Status != GameModIntakeStatus.NeedsReview)
             throw new InvalidDataException("Select a package that still requires review.");
+        if (candidate.RequiresLayoutReview)
+            throw new InvalidDataException("Resolve the shared loader package layout before assigning a game.");
+        if (candidate.CanSupplyAuthorInstructions)
+            throw new InvalidDataException("Review the author instructions before staging the main and optional files.");
+        if (candidate.SharedLoaderReview is { } loaderReview)
+            return await StageWithoutSharedSettingsAsync(loaderReview, gameId, ct).ConfigureAwait(false);
         if (candidate.ArchiveReview is not { } review)
             return await AssignReviewedPackageAsync(candidate.SourcePath, gameId, ct).ConfigureAwait(false);
 
         var reviewedGame = ReadManualAssignmentGame(gameId, out _);
+        return await WithReviewedArchivePackageAsync(review, false, async (member, budget) =>
+        {
+            var result = await AssignPhysicalPackageAsync(member, gameId, ct, budget, reviewedGame).ConfigureAwait(false);
+            return new GameModIntakeScan([result.Items.Single() with { SourcePath = candidate.SourcePath }]);
+        }, ct).ConfigureAwait(false);
+    }
+
+    public async Task<GameModIntakeScan> StageWithAuthorInstructionsAsync(
+        GameModIntakeItem candidate, string instructions, CancellationToken ct = default)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        ArgumentNullException.ThrowIfNull(candidate);
+        ArgumentException.ThrowIfNullOrWhiteSpace(instructions);
+        if (candidate.Status != GameModIntakeStatus.NeedsReview || !candidate.CanSupplyAuthorInstructions)
+            throw new InvalidDataException("Select a package with main and optional files awaiting author instructions.");
+        if (instructions.Length > 65536 || instructions.Contains('\0'))
+            throw new InvalidDataException("Author instructions must be plain text up to 64 KiB.");
+        var note = Encoding.UTF8.GetBytes(instructions.Trim().ReplaceLineEndings("\n"));
+        if (note.Length > 65536)
+            throw new InvalidDataException("Author instructions must be plain text up to 64 KiB.");
+
+        if (candidate.AuthoredArchiveReview is { } archiveReview)
+            return await WithReviewedArchivePackageAsync(archiveReview, true, (member, budget) =>
+                StageAuthoredPackageAsync(candidate, member, Path.GetFileName(archiveReview.ArchivePath) + " " +
+                    archiveReview.Members[^1].RelativePath, note, budget, ct), ct).ConfigureAwait(false);
+
+        var reviewed = candidate.AuthoredFolderReview!;
+        var suppliedRoot = Path.GetFullPath(reviewed.FolderPath);
+        ValidateSource(suppliedRoot);
+        var scratch = CreateScratchPath();
+        try
+        {
+            var packageName = SafeDisplayStem(suppliedRoot);
+            var snapshot = Path.Combine(scratch, packageName);
+            var budget = new IntakeBudget(collectionCopyBudget);
+            var digest = await CaptureAuthoredFolderAsync(suppliedRoot, snapshot, budget, ct).ConfigureAwait(false);
+            if (!string.Equals(digest, reviewed.Sha256, StringComparison.Ordinal))
+                throw new InvalidDataException("The folder changed since review. Rescan it before adding instructions.");
+            var files = SnapshotFolderFiles(snapshot, ct).Select(file => Path.GetRelativePath(snapshot, file));
+            if (!ModBoundaryDiscovery.Discover(files).Candidates.Any(row => row.RelativePath == "." && row.AcceptsAuthorInstructions))
+                throw new InvalidDataException("The reviewed folder no longer identifies one main and optional package.");
+            return await StageAuthoredPackageAsync(candidate, snapshot, packageName, note, budget, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                SafeRecursiveTraversal.EnsureNoReparsePoints(scratch, CancellationToken.None);
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    private async Task<GameModIntakeScan> StageAuthoredPackageAsync(GameModIntakeItem candidate, string member,
+        string context, byte[] note, IntakeBudget budget, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var games = loadGames();
+        var paths = SnapshotFolderFiles(member, ct).Select(file => Path.GetRelativePath(member, file)).ToArray();
+        var detection = GameModIntakeClassifier.Classify(games, context, paths, ReadFolderGameHint(member, games));
+        if (detection.Kind != GameModIntakeKind.Identified)
+            throw new InvalidDataException("The package layout does not identify one registered game.");
+        var game = ReadManualAssignmentGame(detection.GameId!, out _);
+        var notePath = Path.Combine(member, "Manager supplied author instructions.txt");
+        await using (var output = new FileStream(notePath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+            IoBufferSize, FileOptions.Asynchronous))
+            await output.WriteAsync(note, ct).ConfigureAwait(false);
+        if (AuthoredPackageFamily.Read(member, game, ct).Count < 2)
+            throw new InvalidDataException("The supplied instructions and file layout do not confirm how the optional files use the main package.");
+
+        var library = GameModStorage.Resolve(managerHome, game);
+        GameModStorage.EnsureDirectories(library);
+        var created = await CopyDirectoryIntoInboxAsync(member, library.InboxRoot, game.Id, LoadReceipts(),
+            budget, false, null, () => ConfirmManualGameRegistration(game), ct).ConfigureAwait(false);
+        return new GameModIntakeScan([new(candidate.SourcePath, game.Id,
+            created ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
+            "Main and optional files are available together in the game's Inbox.")]);
+    }
+
+    private async Task<GameModIntakeScan> WithReviewedArchivePackageAsync(
+        ArchiveReviewIdentity review, bool authoredFamily,
+        Func<string, IntakeBudget, Task<GameModIntakeScan>> usePackage, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         var source = Path.GetFullPath(review.ArchivePath);
-        ValidateManualSource(source);
+        ValidateManualSource(source, allowLibraryOriginal: authoredFamily);
         var members = review.Members.ToArray();
         if (!File.Exists(source) || !IsSupportedArchive(source) || members.Length is < 1 or > MaxNestedArchiveDepth)
             throw new InvalidDataException("The selected archive review no longer identifies an independent package.");
@@ -395,9 +501,13 @@ public sealed class GameModIntakeService
             {
                 ct.ThrowIfCancellationRequested();
                 var member = members[index];
-                if (!PathRules.IsSafeArchiveRelativePath(member.RelativePath) ||
-                    (index + 1 < members.Length && member.Kind != ModBoundaryKind.Archive) ||
-                    member.Kind is not (ModBoundaryKind.Archive or ModBoundaryKind.Folder))
+                var last = index == members.Length - 1;
+                var familyMember = authoredFamily && last;
+                var rootFamily = familyMember && member.RelativePath == ".";
+                if ((!rootFamily && !PathRules.IsSafeArchiveRelativePath(member.RelativePath)) ||
+                    (!last && member.Kind != ModBoundaryKind.Archive) ||
+                    (familyMember ? member.Kind != ModBoundaryKind.Review
+                        : member.Kind is not (ModBoundaryKind.Archive or ModBoundaryKind.Folder)))
                     throw new InvalidDataException("Invalid archive package identity. Rescan the outer archive.");
 
                 var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
@@ -407,25 +517,45 @@ public sealed class GameModIntakeService
                 var discovery = ModBoundaryDiscovery.Discover(inspection.Entries
                     .Where(entry => !entry.IsDirectory).Select(entry => entry.Key), Path.GetFileNameWithoutExtension(source));
                 if (discovery.Candidates.Count(row => row.Kind == member.Kind &&
-                    string.Equals(row.RelativePath, member.RelativePath, StringComparison.Ordinal)) != 1)
+                    string.Equals(row.RelativePath, member.RelativePath, StringComparison.Ordinal) &&
+                    (!familyMember || row.AcceptsAuthorInstructions)) != 1)
                     throw new InvalidDataException("The selected archive member is no longer an independent package.");
                 if (budget.RemainingActualBytes <= 0)
                     throw new InvalidDataException("Nested mod-pack output exhausted its cumulative byte budget.");
                 var extracted = Path.Combine(scratch, index.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                var decodedBytes = await archive.ExtractReviewedMemberAsync(source, extracted, trustedRoot,
-                    new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes),
-                    member.RelativePath, member.Kind == ModBoundaryKind.Folder, ct)
-                    .ConfigureAwait(false);
-                budget.AccountActual(decodedBytes);
-                source = Path.GetFullPath(Path.Combine(extracted, member.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
+                var limits = new ArchiveExtractionLimits(MaxArchiveBytes, budget.RemainingActualBytes);
+                var isDirectory = member.Kind != ModBoundaryKind.Archive;
+                if (rootFamily)
+                {
+                    await archive.ExtractSafelyAsync(source, extracted, trustedRoot, limits, ct).ConfigureAwait(false);
+                    var expanded = SnapshotFolderFiles(extracted, ct);
+                    budget.AccountActual(expanded.Sum(file => new FileInfo(file).Length));
+                }
+                else
+                {
+                    var decoded = await archive.ExtractReviewedMemberAsync(source, extracted, trustedRoot,
+                        limits, member.RelativePath, isDirectory, ct).ConfigureAwait(false);
+                    budget.AccountActual(decoded);
+                }
+                source = rootFamily ? extracted :
+                    Path.GetFullPath(Path.Combine(extracted, member.RelativePath.Replace('/', Path.DirectorySeparatorChar)));
                 if (!ContainsPath(extracted, source) || (member.Kind == ModBoundaryKind.Archive
-                    ? !File.Exists(source) || !IsSupportedArchive(source) : !Directory.Exists(source)))
+                    ? !File.Exists(source) || !(IsSupportedArchive(source) || last && SideloaderZipmod.IsContainerPath(source))
+                    : !Directory.Exists(source)))
                     throw new InvalidDataException("The reviewed archive member could not be materialized safely.");
                 RefuseReparseComponents(source);
+                if (familyMember)
+                {
+                    var prefix = rootFamily ? "" : member.RelativePath + "/";
+                    var expected = discovery.FileInventory!.Where(path => path.StartsWith(prefix, StringComparison.Ordinal))
+                        .Select(path => path[prefix.Length..]).ToHashSet(StringComparer.Ordinal);
+                    var observed = SnapshotFolderFiles(source, ct)
+                        .Select(file => Path.GetRelativePath(source, file).Replace('\\', '/'));
+                    if (!expected.SetEquals(observed))
+                        throw new InvalidDataException("The reviewed package files differ from the original archive.");
+                }
             }
-            var result = await AssignPhysicalPackageAsync(source, gameId, ct, budget, reviewedGame)
-                .ConfigureAwait(false);
-            return new GameModIntakeScan([result.Items.Single() with { SourcePath = candidate.SourcePath }]);
+            return await usePackage(source, budget).ConfigureAwait(false);
         }
         finally
         {
@@ -435,6 +565,158 @@ public sealed class GameModIntakeService
                 Directory.Delete(scratch, recursive: true);
             }
         }
+    }
+
+
+    private async Task<GameModIntakeScan> StageWithoutSharedSettingsAsync(
+        SharedLoaderArchiveReview review, string gameId, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var game = ReadManualAssignmentGame(gameId, out var games);
+        if (!PathRules.Comparer.Equals(game.Id, review.GameId))
+            throw new InvalidDataException("Choose the game identified in this archive review.");
+        var source = Path.GetFullPath(review.ArchivePath);
+        var library = GameModStorage.Resolve(managerHome, game);
+        var sourceParent = Path.GetDirectoryName(source);
+        // An explicitly selected original can already belong to this game's
+        // Downloads or Installed collection. Inbox and scratch are never inputs.
+        if (PathRules.Comparer.Equals(sourceParent, library.DownloadsRoot) ||
+            PathRules.Comparer.Equals(sourceParent, library.InstalledRoot))
+        {
+            RefuseReparseComponents(source);
+            if (games.Any(registered => ContainsPath(registered.GameRoot, source)))
+                throw new InvalidDataException("Cannot read this package directly from a live game installation.");
+        }
+        else ValidateManualSource(source);
+        await using var input = OpenReviewArchive(source);
+        if (input.Length > MaxComponentArchiveBytes ||
+            !string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(input, ct).ConfigureAwait(false)),
+                review.Sha256, StringComparison.Ordinal))
+            throw new InvalidDataException("The archive changed. Scan it again before staging the package files.");
+
+        var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
+        var subset = InspectSharedLoaderSubset(inspection, Path.GetFileName(source), games,
+            () => ReadArchiveGameHint(source, games));
+        if (subset is null || subset.Game != game || subset.IncludedFiles != review.IncludedFiles)
+            throw new InvalidDataException("The archive layout or selected game changed since review.");
+
+        var loader = Path.Combine(game.GameRoot, subset.LoaderRoot.Replace('/', Path.DirectorySeparatorChar));
+        RefuseReparseComponents(loader);
+        foreach (var file in new[] { "UE4SS.dll", "UE4SS-settings.ini" })
+        {
+            var target = Path.Combine(loader, file);
+            RefuseReparseComponents(target);
+            if (!File.Exists(target))
+                throw new InvalidDataException("The selected game needs its matching UE4SS loader and existing settings before staging this package.");
+        }
+        var mods = Path.Combine(loader, "Mods");
+        RefuseReparseComponents(mods);
+        if (!Directory.Exists(mods)) throw new InvalidDataException("The selected game has no matching UE4SS Mods folder.");
+
+        var budget = new IntakeBudget(collectionCopyBudget);
+        budget.Account(inspection);
+        var scratch = CreateScratchPath();
+        try
+        {
+            var expanded = Path.Combine(scratch, SafePackageName(Path.GetFileNameWithoutExtension(source)));
+            await archive.ExtractSafelyAsync(source, expanded, Path.GetDirectoryName(scratch)!,
+                new ArchiveExtractionLimits(MaxComponentExpandedBytes, Math.Min(MaxComponentExpandedBytes, budget.RemainingActualBytes)),
+                ct).ConfigureAwait(false);
+            var observed = SnapshotFolderFiles(expanded, ct).ToDictionary(
+                file => Path.GetRelativePath(expanded, file).Replace('\\', '/'), PathRules.Comparer);
+            if (observed.Count != subset.Members.Count ||
+                subset.Members.Any(member => !observed.TryGetValue(member.Key, out var file) ||
+                    !Path.GetRelativePath(expanded, file).Replace('\\', '/').Equals(member.Key, StringComparison.Ordinal) ||
+                    new FileInfo(file).Length != member.Value))
+                throw new InvalidDataException("Extracted files differ from the reviewed archive.");
+            budget.AccountActual(observed.Values.Sum(file => new FileInfo(file).Length));
+            // Only remove the withheld copy in our scratch. Its bytes stay in the held original ZIP.
+            File.Delete(observed[subset.Settings]);
+            var package = subset.Wrapper.Length == 0 ? expanded : Path.Combine(expanded, subset.Wrapper);
+            GameModStorage.EnsureDirectories(library);
+            var created = await CopyDirectoryIntoInboxAsync(package, library.InboxRoot, game.Id, LoadReceipts(),
+                budget, false, null, () => ConfirmManualGameRegistration(game), ct).ConfigureAwait(false);
+            return new([new(source, game.Id, created ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
+                $"Staged {subset.IncludedFiles} package files. Shared UE4SS settings remain in the original ZIP.")]);
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                SafeRecursiveTraversal.EnsureNoReparsePoints(scratch, CancellationToken.None);
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
+    }
+
+    private const long MaxComponentArchiveBytes = 128L * 1024 * 1024;
+    private const long MaxComponentExpandedBytes = 256L * 1024 * 1024;
+
+    private sealed record SharedLoaderSubset(GameProfile Game, string Wrapper, string Settings,
+        string LoaderRoot, Dictionary<string,long> Members)
+    {
+        public int IncludedFiles
+        {
+            get
+            {
+                using var __mhwTrace = MasterDebugLog.BeginMethod();
+                return Members.Count - 1;
+            }
+        }
+    }
+
+    private static SharedLoaderSubset? InspectSharedLoaderSubset(ArchiveInspection inspection,
+        string archiveName, IReadOnlyList<GameProfile> games, Func<string?> readDeclaredGame)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (!archiveName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) ||
+            inspection.HasSuspiciousPaths || inspection.Entries.Count > 2048 ||
+            inspection.ExpandedBytes > MaxComponentExpandedBytes) return null;
+        var entries = inspection.Entries.Where(entry => !entry.IsDirectory).ToArray();
+        var keys = entries.Select(entry => entry.Key.Replace('\\', '/')).ToArray();
+        if (keys.Length < 3 || keys.Distinct(PathRules.Comparer).Count() != keys.Length) return null;
+        // Only read metadata as one package after excluding multi-package
+        // archives. A sibling's manifest must be interpreted in its own scope.
+        const string settingsSuffix = "/Binaries/Win64/ue4ss/UE4SS-settings.ini";
+        var settings = keys.Where(path => path.EndsWith(settingsSuffix, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (settings.Length != 1) return null;
+        var projectScope = settings[0][..^settingsSuffix.Length];
+        var scopeParts = projectScope.Split('/');
+        if (scopeParts.Length is < 1 or > 2 ||
+            !keys.All(path => path.StartsWith(projectScope + "/", StringComparison.OrdinalIgnoreCase) &&
+                PathRules.IsSafeArchiveRelativePath(path)))
+            return null;
+        var detection = GameModIntakeClassifier.Classify(games, archiveName, keys, readDeclaredGame());
+        if (detection.Kind != GameModIntakeKind.Identified) return null;
+        var game = games.Single(item => item.Id == detection.GameId);
+        if (!game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase) ||
+            UnrealPakLayout.ProjectMount(game.ModRootRelativePath) is not { } mount) return null;
+        var project = mount[..mount.IndexOf('/')];
+        if (!PathRules.Comparer.Equals(project, scopeParts[^1])) return null;
+        var wrapper = scopeParts.Length == 1 ? string.Empty : scopeParts[0];
+        var prefix = wrapper.Length == 0 ? string.Empty : wrapper + "/";
+        var settingsPath = settings[0][prefix.Length..];
+        var loaderRoot = settingsPath[..settingsPath.LastIndexOf('/')];
+        var modRoot = loaderRoot + "/Mods/";
+        var pakRoot = mount.TrimEnd('/') + "/";
+        var retained = keys.Where(path => !PathRules.Comparer.Equals(path, settings[0]))
+            .Select(path => path[prefix.Length..]).ToArray();
+        var scripts = retained.Where(path => path.StartsWith(modRoot, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var paks = retained.Except(scripts, PathRules.Comparer).ToArray();
+        if (scripts.Length == 0 || paks.Length == 0 ||
+            !paks.All(path => path.StartsWith(pakRoot, StringComparison.OrdinalIgnoreCase) &&
+                (UnrealPakLayout.IsMember(path) || CnsPackageLayout.IsSidecarTarget(game, @"root\" + path))) ||
+            !UnrealPakLayout.Complete(paks.Where(UnrealPakLayout.IsMember))) return null;
+
+        var relativeScripts = scripts.Select(path => path[modRoot.Length..]).ToArray();
+        var modName = relativeScripts[0].Split('/')[0];
+        var modPrefix = modName + "/";
+        if (!relativeScripts.All(path => path.StartsWith(modPrefix, StringComparison.Ordinal) &&
+                !Ue4ssPackageLayout.IsSeparatePayload(path)) ||
+            !relativeScripts.Any(path => Ue4ssPackageLayout.IsEntrypoint(modName, path[modPrefix.Length..])))
+            return null;
+        var sizes = entries.ToDictionary(entry => entry.Key.Replace('\\', '/'), entry => entry.Size, PathRules.Comparer);
+        return new(game, wrapper, settings[0], loaderRoot, sizes);
     }
 
     private static FileStream OpenReviewArchive(string source)
@@ -447,7 +729,7 @@ public sealed class GameModIntakeService
         throw new InvalidDataException("Archive review exceeds the source byte budget.");
     }
 
-    private void ValidateManualSource(string source)
+    private void ValidateManualSource(string source, bool allowLibraryOriginal = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (Directory.Exists(source))
@@ -456,7 +738,14 @@ public sealed class GameModIntakeService
             return;
         }
         RefuseReparseComponents(source);
-        if (ContainsPath(managerHome, source))
+        var inLibrary = ContainsPath(managerHome, source);
+        if (inLibrary && (!allowLibraryOriginal || !loadGames().Any(game =>
+        {
+            var library = GameModStorage.Resolve(managerHome, game);
+            var parent = Path.GetDirectoryName(source);
+            return PathRules.Comparer.Equals(parent, library.DownloadsRoot) ||
+                PathRules.Comparer.Equals(parent, library.InstalledRoot);
+        })))
             throw new InvalidDataException("Cannot assign a package from the manager's own library.");
         foreach (var registered in loadGames())
             if (ContainsPath(registered.GameRoot, source))
@@ -486,12 +775,16 @@ public sealed class GameModIntakeService
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var isDirectory = Directory.Exists(source);
-        if (!isDirectory && (!File.Exists(source) || !IsSupportedArchive(source)))
+        var isZipmod = !isDirectory && SideloaderZipmod.IsContainerPath(source);
+        if (!IsManualAssignmentSource(source))
             throw new InvalidDataException("Manual assignment requires one existing folder or ZIP/RAR/7z package.");
 
         var game = ReadManualAssignmentGame(gameId, out var games);
         if (reviewedGame is not null && game != reviewedGame)
             throw new InvalidDataException("The selected game registration changed during archive review. Select the game again.");
+        if (isZipmod)
+            return new GameModIntakeScan([await RouteZipmodAsync(source, source, games, game.Id, LoadReceipts(),
+                budget ?? new IntakeBudget(collectionCopyBudget), null, null, ct).ConfigureAwait(false)]);
 
         // Reinspect the selected physical source at confirmation time. A report
         // row is not a trusted filesystem capability and may have become stale.
@@ -506,6 +799,9 @@ public sealed class GameModIntakeService
             var inspection = await archive.InspectAsync(source, ct).ConfigureAwait(false);
             if (inspection.HasSuspiciousPaths)
                 throw new InvalidDataException("Unsafe archive paths cannot be manually assigned.");
+            if (SideloaderZipmod.HasArchiveExtension(source) && SideloaderZipmod.HasArchiveLayout(inspection))
+                return new GameModIntakeScan([await RouteZipmodAsync(source, source, games, game.Id, LoadReceipts(),
+                    budget ?? new IntakeBudget(collectionCopyBudget), null, null, ct).ConfigureAwait(false)]);
             new IntakeBudget(collectionCopyBudget).Account(inspection);
             files = inspection.Entries.Where(entry => !entry.IsDirectory)
                 .Select(entry => entry.Key).ToArray();
@@ -528,10 +824,11 @@ public sealed class GameModIntakeService
         return new GameModIntakeScan(output);
     }
 
-    private sealed class ArchiveReviewContext(string path)
+    private sealed class ArchiveReviewContext(string path, bool allowAuthoredInstructions = true)
     {
         public string Path { get; } = path;
         public FileStream? RootStream { get; set; }
+        public bool AllowAuthoredInstructions { get; } = allowAuthoredInstructions;
         private string? digest;
 
         public async Task<ArchiveReviewIdentity> BindAsync(
@@ -606,7 +903,7 @@ public sealed class GameModIntakeService
         string root, IReadOnlyList<GameProfile> games, List<GameModIntakeItem> output,
         HashSet<string> receipts, CancellationToken ct, bool requireMultipleBoundaries = false,
         Action<int, int, string>? progressCandidate = null, bool watchedScan = false,
-        IReadOnlyList<string>? watchedRootsForCleanup = null)
+        IReadOnlyList<string>? watchedRootsForCleanup = null, bool independentSelectedArchives = false)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var paths = SnapshotFolderFiles(root, ct, watchedScan).Select(path => Path.GetRelativePath(root, path)).ToArray();
@@ -627,9 +924,10 @@ public sealed class GameModIntakeService
                 "The tracked source does not contain at least two independently identifiable mods."));
             return;
         }
-        // Share one inspection and physical-copy budget across every candidate from
-        // this selected collection. Nested archive recursion carries the same instance.
+        // Nested and unproven groups share the collection budget. Explicitly selected standalone
+        // root archives receive their own existing per-download budget.
         var collectionBudget = new IntakeBudget(collectionCopyBudget);
+        var reviewBudget = new IntakeBudget(collectionCopyBudget);
         var selectedScope = games.Any(game =>
             GameProfile.NormalizeId(rootName) == game.Id ||
             GameProfile.NormalizeId(rootName) == GameProfile.NormalizeId(game.DisplayName)) ? rootName : null;
@@ -656,7 +954,11 @@ public sealed class GameModIntakeService
                     hint = rootName + " " + Path.GetRelativePath(root, entry);
                     if (!candidate.RequiresSelection || !VerifiedFamily(entry, hint, games, ct))
                     {
-                        output.Add(new(entry, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
+                        var item = BoundaryReviewItem(entry, candidate);
+                        if (candidate.AcceptsAuthorInstructions && !watchedScan && !requireMultipleBoundaries)
+                            item = item with { AuthoredFolderReview = new(entry,
+                                await CaptureAuthoredFolderAsync(entry, null, reviewBudget, ct).ConfigureAwait(false)) };
+                        output.Add(item);
                         continue;
                     }
                 }
@@ -666,9 +968,11 @@ public sealed class GameModIntakeService
                 var eligible = watchedRootsForCleanup is not null &&
                     watchedRootsForCleanup.All(watch => !ContainsPath(entry, watch));
                 var stamp = eligible ? ReadSourceStamp(entry, isDirectory, ct) : null;
+                var candidateBudget = independentSelectedArchives && candidate.Kind == ModBoundaryKind.Archive &&
+                    !candidate.RelativePath.Contains('/') ? new IntakeBudget(collectionCopyBudget) : collectionBudget;
                 await ClassifyAndRouteAsync(root, entry, isDirectory, games, output, receipts, ct,
-                    0, collectionBudget, gameContextHint: hint, skipArchivedSources: watchedScan,
-                    reviewArchive: isDirectory ? null : new ArchiveReviewContext(entry)).ConfigureAwait(false);
+                    0, candidateBudget, gameContextHint: hint, skipArchivedSources: watchedScan,
+                    reviewArchive: isDirectory ? null : new ArchiveReviewContext(entry, !watchedScan)).ConfigureAwait(false);
                 if (stamp is not null && output.Count > firstItem &&
                     output.Skip(firstItem).All(item => item.Status is GameModIntakeStatus.Routed or GameModIntakeStatus.AlreadyPresent))
                     ArchiveRoutedSource(root, entry, isDirectory, stamp, output, firstItem, ct);
@@ -681,6 +985,43 @@ public sealed class GameModIntakeService
     }
 
     private sealed record IntakeFileStamp(string RelativePath, long Length, DateTime CreatedUtc, DateTime ModifiedUtc);
+
+    // Bind names, boundaries and bytes when presenting the review. At confirmation,
+    // fingerprint the exact copy to be staged so later source writes cannot affect it.
+    private async Task<string> CaptureAuthoredFolderAsync(string source, string? snapshot, IntakeBudget budget,
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        using var folderDigest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        using var fileDigest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[IoBufferSize];
+        foreach (var file in SnapshotFolderFiles(source, ct).Order(StringComparer.Ordinal))
+        {
+            RefuseReparseComponents(file);
+            var relative = Path.GetRelativePath(source, file).Replace('\\', '/');
+            if (!PathRules.IsSafeArchiveRelativePath(relative))
+                throw new InvalidDataException("The reviewed folder contains an invalid member path.");
+            folderDigest.AppendData(Encoding.UTF8.GetBytes(relative + "\0"));
+            await using var input = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read,
+                IoBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            if (input.Length > budget.RemainingActualBytes)
+                throw new InvalidDataException(CollectionCopyLimitError);
+            var target = snapshot is null ? null : Path.Combine(snapshot, relative);
+            if (target is not null) Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            await using var output = target is null ? null : new FileStream(target, FileMode.CreateNew,
+                FileAccess.Write, FileShare.None, IoBufferSize, FileOptions.Asynchronous);
+            int count;
+            while ((count = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+            {
+                budget.AccountActual(count);
+                fileDigest.AppendData(buffer.AsSpan(0, count));
+                if (output is not null)
+                    await output.WriteAsync(buffer.AsMemory(0, count), ct).ConfigureAwait(false);
+            }
+            folderDigest.AppendData(fileDigest.GetHashAndReset());
+        }
+        return Convert.ToHexString(folderDigest.GetHashAndReset());
+    }
 
     private IntakeFileStamp[] ReadSourceStamp(string source, bool isDirectory, CancellationToken ct)
     {
@@ -756,10 +1097,18 @@ public sealed class GameModIntakeService
         var choices = preview.Candidates.Where(candidate => candidate.RequiresSelection)
             .Select(candidate => Path.GetFullPath(Path.Combine(source, candidate.RelativePath)))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return PartitionShelf(source, files, choices, ct);
+        var comparePakCopies = game.AdapterId == "unreal-paks" && PathRules.Comparer.Equals(Path.GetFileName(source), "~mods");
+        string[] notes = comparePakCopies
+            ? (preview.FileInventory ?? []).Where(path => ManagedCollectionNotes.IsNote(path) && !ManagedCollectionNotes.IsShellMetadata(path))
+                .Select(path => Path.GetFullPath(Path.Combine(source, path))).ToArray() : [];
+        var hardChoices = preview.Candidates.Where(candidate => candidate.RequiresSelection && !candidate.IsUnattributedContainerGroup)
+            .Select(candidate => Path.GetFullPath(Path.Combine(source, candidate.RelativePath)))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return PartitionShelf(source, files, game, choices, hardChoices, comparePakCopies, notes, ct);
     }
 
-    private static ManagedCollectionLayout PartitionShelf(string source, string[] files, HashSet<string> choices, CancellationToken ct)
+    private static ManagedCollectionLayout PartitionShelf(string source, string[] files, GameProfile game, HashSet<string> choices,
+        HashSet<string> hardChoices, bool comparePakCopies, string[] notes, CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         while (files.Length > 0 && files.All(path => path.Contains('/')))
@@ -778,9 +1127,10 @@ public sealed class GameModIntakeService
             if (!discovery.Candidates.Any(c => c.Kind == ModBoundaryKind.Review && c.RelativePath == ".") ||
                 !discovery.Candidates.Any(c => c.Kind == ModBoundaryKind.Folder && c.RelativePath != "."))
                 return new([], false);
-            var nested = PartitionShelf(source, files.Where(path => path.Contains('/')).ToArray(), choices, ct);
+            var nested = PartitionShelf(source, files.Where(path => path.Contains('/')).ToArray(), game, choices, hardChoices, comparePakCopies, notes, ct);
             return nested.FullyAccounted
-                ? new([.. nested.Units, new(source, true)], true)
+                ? new([.. nested.Units, ReviewShelfUnit(source, files.Where(path => !path.Contains('/')).ToArray(),
+                    comparePakCopies, notes)], true)
                 : new([], false);
         }
         var branches = files.GroupBy(path => path[..path.IndexOf('/')], StringComparer.OrdinalIgnoreCase).ToArray();
@@ -800,7 +1150,19 @@ public sealed class GameModIntakeService
             var protectedChoice = choices.Contains(branchPath) || boundaries.Candidates.Any(c => c.Kind == ModBoundaryKind.Review &&
                 c.RelativePath.Equals(branch.Key, StringComparison.OrdinalIgnoreCase) &&
                 c.RequiresSelection);
-            if (clean && !protectedChoice && UnrealPakLayout.Complete(containers, singleStem: true))
+            if (!protectedChoice && UnrealMovieLayout.Read(relative) is { } movies && movies.Matches(game))
+            {
+                try
+                {
+                    var verified = UnrealMovieTargets.ReadPackage(branchPath, game, ct);
+                    units.Add(new(branchPath, verified is null));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                {
+                    units.Add(new(branchPath, true));
+                }
+            }
+            else if (clean && !protectedChoice && UnrealPakLayout.Complete(containers, singleStem: true))
             {
                 var parent = Path.GetDirectoryName(containers[0]) ?? "";
                 if (parent.EndsWith("~mods", StringComparison.OrdinalIgnoreCase) &&
@@ -814,12 +1176,29 @@ public sealed class GameModIntakeService
                 // are commonly alternate versions that must stay together for review.
                 var distinctOutputs = containers.Select(Path.GetFileName).Distinct(StringComparer.OrdinalIgnoreCase).Count() == containers.Length;
                 var children = !protectedChoice && clean && containers.Length > 1 && distinctOutputs &&
-                    relative.All(path => path.Contains('/')) ? PartitionShelf(branchPath, relative, choices, ct) : new([], false);
+                    relative.All(path => path.Contains('/')) ? PartitionShelf(branchPath, relative, game, choices, hardChoices, comparePakCopies, notes, ct) : new([], false);
                 if (children.FullyAccounted) units.AddRange(children.Units);
-                else units.Add(new(branchPath, true));
+                else
+                {
+                    var explicitChoice = hardChoices.Contains(branchPath) || boundaries.Candidates.Any(c => c.RequiresSelection &&
+                        !c.IsUnattributedContainerGroup && c.RelativePath.Equals(branch.Key, StringComparison.OrdinalIgnoreCase));
+                    units.Add(ReviewShelfUnit(branchPath, relative, comparePakCopies && !explicitChoice, notes));
+                }
             }
         }
         return units.Any(unit => !unit.NeedsReview) ? new(units, true) : new([], false);
+    }
+
+    private static ManagedCollectionUnit ReviewShelfUnit(string source, string[] files, bool comparePakCopies, string[] notes)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var prefix = Path.TrimEndingDirectorySeparator(source) + Path.DirectorySeparatorChar;
+        return new(source, true)
+        {
+            PakCopyCandidates = comparePakCopies && files.All(UnrealPakLayout.IsMember) &&
+                UnrealPakLayout.Complete(files) && !notes.Any(path => path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    ? files : []
+        };
     }
 
     /// <summary>Return physical, independently selectable Unreal packages in the registered library.
@@ -1046,6 +1425,28 @@ public sealed class GameModIntakeService
         }
     }
 
+    private static GameModIntakeItem BoundaryReviewItem(string source, ModBoundaryCandidate candidate)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return new(source, null, GameModIntakeStatus.NeedsReview, candidate.Evidence)
+        {
+            LayoutReview = candidate.RequiresLayoutReview ? ModLayoutPreview.DescribeHeldGroup(candidate) : null
+        };
+    }
+
+    private static async Task<GameModIntakeItem> ArchiveBoundaryReviewItemAsync(string source,
+        ModBoundaryCandidate candidate, ArchiveReviewContext? review, IReadOnlyList<ArchiveReviewMember>? members,
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var item = BoundaryReviewItem(source, candidate);
+        if (!candidate.AcceptsAuthorInstructions || review is not { AllowAuthoredInstructions: true })
+            return item;
+        var identity = await review.BindAsync([.. members ?? [], new(candidate.RelativePath, candidate.Kind)], ct)
+            .ConfigureAwait(false);
+        return item with { AuthoredArchiveReview = identity };
+    }
+
     private static string AppendArchiveMemberLabel(string source, string relativePath)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -1077,8 +1478,22 @@ public sealed class GameModIntakeService
                 "Nested mod archives exceed the safe depth limit."));
             return;
         }
+        if (!isDirectory && SideloaderZipmod.IsContainerPath(source))
+        {
+            output.Add(await RouteZipmodAsync(source, reportSource, games, manualGameId, receipts, budget,
+                reviewArchive, reviewMembers, ct).ConfigureAwait(false));
+            return;
+        }
+
+        var context = Path.GetRelativePath(sourceRoot, source);
+        if (Path.IsPathRooted(context) || context.StartsWith(".." + Path.DirectorySeparatorChar,
+                StringComparison.Ordinal))
+            context = Path.GetFileName(source);
+        if (!string.IsNullOrWhiteSpace(gameContextHint))
+            context = gameContextHint + " " + context;
 
         string[] paths;
+        GameModIntakeDetection? detection = null;
         if (isDirectory)
         {
             paths = SnapshotFolderFiles(source, ct, skipArchivedSources).Select(path => Path.GetRelativePath(source, path)).ToArray();
@@ -1095,12 +1510,43 @@ public sealed class GameModIntakeService
             var info = await archive.InspectAsync(source, ct).ConfigureAwait(false);
             if (info.HasSuspiciousPaths)
                 throw new InvalidDataException("Unsafe archive paths require manual review.");
+            if (SideloaderZipmod.HasArchiveExtension(source) && SideloaderZipmod.HasArchiveLayout(info))
+            {
+                output.Add(await RouteZipmodAsync(source, reportSource, games, manualGameId, receipts, budget,
+                    reviewArchive, reviewMembers, ct).ConfigureAwait(false));
+                return;
+            }
             budget.Account(info);
-            var discovery = ModBoundaryDiscovery.Discover(info.Entries
-                .Where(entry => !entry.IsDirectory).Select(entry => entry.Key), Path.GetFileNameWithoutExtension(source));
+            paths = info.Entries.Where(entry => !entry.IsDirectory).Select(entry => entry.Key).ToArray();
+            var discovery = ModBoundaryDiscovery.Discover(paths, Path.GetFileNameWithoutExtension(source));
+            if (nestedDepth == 0 && reviewSource is not null && reviewSource.Length <= MaxComponentArchiveBytes &&
+                InspectSharedLoaderSubset(info, Path.GetFileName(source), games, () => ReadArchiveGameHint(source, games)) is { } subset)
+            {
+                reviewSource.Position = 0;
+                var digest = Convert.ToHexString(await SHA256.HashDataAsync(reviewSource, ct).ConfigureAwait(false));
+                output.Add(new GameModIntakeItem(reportSource, subset.Game.Id, GameModIntakeStatus.NeedsReview,
+                    $"Stage {subset.IncludedFiles} package files separately. Keep the shared UE4SS settings in the original ZIP.")
+                {
+                    SharedLoaderReview = new(source, digest, subset.Game.Id, subset.IncludedFiles)
+                });
+                return;
+            }
+            var soleBoundary = discovery.Candidates.Count == 1 ? discovery.Candidates[0] : null;
+            var singlePackage = soleBoundary is { Kind: ModBoundaryKind.Folder, RelativePath: "." };
+            if (!singlePackage && soleBoundary is
+                { RequiresSelection: false, Kind: ModBoundaryKind.Folder or ModBoundaryKind.Review })
+            {
+                detection = GameModIntakeClassifier.Classify(games, context, paths, ReadArchiveGameHint(source, games));
+                var identifiedGame = detection.Kind == GameModIntakeKind.Identified
+                    ? games.Single(game => game.Id.Equals(detection.GameId, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                // The authored directory is the loader identity. Splitting would remove it.
+                singlePackage = identifiedGame is not null &&
+                    ModBoundaryDiscovery.CanImportNamedUe4ssArchive(info, identifiedGame, paths);
+            }
             // No extraction is necessary when every candidate requires review.
             // Preserve each incomplete group as a separate evidence-bearing row.
-            if (discovery.Candidates.Count > 0 &&
+            if (!singlePackage && discovery.Candidates.Count > 0 &&
                 discovery.Candidates.All(candidate => candidate.Kind == ModBoundaryKind.Review) &&
                 !(discovery.Candidates.Any(candidate=>candidate.RequiresSelection) &&
                     info.Entries.Any(entry=>!entry.IsDirectory && AuthoredPackageFamily.IsInstructionNote(entry.Key))))
@@ -1109,15 +1555,12 @@ public sealed class GameModIntakeService
                 {
                     var childProvenance = candidate.RelativePath == "." ? reportSource
                         : AppendArchiveMemberLabel(reportSource, candidate.RelativePath);
-                    output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview,
-                        candidate.Evidence));
+                    output.Add(await ArchiveBoundaryReviewItemAsync(childProvenance, candidate, reviewArchive,
+                        reviewMembers, ct).ConfigureAwait(false));
                 }
                 return;
             }
 
-            var singlePackage = discovery.Candidates.Count == 1
-                && discovery.Candidates[0].Kind == ModBoundaryKind.Folder
-                && discovery.Candidates[0].RelativePath == ".";
             if (!singlePackage)
             {
                 if (discovery.Candidates.Count == 0)
@@ -1198,7 +1641,8 @@ public sealed class GameModIntakeService
                                     await ClassifyAndRouteAsync(extracted,child,true,games,output,receipts,ct,nestedDepth+1,budget,childProvenance,hint);
                                     continue;
                                 }
-                                output.Add(new(childProvenance, null, GameModIntakeStatus.NeedsReview, candidate.Evidence));
+                                output.Add(await ArchiveBoundaryReviewItemAsync(childProvenance, candidate, reviewArchive,
+                                    reviewMembers, ct).ConfigureAwait(false));
                                 continue;
                             }
                             if (candidate.Kind == ModBoundaryKind.FileSet)
@@ -1235,17 +1679,10 @@ public sealed class GameModIntakeService
                 return;
             }
 
-            paths = info.Entries.Take(MaxFolderFiles).Select(entry => entry.Key).ToArray();
         }
 
-        var declared = isDirectory ? ReadFolderGameHint(source,games) : ReadArchiveGameHint(source,games);
-        var context = Path.GetRelativePath(sourceRoot, source);
-        if (Path.IsPathRooted(context) || context.StartsWith(".." + Path.DirectorySeparatorChar,
-                StringComparison.Ordinal))
-            context = Path.GetFileName(source);
-        if (!string.IsNullOrWhiteSpace(gameContextHint))
-            context = gameContextHint + " " + context;
-        var detection = GameModIntakeClassifier.Classify(games, context, paths, declared);
+        detection ??= GameModIntakeClassifier.Classify(games, context, paths,
+            isDirectory ? ReadFolderGameHint(source, games) : ReadArchiveGameHint(source, games));
         if (manualGameId is not null && detection.Kind == GameModIntakeKind.Identified)
             throw new InvalidDataException(
                 "This package already has a supported game identity; rescan instead of overriding strong evidence.");
@@ -1259,6 +1696,8 @@ public sealed class GameModIntakeService
         }
         var resolvedGameId = manualGameId ?? detection.GameId!;
         var owner = games.Single(game => game.Id.Equals(resolvedGameId, StringComparison.OrdinalIgnoreCase));
+        if (UnrealMovieLayout.Read(paths) is { } movies)
+            UnrealMovieTargets.VerifyReplacements(movies, owner, ct);
         var library = GameModStorage.Resolve(managerHome, owner);
         GameModStorage.EnsureDirectories(library);
         RefuseReparseComponents(library.InboxRoot);
@@ -1274,6 +1713,58 @@ public sealed class GameModIntakeService
                 ? manualGameId is null ? detection.Reason
                     : "Manually assigned to the selected registered game after explicit review; original source preserved."
                 : "Identical mod already exists in this game's Inbox or processed receipts."));
+    }
+
+    private async Task<GameModIntakeItem> RouteZipmodAsync(string source, string reportSource,
+        IReadOnlyList<GameProfile> games, string? selectedId, HashSet<string> receipts, IntakeBudget budget,
+        ArchiveReviewContext? reviewArchive, IReadOnlyList<ArchiveReviewMember>? reviewMembers, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        RefuseReparseComponents(source);
+        await using var input = File.OpenRead(source);
+        var manifest = SideloaderZipmod.Read(input);
+        var candidates = games.Where(manifest.Matches).ToArray();
+        var selected = selectedId is not null
+            ? candidates.SingleOrDefault(game => PathRules.Comparer.Equals(game.Id, selectedId))
+            : manifest.Games.Count > 0 && candidates.Length == 1 ? candidates[0] : null;
+        if (selected is null)
+        {
+            if (selectedId is not null)
+                throw new InvalidDataException("The selected game is incompatible with this Sideloader manifest.");
+            var review = reviewArchive is not null && reviewMembers is { Count: > 0 }
+                ? await reviewArchive.BindAsync(reviewMembers, ct).ConfigureAwait(false) : null;
+            return new GameModIntakeItem(reportSource, null, GameModIntakeStatus.NeedsReview,
+                "Select the registered Sideloader game for this intact zipmod.")
+                { ArchiveReview = review };
+        }
+
+        if (input.Length > budget.RemainingActualBytes / 2)
+            throw new InvalidDataException(CollectionCopyLimitError);
+        var library = GameModStorage.Resolve(managerHome, selected);
+        GameModStorage.EnsureDirectories(library);
+        var scratch = CreateScratchPath();
+        var package = Path.Combine(scratch, SafeDisplayStem(source));
+        try
+        {
+            var mods = Directory.CreateDirectory(Path.Combine(package, "mods"));
+            input.Position = 0;
+            var target = Path.Combine(mods.FullName, Path.GetFileName(source));
+            await using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
+                await input.CopyToAsync(output, ct).ConfigureAwait(false);
+            budget.AccountActual(input.Length);
+            var created = await CopyDirectoryIntoInboxAsync(package, library.InboxRoot, selected.Id, receipts,
+                budget, false, null, () => ConfirmManualGameRegistration(selected), ct).ConfigureAwait(false);
+            return new(reportSource, selected.Id, created ? GameModIntakeStatus.Routed : GameModIntakeStatus.AlreadyPresent,
+                "Sideloader archive staged intact for the selected game.");
+        }
+        finally
+        {
+            if (Directory.Exists(scratch))
+            {
+                SafeRecursiveTraversal.EnsureNoReparsePoints(scratch, CancellationToken.None);
+                Directory.Delete(scratch, recursive: true);
+            }
+        }
     }
 
     private async Task<bool> CopyArchiveIntoInboxAsync(string source, string inboxRoot, string gameId,
@@ -1506,6 +1997,13 @@ public sealed class GameModIntakeService
             }
         }
         return files.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public static bool IsManualAssignmentSource(string path)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        return Directory.Exists(path) || File.Exists(path) &&
+            (IsSupportedArchive(path) || SideloaderZipmod.IsContainerPath(path));
     }
 
     private static bool IsSupportedArchive(string path)

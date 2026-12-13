@@ -140,6 +140,10 @@ try{
     }
     Reject 'current state must retain a bounded verification boundary before closure' '_AGENT_CONTEXT/CURRENT_STATE.md' {param($x) [regex]::Replace($x,'(?ms)^## Verification boundary\s*\r?\n.*?(?=^## |\z)','')}
     Reject 'successor handoff must retain a bounded verification boundary before closure' 'NEXT-AGENT-START-HERE.md' {param($x) [regex]::Replace($x,'(?ms)^## Verification boundary\s*\r?\n.*?(?=^## |\z)','')}
+    foreach($relative in @('_AGENT_CONTEXT/CURRENT_STATE.md','NEXT-AGENT-START-HERE.md')){
+        Reject "reserved verification heading remains unique in $relative" $relative {param($x) $x + "`n## Historical context`n`n<details>`n<summary>Previous receipt</summary>`n`n## Verification boundary`n`nHistorical scope only.`n`n</details>`n"}
+    }
+    Reject 'release acceptance heading remains unique inside historical details' '_AGENT_CONTEXT/NEXT_STEPS.md' {param($x) $x + "`n## Historical context`n`n<details>`n<summary>Previous receipt</summary>`n`n## Current release acceptance`n`nHistorical scope only.`n`n</details>`n"}
     Reject 'constitution loses exact verification' '_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md' {param($x) $x -replace '(?i)exact verification','approximate evidence'}
     Reject 'project plan loses recovery queue' '_AGENT_CONTEXT/PROJECT_PLAN.md' {param($x) [regex]::Replace($x,'(?m)^\|\s*RECOVERY-.*$','')}
     Reject 'project plan loses archive non-terminal rule' '_AGENT_CONTEXT/PROJECT_PLAN.md' {param($x) $x -replace '(?i)ARCHIVED.{0,120}not.{0,120}terminal work disposition','ARCHIVED is a terminal work disposition'}

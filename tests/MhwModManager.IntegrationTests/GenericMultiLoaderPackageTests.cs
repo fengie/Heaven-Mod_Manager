@@ -1,6 +1,7 @@
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -9,8 +10,9 @@ namespace MhwModManager.IntegrationTests;
 /// A game may support several mod loader roots concurrently. An archive's
 /// game-relative layout must not be nested inside one unrelated preferred root.
 /// </summary>
-public sealed class GenericMultiLoaderPackageTests : IDisposable
+public sealed class GenericMultiLoaderPackageTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(),
         "umm-multiloader-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -117,8 +119,7 @@ public sealed class GenericMultiLoaderPackageTests : IDisposable
 
         var game = GameProfile.Generic("dual-loader", "Dual Loader", gameRoot,
             "Game.exe", configuredRoot);
-        var db = new ManagerDatabase(Path.Combine(folder, "state", "manager.db"));
-        await db.InitializeAsync(Ct);
+        var db = await databases.CreateAsync(Path.Combine(folder, "state", "manager.db"), Ct);
         var mod = new ModDescriptor("mod", "Imported", "Imported", source, false, 0);
         await db.UpsertModAsync(mod, Ct);
         var blobStore = new BlobStore(Path.Combine(folder, "state", "blobs"), db);
@@ -126,11 +127,5 @@ public sealed class GenericMultiLoaderPackageTests : IDisposable
         return await scanner.CaptureAsync(mod, Ct);
     }
 
-    public void Dispose()
-    {
-        try { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

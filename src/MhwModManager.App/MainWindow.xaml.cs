@@ -20,11 +20,29 @@ public partial class MainWindow:Window
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         InitializeComponent();
         DataContext=new MainWindowViewModel(App.Services);
+        FailureAlert.Observe(App.Services.Telemetry);
         Activated+=(_,_)=>{ if(DataContext is MainWindowViewModel vm)vm.ResumeDeferredDiscovery(); };
         Closing+=OnClosing;
         Closed+=OnClosed;
         PreviewKeyDown+=OnPreviewKeyDown;
         SourceInitialized+=OnSourceInitialized;
+        if (Application.Current is App app && app.Appearance is { } appearance)
+        {
+            AppearancePicker.SelectedValue = appearance.Mode;
+            AppearancePicker.SelectionChanged += (_, _) =>
+            {
+                if (AppearancePicker.SelectedValue is not string mode || mode == appearance.Mode) return;
+                if (!appearance.Save(mode))
+                {
+                    AppearancePicker.SelectedValue = appearance.Mode;
+                    MessageBox.Show(this, "Could not save appearance. Check the Manager State folder.", "Appearance");
+                    return;
+                }
+                OnSourceInitialized(this, EventArgs.Empty);
+            };
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemAppearanceChanged;
+            Closed += (_, _) => Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnSystemAppearanceChanged;
+        }
     }
 
     public Task InitializeAsync()
@@ -58,6 +76,7 @@ public partial class MainWindow:Window
             throw;
         }
 
+        FailureAlert.Observe(next.Telemetry);
         // This is after commit; failures during old-session cleanup must not roll back the
         // new active window/database to a disposed previous session.
         try
@@ -80,13 +99,26 @@ public partial class MainWindow:Window
     }
 
 
+    private void OnSystemAppearanceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs args)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (IsLoaded && Application.Current is App app && app.Appearance.Mode == "Device")
+            {
+                app.Appearance.Refresh();
+                OnSourceInitialized(this, EventArgs.Empty);
+            }
+        });
+    }
+
     private void OnSourceInitialized(object? sender,EventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var handle=new System.Windows.Interop.WindowInteropHelper(this).Handle;
         if(handle==IntPtr.Zero)return;
 
-        var enabled=1;
+        var enabled=Application.Current is App app && app.Appearance?.IsLight == true ? 0 : 1;
         const int useImmersiveDarkMode=20;
         const int useImmersiveDarkModeBefore20H1=19;
         if(DwmSetWindowAttribute(handle,useImmersiveDarkMode,ref enabled,sizeof(int))!=0)
@@ -238,6 +270,28 @@ public partial class MainWindow:Window
         if (e.WidthChanged) ArrangeModDetails();
     }
 
+    private bool bottomDetailsCollapsed;
+    private GridLength expandedDetailsHeight = new(2, GridUnitType.Star);
+
+    private void OnToggleBottomDetails(object sender, RoutedEventArgs e)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        bottomDetailsCollapsed = !bottomDetailsCollapsed;
+        ArrangeModDetails();
+    }
+
+    internal static void SizeBottomDetails(RowDefinition list, RowDefinition details, bool belowList,
+        bool collapsed, ref GridLength expandedHeight)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        // A row splitter updates both star weights. Retain the list weight and
+        // restore its matching details weight after collapse or a selection gap.
+        if (details.Height.IsStar) expandedHeight = details.Height;
+        list.MinHeight = belowList && !collapsed ? 90 : 0;
+        details.MinHeight = belowList && !collapsed ? 88 : 0;
+        details.Height = !belowList ? new GridLength(0) : collapsed ? GridLength.Auto : expandedHeight;
+    }
+
     private void ArrangeModDetails()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -245,11 +299,20 @@ public partial class MainWindow:Window
         var singleSelection = ModLibraryGrid.SelectedItems.Count == 1;
         var width = WorkspaceLayout.FitModDetails(modDetailsDock, modDetailsWidth, ModDockGrid.ActualWidth, singleSelection);
         var docked = width.HasValue;
+        var belowList = singleSelection && !docked;
         var onLeft = !docked || modDetailsDock == WorkspaceDetailsDock.Left;
         var detailsColumn = onLeft ? ModLeftColumn : ModRightColumn;
         var libraryColumn = onLeft ? ModRightColumn : ModLeftColumn;
         Grid.SetColumn(ModLibraryRegion, onLeft ? 2 : 0);
-        Grid.SetColumn(ModDetailsPane, onLeft ? 0 : 2);
+        Grid.SetColumn(ModDetailsPane, docked && !onLeft ? 2 : 0);
+        Grid.SetColumnSpan(ModDetailsPane, docked ? 1 : 3);
+        Grid.SetRow(ModDetailsPane, docked ? 0 : 1);
+        SizeBottomDetails(ModDockGrid.RowDefinitions[0], ModDetailsBottomRow, belowList,
+            bottomDetailsCollapsed, ref expandedDetailsHeight);
+        ModBottomToggle.Visibility = belowList ? Visibility.Visible : Visibility.Collapsed;
+        ModBottomToggle.Content = bottomDetailsCollapsed ? "Show details" : "Collapse details";
+        ModBottomSplitter.Visibility = belowList && !bottomDetailsCollapsed ? Visibility.Visible : Visibility.Collapsed;
+        ModDetailsPane.Margin = belowList ? new Thickness(0, 30, 0, 0) : new Thickness(0);
         detailsColumn.MinWidth = docked ? WorkspaceLayout.MinimumModDetailsWidth : 0;
         detailsColumn.MaxWidth = WorkspaceLayout.MaximumModDetailsWidth;
         detailsColumn.Width = new GridLength(width.GetValueOrDefault());
@@ -257,16 +320,16 @@ public partial class MainWindow:Window
         libraryColumn.MaxWidth = double.PositiveInfinity;
         libraryColumn.Width = new GridLength(1, GridUnitType.Star);
         ModDividerColumn.Width = new GridLength(docked ? WorkspaceLayout.ModDetailsDividerWidth : 0);
-        var visibility = docked ? Visibility.Visible : Visibility.Collapsed;
-        ModDetailsPane.Visibility = visibility;
-        ModDetailsSplitter.Visibility = visibility;
-        ModLibraryGrid.RowDetailsVisibilityMode = !docked && singleSelection
-            ? DataGridRowDetailsVisibilityMode.VisibleWhenSelected : DataGridRowDetailsVisibilityMode.Collapsed;
+        ModDetailsPane.Visibility = docked || (belowList && !bottomDetailsCollapsed) ? Visibility.Visible : Visibility.Collapsed;
+        ModDetailsSplitter.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnResetWorkspaceLayout(object sender, RoutedEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        bottomDetailsCollapsed = false;
+        ModDockGrid.RowDefinitions[0].Height = new GridLength(3, GridUnitType.Star);
+        ModDetailsBottomRow.Height = expandedDetailsHeight = new GridLength(2, GridUnitType.Star);
         ApplyWorkspaceLayout(WorkspaceLayout.Default);
         workspaceModColumns?.Apply(WorkspaceLayout.Default.ModColumns);
         PersistWorkspaceLayout();
@@ -288,7 +351,6 @@ public partial class MainWindow:Window
         synchronizingModSelection = true;
         try
         {
-            ModLibraryGrid.RowDetailsVisibilityMode = DataGridRowDetailsVisibilityMode.Collapsed;
             ModLibraryGrid.UnselectAll();
             foreach (var row in ModLibraryGrid.Items.OfType<ModRowViewModel>().Where(row => row.CanStage))
                 ModLibraryGrid.SelectedItems.Add(row);
@@ -401,7 +463,7 @@ public partial class MainWindow:Window
             return [];
         return paths.Where(path => !string.IsNullOrWhiteSpace(path)
             && (Directory.Exists(path) || (File.Exists(path)
-                && Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".rar" or ".7z")))
+                && Path.GetExtension(path).ToLowerInvariant() is ".zip" or ".rar" or ".7z" or ".zipmod")))
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(2049).ToArray();
     }
 
@@ -446,6 +508,7 @@ public partial class MainWindow:Window
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         PersistWorkspaceLayout();
+        FailureAlert.Observe(null);
         if(DataContext is IDisposable disposable)disposable.Dispose();
     }
 

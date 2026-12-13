@@ -19,7 +19,7 @@ public sealed class UxHardeningTests
         Assert.Contains("Content=\"Install Mod\"",xaml);
         Assert.DoesNotContain("Content=\"Auto Populate\"",xaml);
         Assert.Contains("Content=\"Auto Select Mods\" Command=\"{Binding AutoPopulateCommand}\"",xaml);
-        Assert.Contains("Header=\"More tools\"",xaml);
+        Assert.Contains("Header=\"Guides and diagnostics\"",xaml);
         Assert.DoesNotContain("JUST PLAY",xaml);
         Assert.DoesNotContain("Text=\"SMART VIEWS\"",xaml);
     }
@@ -55,14 +55,14 @@ public sealed class UxHardeningTests
     }
 
     [Fact]
-    public void Mods_details_can_reuse_one_template_inline_or_in_a_resizable_dock()
+    public void Mods_details_use_a_separate_resizable_pane_instead_of_expanding_rows()
     {
         var xaml = System.Xml.Linq.XDocument.Load(Path.Combine(FindRepositoryRoot(),
             "src", "MhwModManager.App", "MainWindow.xaml"));
         System.Xml.Linq.XElement Named(string name) => xaml.Descendants().Single(element =>
             element.Attributes().Any(attribute => attribute.Name.LocalName == "Name" && attribute.Value == name));
 
-        Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)Named("ModLibraryGrid").Attribute("RowDetailsTemplate"));
+        Assert.Null(Named("ModLibraryGrid").Attribute("RowDetailsTemplate"));
         var pane = Named("DockedModDetails");
         Assert.Equal("{Binding SelectedLibraryItem}", (string?)pane.Attribute("Content"));
         Assert.Equal("{StaticResource ModDetailsTemplate}", (string?)pane.Attribute("ContentTemplate"));
@@ -86,7 +86,7 @@ public sealed class UxHardeningTests
         var setup=Heading("CURRENT SETUP");
         var applied=Heading("Applied to game");
         var pending=Heading("Pending deployment");
-        var actions=Heading("Quick actions");
+        var actions=Heading("Import mods");
         Assert.True(setup.IsBefore(applied));
         Assert.True(applied.IsBefore(pending));
         Assert.True(pending.IsBefore(actions));
