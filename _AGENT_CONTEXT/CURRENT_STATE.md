@@ -1,7 +1,9 @@
-# v8.8.189 — Visible operation errors
+# v8.8.190 — Outfit providers and stable library rows
 
-- A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
-- Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
+- Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
+- Scrolling past external references keeps staging checkboxes and review actions on managed mods.
+
+Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
 
 H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
 

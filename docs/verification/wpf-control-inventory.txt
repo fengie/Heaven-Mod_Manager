@@ -245,8 +245,7 @@ MainWindow.xaml | TabItem:Mods | Grid | Name=ModDockGrid ; SizeChanged=OnModDock
 MainWindow.xaml | TabItem:Mods | GridSplitter | AutomationProperties.Name=Resize mod tools and library ; KeyUp=OnWorkspaceSplitterKeyUp
 MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModDetailsSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize mod details pane ; KeyUp=OnWorkspaceSplitterKeyUp
 MainWindow.xaml | TabItem:Mods | KeyBinding | Key=Enter ; Command={Binding SubmitModSearchCommand}
-MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector |
-MainWindow.xaml | TabItem:Mods | LibraryRowStyleSelector.ExternalStyle |
+MainWindow.xaml | TabItem:Mods/Style:DataGridRow | ExternalLibraryItemConverter |
 MainWindow.xaml | TabItem:Mods | ScrollViewer |
 MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Selected mod details ; parent=Collapsed
 MainWindow.xaml | TabItem:Mods | TextBox | Name=ModSearchBox ; Text={Binding SearchText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search mods

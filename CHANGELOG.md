@@ -1,3 +1,8 @@
+# v8.8.190 — December 13, 2026
+
+- Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
+- Scrolling past external references keeps staging checkboxes and review actions on managed mods.
+
 # v8.8.189 — December 13, 2026
 
 - A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.

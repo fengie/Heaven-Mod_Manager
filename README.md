@@ -1,14 +1,19 @@
-# v8.8.189 — MHW Manual Mod Manager
+# v8.8.190 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 07:14:53 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 08:19:00 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.189**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.190**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.190 — Outfit providers and stable library rows
+
+- Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
+- Scrolling past external references keeps staging checkboxes and review actions on managed mods.
 
 ## v8.8.189 — Visible operation errors
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.
 - Results use the workspace theme and leave room for the file list in small windows. Inspection does not import or enable mods.
-
-## v8.8.187 — Heaven workspace theme
-
-- The startup window, navigation and mod table use warm black surfaces, ivory text and gold selections.
-- The red app mark stays distinct from actions. Keyboard focus and operation details follow the same palette.
 
 ## Current plans & progress
 
