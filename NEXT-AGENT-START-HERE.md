@@ -1,4 +1,4 @@
-# v8.8.192 — Armor outfit status and switch feedback
+# v8.8.193 — Safer interrupted deployment recovery
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 

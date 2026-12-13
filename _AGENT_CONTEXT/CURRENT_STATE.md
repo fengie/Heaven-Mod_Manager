@@ -1,10 +1,9 @@
-# v8.8.192 — Armor outfit status and switch feedback
+# v8.8.193 — Safer interrupted deployment recovery
 
-- Press Enter in search to reveal a matching option in the selected collection.
-- The selection toolbar counts pending packages, including swaps inside one row. Deselect All also clears collections and read-only references.
-- Armor details distinguish a preferred provider, normal load order, mixed providers and partial coverage.
-- Switching between identical outfit files now reports the provider change. Repeating a choice reports when nothing changed.
-- If the saved choice cannot be confirmed, check History before retrying. Manager logs the failure.
+- Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
+- If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
+
+Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
 
 Verify #1121 installed switches between identical providers, row state, journal and Undo on disposable copies. Compare the preferred source and deployed bytes independently. Test refresh failures without repeating an already committed switch.
 

@@ -58,6 +58,7 @@ internal sealed class DeploymentDirectoryJournal(ManagerDatabase db, string game
                 {
                     ["$operation"] = operationId, ["$relative"] = relative, ["$stage"] = stageName
                 }, ct);
+            checkpoint("after-directory-reservation");
             ensureSafePath(stage);
             if (!CreateDirectory(NativePath(stage), IntPtr.Zero))
             {
@@ -66,7 +67,7 @@ internal sealed class DeploymentDirectoryJournal(ManagerDatabase db, string game
                 throw new IOException("Could not reserve a deployment directory.", error);
             }
 
-            checkpoint("after-directory-reservation");
+            checkpoint("before-directory-identity");
             string? identity;
             using (var stagedHandle = OpenDirectory(stage, false))
                 identity = ReadIdentity(stagedHandle);
@@ -159,7 +160,15 @@ internal sealed class DeploymentDirectoryJournal(ManagerDatabase db, string game
                 throw new InvalidDataException("Deployment directory journal contains an invalid path.");
             var directory = Path.Combine(gameRoot, record.Relative);
             var stage = Path.Combine(Path.GetDirectoryName(directory)!, record.Stage);
-            var destination = record.Identity is null ? Removal.Settled : TryRemove(directory, record.Identity);
+            // A reservation alone cannot distinguish our scratch directory from
+            // a replacement after a crash, even when the name is unique.
+            if (record.Identity is null)
+            {
+                MasterDebugLog.Write("DEPLOYMENT", "Skipped scratch cleanup because the journal has no directory identity.");
+                await ForgetAsync(record.Operation, record.Relative, ct);
+                continue;
+            }
+            var destination = TryRemove(directory, record.Identity);
             var staging = TryRemove(stage, record.Identity);
             if (destination == Removal.Retry || staging == Removal.Retry) continue;
             if (destination == Removal.NotEmpty && !record.Retired)
@@ -182,7 +191,7 @@ internal sealed class DeploymentDirectoryJournal(ManagerDatabase db, string game
 
     private enum Removal { Settled, NotEmpty, Retry }
 
-    private Removal TryRemove(string directory, string? identity)
+    private Removal TryRemove(string directory, string identity)
     {
         using var trace = MasterDebugLog.BeginMethod();
         if (!OperatingSystem.IsWindows()) return Removal.Retry;
@@ -192,7 +201,7 @@ internal sealed class DeploymentDirectoryJournal(ManagerDatabase db, string game
         if (handle.IsInvalid)
             return Marshal.GetLastPInvokeError() is 2 or 3 ? Removal.Settled : Removal.Retry;
         if (ReadIdentity(handle) is not { } actual) return Removal.Retry;
-        if (identity is not null && actual != identity) return Removal.Settled;
+        if (actual != identity) return Removal.Settled;
         var removed = SetFileInformationByHandle(handle, 4, new Disposition { DeleteFile = 1 }, 1);
         if (removed) return Removal.Settled;
         return Marshal.GetLastPInvokeError() == 145 ? Removal.NotEmpty : Removal.Retry;
