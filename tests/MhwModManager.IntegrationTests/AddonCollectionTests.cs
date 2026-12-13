@@ -1,3 +1,7 @@
+using MhwModManager.App;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Xml.Linq;
@@ -42,6 +46,55 @@ public sealed class AddonCollectionTests
         Assert.False(restored.HasStagedChanges);
         Assert.Equal(12,restored.StagedEnabledMembers);
     }
+
+    private static IEnumerable<DependencyObject> VisualChildren(DependencyObject parent)
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent,i);
+            yield return child;
+            foreach (var descendant in VisualChildren(child)) yield return descendant;
+        }
+    }
+
+    [Fact]
+    public Task RevealClippedSearchMatchKeepsAllChoices() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var mods = Enumerable.Range(1,25).Select(i => Package(i)).ToArray();
+            var family = Assert.Single(LogicalModFamilies.Build(mods,mods.SelectMany(Trio).ToArray(),Game));
+            var row = new ModRowViewModel(family,()=>{});
+            row.Parts.First().Enabled = !row.Parts.First().Enabled;
+            var before = row.ExpandStage().ToArray();
+            Assert.Null(MainWindow.MatchingPart(row,"   "));
+            Assert.Null(MainWindow.MatchingPart(row,"absent"));
+            Assert.Equal("Option2",MainWindow.MatchingPart(row," option2 ")?.Label);
+            var last = row.Parts.Last();
+            var match = MainWindow.MatchingPart(row,last.Label);
+            Assert.Same(last,match);
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName,"MhwModManager.sln"))) root = root.Parent;
+            Assert.NotNull(root);
+            var template = XDocument.Load(Path.Combine(root.FullName,"src","MhwModManager.App","MainWindow.xaml"))
+                .Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding Parts}");
+            template.SetAttributeValue(XNamespace.Xmlns+"x","http://schemas.microsoft.com/winfx/2006/xaml");
+            var panel = (ItemsControl)System.Windows.Markup.XamlReader.Parse(template.ToString());
+            panel.DataContext = row;
+            using var host = new HwndSource(new HwndSourceParameters("Component search",350,100)
+                { WindowStyle = unchecked((int)0x80000000) });
+            var viewer = new ScrollViewer { Content = panel, Height = 100, Width = 350 };
+            host.RootVisual = viewer;
+            viewer.UpdateLayout();
+            var target = Assert.IsType<ContentPresenter>(panel.ItemContainerGenerator.ContainerFromItem(last));
+            Assert.True(target.TranslatePoint(new Point(),viewer).Y > viewer.ActualHeight);
+            MainWindow.RevealPart(panel,last);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            viewer.UpdateLayout();
+            var box = Assert.Single(VisualChildren(target).OfType<CheckBox>());
+            const double rounding = 1e-6;
+            Assert.InRange(box.TranslatePoint(new Point(),viewer).Y,-rounding,viewer.ActualHeight-box.ActualHeight+rounding);
+            Assert.Equal(before,row.ExpandStage().ToArray());
+        });
 
     [Fact]
     public Task SelectedCollectionReportsActualPackageChangesWithoutBulkEnablingParts() =>

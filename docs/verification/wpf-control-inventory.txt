@@ -356,6 +356,7 @@ MainWindow.xaml.cs | event | Microsoft.Win32.SystemEvents.UserPreferenceChanged 
 MainWindow.xaml.cs | event | PreviewKeyDown | OnPreviewKeyDown
 MainWindow.xaml.cs | event | workspaceHeaderPanel.OrderChanged | OnWorkspaceOrderChanged
 MainWindow.xaml.cs | event | workspaceSidebarSplitter.KeyUp | OnWorkspaceSplitterKeyUp
+MainWindow.xaml.cs | keyboard | Key.Enter
 MainWindow.xaml.cs | keyboard | Key.F
 MainWindow.xaml.cs | MainWindow | MessageBox.Show | "Appearance"
 MainWindow.xaml.cs | OnClosing | MessageBox.Show | "Operation in progress"

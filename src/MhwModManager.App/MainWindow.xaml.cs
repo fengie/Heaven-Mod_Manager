@@ -494,9 +494,53 @@ public partial class MainWindow:Window
         }
     }
 
+    private void RevealSearchResult()
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (ModLibraryGrid.SelectedItems.Count != 1 || ModLibraryGrid.SelectedItem is not ModRowViewModel row ||
+            !ReferenceEquals(DockedModDetails.Content, row) || MatchingPart(row, ModSearchBox.Text) is not { } part)
+            return;
+        if (bottomDetailsCollapsed && ModBottomToggle.IsVisible)
+        {
+            bottomDetailsCollapsed = false;
+            ArrangeModDetails();
+        }
+        DockedModDetails.UpdateLayout();
+        RevealPart(DockedModDetails, part);
+    }
+
+    internal static ModPartRowViewModel? MatchingPart(ModRowViewModel row, string search)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var query = search.Trim();
+        if (!row.IsComposite || query.Length == 0) return null;
+        return row.Parts.FirstOrDefault(p => string.Equals(p.Label, query, StringComparison.OrdinalIgnoreCase))
+            ?? row.Parts.FirstOrDefault(p => p.Label.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static void RevealPart(DependencyObject root, ModPartRowViewModel part)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        var pending = new Stack<DependencyObject>();
+        pending.Push(root);
+        while (pending.TryPop(out var current))
+        {
+            if (current is CheckBox box && ReferenceEquals(box.DataContext, part))
+            {
+                box.BringIntoView();
+                return;
+            }
+            for (var i = VisualTreeHelper.GetChildrenCount(current) - 1; i >= 0; i--)
+                pending.Push(VisualTreeHelper.GetChild(current, i));
+        }
+    }
+
     private void OnPreviewKeyDown(object sender,KeyEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // Let the existing Enter binding filter and select before inspecting the rendered row.
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && ModSearchBox.IsKeyboardFocusWithin)
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(RevealSearchResult));
         if(e.Key!=Key.F||Keyboard.Modifiers!=ModifierKeys.Control)return;
         if(DataContext is MainWindowViewModel vm)vm.SelectedTab=1;
         ModSearchBox.Focus();

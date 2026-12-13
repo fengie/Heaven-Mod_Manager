@@ -506,7 +506,7 @@
                                     <TextBlock Text="SEARCH MODS" Style="{StaticResource Eyebrow}"/>
                                     <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource Muted}" FontSize="10" Text="Ctrl+F"/>
                                 </StackPanel>
-                                <TextBox x:Name="ModSearchBox" Grid.Column="1" Text="{Binding SearchText,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search mods" ToolTip="Search mod name, add-on, category, source, or problem. Ctrl+F jumps here. Enter selects a result.">
+                                <TextBox x:Name="ModSearchBox" Grid.Column="1" Text="{Binding SearchText,UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Search mods" ToolTip="Search mod name, add-on, category, source, or problem. Ctrl+F jumps here. Enter selects a result and reveals a matching option.">
                                     <TextBox.InputBindings>
                                         <KeyBinding Key="Enter" Command="{Binding SubmitModSearchCommand}"/>
                                     </TextBox.InputBindings>

@@ -1,5 +1,6 @@
 # v8.8.192 — December 13, 2026
 
+- Press Enter in search to reveal a matching option in the selected collection.
 - The selection toolbar counts pending packages, including swaps inside one row. Deselect All also clears collections and read-only references.
 - Armor details distinguish a preferred provider, normal load order, mixed providers and partial coverage.
 - Switching between identical outfit files now reports the provider change. Repeating a choice reports when nothing changed.
