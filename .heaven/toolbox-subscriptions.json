@@ -1,8 +1,13 @@
 {
   "schema": "heaven-toolbox/child-subscription/v1",
   "repository": "fengie/Heaven-Mod_Manager",
-  "toolboxRevision": "29224ddd155727d3327d55dcf31ce5ad11ab5012",
+  "toolboxRevision": "9e377141b1620268abd7be54fc80aebc49820b4b",
   "capabilities": [
-    "release.autoupdate"
+    "release.autoupdate",
+    "runtime.updates",
+    "core.filesystem",
+    "core.settings",
+    "data.local-store",
+    "ux.notifications"
   ]
 }
