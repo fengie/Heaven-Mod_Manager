@@ -1,3 +1,9 @@
+# v8.8.194 — December 13, 2026
+
+- Switching games keeps read-only library references separate from managed choices. External and CNS entries show a read-only badge.
+- Preview checks larger supported PAK files for conflicting assets, including Sifu character replacements with different filenames.
+- Incomplete checks report how many packages could not be inspected. Review those packages before applying. Unchanged deployments are not rescanned automatically.
+
 # v8.8.193 — December 13, 2026
 
 - Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.

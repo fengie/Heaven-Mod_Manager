@@ -230,6 +230,65 @@ public sealed class UnrealPakAssetCompatibilityTests
         }, DiscoveredGameProfiles.Load().Single(game => game.Id == "sifu"));
 
     [Fact]
+    public void LargeSifuReplacementsUseEmbeddedMeshBytesAcrossDistinctPakNames()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var game = GameProfile.Generic("sifu", "Sifu", root.FullName, "Sifu.exe",
+                "Sifu/Content/Paks", "unreal-paks");
+            ModDescriptor left = new("a", "a", "First outfit", root.FullName, true, 0);
+            ModDescriptor right = new("b", "b", "Second outfit", root.FullName, true, 1);
+            var blobs = new BlobStore(root.CreateSubdirectory("blobs").FullName,
+                new ManagerDatabase(Path.Combine(root.FullName, "catalog.db")));
+            ModFileDescriptor Capture(ModDescriptor owner, byte value, string slot)
+            {
+                var (bytes, start) = WriteLegacyPak([value], false,
+                    asset: $"Characters/MainChar/{slot}/Meshes/SK_{slot}_MainChar_01.uasset");
+                // Relocate the small index without allocating a container-sized buffer.
+                const int indexOffset = 65 * 1024 * 1024;
+                System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(bytes.Length - 36), indexOffset);
+                var temp = Path.Combine(root.FullName, "padded.pak");
+                string digest;
+                long length;
+                using (var output = File.Create(temp))
+                {
+                    output.Write(bytes.AsSpan(0, start + 1));
+                    output.Position = indexOffset;
+                    output.Write(bytes.AsSpan(start + 1));
+                    length = output.Length;
+                    output.Position = 0;
+                    digest = Convert.ToHexStringLower(SHA256.HashData(output));
+                }
+                File.Move(temp, blobs.PathFor(digest));
+                return new(owner.Id, @"root\Sifu\Content\Paks\~mods\" + owner.Id + ".pak",
+                    digest, null, length, DateTimeOffset.UnixEpoch, FileClass.Other);
+            }
+            var a = Capture(left, 1, "W");
+            var b = Capture(right, 2, "W");
+            var planner = new DeploymentPlanner(new ConflictEngine(game), game,
+                pakAssets: new CapturedUnrealPakAssets(blobs).Read);
+            var snapshot = new PlannerSnapshot([left, right], [a, b], [],
+                new Dictionary<string, string>(), new Dictionary<string, string>(),
+                new Dictionary<string, DeploymentManifestEntry>(), new Dictionary<string, string?>());
+            var conflict = planner.Build(snapshot);
+            Assert.True(conflict.IsBlocked);
+            Assert.Empty(conflict.Changes);
+            Assert.Equal("unreal-pak-asset-conflict", Assert.Single(conflict.Conflicts, x => x.Blocking).ReasonCode);
+            foreach (var compatible in new[] { a with { ModId = right.Id, Path = b.Path }, Capture(right, 2, "M") })
+            {
+                var plan = planner.Build(snapshot with { Files = [a, compatible] });
+                Assert.False(plan.IsBlocked);
+                Assert.DoesNotContain(plan.Conflicts, x => x.ReasonCode == "unreal-pak-coverage-incomplete");
+            }
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
     public void ReaderRejectsEncryptedIndexesAndInvalidIndexDigest()
     {
         var bytes = WritePak("Sifu/Content/", "Test/Asset.uasset", [1, 2, 3]);
@@ -264,6 +323,23 @@ public sealed class UnrealPakAssetCompatibilityTests
         Assert.Null(UnrealPakAssetReader.Read(input, ct));
     }
 
+    [Theory]
+    [InlineData(6000, true)]
+    [InlineData(0, false)]
+    public void SmallCompressedMapsHaveBoundedExpansion(int entropyBytes, bool supported)
+    {
+        var payload = new byte[65536];
+        new Random(1180).NextBytes(payload.AsSpan(0, entropyBytes));
+        var (archive, _) = WriteLegacyPak(payload, compressed: true);
+        Assert.True(archive.Length * 8 < payload.Length);
+        using var input = new MemoryStream(archive);
+        var assets = UnrealPakAssetReader.Read(input, TestContext.Current.CancellationToken);
+        if (supported)
+            Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(payload)), Assert.Single(assets!).Value);
+        else
+            Assert.Null(assets);
+    }
+
     [Fact]
     public void LegacyReaderRejectsOutputBeyondDeclaredSize()
     {
@@ -273,9 +349,9 @@ public sealed class UnrealPakAssetCompatibilityTests
     }
 
     private static (byte[] Archive, int DataStart) WriteLegacyPak(byte[] payload, bool compressed,
-        int? declaredLength = null)
+        int? declaredLength = null, string asset = "Test/Legacy.uasset")
     {
-        const int blockSize = 3;
+        var blockSize = payload.Length > 1024 ? 65536 : 3;
         var blocks = compressed ? payload.Chunk(blockSize).Select(block =>
         {
             using var output = new MemoryStream();
@@ -311,7 +387,7 @@ public sealed class UnrealPakAssetCompatibilityTests
         {
             FString(writer, "../../../Sifu/Content/");
             writer.Write(1);
-            FString(writer, "Test/Legacy.uasset");
+            FString(writer, asset);
             Entry(writer);
         });
         return (Encode(writer =>

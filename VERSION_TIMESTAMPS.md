@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.194 | December 13, 2026 · 03:54:51 PM EST | Game switching and larger Sifu package checks |
 | 8.8.193 | December 13, 2026 · 12:24:25 PM EST | Safer interrupted deployment recovery |
 | 8.8.192 | December 13, 2026 · 09:52:11 AM EST | Armor outfit status and switch feedback |
 | 8.8.191 | December 13, 2026 · 09:26:28 AM EST | Library choices and inventory recovery |
