@@ -2,6 +2,27 @@ namespace MhwModManager.Core;
 
 public static partial class LogicalModFamilies
 {
+    // Automatic discovery may observe the first option before its siblings or its base.
+    // Never wait for a full display group before withholding automatic activation.
+    public static bool RequiresAddonChoice(GameProfile game, ModDescriptor mod)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!CnsPackageLayout.SupportsProfile(game)) return false;
+        var leaf = Path.GetFileName(Path.TrimEndingDirectorySeparator(mod.SourcePath));
+        return IsAddonLabel(leaf) || IsAddonLabel(mod.Name) || IsAddonLabel(mod.DisplayName);
+    }
+
+    private static bool IsAddonLabel(string label)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var words = ModDisplayNames.StripTransportDigest(label)
+            .Replace("add-on", "addon", StringComparison.OrdinalIgnoreCase)
+            .Split(['_', '-', ' ', '.', '(', ')', '[', ']'], StringSplitOptions.RemoveEmptyEntries);
+        return words.Any(word => word.Equals("addon", StringComparison.OrdinalIgnoreCase) ||
+            word.Equals("addons", StringComparison.OrdinalIgnoreCase) ||
+            word.Equals("optional", StringComparison.OrdinalIgnoreCase));
+    }
+
     // Presentation only: <collection>/<option>/<repeated named add-ons folder>.
     // Matching asset IDs neither establish a dependency nor make options mutually exclusive.
     private static void CollectAddonOptions(List<LogicalModFamily> families, IReadOnlyList<ModFileDescriptor> files)

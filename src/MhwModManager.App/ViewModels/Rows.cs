@@ -111,8 +111,15 @@ public partial class ModRowViewModel:ObservableObject
     [NotifyPropertyChangedFor(nameof(FamilyHint))]
     private NestedReviewInventory? nestedReview;
 
-    public string DisplayName => NestedReview is { } review
-        ? $"Collection · {review.Tracked.Length} tracked · {packageTitle}" : packageTitle;
+    public string DisplayName
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return NestedReview is { } review
+                ? $"Collection · {review.Tracked.Length} tracked · {packageTitle}" : packageTitle;
+        }
+    }
     public DateTimeOffset? ImportedAt { get; }
     public long? IndexedSizeBytes { get; init; }
     public string IndexedSizeText
@@ -204,7 +211,14 @@ public partial class ModRowViewModel:ObservableObject
     public ObservableRangeCollection<string> GalleryPaths{get;}=[];
     [ObservableProperty]private bool isPreviewGalleryExpanded;
     private readonly IReadOnlyDictionary<string,string>? addonLabels;
-    public bool CanStage => addonLabels is null && CanEditParts;
+    public bool CanStage
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return addonLabels is null && CanEditParts;
+        }
+    }
     public bool CanEditParts
     {
         get
@@ -499,7 +513,10 @@ public partial class ModRowViewModel:ObservableObject
     private void RaiseStateChanged(){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         OnPropertyChanged(nameof(Priority));OnPropertyChanged(nameof(AppliedEnabled));OnPropertyChanged(nameof(AppliedEnabledMembers));OnPropertyChanged(nameof(HasStagedChanges));OnPropertyChanged(nameof(StagedEnabledMembers));OnPropertyChanged(nameof(WillEnable));OnPropertyChanged(nameof(WillDisable));OnPropertyChanged(nameof(PendingStateLabel));OnPropertyChanged(nameof(StateLabel));OnPropertyChanged(nameof(PartsLabel));}
-    private string BuildPartsLabel(){var labels=Members.Select(m=>addonLabels?[m.Id] ?? PartName(m.DisplayName)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();return labels.Length<=4?string.Join(" + ",labels):string.Join(" + ",labels.Take(4))+$" +{labels.Length-4}";}
+    private string BuildPartsLabel()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var labels=Members.Select(m=>addonLabels?[m.Id] ?? PartName(m.DisplayName)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();return labels.Length<=4?string.Join(" + ",labels):string.Join(" + ",labels.Take(4))+$" +{labels.Length-4}";}
     private string PartName(string value){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if(StringComparer.OrdinalIgnoreCase.Equals(value,DisplayName))return "Main";if(value.StartsWith(DisplayName,StringComparison.OrdinalIgnoreCase)){var suffix=value[DisplayName.Length..].Trim(' ','-',':','|','–','—');if(suffix.Length>0)return suffix;}return value;}
