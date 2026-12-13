@@ -10,7 +10,8 @@ public static class CnsLibraryInventory
 {
     private sealed record Entry(string Id, string Title, string File, string Source, bool Review);
 
-    public static IReadOnlyList<CnsLibraryRow> Read(IEnumerable<string> validatedRoots, CancellationToken ct)
+    public static IReadOnlyList<CnsLibraryRow> Read(IEnumerable<string> validatedRoots, CancellationToken ct,
+        Action<Exception>? onFailure = null)
     {
         using var trace = MasterDebugLog.BeginMethod();
         var entries = new List<Entry>();
@@ -66,12 +67,14 @@ public static class CnsLibraryInventory
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                     {
+                        if (ex is IOException or UnauthorizedAccessException) onFailure?.Invoke(ex);
                         rows.Add(Unresolved(root, file, "Unreadable CNS definition"));
                     }
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {
+                onFailure?.Invoke(ex);
                 rows.Add(Unresolved(root, root, "Incomplete CNS inspection"));
             }
         }

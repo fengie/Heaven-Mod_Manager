@@ -16,7 +16,8 @@ public sealed record NestedReviewInventory(string Source, string[] Tracked, Nest
     }
 
     public static NestedReviewInventory[] Read(string home, GameProfile game, IReadOnlyList<GameProfile> registered,
-        IReadOnlyList<ModDescriptor> visible, IReadOnlyList<ModDescriptor> all, CancellationToken ct)
+        IReadOnlyList<ModDescriptor> visible, IReadOnlyList<ModDescriptor> all, CancellationToken ct,
+        Action<Exception>? onFailure = null)
     {
         using var trace = MasterDebugLog.BeginMethod();
         if (!game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase)) return [];
@@ -62,6 +63,7 @@ public sealed record NestedReviewInventory(string Source, string[] Tracked, Nest
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException
                 or ArgumentException or InvalidOperationException)
             {
+                if (ex is IOException or UnauthorizedAccessException) onFailure?.Invoke(ex);
                 // Keep the original review row intact when inspection cannot establish coverage.
                 MasterDebugLog.Write("MOD-INTAKE", "Nested review inventory unavailable.", ex);
             }

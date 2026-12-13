@@ -197,7 +197,8 @@ public sealed partial class MainWindowViewModel
     }
 
     internal static IReadOnlyList<CnsLibraryRow> DiscoverCnsRows(string home, GameProfile game,
-        IReadOnlyList<GameProfile> registered, IEnumerable<string> paths, CancellationToken ct)
+        IReadOnlyList<GameProfile> registered, IEnumerable<string> paths, CancellationToken ct,
+        Action<Exception>? onFailure = null)
     {
         using var trace = MasterDebugLog.BeginMethod();
         if (!CnsPackageLayout.SupportsProfile(game)) return [];
@@ -223,7 +224,7 @@ public sealed partial class MainWindowViewModel
                 if (roots.Contains(parent.FullName)) return false;
             return true;
         });
-        return CnsLibraryInventory.Read(outer, ct);
+        return CnsLibraryInventory.Read(outer, ct, onFailure);
     }
 
     private void RefreshLibraryFilters()
@@ -274,6 +275,9 @@ public sealed partial class MainWindowViewModel
         using var __mhwTrace = MhwModManager.Core.MasterDebugLog.BeginMethod();
         try
         {
+            // Keep readable rows and report once per scan, even when a whole directory is locked.
+            Exception? firstFailure = null;
+            Action<Exception> recordFailure = error => firstFailure ??= error;
             var (result, packages, outfits, reviews) = await Task.Run(async () =>
             {
                 var result = currentOnly ? LocalModInventory.RefreshCurrentInstallation(LocalModLocations,s.Paths.Game,ct) : s.GameRegistry.ScanLocalMods(ct);
@@ -309,10 +313,10 @@ public sealed partial class MainWindowViewModel
                 var unreal = s.Paths.Game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase);
                 var registered = unreal || CnsPackageLayout.SupportsProfile(s.Paths.Game)
                     ? s.GameRegistry.Load().ToArray() : Array.Empty<GameProfile>();
-                var children = DiscoverCnsRows(s.Paths.ToolRoot, s.Paths.Game, registered, paths, ct);
+                var children = DiscoverCnsRows(s.Paths.ToolRoot, s.Paths.Game, registered, paths, ct, recordFailure);
                 var nested = unreal && sources.Any(m => m.RequiresLayoutReview)
                     ? NestedReviewInventory.Read(s.Paths.ToolRoot, s.Paths.Game, registered, sources,
-                        await s.Database.GetModsAsync(true, ct), ct) : Array.Empty<NestedReviewInventory>();
+                        await s.Database.GetModsAsync(true, ct), ct, recordFailure) : Array.Empty<NestedReviewInventory>();
                 return (annotated, library, children, nested);
             }, ct);
             ct.ThrowIfCancellationRequested();
@@ -326,7 +330,14 @@ public sealed partial class MainWindowViewModel
             RebuildLibraryRows();
             OnPropertyChanged(nameof(LocalModLocations));
             OnPropertyChanged(nameof(VisibleLocalModLocations));
-            LocalModInventoryStatus = $"{result.Length:N0} inventory entries · checked {DateTime.Now:t}";
+            if (firstFailure is null)
+                LocalModInventoryStatus = $"{result.Length:N0} inventory entries · checked {DateTime.Now:t}";
+            else
+            {
+                var id = await s.Telemetry.ReportBackgroundFailureAsync("Checking installed files", firstFailure);
+                if (ct.IsCancellationRequested) return;
+                LocalModInventoryStatus = $"ERROR · Some files could not be inspected. Reopen Installed files to retry. Reference {id}";
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException

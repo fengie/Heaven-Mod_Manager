@@ -35,6 +35,26 @@ public sealed class InventoryFailureTests
             Assert.Empty(failures);
             Assert.Single(vm.LibraryView.OfType<CnsLibraryRow>());
 
+            var lockedPath = Path.Combine(folder.FullName, "locked.dekcns.json");
+            var secondPath = Path.Combine(folder.FullName, "second.dekcns.json");
+            using (File.Open(secondPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (File.Open(lockedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                await Refresh(ct);
+                var partial = Assert.Single(failures);
+                Assert.True(partial.ReportSaved);
+                Assert.Contains("ERROR", vm.LocalModInventoryStatus);
+                Assert.Contains(partial.Id, vm.LocalModInventoryStatus);
+                Assert.Contains(vm.LibraryView.OfType<CnsLibraryRow>(), item => item.Key == "Ocean");
+                Assert.Equal(2, vm.LibraryView.OfType<CnsLibraryRow>().Count(item => item.NeedsReview));
+            }
+            File.Delete(lockedPath);
+            File.Delete(secondPath);
+            await Refresh(ct);
+            Assert.DoesNotContain("ERROR", vm.LocalModInventoryStatus);
+            Assert.Single(failures);
+            failures.Clear();
+
             vm.SelectedLibraryItem = Assert.Single(vm.LibraryView.OfType<CnsLibraryRow>());
             await using var connection = await services.Database.OpenAsync(ct);
             await using var sql = connection.CreateCommand();
