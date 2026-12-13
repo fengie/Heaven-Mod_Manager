@@ -1,8 +1,19 @@
-# v8.8.187 — Heaven workspace theme
+# v8.8.187 - immutable release verified
 
-Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `15362a3f8bc5ab8d4473b076d624219bb8bd14ac`. Public immutable [updater-main-754](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-754) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,7 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-[Workspace theme](https://github.com/fengie/Heaven-Mod_Manager/pull/1203) has 61 focused Windows passes on dde1661e502dd8961c69551bfd6b79be39190cd9. Check installed startup, table selection, focus, outfit feedback and the footer after updating (#1079). [Previous build 753](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covered the target Stellar Blade collection. Inspecting the other 152 refused sources remains open.
+Windows Gate `49079886058` passed for `15362a3f8bc5ab8d4473b076d624219bb8bd14ac`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.187-heaven-windows-closure.log`.
+
+Verified release `updater-main-754`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 

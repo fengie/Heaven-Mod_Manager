@@ -2,13 +2,28 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.187
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-[Workspace theme](https://github.com/fengie/Heaven-Mod_Manager/pull/1203) has 61 focused Windows passes on dde1661e502dd8961c69551bfd6b79be39190cd9. Check installed startup, table selection, focus, outfit feedback and the footer after updating (#1079). [Previous build 753](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covered the target Stellar Blade collection. Inspecting the other 152 refused sources remains open.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> ## Current delivery candidate: v8.8.187
+> 
+> [Workspace theme](https://github.com/fengie/Heaven-Mod_Manager/pull/1203) has 61 focused Windows passes on dde1661e502dd8961c69551bfd6b79be39190cd9. Check installed startup, table selection, focus, outfit feedback and the footer after updating (#1079). [Previous build 753](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covered the target Stellar Blade collection. Inspecting the other 152 refused sources remains open.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Current release acceptance
 
-[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+Current v8.8.187 Windows verification: source `15362a3f8bc5ab8d4473b076d624219bb8bd14ac`; run `49079886058` (0 failures).
+
+Verified immutable GitHub release: [updater-main-754](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-754), exact source `15362a3f8bc5ab8d4473b076d624219bb8bd14ac`, ZIP SHA-256 `d655c389aff135723f9f9f54a4df7580ff54c992673ca988781008a5e7030c1e` and manifest SHA-256 `d954542db75b6ea259a7cb60ac1471016f7e7ee0b237509a494839fb092627a2`. Public release and tag ref independently match the built artifact.
+
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 
 ## Installed workflow checks
 
