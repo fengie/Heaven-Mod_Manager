@@ -2,13 +2,28 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.186
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-[Managed review evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covers source 6fabaf4d. H2 matched 98 valid groups and 113 outfit IDs, with no placement suggestions for 16 invalid groups and all 610 files accounted for once. Verify the installed review window after publication without importing or activating anything. [Build 751](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7663727826) reached H2. Check whether an already running 751 receives the next release automatically and preserves staged changes.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> ## Current delivery candidate: v8.8.186
+> 
+> [Managed review evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covers source 6fabaf4d. H2 matched 98 valid groups and 113 outfit IDs, with no placement suggestions for 16 invalid groups and all 610 files accounted for once. Verify the installed review window after publication without importing or activating anything. [Build 751](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7663727826) reached H2. Check whether an already running 751 receives the next release automatically and preserves staged changes.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Current release acceptance
 
-[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+Current v8.8.186 Windows verification: source `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d`; run `49062934426` (0 failures).
+
+Verified immutable GitHub release: [updater-main-753](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-753), exact source `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d`, ZIP SHA-256 `3e124acaaee4babbc6887ea905fa7f4cc92c1fe8520f9d1dfe468150a64b1527` and manifest SHA-256 `9cbcfb90636679476770221992ee7772c4760e53c5bab4b8c5189b95911f5ee4`. Public release and tag ref independently match the built artifact.
+
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 
 ## Installed workflow checks
 

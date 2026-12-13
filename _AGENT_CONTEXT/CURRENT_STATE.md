@@ -1,19 +1,34 @@
-# v8.8.186 — Stellar Blade outfit review
+# v8.8.186 - immutable release verified
 
-- Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.
-- Unreadable definitions stay together for review without a suggested destination. Inspection does not move files or activate mods.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d`. Public immutable [updater-main-753](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-753) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-[Managed review evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covers source 6fabaf4d. H2 matched 98 valid groups and 113 outfit IDs, with no placement suggestions for 16 invalid groups and all 610 files accounted for once. Verify the installed review window after publication without importing or activating anything. [Build 751](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7663727826) reached H2. Check whether an already running 751 receives the next release automatically and preserves staged changes.
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
-Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+> - Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.
+> - Unreadable definitions stay together for review without a suggested destination. Inspection does not move files or activate mods.
+> 
+> [Managed review evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covers source 6fabaf4d. H2 matched 98 valid groups and 113 outfit IDs, with no placement suggestions for 16 invalid groups and all 610 files accounted for once. Verify the installed review window after publication without importing or activating anything. [Build 751](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7663727826) reached H2. Check whether an already running 751 receives the next release automatically and preserves staged changes.
+> 
+> [Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+> 
+> Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+> 
+> [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
 
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Verification boundary
 
-Generic Coverage overwrote the previous operation result. The saved-width test also reproduced clipping at all three scales. After correction, 80 focused WPF, page state, layout and binding checks passed on the changes in 53af59b7 with zero skips. Verify the packaged application and actual installed layout separately.
+Current hosted-Windows closure: v8.8.186 source `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d` passed run `49062934426` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.186-heaven-windows-closure.log`.
+
+Verified immutable GitHub release: [updater-main-753](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-753), exact source `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d`, ZIP SHA-256 `3e124acaaee4babbc6887ea905fa7f4cc92c1fe8520f9d1dfe468150a64b1527` and manifest SHA-256 `9cbcfb90636679476770221992ee7772c4760e53c5bab4b8c5189b95911f5ee4`. Public release and tag ref independently match the built artifact.
+
+The tested source remains `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 

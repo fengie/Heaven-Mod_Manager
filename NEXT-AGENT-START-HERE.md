@@ -1,8 +1,19 @@
-# v8.8.186 — Stellar Blade outfit review
+# v8.8.186 - immutable release verified
 
-Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d`. Public immutable [updater-main-753](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-753) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,7 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-[Managed review evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covers source 6fabaf4d. H2 matched 98 valid groups and 113 outfit IDs, with no placement suggestions for 16 invalid groups and all 610 files accounted for once. Verify the installed review window after publication without importing or activating anything. [Build 751](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7663727826) reached H2. Check whether an already running 751 receives the next release automatically and preserves staged changes.
+Windows Gate `49062934426` passed for `b275ab93f6fe4a8bfbf34c2965972ac3cd32692d`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.186-heaven-windows-closure.log`.
+
+Verified release `updater-main-753`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 
