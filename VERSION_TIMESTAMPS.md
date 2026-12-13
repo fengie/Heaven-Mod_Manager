@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.187 | December 12, 2026 · 11:42:47 PM EST | Heaven workspace theme |
 | 8.8.186 | December 12, 2026 · 09:47:12 PM EST | Stellar Blade outfit review |
 | 8.8.185 | December 12, 2026 · 07:30:08 PM EST | Release notifications while Manager is open |
 | 8.8.184 | December 12, 2026 · 11:37:41 AM EST | Readable mod columns and stable operation results |

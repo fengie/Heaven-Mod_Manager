@@ -14,7 +14,10 @@ public sealed class UiChromeRegressionTests
         Assert.Contains("x:Key=\"DarkScrollBarThumb\"",app);
         Assert.Contains("<Style TargetType=\"ScrollBar\">",app);
         Assert.Contains("x:Name=\"PART_Track\"",app);
-        Assert.Contains("Background\" Value=\"#0A1018\"",app);
+        var style = System.Xml.Linq.XDocument.Parse(app).Descendants()
+            .Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "ScrollBar" && !e.Attributes().Any(a => a.Name.LocalName == "Key"));
+        var background = style.Elements().Single(e => (string?)e.Attribute("Property") == "Background");
+        Assert.Equal("{DynamicResource Sidebar}", (string?)background.Attribute("Value"));
         Assert.Contains("ScrollBar.PageLeftCommand",app);
         Assert.Contains("ScrollBar.PageRightCommand",app);
     }

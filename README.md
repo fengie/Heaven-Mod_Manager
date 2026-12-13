@@ -1,14 +1,19 @@
-# v8.8.186 — MHW Manual Mod Manager
+# v8.8.187 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 09:47:12 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 11:42:47 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.186**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.187**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.187 — Heaven workspace theme
+
+- The startup window, navigation and mod table use warm black surfaces, ivory text and gold selections.
+- The red app mark stays distinct from actions. Keyboard focus and operation details follow the same palette.
 
 ## v8.8.186 — Stellar Blade outfit review
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
 - Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
-
-## v8.8.184 — Readable mod columns and stable operation results
-
-- Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.
-- Opening Coverage and returning to Mods keeps your last operation result visible. Coverage guidance stays on its own page.
 
 ## Current plans & progress
 

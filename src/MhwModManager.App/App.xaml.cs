@@ -17,6 +17,7 @@ namespace MhwModManager.App;
 public sealed partial class App:Application, IDisposable
 {
     public static AppServices Services {get;private set;}=null!;
+    internal WorkspaceTheme Appearance { get; private set; } = null!;
     private DispatcherWatchdog? watchdog;
     private FileChangeHintService? changeHints;
     private bool disposed;
@@ -80,6 +81,9 @@ public sealed partial class App:Application, IDisposable
         var startup=StartupDiagnosticSession.Start(bootstrapRoot);
         startup.Info("startup.begin", $"Arguments: {UpdateHealthProtocol.FormatArgumentsForDiagnostics(e.Args)}; MasterLog={UnifiedDebugLog.FilePath}");
 
+        var themeRoot = AppPaths.ResolveToolRoot(Environment.GetEnvironmentVariable("MOD_MANAGER_HOME"),
+            Environment.GetEnvironmentVariable("MHW_MANAGER_HOME"), AppContext.BaseDirectory);
+        Appearance = new WorkspaceTheme(Resources, Path.Combine(themeRoot, "State", "appearance.txt"));
         var splash=new StartupWindow();
         splash.Show();
         await Dispatcher.Yield(DispatcherPriority.Background);
