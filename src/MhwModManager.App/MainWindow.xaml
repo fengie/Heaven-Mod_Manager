@@ -386,7 +386,7 @@
                                  </Border>
                                  <TextBlock Text="Components and add-ons" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level3"/>
                                 <TextBlock Margin="0,3,0,10" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Text="Stage individual components here. Apply Mod Changes commits the staged choices."/>
-                                <ItemsControl ItemsSource="{Binding Parts}" IsEnabled="{Binding CanStage}">
+                                <ItemsControl ItemsSource="{Binding Parts}" IsEnabled="{Binding CanEditParts}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" BorderThickness="0,0,0,1">
