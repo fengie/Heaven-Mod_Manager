@@ -53,6 +53,58 @@ public sealed class ModLayoutPreviewTests
         Assert.All(result.Groups, x => Assert.Equal(ModLayoutGroupKind.Unclassified, x.Kind));
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(98)]
+    public void Loose_cns_outfits_keep_each_sidecar_with_its_own_trio_for_review(int count)
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        var paths = Enumerable.Range(1, count).SelectMany(index =>
+        {
+            var dir = count == 1 ? "" : $"Collection/Set {index}/";
+            return new[] { dir + "fit.dekcns.json", dir + "part.pak", dir + "part.utoc", dir + "part.ucas" };
+        }).ToArray();
+        var discovery = ModBoundaryDiscovery.Discover(paths.Reverse());
+        var result = ModLayoutPreview.Inspect(discovery, game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.Equal(count, result.Groups.Count);
+        Assert.All(result.Groups, group =>
+        {
+            Assert.Equal(ModLayoutGroupKind.PackageReview, group.Kind);
+            Assert.Contains("CustomNanosuitSystem/Cosmetics", group.Reason);
+            Assert.Equal(4, group.Files.Count);
+            Assert.Single(group.Files.Select(Path.GetDirectoryName).Distinct());
+        });
+    }
+
+    [Theory]
+    [InlineData("extra.dll")]
+    [InlineData("another.dekcns.json")]
+    [InlineData("child/extra.txt")]
+    [InlineData("manifest.json")]
+    public void Extra_members_prevent_loose_cns_placement_hints(string extra)
+    {
+        var game = Game("stellar-blade") with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] paths = ["one.dekcns.json", "part.pak", "part.utoc", "part.ucas", extra];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("CustomNanosuitSystem/Cosmetics", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("sifu", "kit/part.ucas")]
+    [InlineData("stellar-blade", "kit/other.ucas")]
+    [InlineData("stellar-blade", "kit/part.sig")]
+    [InlineData("stellar-blade", "Kit/part.ucas")]
+    public void Wrong_profile_or_ambiguous_trios_cannot_suggest_cns(string id, string last)
+    {
+        var game = Game(id) with { AdapterId = "unreal-paks", ModRootRelativePath = @"SB\Content\Paks" };
+        string[] paths = ["kit/one.dekcns.json", "kit/part.pak", "kit/part.utoc", last];
+        var result = ModLayoutPreview.Inspect(ModBoundaryDiscovery.Discover(paths), game, TestContext.Current.CancellationToken);
+        AssertConserved(paths, result);
+        Assert.DoesNotContain(result.Groups, group => group.Reason.Contains("CustomNanosuitSystem/Cosmetics", StringComparison.Ordinal));
+    }
+
     private static void AssertConserved(string[] paths, ModLayoutInspection inspection)
     {
         var expected = paths.Select(path => path.Replace('\\', '/'))

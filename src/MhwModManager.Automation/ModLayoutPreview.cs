@@ -66,6 +66,8 @@ public static class ModLayoutPreview
         var unrealAdapter = string.Equals(game.AdapterId, "unreal-paks", StringComparison.OrdinalIgnoreCase);
         var useUnrealAdapter = profile is null && unrealAdapter;
         var (scopes, looseUe4ssScopes) = ReviewScopes(files, discovery.SourceName, unrealAdapter, ct);
+        if (CnsPackageLayout.SupportsProfile(game))
+            AddLooseOutfitScopes(files, scopes, heldFiles, ct);
         var buckets = new Dictionary<string, Bucket>(StringComparer.OrdinalIgnoreCase);
         var mount = unrealAdapter ? UnrealPakLayout.ProjectMount(game.ModRootRelativePath) : null;
         var project = mount?[..mount.IndexOf('/')];
@@ -177,6 +179,46 @@ public static class ModLayoutPreview
             IsArchiveExtension(Path.GetExtension(candidate.RelativePath));
         return new(candidate.RelativePath, transport ? ModLayoutGroupKind.ArchiveReview : ModLayoutGroupKind.PackageReview,
             members, candidate.Evidence) { SharedDestinations = candidate.SharedDestinations };
+    }
+
+    // A loose CNS definition and one complete trio are a placement candidate.
+    // Leave discovery and capture unchanged. Neither the manifest nor the assets
+    // have been validated by this filename-only preview.
+    private static void AddLooseOutfitScopes(IReadOnlyList<string> files,
+        Dictionary<string, string> scopes, HashSet<string> heldFiles, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        const string suffix = ".dekcns.json";
+        if (!files.Any(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))) return;
+
+        var nonLeaves = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in files)
+        {
+            ct.ThrowIfCancellationRequested();
+            var last = path.LastIndexOf('/');
+            if (last < 0) continue;
+            nonLeaves.Add(string.Empty);
+            for (var slash = path.IndexOf('/'); slash < last; slash = path.IndexOf('/', slash + 1))
+                nonLeaves.Add(path[..slash]);
+        }
+
+        foreach (var leaf in files.GroupBy(Parent, StringComparer.OrdinalIgnoreCase))
+        {
+            ct.ThrowIfCancellationRequested();
+            if (nonLeaves.Contains(leaf.Key) || leaf.Count() != 4 ||
+                leaf.Key.Split('/').Any(part => part.Equals("CustomNanosuitSystem", StringComparison.OrdinalIgnoreCase) ||
+                    part.Equals("SB", StringComparison.OrdinalIgnoreCase)) ||
+                leaf.Any(file => heldFiles.Contains(file) || !Parent(file).Equals(leaf.Key, StringComparison.Ordinal))) continue;
+            var assets = leaf.Where(UnrealPakLayout.IsMember).ToArray();
+            if (assets.Length != 3 || !UnrealPakLayout.Complete(assets, singleStem: true) ||
+                !assets.Any(file => file.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)) ||
+                !assets.Any(file => file.EndsWith(".utoc", StringComparison.OrdinalIgnoreCase)) ||
+                !assets.Any(file => file.EndsWith(".ucas", StringComparison.OrdinalIgnoreCase)) ||
+                !leaf.Any(file => file.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) &&
+                    Path.GetFileName(file).Length > suffix.Length)) continue;
+            scopes.TryAdd(leaf.Key, "Possible CNS outfit. Keep all four files together. Suggested folder: " +
+                "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics. Verify the manifest, CNS runtime and conflicts before installing.");
+        }
     }
 
     private static bool IsArchiveExtension(string extension)
