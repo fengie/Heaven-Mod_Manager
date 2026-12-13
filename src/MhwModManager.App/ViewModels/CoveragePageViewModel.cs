@@ -17,6 +17,20 @@ public sealed class CoveragePageViewModel
 
     public ObservableRangeCollection<OutfitRow> Rows{get;}=[];
 
+    internal static string OutfitStatus(ArmorOutfitOption[] options)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (options.Length == 0) return "Unmodded";
+        var preferred = Array.FindIndex(options, o => o.IsPreferred);
+        var active = options.Count(o => o.WinningFiles > 0);
+        if (preferred >= 0 && options[preferred].WinningFiles == 0) return "Pick inactive";
+        if (active == 0) return "Available / off";
+        if (active > 1) return "Mixed";
+        if (preferred < 0) return "Load order";
+        if (options[preferred].WinningFiles < options[preferred].FileCount) return "Partial";
+        return $"Preferred #{preferred + 1}";
+    }
+
     public async Task RefreshAsync(bool hasSemanticCoverage,CancellationToken ct=default)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"semanticCoverage={hasSemanticCoverage}");
@@ -28,14 +42,14 @@ public sealed class CoveragePageViewModel
 
         var options=await reads.GetArmorOptionsAsync(ct);
         var coverage=await reads.GetOutfitCoverageAsync(options,ct);
-        var rows=coverage.Select(x=>new OutfitRow(
-            x.Armor,
-            x.ModelId,
-            options[x.ModelId].Count(),
-            x.WinningPieces,
-            !options[x.ModelId].Any()?"Unmodded":string.IsNullOrWhiteSpace(x.WinningPieces)?"Available / off":"Active",
-            x.PreviewPath,
-            x.Providers) { Options=options[x.ModelId].ToArray() }).ToArray();
+        var rows = coverage.Select(x =>
+        {
+            // Keep each button in the same position when the winning file count changes.
+            var choices = options[x.ModelId].OrderBy(o => o.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(o => o.ModId, StringComparer.Ordinal).ToArray();
+            return new OutfitRow(x.Armor, x.ModelId, choices.Length, x.WinningPieces,
+                OutfitStatus(choices), x.PreviewPath, x.Providers) { Options = choices };
+        }).ToArray();
         await dispatcher.InvokeAsync(()=>
         {
             var sameInventory=Rows.Count==rows.Length && Rows.Zip(rows)

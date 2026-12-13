@@ -204,7 +204,7 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Bring In Manual Mods ; Command
 MainWindow.xaml | TabItem:Mods | Button | Content=Bring In Manual Mods ; Command={Binding AdoptManualFilesCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Clear filters ; Command={Binding ClearModFiltersCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Delete view ; Command={Binding DeleteSavedLibraryViewCommand}
-MainWindow.xaml | TabItem:Mods | Button | Content=Deselect All ; Click=OnDeselectAllMods ; IsEnabled={Binding HasBulkSelection} ; AutomationProperties.Name=Deselect all selected mods
+MainWindow.xaml | TabItem:Mods | Button | Content=Deselect All ; Click=OnDeselectAllMods ; IsEnabled={Binding HasLibrarySelection} ; AutomationProperties.Name=Deselect all selected mods
 MainWindow.xaml | TabItem:Mods | Button | Content=Discard Pending Changes ; Command={Binding DiscardStagedCommand} ; IsEnabled={Binding HasStagedChanges}
 MainWindow.xaml | TabItem:Mods | Button | Content=Favorites ; Command={Binding SetModViewCommand} ; CommandParameter=Favorites
 MainWindow.xaml | TabItem:Mods | Button | Content=Inspect Existing Mod Layouts ; Command={Binding InspectExistingModCollectionsCommand} ; AutomationProperties.Name=Inspect nested mod package layouts without making changes
@@ -356,6 +356,7 @@ MainWindow.xaml.cs | event | Microsoft.Win32.SystemEvents.UserPreferenceChanged 
 MainWindow.xaml.cs | event | PreviewKeyDown | OnPreviewKeyDown
 MainWindow.xaml.cs | event | workspaceHeaderPanel.OrderChanged | OnWorkspaceOrderChanged
 MainWindow.xaml.cs | event | workspaceSidebarSplitter.KeyUp | OnWorkspaceSplitterKeyUp
+MainWindow.xaml.cs | keyboard | Key.Enter
 MainWindow.xaml.cs | keyboard | Key.F
 MainWindow.xaml.cs | MainWindow | MessageBox.Show | "Appearance"
 MainWindow.xaml.cs | OnClosing | MessageBox.Show | "Operation in progress"

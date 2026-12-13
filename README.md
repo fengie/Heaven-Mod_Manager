@@ -1,14 +1,22 @@
-# v8.8.191 — MHW Manual Mod Manager
+# v8.8.192 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 09:26:28 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 09:52:11 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.191**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.192**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.192 — Armor outfit status and switch feedback
+
+- Press Enter in search to reveal a matching option in the selected collection.
+- The selection toolbar counts pending packages, including swaps inside one row. Deselect All also clears collections and read-only references.
+- Armor details distinguish a preferred provider, normal load order, mixed providers and partial coverage.
+- Switching between identical outfit files now reports the provider change. Repeating a choice reports when nothing changed.
+- If the saved choice cannot be confirmed, check History before retrying. Manager logs the failure.
 
 ## v8.8.191 — Library choices and inventory recovery
 
@@ -21,11 +29,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
 - Scrolling past external references keeps staging checkboxes and review actions on managed mods.
-
-## v8.8.189 — Visible operation errors
-
-- A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
-- Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
 
 ## Current plans & progress
 
