@@ -197,6 +197,31 @@ foreach($entry in @($stageStatus.stages)){
 & (Join-Path $Root 'scripts\testing\Test-HeavenToolboxOwnership.ps1') -Root $Root
 # Local early feedback only. Hosted verification independently runs WpfControlInventoryTests.
 if ($env:GITHUB_ACTIONS -ne 'true' -and (Test-Path -LiteralPath (Join-Path $Root '.git'))) {
+    # The fast syntax check cannot detect a missing trace. Run the same
+    # fingerprint verifier as CI, which writes its scan state even on failure.
+    $changes = git -C $Root ls-files --others --exclude-standard -- 'src/*.cs'
+    $checkTrace = $LASTEXITCODE -ne 0 -or [bool]$changes
+    if (!$checkTrace) {
+        git -C $Root diff --quiet refs/remotes/origin/main -- 'src/*.cs'
+        $checkTrace = $LASTEXITCODE -ne 0
+    }
+    if ($checkTrace) {
+        $scratch = Join-Path ([IO.Path]::GetTempPath()) ('mhw-trace-' + [guid]::NewGuid().ToString('N'))
+        $null = New-Item -ItemType Directory -Path $scratch -ErrorAction Stop
+        $baseline = Join-Path $scratch 'baseline.json'
+        $report = Join-Path $scratch 'report.json'
+        try {
+            Copy-Item -LiteralPath (Join-Path $Root '.verification/function-status.json') -Destination $baseline
+            $project = Join-Path $Root 'tests/MhwModManager.FunctionVerifier/MhwModManager.FunctionVerifier.csproj'
+            & dotnet run -c Release --project $project -- --root $Root --mode scan --baseline $baseline --report $report
+            if ($LASTEXITCODE) { throw 'ERROR: Function fingerprint preflight failed. Review the trace diagnostics above.' }
+        } finally {
+            foreach ($file in @($baseline,$report)) {
+                if (Test-Path -LiteralPath $file -PathType Leaf) { Remove-Item -LiteralPath $file }
+            }
+            [IO.Directory]::Delete($scratch, $false)
+        }
+    }
     $inventory = 'docs/verification/wpf-control-inventory.txt'
     $scanner = 'scripts/Get-WpfControlInventory.ps1'
     $inputs = @('src/MhwModManager.App/*.xaml','src/MhwModManager.App/*.cs',$inventory,$scanner)

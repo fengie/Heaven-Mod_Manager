@@ -15,7 +15,10 @@ public sealed class ExternalLibraryItemConverter : System.Windows.Data.IValueCon
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
-        => System.Windows.Data.Binding.DoNothing;
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return System.Windows.Data.Binding.DoNothing;
+    }
 }
 
 public sealed partial class MainWindowViewModel
