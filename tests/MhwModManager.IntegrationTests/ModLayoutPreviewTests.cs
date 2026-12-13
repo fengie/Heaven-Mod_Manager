@@ -1,3 +1,7 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using MhwModManager.App;
 using MhwModManager.App.ViewModels;
 using MhwModManager.Automation;
 using MhwModManager.Core;
@@ -203,6 +207,43 @@ public sealed class ModLayoutPreviewTests
         }
         finally { home.Delete(true); }
     }
+
+    [Fact]
+    public Task Compact_review_uses_window_theme_and_keeps_last_group_and_close_reachable() =>
+        IsolatedWpfSession.RunAsync((_, _) =>
+        {
+            var groups = Enumerable.Range(1, 375).Select(i => new ModLayoutGroup($"group-{i}",
+                ModLayoutGroupKind.PackageReview, [$"part-{i}.pak"], "Review")).ToArray();
+            var window = new ModLayoutReviewWindow([new("Shelf", new("test", 375, groups), null, 160)]);
+            try
+            {
+                var style = new Style(typeof(Window));
+                style.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension("Bg")));
+                window.Resources[typeof(Window)] = style;
+                window.Resources["Bg"] = Brushes.Black;
+                var client = Assert.IsType<Grid>(window.Content);
+                client.Measure(new Size(740, 396));
+                client.Arrange(new Rect(0, 0, 740, 396));
+                client.UpdateLayout();
+                Assert.Same(Brushes.Black, window.Background);
+                window.Resources["Bg"] = Brushes.Ivory;
+                Assert.Same(Brushes.Ivory, window.Background);
+                var table = Assert.Single(client.Children.OfType<DataGrid>());
+                var details = Assert.Single(client.Children.OfType<TextBox>());
+                var close = Assert.Single(client.Children.OfType<Button>());
+                Assert.True(table.ActualHeight >= 110);
+                Assert.True(details.ActualHeight >= 70);
+                Assert.True(close.TranslatePoint(new Point(0, close.ActualHeight), client).Y <= client.ActualHeight);
+                table.SelectedIndex = 374;
+                table.ScrollIntoView(table.SelectedItem);
+                client.UpdateLayout();
+                Assert.NotNull(table.ItemContainerGenerator.ContainerFromIndex(374));
+                Assert.Contains("part-375.pak", details.Text);
+                Assert.True(details.IsReadOnly);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
 
     private static void AssertConserved(string[] paths, ModLayoutInspection inspection)
     {
