@@ -1,14 +1,19 @@
-# v8.8.194 — MHW Manual Mod Manager
+# v8.8.195 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 03:54:51 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 05:06:04 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.194**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.195**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.195 — Verified error reports and recovery details
+
+- Select Details on an ERROR alert to see recovery steps and the matching reference. Select Summary to return.
+- Manager checks the saved report against the failed operation. If storage silently drops it, the alert warns you and keeps the reference visible.
 
 ## v8.8.194 — Game switching and larger Sifu package checks
 
@@ -20,14 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
 - If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
-
-## v8.8.192 — Armor outfit status and switch feedback
-
-- Press Enter in search to reveal a matching option in the selected collection.
-- The selection toolbar counts pending packages, including swaps inside one row. Deselect All also clears collections and read-only references.
-- Armor details distinguish a preferred provider, normal load order, mixed providers and partial coverage.
-- Switching between identical outfit files now reports the provider change. Repeating a choice reports when nothing changed.
-- If the saved choice cannot be confirmed, check History before retrying. Manager logs the failure.
 
 ## Current plans & progress
 

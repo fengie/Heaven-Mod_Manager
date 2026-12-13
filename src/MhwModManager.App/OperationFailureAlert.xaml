@@ -9,6 +9,8 @@
                        FontWeight="Bold" FontSize="21" VerticalAlignment="Center" Margin="0,0,14,0"/>
             <Button DockPanel.Dock="Right" Content="Dismiss" Click="Dismiss" Margin="12,0,0,0"
                     AutomationProperties.Name="Dismiss operation error" VerticalAlignment="Center"/>
+            <Button x:Name="ShowEvidence" DockPanel.Dock="Right" Content="Details" Click="ToggleEvidence"
+                    VerticalAlignment="Center"/>
             <TextBox x:Name="Details" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="112"
                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                      Foreground="{DynamicResource Bad}" Background="Transparent" BorderThickness="0"

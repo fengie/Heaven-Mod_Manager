@@ -1,4 +1,4 @@
-# v8.8.194 — Game switching and larger Sifu package checks
+# v8.8.195 — Verified error reports and recovery details
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 

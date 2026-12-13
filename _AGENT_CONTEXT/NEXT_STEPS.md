@@ -2,7 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.194
+## Current delivery candidate: v8.8.195
+
+Verify #1147 with released assemblies and disposable storage. Exercise saved, rejected, ignored and removed reports, matching references, recovery details and game changes.
 
 Verify #1121 by switching WUCHANG and Stellar Blade in both directions, scrolling and checking read-only rows and managed controls. Verify #1180 with installed assemblies and disposable Sifu sources. Compare staged collisions, clear pairs and incomplete coverage. Preserve active choices and confirm refusal leaves game files untouched.
 

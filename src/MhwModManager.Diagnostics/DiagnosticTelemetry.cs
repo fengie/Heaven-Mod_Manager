@@ -155,15 +155,25 @@ public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         try
         {
+            var reportId = Guid.NewGuid().ToString("N");
             await db.ExecuteAsync(
                 "INSERT INTO error_reports(id,time,operation_id,category,exception_type,message,details,native_code) VALUES($id,$t,$o,$c,$x,$m,$d,$n)",
                 new Dictionary<string,object?>
                 {
-                    ["$id"]=Guid.NewGuid().ToString("N"),["$t"]=DateTimeOffset.UtcNow.ToString("O"),["$o"]=operationId,
+                    ["$id"]=reportId,["$t"]=DateTimeOffset.UtcNow.ToString("O"),["$o"]=operationId,
                     ["$c"]=assessment.Category.ToString(),["$x"]=ex.GetType().FullName??ex.GetType().Name,["$m"]=ex.Message,
                     ["$d"]=ex.ToString(),["$n"]=assessment.NativeCode
                 },ct);
-            return true;
+            // A successful command can still leave no report (ignored or removed by a trigger).
+            await using var connection = await db.OpenAsync(ct);
+            await using var check = connection.CreateCommand();
+            check.CommandText = "SELECT 1 FROM error_reports WHERE id=$id AND operation_id=$operation AND category=$category";
+            check.Parameters.AddWithValue("$id", reportId);
+            check.Parameters.AddWithValue("$operation", operationId);
+            check.Parameters.AddWithValue("$category", assessment.Category.ToString());
+            if (await check.ExecuteScalarAsync(ct) is not null) return true;
+            log.Warning("Exception report missing after write for {Reference}", operationId);
+            return false;
         }
         catch(Exception diagnosticFailure)
         {

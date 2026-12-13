@@ -13,9 +13,11 @@ namespace MhwModManager.IntegrationTests;
 public sealed class OperationFailureAlertTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task FailedOperationShowsMatchingReferenceAndCanBeDismissed(bool writable)
+    [InlineData("saved")]
+    [InlineData("abort")]
+    [InlineData("ignore")]
+    [InlineData("removed")]
+    public async Task FailedOperationShowsMatchingReferenceAndCanBeDismissed(string mode)
     {
         var root = Directory.CreateTempSubdirectory("manager-error-");
         var ct = TestContext.Current.CancellationToken;
@@ -25,8 +27,14 @@ public sealed class OperationFailureAlertTests
             await database.InitializeAsync(ct);
             using var logger = new LoggerConfiguration().CreateLogger();
             var telemetry = new DiagnosticTelemetry(database, logger);
+            var writable = mode == "saved";
             if (!writable)
-                await database.ExecuteAsync("CREATE TRIGGER refuse BEFORE INSERT ON error_reports BEGIN SELECT RAISE(ABORT,'busy'); END",
+                await database.ExecuteAsync(mode switch
+                {
+                    "ignore" => "CREATE TRIGGER refuse BEFORE INSERT ON error_reports BEGIN SELECT RAISE(IGNORE); END",
+                    "removed" => "CREATE TRIGGER discard AFTER INSERT ON error_reports BEGIN DELETE FROM error_reports WHERE id=NEW.id; END",
+                    _ => "CREATE TRIGGER refuse BEFORE INSERT ON error_reports BEGIN SELECT RAISE(ABORT,'busy'); END"
+                },
                     new Dictionary<string,object?>(), ct);
 
             var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -65,7 +73,7 @@ public sealed class OperationFailureAlertTests
                         Assert.Contains("missing", alert.Details.Text);
                         Assert.DoesNotContain("sensitive", alert.Details.Text);
                         Assert.Contains("Reference " + id, alert.Details.Text);
-                        Assert.Equal(!writable, alert.Details.Text.Contains("could not be saved"));
+                        Assert.Equal(!writable, alert.Details.Text.Contains("Could not confirm"));
                         await using var connection = await database.OpenAsync(ct);
                         await using var command = connection.CreateCommand();
                         command.CommandText = "SELECT operation_id FROM error_reports";
@@ -73,7 +81,27 @@ public sealed class OperationFailureAlertTests
 
                         var panel = Assert.IsType<DockPanel>(Assert.IsType<Border>(alert.Content).Child);
                         Assert.Equal("ERROR", Assert.Single(panel.Children.OfType<TextBlock>()).Text);
-                        Assert.Single(panel.Children.OfType<Button>()).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.True(alert.ShowEvidence.IsVisible && alert.ShowEvidence.ActualWidth > 0);
+                        var original = alert.Details.Text;
+                        alert.ShowEvidence.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.Contains("Reference " + id, alert.Details.Text);
+                        Assert.Contains("connected", alert.Details.Text);
+                        Assert.Contains(writable ? "Local report verified" : "Local report unconfirmed", alert.Details.Text);
+                        Assert.DoesNotContain("sensitive", alert.Details.Text);
+                        alert.ShowEvidence.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.Equal(original, alert.Details.Text);
+                        alert.ShowEvidence.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        var next = await telemetry.ReportBackgroundFailureAsync("Index scan", new InvalidDataException("sensitive"));
+                        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                        Assert.Contains("Reference " + next, alert.Details.Text);
+                        Assert.DoesNotContain(id!, alert.Details.Text);
+                        Assert.Equal("Details", alert.ShowEvidence.Content);
+                        alert.ShowEvidence.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.Contains("Verify the source", alert.Details.Text);
+                        Assert.DoesNotContain("sensitive", alert.Details.Text);
+                        Assert.Single(panel.Children.OfType<Button>(), b => Equals(b.Content, "Dismiss"))
+                            .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Assert.Empty(alert.Details.Text);
                         Assert.Equal(Visibility.Collapsed, alert.Visibility);
                         alert.Observe(null);
                         await Assert.ThrowsAsync<FileNotFoundException>(() =>
