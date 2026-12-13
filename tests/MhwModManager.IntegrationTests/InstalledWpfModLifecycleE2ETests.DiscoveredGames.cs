@@ -41,7 +41,11 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             .DistinctBy(game => game.Id, StringComparer.Ordinal).ToArray();
     }
 
-    private static async Task VerifyAllGamesAsync(string scenario,
+    private static Task VerifyAllGamesAsync(string scenario,
+        Func<GameProfile, List<string>, CancellationToken, Task> exercise) =>
+        VerifyAllGamesAsync(scenario, Environment.GetEnvironmentVariable("MHW_GAME_UI_EVIDENCE"), exercise);
+
+    internal static async Task VerifyAllGamesAsync(string scenario, string? evidence,
         Func<GameProfile, List<string>, CancellationToken, Task> exercise)
     {
         IReadOnlyList<GameProfile> games = DiscoveredGameProfiles.Load();
@@ -74,7 +78,6 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             var durationMs = elapsed.ElapsedMilliseconds;
             Console.WriteLine(FormattableString.Invariant(
                 $"[installed-wpf-profile] {scenario}/{game.Id} {durationMs}ms {(error is null ? "passed" : "failed")}"));
-            var evidence = Environment.GetEnvironmentVariable("MHW_GAME_UI_EVIDENCE");
             if (!string.IsNullOrEmpty(evidence))
                 File.WriteAllText(Path.Combine(evidence, $"{scenario}-{game.Id}.json"),
                     JsonSerializer.Serialize(new { game.Id, game.AdapterId, passed, error, exceptionDetail, durationMs }));
