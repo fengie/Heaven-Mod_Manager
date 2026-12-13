@@ -16,6 +16,16 @@ public sealed class OutfitThemeTests
     private static readonly string[] OutfitSources = ["Original source", "Dedicated outfit"];
 
     [Fact]
+    public void WorkspaceUsesNamedBrushesForEverySurface()
+    {
+        var main = XDocument.Load(Path.Combine(AppRoot(), "MainWindow.xaml"));
+        Assert.DoesNotContain(main.Descendants().Attributes(), a => a.Value.StartsWith('#'));
+        var seal = main.Descendants().Single(e => (string?)e.Attribute("Text") == "UM");
+        Assert.Equal("{StaticResource SealText}", (string?)seal.Attribute("Foreground"));
+        Assert.Equal("{StaticResource Seal}", (string?)seal.Parent!.Attribute("Background"));
+    }
+
+    [Fact]
     public Task OutfitFeedbackKeepsTheCompleteReasonReadableAndHidesWhenIrrelevant() => RunStaAsync(() =>
     {
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";

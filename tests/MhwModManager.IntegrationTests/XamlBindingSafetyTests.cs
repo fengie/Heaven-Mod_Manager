@@ -271,7 +271,10 @@ public sealed partial class XamlBindingSafetyTests
         Assert.DoesNotContain("ContentTemplate=\"{TemplateBinding SelectionBoxItemTemplate}\"", appXaml);
         Assert.DoesNotContain("ContentStringFormat=\"{TemplateBinding SelectionBoxItemStringFormat}\"", appXaml);
         Assert.Contains("Property=\"Foreground\" Value=\"{StaticResource Text}\"", appXaml);
-        Assert.Contains("Property=\"Background\" Value=\"#0C1015\"", appXaml);
+        var style = System.Xml.Linq.XDocument.Parse(appXaml).Descendants()
+            .Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "ComboBox" && !e.Attributes().Any(a => a.Name.LocalName == "Key"));
+        var background = style.Elements().Single(e => (string?)e.Attribute("Property") == "Background");
+        Assert.Equal("{StaticResource Bg}", (string?)background.Attribute("Value"));
         Assert.Contains("Background=\"{StaticResource Panel2}\"", appXaml);
         Assert.DoesNotContain("SystemColors.ControlBrushKey", appXaml);
         Assert.DoesNotContain("SystemColors.ControlTextBrushKey", appXaml);

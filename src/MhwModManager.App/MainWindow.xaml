@@ -31,7 +31,7 @@
         </Grid.RowDefinitions>
 
         <!-- App bar -->
-        <Border Grid.Row="0" Background="#0A1018" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1">
             <Grid Margin="22,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -40,13 +40,13 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Width="44" Height="44" CornerRadius="12" Background="{StaticResource AccentDim}" BorderBrush="#24564F" BorderThickness="1">
-                        <TextBlock Text="UM" Foreground="{StaticResource AccentBright}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Border Width="44" Height="44" CornerRadius="5" Background="{StaticResource Seal}" BorderBrush="{StaticResource DangerBorder}" BorderThickness="1">
+                        <TextBlock Text="UM" Foreground="{StaticResource SealText}" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Universal Mod Manager" Foreground="{StaticResource Text}" FontSize="18" FontWeight="Bold"/>
-                            <Border Margin="10,1,0,0" Padding="7,2" CornerRadius="10" Background="#102A29" BorderBrush="#24564F" BorderThickness="1">
+                            <Border Margin="10,1,0,0" Padding="7,2" CornerRadius="6" Background="{StaticResource AccentDim}" BorderBrush="{StaticResource Edge}" BorderThickness="1">
                                 <TextBlock Text="{Binding CurrentProgramBuildText}" Foreground="{StaticResource AccentBright}" FontSize="10" FontWeight="SemiBold"/>
                             </Border>
                         </StackPanel>
@@ -54,7 +54,7 @@
                     </StackPanel>
                 </StackPanel>
 
-                <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Background="#0D151F" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="12" Padding="10,7">
+                <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="12" Padding="10,7">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="GAME" Style="{StaticResource Eyebrow}" VerticalAlignment="Center" Margin="0,0,9,0"/>
                         <Menu Background="Transparent" Padding="0">
@@ -147,7 +147,7 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <Border Grid.Column="1" Margin="24,0,0,0" Padding="18" Background="#0B141E" BorderBrush="#27394C" BorderThickness="1" CornerRadius="14">
+                                <Border Grid.Column="1" Margin="24,0,0,0" Padding="18" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8">
                                     <StackPanel>
                                         <TextBlock Text="APP &amp; GAME HEALTH" Style="{StaticResource Eyebrow}"/>
                                         <TextBlock Margin="0,10,0,0" Foreground="{StaticResource AccentBright}" FontWeight="SemiBold" Text="{Binding ProgramUpdateStatus}" TextWrapping="Wrap"/>
@@ -268,13 +268,13 @@
                                             <TextBlock Text="CURRENT" Foreground="{StaticResource Good}" FontSize="10" FontWeight="Bold"/>
                                         </Border>
                                     </Grid>
-                                    <Border Margin="0,16,0,0" Padding="14" Background="#0B141E" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="10">
+                                    <Border Margin="0,16,0,0" Padding="14" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6">
                                         <TextBlock Text="{Binding UnmanagedAdoptionLabel}" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
                                     </Border>
                                     <StackPanel Margin="0,9,0,0">
                                         <TextBlock FontSize="10" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="{Binding ModLibraryPathText}"/>
                                         <TextBlock Margin="0,3,0,0" FontSize="10" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Text="{Binding GameDownloadsPathText}"/>
-                                        <Border Margin="0,14,0,0" Padding="12" Background="#0B141E" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="10">
+                                        <Border Margin="0,14,0,0" Padding="12" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="6">
                                             <StackPanel>
                                                 <TextBlock Text="AUTO-SORT MOD DOWNLOADS" Style="{StaticResource Eyebrow}"/>
                                                 <TextBlock Margin="0,6,0,0" Text="{Binding AutoSortStatusText}" TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource Muted}"/>
@@ -659,7 +659,7 @@
                                 <DataGridTemplateColumn Header="" Width="90" AutomationProperties.AutomationId="LibraryThumbnail">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <Border Width="76" Height="48" CornerRadius="5" Background="#0B1016" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
+                                            <Border Width="76" Height="48" CornerRadius="5" Background="{StaticResource Bg}" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
                                                 <Grid>
                                                     <TextBlock Text="IMG" Foreground="{StaticResource Muted}" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     <Image Source="{Binding ThumbnailPath,Converter={StaticResource SafeImage},ConverterParameter=160}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DisplayName,StringFormat='Thumbnail for {0}'}"/>
@@ -702,8 +702,8 @@
                                                     <Style TargetType="Border" BasedOn="{StaticResource StatusBadge}">
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding StateLabel}" Value="Enabled">
-                                                                <Setter Property="Background" Value="#13241C"/>
-                                                                <Setter Property="BorderBrush" Value="#28553E"/>
+                                                                <Setter Property="Background" Value="{StaticResource Panel2}"/>
+                                                                <Setter Property="BorderBrush" Value="{StaticResource Border}"/>
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -776,7 +776,7 @@
                             </DataGrid.Columns>
                         </DataGrid>
                         </Border>
-                        <Border Background="#E60A0D11" CornerRadius="9" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="12" IsHitTestVisible="True">
+                        <Border Background="{StaticResource Shield}" CornerRadius="9" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="12" IsHitTestVisible="True">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -795,7 +795,7 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
-                        <Border Background="#E60A0D11" CornerRadius="9" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="12" IsHitTestVisible="True">
+                        <Border Background="{StaticResource Shield}" CornerRadius="9" BorderBrush="{StaticResource Border}" BorderThickness="1" Padding="12" IsHitTestVisible="True">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -897,7 +897,7 @@
                         </DataGrid.Style>
                         <DataGrid.RowDetailsTemplate>
                             <DataTemplate>
-                                <Border Margin="126,4,18,12" Padding="14" Background="#0D1217" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8">
+                                <Border Margin="126,4,18,12" Padding="14" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="8">
                                     <TabControl AutomationProperties.Name="Armor details and outfit options" SelectedIndex="{Binding DataContext.OutfitDetailsTab,RelativeSource={RelativeSource AncestorType=Window},Mode=TwoWay}">
                                         <TabItem Header="Outfit options">
                                             <StackPanel Margin="12">
@@ -927,7 +927,7 @@
                                         <TabItem Header="Details">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="270"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                        <Border Width="250" Height="160" CornerRadius="7" Background="#090D12" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True" HorizontalAlignment="Left">
+                                        <Border Width="250" Height="160" CornerRadius="7" Background="{StaticResource Bg}" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True" HorizontalAlignment="Left">
                                             <Grid>
                                                 <TextBlock Text="No visual available" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 <Image Source="{Binding PreviewPath,Converter={StaticResource SafeImage},ConverterParameter=512}" Stretch="UniformToFill" AutomationProperties.Name="{Binding Armor,StringFormat='Preview image for {0}'}"/>
@@ -951,7 +951,7 @@
                             <DataGridTemplateColumn Header="LOOK" Width="126">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <Border Width="108" Height="72" CornerRadius="6" Background="#0B1016" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
+                                        <Border Width="108" Height="72" CornerRadius="6" Background="{StaticResource Bg}" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
                                             <Grid>
                                                 <TextBlock Text="No preview" Foreground="{StaticResource Muted}" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 <Image Source="{Binding PreviewPath,Converter={StaticResource SafeImage},ConverterParameter=224}" Stretch="UniformToFill" AutomationProperties.Name="{Binding Armor,StringFormat='Preview image for {0}'}"/>
@@ -995,7 +995,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Needs attention" Style="{StaticResource PageTitle}"/>
-                                <Border Margin="12,5,0,0" Padding="8,3" CornerRadius="11" Background="#2B2114" BorderBrush="#59401F" BorderThickness="1" VerticalAlignment="Top">
+                                <Border Margin="12,5,0,0" Padding="8,3" CornerRadius="11" Background="{StaticResource AccentDim}" BorderBrush="{StaticResource Edge}" BorderThickness="1" VerticalAlignment="Top">
                                     <TextBlock Foreground="{StaticResource Warn}" FontSize="11" FontWeight="Bold"><Run Text="{Binding BlockerCount,Mode=OneWay}"/><Run Text=" conflicts • "/><Run Text="{Binding IssueCount,Mode=OneWay}"/><Run Text=" problem clues"/></TextBlock>
                                 </Border>
                             </StackPanel>
@@ -1016,7 +1016,7 @@
                             <ItemsControl ItemsSource="{Binding IssueSuspects}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Margin="0,3" Padding="9" Background="#11161C" BorderBrush="#413520" BorderThickness="1" CornerRadius="7">
+                                        <Border Margin="0,3" Padding="9" Background="{StaticResource Panel}" BorderBrush="{StaticResource Border}" BorderThickness="1" CornerRadius="7">
                                             <Grid>
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="120"/><ColumnDefinition Width="100"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                 <StackPanel>
@@ -1025,7 +1025,7 @@
                                                 </StackPanel>
                                                 <TextBlock Grid.Column="1" Text="{Binding ConfidenceLabel}" Foreground="{StaticResource Warn}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                 <StackPanel Grid.Column="2" VerticalAlignment="Center"><TextBlock Text="{Binding FailureLabel}"/><TextBlock Text="{Binding LastSeen}" Foreground="{StaticResource Muted}" FontSize="10"/></StackPanel>
-                                                <TextBlock Grid.Column="3" Text="{Binding Reason}" TextWrapping="Wrap" Foreground="#D0D5DB" FontSize="10" VerticalAlignment="Center" Margin="8,0"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Reason}" TextWrapping="Wrap" Foreground="{StaticResource Text}" FontSize="10" VerticalAlignment="Center" Margin="8,0"/>
                                                 <Button Grid.Column="4" Content="Clear mark" Command="{Binding DataContext.ClearIssueSuspectCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding ModId}" Style="{StaticResource QuietButton}" VerticalAlignment="Center" AutomationProperties.Name="{Binding DisplayName,StringFormat='Clear problem mark for {0}'}" ToolTip="Remove this problem clue. The mod and game files are not changed."/>
                                             </Grid>
                                         </Border>
@@ -1085,11 +1085,11 @@
                                     <DataTemplate>
                                         <Border Margin="0,0,10,10" Padding="10" MinWidth="190" MaxWidth="230" Style="{StaticResource Card}">
                                             <StackPanel>
-                                                <Border Width="170" Height="82" Background="#0B0F13" CornerRadius="6" Margin="0,0,0,7" ClipToBounds="True">
+                                                <Border Width="170" Height="82" Background="{StaticResource Bg}" CornerRadius="6" Margin="0,0,0,7" ClipToBounds="True">
                                                     <Image Source="{Binding PreviewPath,Converter={StaticResource SafeImage},ConverterParameter=384}" Stretch="UniformToFill" AutomationProperties.Name="{Binding DisplayName,StringFormat='Preview image for {0}'}"/>
                                                 </Border>
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="205"/>
-                                                <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="#D0D5DB" TextWrapping="Wrap" MaxWidth="205" Margin="0,3,0,8"/>
+                                                <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="{StaticResource Text}" TextWrapping="Wrap" MaxWidth="205" Margin="0,3,0,8"/>
                                                 <Button Content="Use This Mod" Margin="0,0,0,6" Command="{Binding DataContext.ChooseConflictOptionCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Token}" Style="{StaticResource PrimaryButton}"/>
                                                 <Button Content="Treat as Main Mod + Add-ons" Command="{Binding DataContext.ChainConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Token}" ToolTip="Manual override: use only after verifying the other packages really depend on this main mod. Sharing an armor slot is not proof of a family."/>
                                                 <Button Content="Separate from this group"
@@ -1263,7 +1263,7 @@
                         <StackPanel>
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="Shared files" Style="{StaticResource PageTitle}"/>
-                                <Border Margin="12,5,0,0" Padding="8,3" CornerRadius="11" Background="#151A20" BorderBrush="#303844" BorderThickness="1" VerticalAlignment="Top">
+                                <Border Margin="12,5,0,0" Padding="8,3" CornerRadius="11" Background="{StaticResource Panel2}" BorderBrush="{StaticResource Border}" BorderThickness="1" VerticalAlignment="Top">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Text="{Binding OverlapCount,Mode=OneWay}"/>
                                         <TextBlock Margin="4,0,0,0" Foreground="{StaticResource Muted}" FontSize="11" FontWeight="Bold" Text="shared assets"/>
@@ -1344,7 +1344,7 @@
                                     <TextBlock Text="Why this file uses this mod" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock Margin="0,4,0,0" Foreground="{StaticResource Muted}" Text="{Binding ExplainWhyStatus}" TextWrapping="Wrap"/>
                                 </StackPanel>
-                                <Border Grid.Column="1" Padding="8,3" CornerRadius="11" BorderBrush="#303844" BorderThickness="1" VerticalAlignment="Top">
+                                <Border Grid.Column="1" Padding="8,3" CornerRadius="11" BorderBrush="{StaticResource Border}" BorderThickness="1" VerticalAlignment="Top">
                                     <TextBlock Foreground="{StaticResource AccentBright}" FontSize="11" FontWeight="SemiBold" Text="{Binding SelectedExplanation.RuleSource}"/>
                                 </Border>
                             </Grid>
@@ -1788,7 +1788,7 @@
                                                             <ColumnDefinition Width="74"/>
                                                             <ColumnDefinition Width="*"/>
                                                         </Grid.ColumnDefinitions>
-                                                        <Border Width="64" Height="64" CornerRadius="8" Background="#0A1018" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
+                                                        <Border Width="64" Height="64" CornerRadius="8" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
                                                             <Grid>
                                                                 <TextBlock Text="No image" Foreground="{StaticResource Muted}" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                                 <Image Source="{Binding ThumbnailUri}" Stretch="UniformToFill" AutomationProperties.Name="{Binding Name,StringFormat='Thumbnail for {0}'}"/>
@@ -1919,7 +1919,7 @@
                                             <ColumnDefinition Width="106"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="96" Height="72" HorizontalAlignment="Left" VerticalAlignment="Top" CornerRadius="9" Background="#0A1018" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
+                                        <Border Width="96" Height="72" HorizontalAlignment="Left" VerticalAlignment="Top" CornerRadius="9" Background="{StaticResource Sidebar}" BorderBrush="{StaticResource Border}" BorderThickness="1" ClipToBounds="True">
                                             <Grid>
                                                 <TextBlock Text="No image" Foreground="{StaticResource Muted}" FontSize="9" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 <Image Source="{Binding SelectedCatalogItem.ThumbnailUri}" Stretch="UniformToFill" AutomationProperties.Name="{Binding SelectedCatalogItem.Name,StringFormat='Selected mod artwork for {0}'}"/>
@@ -2085,7 +2085,7 @@
         </local:WorkspaceNavigationTabs>
 
         <!-- Global operation status -->
-        <Border Grid.Row="2" Background="#090C10" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="2" Background="{StaticResource Bg}" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0">
             <Grid Margin="14,4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Margin="0,5,12,5" VerticalAlignment="Center">
@@ -2102,7 +2102,7 @@
                             </Style>
                         </Expander.Style>
                         <Expander.Header>
-                            <TextBlock Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}"
+                            <TextBlock Foreground="{StaticResource Text}" Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}"
                                        TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
                         </Expander.Header>
                         <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding ApplyFeedback,Mode=OneWay}"
@@ -2122,7 +2122,7 @@
                             </Style>
                         </Expander.Style>
                         <Expander.Header>
-                            <TextBlock Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}"
+                            <TextBlock Foreground="{StaticResource Text}" Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}"
                                        TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
                         </Expander.Header>
                         <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding LaunchFeedback,Mode=OneWay}"
@@ -2155,7 +2155,7 @@
         <!-- Blocking operation overlay -->
         <Border x:Name="BusyOverlay"
                 Grid.RowSpan="3"
-                Background="#C30A0D11"
+                Background="{StaticResource Scrim}"
                 Visibility="{Binding BusyVisibility}"
                 IsVisibleChanged="OnBusyOverlayIsVisibleChanged"
                 Panel.ZIndex="50">
