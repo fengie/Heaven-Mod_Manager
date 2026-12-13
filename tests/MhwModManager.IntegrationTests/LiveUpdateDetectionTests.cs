@@ -213,6 +213,39 @@ public sealed class LiveUpdateDetectionTests
             Assert.True(waits[1].IsCancellationRequested);
         });
 
+    [Fact]
+    public Task Reenabled_session_waits_for_the_cancelled_check_to_release_the_gate() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var install = Directory.CreateDirectory(Path.Combine(services.Paths.ToolRoot, "install"));
+            foreach (var marker in new[] { UpdateProtocol.InstallMarkerFileName,
+                UpdateProtocol.BuildIdentityFileName, UpdateProtocol.ProductManifestFileName })
+                await File.WriteAllTextAsync(Path.Combine(install.FullName, marker), "fixture", ct);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var listening = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var checks = 0;
+            using var view = new MainWindowViewModel(services, install.FullName, async token =>
+            {
+                if (++checks == 1)
+                {
+                    await release.Task.WaitAsync(ct);
+                    token.ThrowIfCancellationRequested();
+                }
+                return null;
+            }, (_, token) =>
+            {
+                listening.TrySetResult();
+                return Task.Delay(Timeout.Infinite, token);
+            });
+            view.StartProgramUpdater();
+            view.AutoUpdateEnabled = false;
+            view.AutoUpdateEnabled = true;
+            release.SetResult();
+            await listening.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+            Assert.Equal(2, checks);
+            Assert.False(view.ProgramUpdateCheckInProgress);
+        });
+
     private sealed class Feed : HttpMessageHandler
     {
         public bool Changed { get; set; }

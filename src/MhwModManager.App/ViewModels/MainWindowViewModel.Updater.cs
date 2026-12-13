@@ -126,7 +126,8 @@ public sealed partial class MainWindowViewModel
         bool entered;
         try
         {
-            entered = await programUpdateGate.WaitAsync(0, ct);
+            // An older cancelled check may still be unwinding after an off/on toggle.
+            entered = await programUpdateGate.WaitAsync(manual ? 0 : Timeout.Infinite, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -135,6 +136,12 @@ public sealed partial class MainWindowViewModel
         if (!entered)
         {
             if (manual) ProgramUpdateStatus = "An update check is already running.";
+            return;
+        }
+
+        if (!manual && (ct.IsCancellationRequested || !AutoUpdateEnabled || stagedProgramUpdate is not null))
+        {
+            programUpdateGate.Release();
             return;
         }
 
