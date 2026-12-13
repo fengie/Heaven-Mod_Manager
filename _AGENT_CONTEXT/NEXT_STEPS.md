@@ -2,9 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.184
+## Current delivery candidate: v8.8.185
 
-Review the combined changes and verify native gates before normal integration and publication.
+[Release notification tests](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7662083551) passed 66 focused checks and an isolated relay smoke test on e1e9124. Confirm the production notification step after publication and keep an updated client open through the next release to verify receiving without clicking Check.
 
 ## Current release acceptance
 

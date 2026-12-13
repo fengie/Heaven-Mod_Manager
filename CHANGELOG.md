@@ -1,3 +1,8 @@
+# v8.8.185 — December 12, 2026
+
+- Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
+- Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
+
 # v8.8.184 — December 12, 2026
 
 - Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.

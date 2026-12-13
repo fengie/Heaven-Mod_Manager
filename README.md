@@ -1,14 +1,19 @@
-# v8.8.184 — MHW Manual Mod Manager
+# v8.8.185 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 12, 2026 · 11:37:41 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 12, 2026 · 07:30:08 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.184**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.185**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.185 — Release notifications while Manager is open
+
+- Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
+- Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
 
 ## v8.8.184 — Readable mod columns and stable operation results
 
@@ -19,11 +24,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - The footer uses the theme text color so you can read operation results. Timing reports preserve the recorded outcome.
 - Support exports remove more sensitive details, including quoted credentials, and publish the ZIP only after writing it successfully. Review the contents before sharing.
-
-## v8.8.182 — Optional armor textures in Monster Hunter World
-
-- A matching optional texture now appears with its armor when the source receipt and changed texture files identify one clear match. Ambiguous replacements stay separate.
-- Switching on an armor keeps its original texture unless you select the replacement. Opening the list with only the replacement active leaves the armor off.
 
 ## Current plans & progress
 
