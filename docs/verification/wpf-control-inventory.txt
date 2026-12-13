@@ -316,6 +316,10 @@ MainWindow.xaml | TabItem:Settings | CheckBox | Content=Automatically enable saf
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Refresh mod metadata periodically in the background ; IsChecked={Binding BackgroundMetadataRefreshEnabled,Mode=TwoWay} ; AutomationProperties.Name=Background metadata refresh
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Remember the last tab I used ; IsChecked={Binding RememberLastTab,Mode=TwoWay} ; AutomationProperties.Name=Remember last tab
 MainWindow.xaml | TabItem:Settings | CheckBox | Content=Use interface animations and transitions ; IsChecked={Binding UiAnimationsEnabled,Mode=TwoWay} ; AutomationProperties.Name=Interface animations
+MainWindow.xaml | TabItem:Settings | ComboBox | Name=AppearancePicker ; AutomationProperties.Name=Appearance
+MainWindow.xaml | TabItem:Settings | ComboBoxItem | Content=Dark
+MainWindow.xaml | TabItem:Settings | ComboBoxItem | Content=Follow device
+MainWindow.xaml | TabItem:Settings | ComboBoxItem | Content=Light
 MainWindow.xaml | TabItem:Settings | Expander | Header=Guides and diagnostics
 MainWindow.xaml | TabItem:Settings | ItemsControl | ItemsSource={Binding StorageCategories} ; AutomationProperties.Name=Manager storage categories
 MainWindow.xaml | TabItem:Settings | ScrollViewer |
@@ -344,11 +348,14 @@ MainWindow.xaml | TabItem:Shared Files/DataTemplate: | Button | Content=Explain 
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedOverlap.Detail, StringFormat='Result: {0}'}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedOverlap.PrimaryPath, FallbackValue='Select a shared file to see its path and providers.', TargetNullValue='Select a shared file to see its path and providers.', StringFormat='File: {0}'}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedOverlap.Providers, StringFormat='Providers: {0}'}
+MainWindow.xaml.cs | event | AppearancePicker.SelectionChanged | inline
 MainWindow.xaml.cs | event | Closing | OnClosing
+MainWindow.xaml.cs | event | Microsoft.Win32.SystemEvents.UserPreferenceChanged | OnSystemAppearanceChanged
 MainWindow.xaml.cs | event | PreviewKeyDown | OnPreviewKeyDown
 MainWindow.xaml.cs | event | workspaceHeaderPanel.OrderChanged | OnWorkspaceOrderChanged
 MainWindow.xaml.cs | event | workspaceSidebarSplitter.KeyUp | OnWorkspaceSplitterKeyUp
 MainWindow.xaml.cs | keyboard | Key.F
+MainWindow.xaml.cs | MainWindow | MessageBox.Show | "Appearance"
 MainWindow.xaml.cs | OnClosing | MessageBox.Show | "Operation in progress"
 ModIntakeReviewWindow.cs | AskForAuthorInstructions | Button  | Content = "Cancel" ; IsCancel = true
 ModIntakeReviewWindow.cs | AskForAuthorInstructions | Button stage | Content = "Stage with instructions" ; IsDefault = true ; IsEnabled = false

@@ -12,7 +12,7 @@ public sealed class InboxProgressSurfaceTests
         var vm = File.ReadAllText(Path.Combine(root, "src", "MhwModManager.App",
             "ViewModels", "MainWindowViewModel.cs"));
 
-        Assert.Contains("Foreground=\"{StaticResource Text}\" Text=\"{Binding BusyTitle}\"", xaml);
+        Assert.Contains("Foreground=\"{DynamicResource Text}\" Text=\"{Binding BusyTitle}\"", xaml);
         Assert.Contains("IsIndeterminate=\"{Binding BusyProgressIndeterminate}\"", xaml);
         Assert.Contains("Value=\"{Binding BusyProgressPercent}\"", xaml);
         Assert.Contains("Text=\"{Binding BusyProgressSummary}\"", xaml);

@@ -132,7 +132,7 @@ public sealed class ComplianceSurfaceTests
 
         Assert.Contains("KeyboardNavigation.TabNavigation=\"Continue\"", mainXaml);
         Assert.Contains("<Trigger Property=\"IsKeyboardFocused\" Value=\"True\">", appXaml);
-        Assert.Contains("Property=\"BorderBrush\" Value=\"{StaticResource FocusRing}\"", appXaml);
+        Assert.Contains("Property=\"BorderBrush\" Value=\"{DynamicResource FocusRing}\"", appXaml);
         Assert.Contains("<KeyBinding Key=\"Enter\" Modifiers=\"Control\"", mainXaml);
         Assert.Contains("<KeyBinding Key=\"F5\"", mainXaml);
     }

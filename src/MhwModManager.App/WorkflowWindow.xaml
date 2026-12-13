@@ -1,4 +1,4 @@
-<Window x:Class="MhwModManager.App.WorkflowWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" x:Class="MhwModManager.App.WorkflowWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Advanced Tools &amp; Diagnostics" Width="1180" Height="800" MinWidth="900" MinHeight="600" WindowStartupLocation="CenterOwner">
  <DockPanel Margin="20">
   <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
@@ -10,7 +10,7 @@
    <TabItem Header="File Decisions">
     <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="190"/></Grid.RowDefinitions>
      <TextBox x:Name="PathFilter" AutomationProperties.Name="Search file decisions" ToolTip="Search by game file or mod name" TextChanged="FilterChanged"/>
-     <Grid Grid.Row="1" Margin="0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TreeView Background="{StaticResource Panel}" Foreground="{StaticResource Text}" x:Name="Folders" SelectedItemChanged="FolderSelected" Margin="0,0,10,0"/><DataGrid x:Name="Files" Grid.Column="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionChanged="FileSelected" EnableRowVirtualization="True">
+     <Grid Grid.Row="1" Margin="0,12"><Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TreeView Background="{DynamicResource Panel}" Foreground="{DynamicResource Text}" x:Name="Folders" SelectedItemChanged="FolderSelected" Margin="0,0,10,0"/><DataGrid x:Name="Files" Grid.Column="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionChanged="FileSelected" EnableRowVirtualization="True">
       <DataGrid.Columns><DataGridTextColumn Header="Game file" Binding="{Binding Path, Mode=OneWay}" Width="*"/><DataGridTextColumn Header="Mod being used" Binding="{Binding WinnerName, Mode=OneWay}" Width="240"/><DataGridCheckBoxColumn Header="Needs choice" Binding="{Binding Blocking, Mode=OneWay}"/></DataGrid.Columns>
      </DataGrid></Grid>
      <TextBox x:Name="Explanation" Grid.Row="2" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>

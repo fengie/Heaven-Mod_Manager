@@ -30,12 +30,12 @@ public sealed class StartupWindow:Window
         Background=Brushes.Transparent;
         ShowInTaskbar=false;
 
-        var accent=new SolidColorBrush(Color.FromRgb(216,168,78));
-        var accentBright=new SolidColorBrush(Color.FromRgb(242,198,109));
-        var text=new SolidColorBrush(Color.FromRgb(244,246,248));
-        var muted=new SolidColorBrush(Color.FromRgb(146,156,170));
-        var border=new SolidColorBrush(Color.FromRgb(41,49,61));
-        var surface=new SolidColorBrush(Color.FromRgb(13,17,23));
+        var accent=(Brush)FindResource("Accent");
+        var accentBright=(Brush)FindResource("AccentBright");
+        var text=(Brush)FindResource("Text");
+        var muted=(Brush)FindResource("Muted");
+        var border=(Brush)FindResource("Border");
+        var surface=(Brush)FindResource("Panel");
 
         detail=new TextBlock
         {
@@ -52,8 +52,8 @@ public sealed class StartupWindow:Window
         var mark=new Border
         {
             Width=40,Height=40,CornerRadius=new CornerRadius(9),
-            Background=new SolidColorBrush(Color.FromRgb(58,46,26)),
-            BorderBrush=new SolidColorBrush(Color.FromRgb(102,80,32)),
+            Background=(Brush)FindResource("AccentDim"),
+            BorderBrush=(Brush)FindResource("Edge"),
             BorderThickness=new Thickness(1),
             Child=new TextBlock{Text="MH",Foreground=accentBright,FontWeight=FontWeights.Bold,FontSize=14,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}
         };
@@ -69,7 +69,7 @@ public sealed class StartupWindow:Window
             IsIndeterminate=true,
             Height=5,
             Foreground=accent,
-            Background=new SolidColorBrush(Color.FromRgb(32,39,51)),
+            Background=(Brush)FindResource("Panel3"),
             BorderThickness=new Thickness(0)
         };
 
@@ -84,7 +84,7 @@ public sealed class StartupWindow:Window
             Padding=new Thickness(14,8,14,8),
             HorizontalAlignment=HorizontalAlignment.Right,
             Foreground=accentBright,
-            Background=new SolidColorBrush(Color.FromRgb(32,39,51)),
+            Background=(Brush)FindResource("Panel3"),
             BorderBrush=border,
             BorderThickness=new Thickness(1),
             FontSize=12

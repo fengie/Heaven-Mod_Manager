@@ -1,3 +1,8 @@
+# v8.8.187 — December 12, 2026
+
+- The startup window, navigation and mod table use warm black surfaces, ivory text and gold selections.
+- The red app mark stays distinct from actions. Keyboard focus and operation details follow the same palette.
+
 # v8.8.186 — December 12, 2026
 
 - Inspect Existing Mod Layouts keeps a loose CNS outfit definition with its three matching files, even inside a larger collection.

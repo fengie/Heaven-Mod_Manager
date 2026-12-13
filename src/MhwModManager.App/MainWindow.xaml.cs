@@ -25,6 +25,23 @@ public partial class MainWindow:Window
         Closed+=OnClosed;
         PreviewKeyDown+=OnPreviewKeyDown;
         SourceInitialized+=OnSourceInitialized;
+        if (Application.Current is App app && app.Appearance is { } appearance)
+        {
+            AppearancePicker.SelectedValue = appearance.Mode;
+            AppearancePicker.SelectionChanged += (_, _) =>
+            {
+                if (AppearancePicker.SelectedValue is not string mode || mode == appearance.Mode) return;
+                if (!appearance.Save(mode))
+                {
+                    AppearancePicker.SelectedValue = appearance.Mode;
+                    MessageBox.Show(this, "Could not save appearance. Check the Manager State folder.", "Appearance");
+                    return;
+                }
+                OnSourceInitialized(this, EventArgs.Empty);
+            };
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemAppearanceChanged;
+            Closed += (_, _) => Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnSystemAppearanceChanged;
+        }
     }
 
     public Task InitializeAsync()
@@ -80,13 +97,26 @@ public partial class MainWindow:Window
     }
 
 
+    private void OnSystemAppearanceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs args)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (IsLoaded && Application.Current is App app && app.Appearance.Mode == "Device")
+            {
+                app.Appearance.Refresh();
+                OnSourceInitialized(this, EventArgs.Empty);
+            }
+        });
+    }
+
     private void OnSourceInitialized(object? sender,EventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var handle=new System.Windows.Interop.WindowInteropHelper(this).Handle;
         if(handle==IntPtr.Zero)return;
 
-        var enabled=1;
+        var enabled=Application.Current is App app && app.Appearance?.IsLight == true ? 0 : 1;
         const int useImmersiveDarkMode=20;
         const int useImmersiveDarkModeBefore20H1=19;
         if(DwmSetWindowAttribute(handle,useImmersiveDarkMode,ref enabled,sizeof(int))!=0)

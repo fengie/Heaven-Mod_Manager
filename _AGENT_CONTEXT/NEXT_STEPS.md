@@ -2,9 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.186
+## Current delivery candidate: v8.8.187
 
-[Managed review evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covers source 6fabaf4d. H2 matched 98 valid groups and 113 outfit IDs, with no placement suggestions for 16 invalid groups and all 610 files accounted for once. Verify the installed review window after publication without importing or activating anything. [Build 751](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7663727826) reached H2. Check whether an already running 751 receives the next release automatically and preserves staged changes.
+[Workspace theme](https://github.com/fengie/Heaven-Mod_Manager/pull/1203) has 61 focused Windows passes on dde1661e502dd8961c69551bfd6b79be39190cd9. Check installed startup, table selection, focus, outfit feedback and the footer after updating (#1079). [Previous build 753](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7664541787) covered the target Stellar Blade collection. Inspecting the other 152 refused sources remains open.
 
 ## Current release acceptance
 
