@@ -26,8 +26,8 @@ public sealed class CoveragePageViewModel
             return;
         }
 
-        var coverage=await reads.GetOutfitCoverageAsync(ct);
         var options=await reads.GetArmorOptionsAsync(ct);
+        var coverage=await reads.GetOutfitCoverageAsync(options,ct);
         var rows=coverage.Select(x=>new OutfitRow(
             x.Armor,
             x.ModelId,
@@ -35,7 +35,7 @@ public sealed class CoveragePageViewModel
             x.WinningPieces,
             !options[x.ModelId].Any()?"Unmodded":string.IsNullOrWhiteSpace(x.WinningPieces)?"Available / off":"Active",
             x.PreviewPath,
-            string.Join(", ",options[x.ModelId].Select(o=>o.DisplayName))) { Options=options[x.ModelId].ToArray() }).ToArray();
+            x.Providers) { Options=options[x.ModelId].ToArray() }).ToArray();
         await dispatcher.InvokeAsync(()=>
         {
             var sameInventory=Rows.Count==rows.Length && Rows.Zip(rows)

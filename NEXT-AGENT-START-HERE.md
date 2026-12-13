@@ -1,4 +1,4 @@
-# v8.8.189 — Visible operation errors
+# v8.8.190 — Outfit providers and stable library rows
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 
