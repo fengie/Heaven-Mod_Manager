@@ -105,7 +105,14 @@ public partial class ModRowViewModel:ObservableObject
 
     public string Id{get;}
     public string Name{get;}
-    public string DisplayName{get;}
+    private readonly string packageTitle;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    [NotifyPropertyChangedFor(nameof(FamilyHint))]
+    private NestedReviewInventory? nestedReview;
+
+    public string DisplayName => NestedReview is { } review
+        ? $"Collection · {review.Tracked.Length} tracked · {packageTitle}" : packageTitle;
     public DateTimeOffset? ImportedAt { get; }
     public long? IndexedSizeBytes { get; init; }
     public string IndexedSizeText
@@ -146,6 +153,10 @@ public partial class ModRowViewModel:ObservableObject
     [NotifyPropertyChangedFor(nameof(FamilyHint))]
     private string? sourceContext;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FamilyHint))]
+    private string? cnsInventoryHint;
+
     public string FamilyHint
     {
         get
@@ -155,6 +166,11 @@ public partial class ModRowViewModel:ObservableObject
                 !CanStage ? "Needs layout review" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
                 : IdentityHint;
+            if (!HasUnavailableSource && NestedReview is { } nested)
+                hint = nested.Items.Length == 0 ? $"Needs layout review · {nested.OtherFiles} other files"
+                    : $"{nested.Items.Length} sets for review · {nested.OtherFiles} other files";
+            if (CnsInventoryHint is not null)
+                hint = hint == "Single package" ? CnsInventoryHint : $"{CnsInventoryHint} · {hint}";
             if (string.IsNullOrWhiteSpace(SourceContext)) return hint;
             return hint == "Single package" ? SourceContext : $"{SourceContext} · {hint}";
         }
@@ -280,7 +296,7 @@ public partial class ModRowViewModel:ObservableObject
         Action? bulkSelectionChanged = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        Id=family.Id;Name=family.Name;DisplayName=family.DisplayName;Category=family.Category;Members=family.Members;ArchivedMembers=family.SupersededMembers;
+        Id=family.Id;Name=family.Name;packageTitle=family.DisplayName;Category=family.Category;Members=family.Members;ArchivedMembers=family.SupersededMembers;
         // A texture match affects presentation only. It cannot introduce or
         // satisfy a required dependency, even when the texture is already on.
         _compositionMembers = family.InferredTextureId is null ? Members

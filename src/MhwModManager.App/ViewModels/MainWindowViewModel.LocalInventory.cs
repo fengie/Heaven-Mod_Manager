@@ -57,6 +57,8 @@ public sealed partial class MainWindowViewModel
             return LibraryView.Cast<object>().Count();
         }
     }
+    private IReadOnlyList<CnsLibraryRow> cnsRows = [];
+    private NestedReviewInventory[] nestedReviews = [];
     private IReadOnlyList<ExternalLibraryReference> localPackageRows = [];
     private IReadOnlyList<ExternalLibraryReference>? previousLibrary;
     public bool CheckingDiscoveredLibrary { get; private set; } = true;
@@ -95,16 +97,43 @@ public sealed partial class MainWindowViewModel
         using var __mhwTrace = MhwModManager.Core.MasterDebugLog.BeginMethod();
         var sources = Mods.SelectMany(row => row.Members.Concat(row.ArchivedMembers)).Select(mod => mod.SourcePath).ToHashSet(PathRules.Comparer);
         var rows = (previousLibrary ?? localPackageRows).Where(row => !row.Locations.Any(sources.Contains));
-        libraryRows.ReplaceAll(Mods.Cast<object>().Concat(rows));
+        var outfits = CnsPackageLayout.SupportsProfile(s.Paths.Game) ? ProjectCnsRows(Mods, cnsRows) : [];
+        var unindexed = s.Paths.Game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase)
+            ? ProjectNestedReviews(Mods, nestedReviews) : [];
+        libraryRows.ReplaceAll(Mods.Cast<object>().Concat(rows).Concat(outfits).Concat(unindexed));
         OnPropertyChanged(nameof(InstalledCount));
         OnPropertyChanged(nameof(InstalledCountLabel));
         OnPropertyChanged(nameof(AllViewLabel));
         OnPropertyChanged(nameof(VisibleLibraryCount));
     }
 
+    internal static NestedReviewItem[] ProjectNestedReviews(IEnumerable<ModRowViewModel> mods,
+        IReadOnlyList<NestedReviewInventory> inventory)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var sources = mods.SelectMany(m => m.Members).Select(m => NestedReviewInventory.SourceKey(m.SourcePath))
+            .ToHashSet(PathRules.Comparer);
+        var byParent = inventory.Where(i => i.Tracked.All(sources.Contains) &&
+                sources.Count(p => p.StartsWith(i.Source + System.IO.Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase)) == i.Tracked.Length)
+            .ToDictionary(i => i.Source, PathRules.Comparer);
+        var items = new List<NestedReviewItem>();
+        foreach (var mod in mods)
+        {
+            mod.NestedReview = mod.Members is [{ RequiresLayoutReview: true }] && !mod.HasUnavailableSource
+                ? byParent.GetValueOrDefault(NestedReviewInventory.SourceKey(mod.SourcePath)) : null;
+            if (mod.NestedReview is { } review) items.AddRange(review.Items);
+        }
+        return items.DistinctBy(i => i.Stem, PathRules.Comparer).ToArray();
+    }
+
     private bool FilterLibraryItem(object item)
     {
         using var __mhwTrace = MhwModManager.Core.MasterDebugLog.BeginMethod();
+        if (item is NestedReviewItem review)
+            return MatchesNestedReview(review, FrameworkFilter, CategoryFilter, ModViewMode, SearchText);
+        if (item is CnsLibraryRow outfit)
+            return MatchesCnsRow(outfit, FrameworkFilter, CategoryFilter, ModViewMode, SearchText);
         if (item is not ExternalLibraryReference external) return FilterMod(item);
         if (!PathRules.Comparer.Equals(FrameworkFilter, AllFrameworks) &&
             !(FrameworkFilter == ModFrameworkEvidence.ReShade && external.ItemId == ModFrameworkEvidence.ReShade) &&
@@ -116,6 +145,75 @@ public sealed partial class MainWindowViewModel
             || external.ItemId.Contains(query, StringComparison.OrdinalIgnoreCase)
             || external.OwnerLabel.Contains(query, StringComparison.OrdinalIgnoreCase)
             || external.SourceSummary.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static CnsLibraryRow[] ProjectCnsRows(IEnumerable<ModRowViewModel> mods, IReadOnlyList<CnsLibraryRow> inventory)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var managed = mods.SelectMany(row => row.Members).Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
+        var outfits = inventory.Where(row => row.Sources.All(managed.Contains)).ToArray();
+        var bySource = outfits.SelectMany(row => row.Sources.Select(path => (path, row)))
+            .ToLookup(pair => pair.path, pair => pair.row, PathRules.Comparer);
+        foreach (var mod in mods)
+        {
+            var count = mod.Members.SelectMany(member => bySource[member.SourcePath]).Distinct().Count();
+            mod.CnsInventoryHint = count == 0 ? null : $"CNS collection · {count} entries";
+        }
+        return outfits;
+    }
+
+    internal static bool MatchesNestedReview(NestedReviewItem item, string framework, string category, string mode, string search)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (mode is not ("All" or "Issues") || framework != AllFrameworks ||
+            category is not (AllCategories or "Needs layout review")) return false;
+        var query = search.Trim();
+        return query.Length == 0 || item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            item.Reason.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            item.Files.Any(file => file.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static bool MatchesCnsRow(CnsLibraryRow row, string framework, string category, string mode, string search)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (mode != "All" && !(mode == "Issues" && row.NeedsReview)) return false;
+        if (framework != AllFrameworks && !PathRules.Comparer.Equals(framework, AutoCategoryService.CnsCategoryName)) return false;
+        if (category != AllCategories && !PathRules.Comparer.Equals(category, AutoCategoryService.CnsCategoryName)) return false;
+        var query = search.Trim();
+        return query.Length == 0 || row.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.ItemId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.OwnerLabel.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            row.Locations.Any(file => file.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    internal static IReadOnlyList<CnsLibraryRow> DiscoverCnsRows(string home, GameProfile game,
+        IReadOnlyList<GameProfile> registered, IEnumerable<string> paths, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!CnsPackageLayout.SupportsProfile(game)) return [];
+        var roots = new HashSet<string>(PathRules.Comparer);
+        foreach (var path in paths)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                _ = ModLayoutPreview.InspectionRoot(home, path, game, registered);
+                roots.Add(path);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or
+                System.IO.InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                // Unavailable and external sources stay with their original owning rows.
+            }
+        }
+        // Scan each tracked tree once. A nested catalog entry may also be the only tracked source.
+        var outer = roots.Where(path =>
+        {
+            for (var parent = System.IO.Directory.GetParent(path); parent is not null; parent = parent.Parent)
+                if (roots.Contains(parent.FullName)) return false;
+            return true;
+        });
+        return CnsLibraryInventory.Read(outer, ct);
     }
 
     private void RefreshLibraryFilters()
@@ -166,7 +264,7 @@ public sealed partial class MainWindowViewModel
         using var __mhwTrace = MhwModManager.Core.MasterDebugLog.BeginMethod();
         try
         {
-            var (result, packages) = await Task.Run(async () =>
+            var (result, packages, outfits, reviews) = await Task.Run(async () =>
             {
                 var result = currentOnly ? LocalModInventory.RefreshCurrentInstallation(LocalModLocations,s.Paths.Game,ct) : s.GameRegistry.ScanLocalMods(ct);
                 var sources = await s.Database.GetModsAsync(ct);
@@ -198,7 +296,14 @@ public sealed partial class MainWindowViewModel
                         references.Contains(entry.Location) ? "External reference · " + string.Join(", ",references[entry.Location].Distinct()) :
                         entry.RegisteredProfileId != null && entry.RegisteredProfileId != s.Paths.Game.Id ? "Other game" : "Evidence only"
                 }).ToArray();
-                return (annotated, library);
+                var unreal = s.Paths.Game.AdapterId.Equals("unreal-paks", StringComparison.OrdinalIgnoreCase);
+                var registered = unreal || CnsPackageLayout.SupportsProfile(s.Paths.Game)
+                    ? s.GameRegistry.Load().ToArray() : Array.Empty<GameProfile>();
+                var children = DiscoverCnsRows(s.Paths.ToolRoot, s.Paths.Game, registered, paths, ct);
+                var nested = unreal && sources.Any(m => m.RequiresLayoutReview)
+                    ? NestedReviewInventory.Read(s.Paths.ToolRoot, s.Paths.Game, registered, sources,
+                        await s.Database.GetModsAsync(true, ct), ct) : Array.Empty<NestedReviewInventory>();
+                return (annotated, library, children, nested);
             }, ct);
             ct.ThrowIfCancellationRequested();
             CheckingDiscoveredLibrary = false;
@@ -206,6 +311,8 @@ public sealed partial class MainWindowViewModel
             OnPropertyChanged(nameof(CheckingDiscoveredLibrary));
             LocalModLocations = result;
             localPackageRows = packages;
+            cnsRows = outfits;
+            nestedReviews = reviews;
             RebuildLibraryRows();
             OnPropertyChanged(nameof(LocalModLocations));
             OnPropertyChanged(nameof(VisibleLocalModLocations));
@@ -214,6 +321,8 @@ public sealed partial class MainWindowViewModel
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
         {
+            cnsRows = [];
+            nestedReviews = [];
             previousLibrary = (previousLibrary ?? localPackageRows).Select(row => row with { OwnerLabel = "Previously discovered · verification unavailable" }).ToArray();
             CheckingDiscoveredLibrary = false;
             OnPropertyChanged(nameof(CheckingDiscoveredLibrary));
