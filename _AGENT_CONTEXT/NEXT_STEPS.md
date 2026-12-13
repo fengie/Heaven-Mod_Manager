@@ -2,19 +2,34 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.191
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
-Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
+> ## Current delivery candidate: v8.8.191
+> 
+> Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
+> 
+> Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
+> 
+> H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
+> 
+> [Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
 
-H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
-
-[Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Current release acceptance
 
-[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+Current v8.8.191 Windows verification: source `e6590f6e8f47ef9fdd0264ef6abbcd9853063284`; run `49128744477` (0 failures).
+
+Verified immutable GitHub release: [updater-main-761](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-761), exact source `e6590f6e8f47ef9fdd0264ef6abbcd9853063284`, ZIP SHA-256 `5d49c27c7cc9533d584e714c0a7fbc14279fbc1ce859de970a04c312ec08e37d` and manifest SHA-256 `67b1a7cbda3f14138a86902647e726b35d6a8f6e179206475c7d77400b5a449e`. Public release and tag ref independently match the built artifact.
+
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 
 ## Installed workflow checks
 
