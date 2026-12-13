@@ -64,6 +64,7 @@ MainWindow.xaml |  | KeyBinding | Key=Enter ; Modifiers=Control ; Command={Bindi
 MainWindow.xaml |  | KeyBinding | Key=F5 ; Command={Binding RefreshAnalysisNowCommand}
 MainWindow.xaml |  | KeyBinding | Key=Z ; Modifiers=Control ; Command={Binding UndoCommand}
 MainWindow.xaml |  | Menu |
+MainWindow.xaml |  | OperationFailureAlert | Name=FailureAlert
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Completed package progress ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Current package file and byte progress ; parent={Binding BusyVisibility}, {Binding BusyItemProgressVisibility}
 MainWindow.xaml |  | ProgressBar | Visibility={Binding BusyVisibility}
@@ -393,6 +394,9 @@ ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header 
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header = "REASON / REVIEW"
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header = "SOURCE PACKAGE"
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | TextBox details | IsReadOnly = true
+OperationFailureAlert.xaml |  | Button | Content=Dismiss ; Click=Dismiss ; AutomationProperties.Name=Dismiss operation error ; parent=Collapsed
+OperationFailureAlert.xaml |  | TextBox | Name=Details ; IsReadOnly=True ; AutomationProperties.Name=Operation error details ; parent=Collapsed
+OperationFailureAlert.xaml |  | UserControl | Visibility=Collapsed
 StartupWindow.cs | event | maintenanceSkipButton.Click | OnSkipButtonClicked
 StartupWindow.cs | StartupWindow | Button maintenanceSkipButton | Content="Finish current stage, then open app"
 StartupWindow.cs | StartupWindow | ProgressBar progress |
