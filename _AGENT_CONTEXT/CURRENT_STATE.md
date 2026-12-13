@@ -1,7 +1,11 @@
-# v8.8.190 — Outfit providers and stable library rows
+# v8.8.191 — Library choices and inventory recovery
 
-- Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
-- Scrolling past external references keeps staging checkboxes and review actions on managed mods.
+- Stellar Blade keeps named optional add-ons off during discovery. Choose components individually. Sifu groups authored options without toggling an unrelated extra.
+- Search outfit references and incomplete packages. All clears filters. Resize or collapse bottom details without discarding staged changes.
+- Inventory read failures show an ERROR reference. Reopen Installed files to retry.
+- Known issue: Auto Select can propose unchosen add-ons and count a collection as one change. Review individual components before applying.
+
+Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
 
 Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
 
