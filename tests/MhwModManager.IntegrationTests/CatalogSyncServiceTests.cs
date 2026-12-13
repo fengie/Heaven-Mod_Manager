@@ -1,11 +1,13 @@
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class CatalogSyncServiceTests : IDisposable
+public sealed class CatalogSyncServiceTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(
         Path.GetTempPath(),
@@ -62,10 +64,8 @@ public sealed class CatalogSyncServiceTests : IDisposable
         Assert.NotNull(await repository.GetAsync(CreateMod("fixture", "current").CanonicalId, TestToken));
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); } catch { }
-    }
+    // Release only this fixture's SQLite pools before removing its files on Windows.
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task Sync_hydrates_files_and_persists_cache_sync_and_rate_state()
@@ -520,8 +520,7 @@ public sealed class CatalogSyncServiceTests : IDisposable
 
     private async Task<CatalogRepository> CreateRepositoryAsync(string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name, "manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root, name, "manager.db"), TestToken);
         return new CatalogRepository(db);
     }
 
