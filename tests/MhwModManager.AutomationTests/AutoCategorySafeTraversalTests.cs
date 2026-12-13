@@ -2,6 +2,7 @@ using System.Diagnostics;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
@@ -10,11 +11,11 @@ namespace MhwModManager.AutomationTests;
 /// Uncaptured source directories are only advisory category evidence. A junction
 /// must not let files outside the mod source influence persisted classification.
 /// </summary>
-public sealed class AutoCategorySafeTraversalTests : IDisposable
+public sealed class AutoCategorySafeTraversalTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(
         Path.GetTempPath(), "umm-autocat-containment-" + Guid.NewGuid().ToString("N"));
-    private readonly List<string> junctions = [];
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public AutoCategorySafeTraversalTests() => Directory.CreateDirectory(root);
@@ -80,8 +81,7 @@ public sealed class AutoCategorySafeTraversalTests : IDisposable
 
     private async Task<ManagerDatabase> CreateDatabaseAsync(string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name));
-        await db.InitializeAsync(Token);
+        var db = await databases.CreateAsync(Path.Combine(root, name), Token);
         return db;
     }
 
@@ -100,20 +100,8 @@ public sealed class AutoCategorySafeTraversalTests : IDisposable
         if (process.ExitCode != 0)
             throw new IOException($"mklink failed: {process.StandardError.ReadToEnd()}");
         Assert.True((File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0);
-        junctions.Add(link);
+        databases.TrackJunction(link);
     }
 
-    public void Dispose()
-    {
-        foreach (var junction in junctions)
-        {
-            try { if (Directory.Exists(junction)) Directory.Delete(junction); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-        try { Directory.Delete(root, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

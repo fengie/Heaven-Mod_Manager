@@ -1,12 +1,14 @@
 using Microsoft.Data.Sqlite;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class ProfileRepositoryAtomicityTests : IDisposable
+public sealed class ProfileRepositoryAtomicityTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(
         Path.GetTempPath(),
         "MhwProfileAtomicityTests-" + Guid.NewGuid().ToString("N"));
@@ -17,8 +19,7 @@ public sealed class ProfileRepositoryAtomicityTests : IDisposable
     public async Task SaveCurrentRollsBackExistingProfileWhenReplacementInsertFails()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "profiles.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "profiles.db"), ct);
         var repository = new ProfileRepository(db);
 
         await db.UpsertModAsync(Mod("a", enabled: true, priority: 10), ct);
@@ -58,15 +59,5 @@ public sealed class ProfileRepositoryAtomicityTests : IDisposable
     private ModDescriptor Mod(string id, bool enabled, int priority) =>
         new(id, id.ToUpperInvariant(), id.ToUpperInvariant(), Path.Combine(root, id), enabled, priority);
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(root, true);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

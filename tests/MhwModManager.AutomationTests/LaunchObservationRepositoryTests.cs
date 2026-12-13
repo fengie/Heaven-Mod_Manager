@@ -4,12 +4,14 @@ using Microsoft.Data.Sqlite;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class LaunchObservationRepositoryTests : IDisposable
+public sealed class LaunchObservationRepositoryTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly string root = Path.Combine(Path.GetTempPath(), "MhwLaunchObservationTests-" + Guid.NewGuid().ToString("N"));
 
@@ -178,8 +180,7 @@ public sealed class LaunchObservationRepositoryTests : IDisposable
 
     private async Task<ManagerDatabase> CreateDbAsync(string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name));
-        await db.InitializeAsync(TestContext.Current.CancellationToken);
+        var db = await databases.CreateAsync(Path.Combine(root, name), TestContext.Current.CancellationToken);
         return db;
     }
 
@@ -216,11 +217,5 @@ public sealed class LaunchObservationRepositoryTests : IDisposable
         return new Dictionary<string, ModState>(parsed!, StringComparer.OrdinalIgnoreCase);
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

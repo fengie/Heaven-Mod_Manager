@@ -1,11 +1,13 @@
 using MhwModManager.Automation;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
 
-public sealed class CollectionRecipeExportAtomicityTests : IDisposable
+public sealed class CollectionRecipeExportAtomicityTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(
         Path.GetTempPath(),
         "MhwRecipeExportAtomicityTests-" + Guid.NewGuid().ToString("N"));
@@ -16,8 +18,7 @@ public sealed class CollectionRecipeExportAtomicityTests : IDisposable
     public async Task ExportAsyncPublishesCompleteRecipeThroughFinalPath()
     {
         var ct = TestContext.Current.CancellationToken;
-        var db = new ManagerDatabase(Path.Combine(root, "recipe.db"));
-        await db.InitializeAsync(ct);
+        var db = await databases.CreateAsync(Path.Combine(root, "recipe.db"), ct);
         var destination = Path.Combine(root, "nested", "collection.json");
 
         var result = await new CollectionRecipeService(db).ExportAsync(destination, ct);
@@ -90,15 +91,5 @@ public sealed class CollectionRecipeExportAtomicityTests : IDisposable
         Assert.Empty(Directory.EnumerateFiles(root, ".success.json.partial-*"));
     }
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(root, true);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

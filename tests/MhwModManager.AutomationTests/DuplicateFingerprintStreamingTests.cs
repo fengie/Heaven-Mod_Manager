@@ -3,6 +3,7 @@ using System.Text;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
@@ -11,8 +12,9 @@ namespace MhwModManager.AutomationTests;
 /// Equivalence oracles for streaming the historic newline-delimited duplicate
 /// fingerprint instead of retaining every mod-file path in memory.
 /// </summary>
-public sealed class DuplicateFingerprintStreamingTests : IDisposable
+public sealed class DuplicateFingerprintStreamingTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-fingerprint-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -86,16 +88,9 @@ public sealed class DuplicateFingerprintStreamingTests : IDisposable
 
     private async Task<ManagerDatabase> CreateDatabaseAsync(string name)
     {
-        var db = new ManagerDatabase(Path.Combine(root, name));
-        await db.InitializeAsync(Token);
+        var db = await databases.CreateAsync(Path.Combine(root, name), Token);
         return db;
     }
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }

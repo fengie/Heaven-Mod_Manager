@@ -1,6 +1,7 @@
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.AutomationTests;
@@ -10,8 +11,9 @@ namespace MhwModManager.AutomationTests;
 /// by case are independent records; maintenance must not combine or retire
 /// their file rows through a case-insensitive dictionary.
 /// </summary>
-public sealed class StartupMaintenanceIdentityTests : IDisposable
+public sealed class StartupMaintenanceIdentityTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-identity-" + Guid.NewGuid().ToString("N"));
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -81,19 +83,12 @@ public sealed class StartupMaintenanceIdentityTests : IDisposable
 
     private async Task<ManagerDatabase> CreateDatabaseAsync(string fileName)
     {
-        var db = new ManagerDatabase(Path.Combine(root, fileName));
-        await db.InitializeAsync(Token);
+        var db = await databases.CreateAsync(Path.Combine(root, fileName), Token);
         return db;
     }
 
     private static ModFileDescriptor ModFile(string modId, string path, string sha, FileClass fileClass) =>
         new(modId, path, sha, null, 1, DateTimeOffset.UtcNow, fileClass);
 
-    public void Dispose()
-    {
-        try { Directory.Delete(root, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }
