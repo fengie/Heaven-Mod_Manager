@@ -613,27 +613,35 @@
                         <Grid x:Name="ModLibraryRegion" Grid.Column="2">
                         <Border CornerRadius="9" ClipToBounds="True" BorderBrush="{DynamicResource Border}" BorderThickness="1">
                         <DataGrid x:Name="ModLibraryGrid" ItemsSource="{Binding LibraryView}" SelectedItem="{Binding SelectedLibraryItem,Mode=TwoWay}" SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="OnModLibrarySelectionChanged" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowDetailsVisibilityMode="Collapsed" RowHeight="58" AutomationProperties.Name="Mod library">
-                            <DataGrid.ItemContainerStyleSelector>
-                                <vm:LibraryRowStyleSelector>
-                                    <vm:LibraryRowStyleSelector.ExternalStyle>
-                                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                                        <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="DataGridRow">
-                                                    <Border Padding="12,5" Background="{TemplateBinding Background}" ToolTip="{Binding SourceSummary}">
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="{Binding OwnerLabel}" Foreground="{DynamicResource Muted}"/>
-                                                        </StackPanel>
-                                                    </Border>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                        </Style>
-                                    </vm:LibraryRowStyleSelector.ExternalStyle>
-                                </vm:LibraryRowStyleSelector>
-                            </DataGrid.ItemContainerStyleSelector>
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <!-- Recycled rows must follow their current item when scrolling between sources. -->
+                                    <Style.Triggers>
+                                        <DataTrigger Value="True">
+                                            <DataTrigger.Binding>
+                                                <Binding Path="Item" RelativeSource="{RelativeSource Self}" Mode="OneWay">
+                                                    <Binding.Converter>
+                                                        <vm:ExternalLibraryItemConverter/>
+                                                    </Binding.Converter>
+                                                </Binding>
+                                            </DataTrigger.Binding>
+                                            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="DataGridRow">
+                                                        <Border Padding="12,5" Background="{TemplateBinding Background}" ToolTip="{Binding SourceSummary}">
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"/>
+                                                                <TextBlock Text="{Binding OwnerLabel}" Foreground="{DynamicResource Muted}"/>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGrid.RowStyle>
                             <DataGrid.Columns>
                                 <DataGridTemplateColumn Header="STAGED ON" Width="104" MinWidth="104" AutomationProperties.AutomationId="LibraryStaged">
                                     <DataGridTemplateColumn.CellTemplate>

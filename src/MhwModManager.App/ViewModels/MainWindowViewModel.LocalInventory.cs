@@ -6,15 +6,16 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace MhwModManager.App.ViewModels;
 
-public sealed class LibraryRowStyleSelector : System.Windows.Controls.StyleSelector
+public sealed class ExternalLibraryItemConverter : System.Windows.Data.IValueConverter
 {
-    public System.Windows.Style? ExternalStyle { get; set; }
-
-    public override System.Windows.Style? SelectStyle(object item, System.Windows.DependencyObject container)
+    public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
     {
-        using var __mhwTrace = MhwModManager.Core.MasterDebugLog.BeginMethod();
-        return item is ExternalLibraryReference ? ExternalStyle : base.SelectStyle(item, container);
+        using var trace = MasterDebugLog.BeginMethod();
+        return value is ExternalLibraryReference;
     }
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        => System.Windows.Data.Binding.DoNothing;
 }
 
 public sealed partial class MainWindowViewModel
