@@ -1,3 +1,4 @@
+using MhwModManager.App.ViewModels;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using Xunit;
@@ -148,6 +149,57 @@ public sealed class ModLayoutPreviewTests
             Assert.Contains("unreadable or invalid", broken.Reason);
             Assert.DoesNotContain("Suggested folder", broken.Reason);
             Assert.False(Directory.Exists(Path.Combine(home.FullName, "State")));
+        }
+        finally { home.Delete(true); }
+    }
+
+    [Fact]
+    public void Nested_members_share_one_read_only_shelf_with_loose_mains_and_keep_import_guards()
+    {
+        var home = Directory.CreateTempSubdirectory("layout-shelves-");
+        try
+        {
+            var game = Game("stellar-blade");
+            var ct = TestContext.Current.CancellationToken;
+            var installed = Path.Combine(home.FullName, "Mods by Game", game.Id, "Installed");
+            var shelf = Path.Combine(installed, "Outfits");
+            var sources = new List<string>();
+            foreach (var (name, count) in new[] { ("Outfits", 115), ("Textures", 39) })
+                for (var i = 0; i < count; i++)
+                {
+                    var source = Directory.CreateDirectory(Path.Combine(installed, name, "Options", $"part{i}")).FullName;
+                    File.WriteAllText(Path.Combine(source, "part.pak"), "fixture");
+                    sources.Add(source);
+                }
+            File.WriteAllText(Path.Combine(shelf, "Main.pak"), "main");
+            var intake = new GameModIntakeService(home.FullName, Path.Combine(home.FullName, "State"), () => [game]);
+            string Root(string source) => ModLayoutPreview.InspectionRoot(home.FullName, source, game, [game]);
+            var family = new LogicalModFamily("set", "set", "Set",
+                [new ModDescriptor("a", "a", "A", sources[0], true, 1),
+                 new ModDescriptor("b", "b", "B", sources[1], false, 2)], null);
+            var row = new ModRowViewModel(family, () => { });
+            Assert.Empty(row.SourcePath);
+            var members = MainWindowViewModel.InspectionSources([row, row]);
+            Assert.Equal(sources.Take(2), members);
+            var tracked = members.Concat(sources.Skip(2)).Append(shelf).Append(Path.Combine(shelf, "missing"));
+            var reviews = MainWindowViewModel.PreviewManagedCollectionLayouts(intake, home.FullName, game, [game], tracked, ct);
+            Assert.Equal(3, reviews.Count);
+            Assert.Equal(1, Assert.Single(reviews, r => r.Error != null).SourceCount);
+            var scanned = reviews.Where(r => r.Inspection != null).ToArray();
+            Assert.Equal(155, scanned.Sum(r => r.SourceCount));
+            Assert.Equal(155, scanned.Sum(r => r.Inspection!.FileCount));
+            Assert.Single(scanned.SelectMany(r => r.Inspection!.Groups).SelectMany(g => g.Files), f => f == "Main.pak");
+            Assert.False(row.HasStagedChanges);
+            Assert.Throws<InvalidDataException>(() => intake.PreviewManagedCollection(sources[0], game, ct));
+            Assert.Throws<InvalidDataException>(() => Root(installed));
+            Assert.Throws<InvalidDataException>(() => Root(Directory.CreateDirectory(installed + "-other").FullName));
+            Assert.Throws<DirectoryNotFoundException>(() => Root(Path.Combine(shelf, "gone")));
+            var live = Game("sifu") with { GameRoot = sources[1] };
+            Assert.Throws<InvalidDataException>(() => ModLayoutPreview.InspectionRoot(home.FullName, sources[0], game, [game, live]));
+            var legacy = Path.Combine(home.FullName, "Games", game.Id, "Mods", "Shelf");
+            Assert.Equal(legacy, Root(Directory.CreateDirectory(Path.Combine(legacy, "part")).FullName));
+            Assert.False(Directory.Exists(Path.Combine(home.FullName, "State")));
+            Assert.False(Directory.Exists(Path.Combine(home.FullName, "Mods by Game", game.Id, "Inbox")));
         }
         finally { home.Delete(true); }
     }

@@ -8,7 +8,7 @@ using MhwModManager.Core;
 namespace MhwModManager.App;
 
 public sealed record ModLayoutReviewSource(
-    string Source, ModLayoutInspection? Inspection, string? Error);
+    string Source, ModLayoutInspection? Inspection, string? Error, int SourceCount = 1);
 
 public sealed record ModLayoutReviewRow(
     string Source, string Group, string Profile, string Kind, int FilesCount,
@@ -58,10 +58,10 @@ public sealed class ModLayoutReviewWindow : Window
 
         var scanned = sources.Where(source => source.Inspection is not null).ToArray();
         var files = scanned.Sum(source => source.Inspection!.FileCount);
-        var errors = sources.Count(source => source.Inspection is null);
+        var errors = sources.Where(source => source.Inspection is null).Sum(source => source.SourceCount);
         var heading = new TextBlock
         {
-            Text = $"Inspected {scanned.Length} of {sources.Count} managed packages, " +
+            Text = $"Inspected {scanned.Sum(s => s.SourceCount)} of {sources.Sum(s => s.SourceCount)} managed packages in {scanned.Length} top-level folders, " +
                 $"{files:N0} files, {rows.Count:N0} result groups, {errors} inaccessible sources.",
             FontSize = 16,
             FontWeight = FontWeights.SemiBold,

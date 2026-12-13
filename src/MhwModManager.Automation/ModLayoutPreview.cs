@@ -58,6 +58,36 @@ public static class ModLayoutPreview
         return InspectCore(discovery, game, null, ct);
     }
 
+    // A catalog member can be several folders below its installed package.
+    // Only inspection groups these siblings. The intake service must still validate
+    // each resulting top-level package before discovering any of its contents.
+    public static string InspectionRoot(string home, string sourcePath, GameProfile game,
+        IReadOnlyList<GameProfile> registered)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var library = GameModStorage.Resolve(home, game);
+        var source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourcePath));
+        foreach (var root in new[] { library.InstalledRoot, library.LegacyInstalledRoot })
+        {
+            var prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            if (!source.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            var package = Path.Combine(root, source[prefix.Length..].Split(Path.DirectorySeparatorChar)[0]);
+            foreach (var profile in registered)
+            {
+                var live = Path.TrimEndingDirectorySeparator(Path.GetFullPath(profile.GameRoot));
+                if (live.Equals(package, StringComparison.OrdinalIgnoreCase) ||
+                    live.StartsWith(package + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+                    package.StartsWith(Path.EndsInDirectorySeparator(live) ? live : live + Path.DirectorySeparatorChar,
+                        StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("A managed package overlaps a live game folder.");
+            }
+            GameModIntakeService.RefuseReparseComponents(source);
+            if (!Directory.Exists(source)) throw new DirectoryNotFoundException("Tracked source folder is missing.");
+            return package;
+        }
+        throw new InvalidDataException("This source is outside the registered installed folders.");
+    }
+
     public static ModLayoutInspection PreviewManagedCollectionLayoutWithEvidence(
         this GameModIntakeService intake, string sourcePath, GameProfile game, CancellationToken ct)
     {
