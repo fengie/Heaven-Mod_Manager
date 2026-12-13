@@ -2,7 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.190
+## Current delivery candidate: v8.8.191
+
+Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
 
 Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
 

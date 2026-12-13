@@ -11,6 +11,7 @@ public sealed record LogicalModFamily(
     IReadOnlyList<ModDescriptor>? ArchivedMembers = null)
 {
     public bool IsComposite => Members.Count > 1;
+    public IReadOnlyDictionary<string,string>? AddonLabels { get; init; }
     public string? InferredTextureId { get; init; }
     public int EnabledMembers => Members.Count(x => x.Enabled);
     public IReadOnlyList<ModDescriptor> SupersededMembers => ArchivedMembers ?? Array.Empty<ModDescriptor>();
@@ -111,6 +112,8 @@ public static partial class LogicalModFamilies
             families.Add(CreateFamily(group.Key, candidates, archived));
         }
 
+        if (game is not null && CnsPackageLayout.SupportsProfile(game) && files is { Count: > 0 })
+            CollectAddonOptions(families, files);
         if (textureParents.Count > 0) AttachTextures(families, overlays, archivedBySuccessor);
 
         return families

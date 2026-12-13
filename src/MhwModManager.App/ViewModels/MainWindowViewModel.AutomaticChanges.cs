@@ -165,6 +165,7 @@ public sealed partial class MainWindowViewModel
         var protectedIds = await s.Database.GetDiscoveryProtectedIdsAsync(ct);
         var candidates = mods.Where(m => pending.Contains(m.Id) && !protectedIds.Contains(m.Id) && !m.Enabled && !m.IsSuperseded &&
             !m.RequiresLayoutReview && !m.NeedsRevalidation && m.FamilyId is null &&
+            !LogicalModFamilies.RequiresAddonChoice(s.Paths.Game,m) &&
             Directory.Exists(m.SourcePath)).Select(m => m.Id).ToHashSet(PathRules.Comparer);
         if (candidates.Count == 0)
         {

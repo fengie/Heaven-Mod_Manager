@@ -1,14 +1,21 @@
-# v8.8.190 — MHW Manual Mod Manager
+# v8.8.191 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 08:19:00 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 09:26:28 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.190**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.191**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.191 — Library choices and inventory recovery
+
+- Stellar Blade keeps named optional add-ons off during discovery. Choose components individually. Sifu groups authored options without toggling an unrelated extra.
+- Search outfit references and incomplete packages. All clears filters. Resize or collapse bottom details without discarding staged changes.
+- Inventory read failures show an ERROR reference. Reopen Installed files to retry.
+- Known issue: Auto Select can propose unchosen add-ons and count a collection as one change. Review individual components before applying.
 
 ## v8.8.190 — Outfit providers and stable library rows
 
@@ -19,11 +26,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - A failed library operation shows an ERROR panel across tabs. Copy its reference to locate the matching local diagnostic report.
 - Dismiss the panel when finished. Cancellation stays quiet. If the report cannot be saved, the panel says so.
-
-## v8.8.188 — Nested mod layout inspection
-
-- Inspect Existing Mod Layouts includes family members and scans each installed folder once. Loose main files appear alongside nested options.
-- Results use the workspace theme and leave room for the file list in small windows. Inspection does not import or enable mods.
 
 ## Current plans & progress
 

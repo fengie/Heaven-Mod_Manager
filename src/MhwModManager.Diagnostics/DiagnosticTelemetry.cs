@@ -66,8 +66,7 @@ public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
             if (metadata?.TryGetValue("title", out var value) == true && value is string title &&
                 !string.IsNullOrWhiteSpace(title) && operation != "startup.ui")
             {
-                try { OperationFailed?.Invoke(new(id, title, assessment, saved)); }
-                catch (Exception observerError) { log.Warning(observerError, "Could not notify operation failure observer"); }
+                NotifyFailure(new(id, title, assessment, saved));
             }
             __operationTrace.Fail(ex,$"category={assessment.Category}; correlationId={id}");
             throw;
@@ -130,6 +129,25 @@ public sealed class DiagnosticTelemetry(ManagerDatabase db, ILogger log)
         }
         log.Information("Operation {Outcome} in {ElapsedMs} ms",outcome,sw.Elapsed.TotalMilliseconds);
         await RecordSignalAsync("operation."+outcome,id,sw.Elapsed.TotalMilliseconds,data,ct);
+    }
+
+    // Background refreshes have no interactive command. Keep normal scans write-free.
+    public async Task<string> ReportBackgroundFailureAsync(string title, Exception error)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var id = Guid.NewGuid().ToString("N");
+        var assessment = ExceptionPolicy.Assess(error);
+        log.Error(error, "{Title} failed. Reference {Reference}", title, id);
+        var saved = await RecordExceptionAsync(id, assessment, error, CancellationToken.None);
+        NotifyFailure(new(id, title, assessment, saved));
+        return id;
+    }
+
+    private void NotifyFailure(OperationFailure failure)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        try { OperationFailed?.Invoke(failure); }
+        catch (Exception observerError) { log.Warning(observerError, "Could not notify operation failure observer"); }
     }
 
     private async Task<bool> RecordExceptionAsync(string operationId,ExceptionAssessment assessment,Exception ex,CancellationToken ct)
