@@ -6,6 +6,25 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace MhwModManager.App.ViewModels;
 
+// A recycled cell can inherit the next item before the read-only row template replaces it.
+// WPF calls CanExecute during that transition even when the review button is collapsed.
+public sealed class ManagedChoiceParameterConverter : System.Windows.Data.IValueConverter
+{
+    public static ManagedChoiceParameterConverter Instance { get; } = new();
+
+    public object? Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return value as ModRowViewModel;
+    }
+
+    public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        throw new NotSupportedException("Review command parameters are one-way.");
+    }
+}
+
 public sealed class ExternalLibraryItemConverter : System.Windows.Data.IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
