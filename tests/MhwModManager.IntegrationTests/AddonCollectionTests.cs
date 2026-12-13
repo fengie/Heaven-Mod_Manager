@@ -1,3 +1,6 @@
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Xml.Linq;
 using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using Xunit;
@@ -39,6 +42,64 @@ public sealed class AddonCollectionTests
         Assert.False(restored.HasStagedChanges);
         Assert.Equal(12,restored.StagedEnabledMembers);
     }
+
+    [Fact]
+    public Task SelectedCollectionReportsActualPackageChangesWithoutBulkEnablingParts() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
+            var mods = Enumerable.Range(1,25).Select(i => Package(i)).ToArray();
+            var family = Assert.Single(LogicalModFamilies.Build(mods,mods.SelectMany(Trio).ToArray(),Game));
+            var row = new ModRowViewModel(family,()=>{});
+            vm.Mods.Add(row);
+            var root = new DirectoryInfo(AppContext.BaseDirectory);
+            while (root != null && !File.Exists(Path.Combine(root.FullName,"MhwModManager.sln"))) root = root.Parent;
+            Assert.NotNull(root);
+            var button = XDocument.Load(Path.Combine(root.FullName,"src","MhwModManager.App","MainWindow.xaml"))
+                .Descendants().Single(e => (string?)e.Attribute("Click") == "OnDeselectAllMods");
+            Assert.Equal("{Binding HasLibrarySelection}",(string?)button.Attribute("IsEnabled"));
+            var deselect = new Button { DataContext = vm };
+            deselect.SetBinding(Button.IsEnabledProperty,new Binding(nameof(vm.HasLibrarySelection)));
+            Assert.False(deselect.IsEnabled);
+            vm.ReplaceBulkSelection(new[] { row });
+            Assert.Contains("1 selected",vm.BulkSelectionSummary);
+            Assert.Contains("Choose parts",vm.BulkSelectionSummary);
+            Assert.True(deselect.IsEnabled);
+            Assert.True(vm.HasLibrarySelection);
+            Assert.False(vm.HasBulkSelection);
+            await vm.EnableSelectedCommand.ExecuteAsync(new[] { row });
+            Assert.False(row.HasStagedChanges);
+            row.SetMemberEnabled("id1",true);
+            row.SetMemberEnabled("id2",false);
+            Assert.Equal(row.AppliedEnabledMembers,row.StagedEnabledMembers);
+            Assert.Contains("2 packages pending",vm.BulkSelectionSummary);
+            vm.ReplaceBulkSelection(Array.Empty<object>());
+            Assert.False(vm.HasLibrarySelection);
+            Assert.False(deselect.IsEnabled);
+            Assert.Contains("0 selected",vm.BulkSelectionSummary);
+            Assert.Contains("2 packages pending",vm.BulkSelectionSummary);
+            row.DiscardStaged();
+            Assert.DoesNotContain("packages pending",vm.BulkSelectionSummary);
+            var staged = row.ExpandStage().ToDictionary(pair => pair.Key,pair => pair.Value);
+            staged["id2"] = (true,99);
+            row.ApplyProfileState(staged);
+            Assert.Contains("1 package pending",vm.BulkSelectionSummary);
+            row.ApplyProfileState(mods.ToDictionary(mod => mod.Id,mod => (!mod.Enabled,mod.Priority)));
+            Assert.Contains("25 packages pending",vm.BulkSelectionSummary);
+            row.DiscardStaged();
+            var single = new ModDescriptor("single","single","Single",services.Paths.ModsRoot,false,5);
+            var eligible = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([single])),()=>{});
+            vm.Mods.Add(eligible);
+            var mixed = new object[] { row, eligible, new MhwModManager.Filesystem.ExternalLibraryReference("ref","Ref","External",[]) };
+            await vm.EnableSelectedCommand.ExecuteAsync(mixed);
+            Assert.Contains("3 selected",vm.BulkSelectionSummary);
+            Assert.Contains("1 read-only",vm.BulkSelectionSummary);
+            Assert.Contains("1 eligible for bulk changes",vm.BulkSelectionSummary);
+            Assert.Contains("1 package pending",vm.BulkSelectionSummary);
+            Assert.False(row.HasStagedChanges);
+            Assert.True(eligible.HasStagedChanges);
+            ct.ThrowIfCancellationRequested();
+        });
 
     [Fact]
     public void SimilarNamesDoNotMergeAcrossCollectionsOrOverrideExplicitChoices()
