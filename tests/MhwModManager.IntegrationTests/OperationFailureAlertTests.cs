@@ -91,6 +91,9 @@ public sealed class OperationFailureAlertTests
                         alert.ShowEvidence.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         Assert.Equal(original, alert.Details.Text);
                         alert.ShowEvidence.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        if (!writable)
+                            await database.ExecuteAsync(mode == "removed" ? "DROP TRIGGER discard" : "DROP TRIGGER refuse",
+                                new Dictionary<string,object?>(), ct);
                         var next = await telemetry.ReportBackgroundFailureAsync("Index scan", new InvalidDataException("sensitive"));
                         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                         Assert.Contains("Reference " + next, alert.Details.Text);
@@ -98,6 +101,10 @@ public sealed class OperationFailureAlertTests
                         Assert.Equal("Details", alert.ShowEvidence.Content);
                         alert.ShowEvidence.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         Assert.Contains("Verify the source", alert.Details.Text);
+                        Assert.Contains("Local report verified", alert.Details.Text);
+                        command.CommandText = "SELECT operation_id FROM error_reports WHERE operation_id=$next";
+                        command.Parameters.AddWithValue("$next", next);
+                        Assert.Equal(next, await command.ExecuteScalarAsync(ct));
                         Assert.DoesNotContain("sensitive", alert.Details.Text);
                         Assert.Single(panel.Children.OfType<Button>(), b => Equals(b.Content, "Dismiss"))
                             .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
