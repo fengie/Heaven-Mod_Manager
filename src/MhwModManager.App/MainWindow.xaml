@@ -2097,6 +2097,7 @@
             <Grid Margin="14,4">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Margin="0,5,12,5" VerticalAlignment="Center">
+                    <local:OperationFailureAlert x:Name="FailureAlert"/>
                     <Expander Foreground="{DynamicResource Text}" FontSize="12"
                               AutomationProperties.AutomationId="LastApplyResult" AutomationProperties.Name="Last apply result"
                               AutomationProperties.HelpText="{Binding ApplyFeedback}">
