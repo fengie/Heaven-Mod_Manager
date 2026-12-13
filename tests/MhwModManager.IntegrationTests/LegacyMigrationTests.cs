@@ -2,21 +2,21 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class LegacyMigrationTests : IDisposable
+public sealed class LegacyMigrationTests : IAsyncDisposable
 {
     private static CancellationToken TestToken=>TestContext.Current.CancellationToken;
     private readonly string root=Path.Combine(Path.GetTempPath(),"umm-legacy-migration-"+Guid.NewGuid().ToString("N"));
 
     public LegacyMigrationTests()=>Directory.CreateDirectory(root);
 
-    public void Dispose()
-    {
-        try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}
-    }
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task Migration_repairs_corrupt_existing_CAS_object_without_retry_livelock()
@@ -56,8 +56,7 @@ public sealed class LegacyMigrationTests : IDisposable
         var destinationBlob=Path.Combine(nextBlobs,hash);
         await File.WriteAllTextAsync(destinationBlob,"CORRUPT",TestToken);
 
-        var db=new ManagerDatabase(Path.Combine(nextRoot,"manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(nextRoot,"manager.db"), TestToken);
         var migrator=new LegacyV7Migrator(db,toolRoot,nextBlobs);
 
         var first=await migrator.MigrateIfNeededAsync(TestToken);

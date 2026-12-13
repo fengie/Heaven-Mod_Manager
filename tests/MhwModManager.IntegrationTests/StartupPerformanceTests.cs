@@ -4,11 +4,12 @@ using MhwModManager.Diagnostics;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class StartupPerformanceTests : IDisposable
+public sealed class StartupPerformanceTests : IAsyncDisposable
 {
     private static CancellationToken TestToken=>TestContext.Current.CancellationToken;
     private readonly string root=Path.Combine(Path.GetTempPath(),"umm-startup-perf-"+Guid.NewGuid().ToString("N"));
@@ -67,8 +68,7 @@ public sealed class StartupPerformanceTests : IDisposable
         await File.WriteAllBytesAsync(exe,bytes,TestToken);
 
         var profile=GameProfile.Generic("perf-game","Performance Fixture",gameRoot,"Game.exe","");
-        var db=new ManagerDatabase(Path.Combine(root,"state","manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root,"state","manager.db"), TestToken);
 
         var info=new FileInfo(exe);
         var sha=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -94,9 +94,7 @@ public sealed class StartupPerformanceTests : IDisposable
         Assert.Equal(sentinel,(string?)await command.ExecuteScalarAsync(TestToken));
     }
 
-    public void Dispose()
-    {
-        try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}
-        GC.SuppressFinalize(this);
-    }
+    private readonly FixtureDatabases databases = new();
+
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }
