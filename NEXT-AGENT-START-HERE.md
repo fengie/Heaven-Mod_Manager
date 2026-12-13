@@ -1,8 +1,19 @@
-# v8.8.185 — Release notifications while Manager is open
+# v8.8.185 - immutable release verified
 
-Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `0ad7fdda7d4d7f00f7364e7253ea40c3b05d3b99`. Public immutable [updater-main-751](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-751) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Integrated source and exact evidence
 
@@ -10,7 +21,11 @@ Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/
 
 ## Verification boundary
 
-[Release notification tests](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7662083551) passed 66 focused checks and an isolated relay smoke test on e1e9124. Confirm the production notification step after publication and keep an updated client open through the next release to verify receiving without clicking Check.
+Windows Gate `49050015958` passed for `0ad7fdda7d4d7f00f7364e7253ea40c3b05d3b99`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.185-heaven-windows-closure.log`.
+
+Verified release `updater-main-751`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+
+Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
 ## Unresolved risk and acceptance
 

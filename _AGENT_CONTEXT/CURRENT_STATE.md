@@ -1,19 +1,34 @@
-# v8.8.185 — Release notifications while Manager is open
+# v8.8.185 - immutable release verified
 
-- Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
-- Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `0ad7fdda7d4d7f00f7364e7253ea40c3b05d3b99`. Public immutable [updater-main-751](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-751) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
-[Release notification tests](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7662083551) passed 66 focused checks and an isolated relay smoke test on e1e9124. Confirm the production notification step after publication and keep an updated client open through the next release to verify receiving without clicking Check.
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
-Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+> - Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
+> - Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
+> 
+> [Release notification tests](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7662083551) passed 66 focused checks and an isolated relay smoke test on e1e9124. Confirm the production notification step after publication and keep an updated client open through the next release to verify receiving without clicking Check.
+> 
+> [Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+> 
+> Restore compact saved widths with sorting enabled. Check the Installed From and Planned Effect headings, long effects beside Category and the last operation result through Coverage and View mod options (#946, #1194). Verify footer contrast after changing tabs, export a disposable support bundle with artificial secrets and inspect it before sharing. Check recorded outcomes against timing reports (#1147). Check optional textures on the installed MHW library (#1121). Verify saved state on launch, explicit selection, discard and family toggles in an isolated copy. Use an isolated library to check the Manager distribution guard, mixed folders and disabled history (#791). Verify Shared Files on Sifu and Stellar Blade, including a later conflicting file, selection changes and groups beyond row 500 (#946, #1171). A group summary does not establish internal archive winners or safe removal and re-addition.
+> 
+> [H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
 
-[H2 receiving](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7652152440) confirmed build 746 with 199 stable packages. [UI checks](https://github.com/fengie/Heaven-Mod_Manager/issues/1194#issuecomment-7652153098) covered the compact tools pane, empty profile guard and coverage. Check feedback contrast and stale messages (#1194), keyboard navigation (#946), ordinary Settings Save and Cancel (#1189), and actual winners (#1146). Preserve personal state, recovery and existing holds.
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Verification boundary
 
-Generic Coverage overwrote the previous operation result. The saved-width test also reproduced clipping at all three scales. After correction, 80 focused WPF, page state, layout and binding checks passed on the changes in 53af59b7 with zero skips. Verify the packaged application and actual installed layout separately.
+Current hosted-Windows closure: v8.8.185 source `0ad7fdda7d4d7f00f7364e7253ea40c3b05d3b99` passed run `49050015958` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.185-heaven-windows-closure.log`.
+
+Verified immutable GitHub release: [updater-main-751](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-751), exact source `0ad7fdda7d4d7f00f7364e7253ea40c3b05d3b99`, ZIP SHA-256 `4cf11496f39ac7be3020e83dc347888994cee37246d6927d32c8bb8df4dcb4cf` and manifest SHA-256 `25318ec1706a072bed12fe18733473e5ff1e4963f13c060d3a9642d4545ce1fb`. Public release and tag ref independently match the built artifact.
+
+The tested source remains `0ad7fdda7d4d7f00f7364e7253ea40c3b05d3b99` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 
