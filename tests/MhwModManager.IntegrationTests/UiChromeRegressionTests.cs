@@ -17,7 +17,7 @@ public sealed class UiChromeRegressionTests
         var style = System.Xml.Linq.XDocument.Parse(app).Descendants()
             .Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "ScrollBar" && !e.Attributes().Any(a => a.Name.LocalName == "Key"));
         var background = style.Elements().Single(e => (string?)e.Attribute("Property") == "Background");
-        Assert.Equal("{StaticResource Sidebar}", (string?)background.Attribute("Value"));
+        Assert.Equal("{DynamicResource Sidebar}", (string?)background.Attribute("Value"));
         Assert.Contains("ScrollBar.PageLeftCommand",app);
         Assert.Contains("ScrollBar.PageRightCommand",app);
     }

@@ -16,13 +16,49 @@ public sealed class OutfitThemeTests
     private static readonly string[] OutfitSources = ["Original source", "Dedicated outfit"];
 
     [Fact]
+    public Task AppearanceChangesLiveAndSurvivesReopen() => RunStaAsync(() =>
+    {
+        var resources = ReadTheme();
+        var tabs = new TabControl { Resources = resources };
+        using var host = Show(tabs);
+        var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".txt");
+        var deviceLight = false;
+        try
+        {
+            var theme = new MhwModManager.App.WorkspaceTheme(resources, file, () => deviceLight);
+            foreach (var role in resources.Keys.OfType<string>().Where(key => !key.StartsWith("Light", StringComparison.Ordinal)))
+                if (resources[role] is SolidColorBrush)
+                    Assert.IsType<SolidColorBrush>(resources["Light" + role]);
+            var dark = ColorOf(tabs.Background);
+            Assert.True(theme.Save("Light"));
+            Drain(tabs);
+            Assert.NotEqual(dark, ColorOf(tabs.Background));
+            Assert.Equal(ColorOf(resources["LightPanel"]), ColorOf(tabs.Background));
+            Assert.Equal(ColorOf(resources["LightText"]), ColorOf(tabs.Foreground));
+            Assert.True(new MhwModManager.App.WorkspaceTheme(ReadTheme(), file, () => false).IsLight);
+            Assert.True(theme.Save("Device"));
+            Drain(tabs);
+            Assert.Equal(dark, ColorOf(tabs.Background));
+            deviceLight = true;
+            theme.Refresh();
+            Drain(tabs);
+            Assert.NotEqual(dark, ColorOf(tabs.Background));
+            Assert.True(theme.Save("Dark"));
+            Assert.False(theme.Save("unknown"));
+            Drain(tabs);
+            Assert.Equal(dark, ColorOf(tabs.Background));
+        }
+        finally { File.Delete(file); }
+    });
+
+    [Fact]
     public void WorkspaceUsesNamedBrushesForEverySurface()
     {
         var main = XDocument.Load(Path.Combine(AppRoot(), "MainWindow.xaml"));
         Assert.DoesNotContain(main.Descendants().Attributes(), a => a.Value.StartsWith('#'));
         var seal = main.Descendants().Single(e => (string?)e.Attribute("Text") == "UM");
-        Assert.Equal("{StaticResource SealText}", (string?)seal.Attribute("Foreground"));
-        Assert.Equal("{StaticResource Seal}", (string?)seal.Parent!.Attribute("Background"));
+        Assert.Equal("{DynamicResource SealText}", (string?)seal.Attribute("Foreground"));
+        Assert.Equal("{DynamicResource Seal}", (string?)seal.Parent!.Attribute("Background"));
     }
 
     [Fact]
@@ -112,7 +148,7 @@ public sealed class OutfitThemeTests
             candidate.Property == UIElement.IsKeyboardFocusWithinProperty);
         var setter = Assert.Single(trigger.Setters.OfType<Setter>(), candidate =>
             candidate.Property == Control.BorderBrushProperty);
-        Assert.Equal(ColorOf(resources["FocusRing"]), ColorOf(setter.Value));
+        Assert.Equal("FocusRing", Assert.IsType<DynamicResourceExtension>(setter.Value).ResourceKey);
     });
 
     private static string AppRoot()

@@ -159,7 +159,7 @@ public sealed class ContextualPageDetailsTests
     });
 
     [Fact]
-    public Task OperationStatusUsesTheThemeTextOnTheDarkFooterAcrossTabs() => RunStaAsync(() =>
+    public Task OperationStatusUsesBothThemePalettesAcrossTabs() => RunStaAsync(() =>
     {
         var (theme, main) = ReadWorkspaceMarkup();
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
@@ -169,8 +169,7 @@ public sealed class ContextualPageDetailsTests
         var footer = status.Ancestors(w + "Border").First();
         var markup = new XElement(w + "DockPanel", new XAttribute(XNamespace.Xmlns + "x", x),
             new XElement(w + "DockPanel.Resources",
-                theme.Descendants(w + "Color").Single(item => (string?)item.Attribute(x + "Key") == "TextColor"),
-                theme.Descendants(w + "SolidColorBrush").Single(item => (string?)item.Attribute(x + "Key") == "Text")),
+                theme.Descendants(w + "Color"), theme.Descendants(w + "SolidColorBrush")),
             new XElement(w + "Border", new XAttribute("DockPanel.Dock", "Bottom"),
                 new XAttribute(footer.Attribute("Background")!), status),
             new XElement(w + "TabControl", new XElement(w + "TabItem", new XAttribute("Header", "Coverage")),
@@ -183,16 +182,24 @@ public sealed class ContextualPageDetailsTests
             { Width = 420, Height = 320, WindowStyle = 0 });
         fixture.RootVisual = panel;
         panel.DataContext = new { StatusText = "Inspect shared files" };
-        for (var page = 0; page < 2; page++)
+        for (var mode = 0; mode < 2; mode++)
         {
-            tabs.SelectedIndex = page;
-            panel.Measure(new Size(420, 320));
-            panel.Arrange(new Rect(0, 0, 420, 320));
-            Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-            Assert.Equal("Inspect shared files", text.Text);
-            Assert.True(text.IsVisible && text.ActualHeight > 0);
-            Assert.Equal(Color.FromRgb(9, 12, 16), Assert.IsType<SolidColorBrush>(background.Background).Color);
-            Assert.Equal(Color.FromRgb(245, 248, 251), Assert.IsType<SolidColorBrush>(text.Foreground).Color);
+            if (mode == 1)
+            {
+                panel.Resources["Bg"] = panel.Resources["LightBg"];
+                panel.Resources["Text"] = panel.Resources["LightText"];
+            }
+            for (var page = 0; page < 2; page++)
+            {
+                tabs.SelectedIndex = page;
+                panel.Measure(new Size(420, 320));
+                panel.Arrange(new Rect(0, 0, 420, 320));
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Assert.Equal("Inspect shared files", text.Text);
+                Assert.True(text.IsVisible && text.ActualHeight > 0);
+                Assert.Equal(Assert.IsType<SolidColorBrush>(panel.Resources["Bg"]).Color, Assert.IsType<SolidColorBrush>(background.Background).Color);
+                Assert.Equal(Assert.IsType<SolidColorBrush>(panel.Resources["Text"]).Color, Assert.IsType<SolidColorBrush>(text.Foreground).Color);
+            }
         }
     });
 
@@ -259,7 +266,7 @@ public sealed class ContextualPageDetailsTests
     [Fact]
     public Task CatalogResultsAndExactFilesUseTheAvailablePaneWidths() => RunStaAsync(() =>
     {
-        var (_, main) = ReadWorkspaceMarkup();
+        var (theme, main) = ReadWorkspaceMarkup();
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         var windowWidth = int.Parse((string)main.Root!.Attribute("MinWidth")!, System.Globalization.CultureInfo.InvariantCulture);
         var paneWidth = windowWidth - 236 - 52 - 12;
@@ -276,9 +283,8 @@ public sealed class ContextualPageDetailsTests
             element.Attribute("ItemsSource")!.Remove();
             element.Attribute("SelectedItem")!.Remove();
             element.Attribute("Visibility")!.Remove();
-            foreach (var brush in element.Descendants().Attributes().Where(a =>
-                         a.Value is "{StaticResource Border}" or "{StaticResource AccentBright}" or "{StaticResource Muted}"))
-                brush.Value = "Gray";
+            element.AddFirst(new XElement(w + "DataGrid.Resources",
+                theme.Descendants(w + "Color"), theme.Descendants(w + "SolidColorBrush")));
             var grid = (DataGrid)XamlReader.Parse(element.ToString());
             using var fixture = new HwndSource(new HwndSourceParameters("Catalog layout fixture")
             {

@@ -91,7 +91,7 @@ public sealed partial class XamlBindingSafetyTests
         Assert.Equal("True", (string?)focus.Attribute("Value"));
         var focusSetter = Assert.Single(focus.Elements(wpf + "Setter"));
         Assert.Equal("BorderBrush", (string?)focusSetter.Attribute("Property"));
-        Assert.Equal("{StaticResource FocusRing}", (string?)focusSetter.Attribute("Value"));
+        Assert.Equal("{DynamicResource FocusRing}", (string?)focusSetter.Attribute("Value"));
         Assert.Equal("32", (string?)stagingControl.Attribute("MinHeight"));
         Assert.Equal("{Binding Enabled}", (string?)componentLabel.Descendants(wpf + "DataTrigger").Single().Attribute("Binding"));
         Assert.Equal("{Binding Label}", (string?)stagingControl.Attribute("AutomationProperties.Name"));
@@ -270,12 +270,12 @@ public sealed partial class XamlBindingSafetyTests
         Assert.Contains("ContentStringFormat=\"{TemplateBinding ItemStringFormat}\"", appXaml);
         Assert.DoesNotContain("ContentTemplate=\"{TemplateBinding SelectionBoxItemTemplate}\"", appXaml);
         Assert.DoesNotContain("ContentStringFormat=\"{TemplateBinding SelectionBoxItemStringFormat}\"", appXaml);
-        Assert.Contains("Property=\"Foreground\" Value=\"{StaticResource Text}\"", appXaml);
+        Assert.Contains("Property=\"Foreground\" Value=\"{DynamicResource Text}\"", appXaml);
         var style = System.Xml.Linq.XDocument.Parse(appXaml).Descendants()
             .Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == "ComboBox" && !e.Attributes().Any(a => a.Name.LocalName == "Key"));
         var background = style.Elements().Single(e => (string?)e.Attribute("Property") == "Background");
-        Assert.Equal("{StaticResource Bg}", (string?)background.Attribute("Value"));
-        Assert.Contains("Background=\"{StaticResource Panel2}\"", appXaml);
+        Assert.Equal("{DynamicResource Bg}", (string?)background.Attribute("Value"));
+        Assert.Contains("Background=\"{DynamicResource Panel2}\"", appXaml);
         Assert.DoesNotContain("SystemColors.ControlBrushKey", appXaml);
         Assert.DoesNotContain("SystemColors.ControlTextBrushKey", appXaml);
     }

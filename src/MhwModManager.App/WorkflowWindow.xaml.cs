@@ -425,18 +425,22 @@ public partial class WorkflowWindow : Window
         {
             var winner = r.WinnerModId ?? r.RightModId; var loser = r.LeftModId == winner ? r.RightModId : r.LeftModId;
             if (loser is null || winner is null || !positions.TryGetValue(loser, out var from) || !positions.TryGetValue(winner, out var to)) continue;
-            DrawEdge(from, to, r.Kind == RuleKind.Incompatible ? Brushes.IndianRed : Brushes.Goldenrod, r.Kind.ToString());
+            DrawEdge(from, to, r.Kind == RuleKind.Incompatible ? "Bad" : "Accent", r.Kind.ToString());
         }
-        foreach (var node in nodes.Where(m => m.Id != focus.Id && focus.FamilyId is not null && m.FamilyId == focus.FamilyId)) DrawEdge(positions[focus.Id], positions[node.Id], Brushes.SteelBlue, "Family");
+        foreach (var node in nodes.Where(m => m.Id != focus.Id && focus.FamilyId is not null && m.FamilyId == focus.FamilyId)) DrawEdge(positions[focus.Id], positions[node.Id], "Info", "Family");
         var cycle = RuleGraph.FindCycle(snapshot.Rules)?.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
         foreach (var node in nodes)
         {
-            var border = new Border { Width = 270, Height = 64, Padding = new Thickness(10), Background = Brushes.DarkSlateGray, BorderBrush = cycle.Contains(node.Id) ? Brushes.OrangeRed : Brushes.SlateGray, BorderThickness = new Thickness(2), Child = new TextBlock { Text = node.DisplayName + "\n" + (node.FamilyRole ?? "Package"), TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White } };
+            var caption = new TextBlock { Text = node.DisplayName + "\n" + (node.FamilyRole ?? "Package"), TextWrapping = TextWrapping.Wrap };
+            caption.SetResourceReference(TextBlock.ForegroundProperty, "Text");
+            var border = new Border { Width = 270, Height = 64, Padding = new Thickness(10), BorderThickness = new Thickness(2), Child = caption };
+            border.SetResourceReference(Border.BackgroundProperty, "Panel2");
+            border.SetResourceReference(Border.BorderBrushProperty, cycle.Contains(node.Id) ? "Bad" : "Edge");
             Canvas.SetLeft(border, positions[node.Id].X); Canvas.SetTop(border, positions[node.Id].Y); GraphCanvas.Children.Add(border);
         }
         Status.Text = $"Showing {nodes.Length} related packages (up to 50). Red node borders indicate an explicit overlay cycle.";
     }
-    private void DrawEdge(Point from, Point to, Brush color, string label)
+    private void DrawEdge(Point from, Point to, string colorKey, string label)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var start = new Point(from.X + 135, from.Y + 32); var end = new Point(to.X + 135, to.Y + 32);
@@ -445,13 +449,19 @@ public partial class WorkflowWindow : Window
         direction.Normalize();
         var offset = Math.Min(135 / Math.Max(Math.Abs(direction.X), 0.001), 32 / Math.Max(Math.Abs(direction.Y), 0.001));
         start += direction * offset; end -= direction * offset;
-        GraphCanvas.Children.Add(new Line { X1 = start.X, Y1 = start.Y, X2 = end.X, Y2 = end.Y, Stroke = color, StrokeThickness = 2 });
+        var line = new Line { X1 = start.X, Y1 = start.Y, X2 = end.X, Y2 = end.Y, StrokeThickness = 2 };
+        line.SetResourceReference(Shape.StrokeProperty, colorKey);
+        GraphCanvas.Children.Add(line);
         if (label == "Overlay")
         {
             var perpendicular = new Vector(-direction.Y, direction.X);
-            GraphCanvas.Children.Add(new Polygon { Fill = color, Points = [end, end - direction * 12 + perpendicular * 5, end - direction * 12 - perpendicular * 5] });
+            var arrow = new Polygon { Points = [end, end - direction * 12 + perpendicular * 5, end - direction * 12 - perpendicular * 5] };
+            arrow.SetResourceReference(Shape.FillProperty, colorKey);
+            GraphCanvas.Children.Add(arrow);
         }
-        var text = new TextBlock { Text = label, Foreground = color, Background = Brushes.Black };
+        var text = new TextBlock { Text = label };
+        text.SetResourceReference(TextBlock.ForegroundProperty, colorKey);
+        text.SetResourceReference(TextBlock.BackgroundProperty, "Bg");
         Canvas.SetLeft(text, (start.X + end.X) / 2); Canvas.SetTop(text, (start.Y + end.Y) / 2); GraphCanvas.Children.Add(text);
     }
     private async void PreviewUpgrade(object sender, RoutedEventArgs e)
