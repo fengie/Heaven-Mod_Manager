@@ -187,7 +187,7 @@ MainWindow.xaml | TabItem:Installed files | TextBox | Name=LocalModSearch ; Text
 MainWindow.xaml | TabItem:Installed files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedInstalledFile.Evidence, FallbackValue='Select an installed file to see its evidence and location.', TargetNullValue='Select an installed file to see its evidence and location.', StringFormat='Evidence: {0}'}
 MainWindow.xaml | TabItem:Installed files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedInstalledFile.InstallationRoot, StringFormat='Registered installation: {0}'}
 MainWindow.xaml | TabItem:Installed files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedInstalledFile.Location, StringFormat='File location: {0}'}
-MainWindow.xaml | TabItem:Mods | Button | Content={Binding AllViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=All
+MainWindow.xaml | TabItem:Mods | Button | Content={Binding AllViewLabel} ; Command={Binding ClearModFiltersCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding DisabledViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=Disabled
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding EnabledViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=Enabled
 MainWindow.xaml | TabItem:Mods | Button | Content={Binding FamilySuggestionsViewLabel} ; Command={Binding SetModViewCommand} ; CommandParameter=FamilyLinks
@@ -221,6 +221,7 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Stage disable selected ; Comma
 MainWindow.xaml | TabItem:Mods | Button | Content=Stage enable selected ; Command={Binding EnableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
 MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoCommand} ; AutomationProperties.Name=Undo Last Applied Change
 MainWindow.xaml | TabItem:Mods | Button | Content=Use view ; Command={Binding UseSavedLibraryViewCommand}
+MainWindow.xaml | TabItem:Mods | Button | Name=ModBottomToggle ; Visibility=Collapsed ; Content=Collapse details ; Click=OnToggleBottomDetails
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryCategories} ; SelectedItem={Binding CategoryFilter,Mode=TwoWay} ; AutomationProperties.Name=Category filter
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryFrameworks} ; SelectedItem={Binding FrameworkFilter,Mode=TwoWay} ; AutomationProperties.Name=Framework filter
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding SavedLibraryViews} ; SelectedItem={Binding SelectedSavedLibraryView,Mode=TwoWay} ; AutomationProperties.Name=Saved library views
@@ -243,9 +244,9 @@ MainWindow.xaml | TabItem:Mods | DataGridTextColumn | Header=LOAD ORDER ; Bindin
 MainWindow.xaml | TabItem:Mods | Expander | Header=Library organization and range selection ; IsExpanded=False
 MainWindow.xaml | TabItem:Mods | Grid | Name=ModDockGrid ; SizeChanged=OnModDockSizeChanged
 MainWindow.xaml | TabItem:Mods | GridSplitter | AutomationProperties.Name=Resize mod tools and library ; KeyUp=OnWorkspaceSplitterKeyUp
+MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModBottomSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize bottom mod details
 MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModDetailsSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize mod details pane ; KeyUp=OnWorkspaceSplitterKeyUp
 MainWindow.xaml | TabItem:Mods | KeyBinding | Key=Enter ; Command={Binding SubmitModSearchCommand}
-MainWindow.xaml | TabItem:Mods/Style:DataGridRow | ExternalLibraryItemConverter |
 MainWindow.xaml | TabItem:Mods | ScrollViewer |
 MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Selected mod details ; parent=Collapsed
 MainWindow.xaml | TabItem:Mods | TextBox | Name=ModSearchBox ; Text={Binding SearchText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search mods
@@ -263,6 +264,7 @@ MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | 
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title, StringFormat='Attach as add-on to {0}'}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanEditParts}
+MainWindow.xaml | TabItem:Mods/Style:DataGridRow | ExternalLibraryItemConverter |
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Find Mod Causing Startup Crash ; Command={Binding AutoDiagnoseCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report game crash ; Command={Binding ReportGameCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report GPU/graphics crash ; Command={Binding ReportGpuGraphicsCrashCommand}

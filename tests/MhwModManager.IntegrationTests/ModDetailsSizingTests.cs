@@ -14,6 +14,41 @@ namespace MhwModManager.IntegrationTests;
 public sealed class ModDetailsSizingTests
 {
     [Fact]
+    public Task AllButtonRestoresFullLibraryWithoutDiscardingChoices() =>
+        IsolatedWpfSession.RunAsync(async (services, _) =>
+        {
+            services.Settings.Update(settings => settings.BackgroundMetadataRefreshEnabled = false);
+            using var vm = new MainWindowViewModel(services);
+            try
+            {
+                var root = new DirectoryInfo(AppContext.BaseDirectory);
+                while (root != null && !File.Exists(Path.Combine(root.FullName, "MhwModManager.sln"))) root = root.Parent;
+                Assert.NotNull(root);
+                var source = XDocument.Load(Path.Combine(root.FullName, "src", "MhwModManager.App", "MainWindow.xaml"));
+                var button = source.Descendants().Single(e => (string?)e.Attribute("Content") == "{Binding AllViewLabel}");
+                Assert.Equal("{Binding ClearModFiltersCommand}", (string?)button.Attribute("Command"));
+                var rows = (System.Collections.IList)vm.LibraryView.SourceCollection;
+                var originals = (vm.FrameworkFilter, vm.CategoryFilter);
+                var mod = new ModDescriptor("id", "Coat", "Coat", "Coat", false, 1);
+                var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => {});
+                vm.Mods.Add(row);
+                rows.Add(row);
+                row.StagedEnabled = true;
+                vm.FrameworkFilter = "CNS";
+                vm.CategoryFilter = "Other";
+                vm.SearchText = "unrelated";
+                vm.SubmitModSearchCommand.Execute(null);
+                Assert.Empty(vm.LibraryView.Cast<object>());
+                vm.ClearModFiltersCommand.Execute(null);
+                Assert.Equal(originals, (vm.FrameworkFilter, vm.CategoryFilter));
+                Assert.Empty(vm.SearchText);
+                Assert.Same(row, Assert.Single(vm.LibraryView.Cast<object>()));
+                Assert.True(row.HasStagedChanges);
+            }
+            finally { await vm.StopPageReadsAsync(); }
+        });
+
+    [Fact]
     public async Task BottomDetailsCanShrinkCollapseAndRestoreWithoutLosingSelection()
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
