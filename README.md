@@ -1,14 +1,19 @@
-# v8.8.192 — MHW Manual Mod Manager
+# v8.8.193 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 09:52:11 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 12:24:25 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.192**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.193**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.193 — Safer interrupted deployment recovery
+
+- Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
+- If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
 
 ## v8.8.192 — Armor outfit status and switch feedback
 
@@ -24,11 +29,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Search outfit references and incomplete packages. All clears filters. Resize or collapse bottom details without discarding staged changes.
 - Inventory read failures show an ERROR reference. Reopen Installed files to retry.
 - Known issue: Auto Select can propose unchosen add-ons and count a collection as one change. Review individual components before applying.
-
-## v8.8.190 — Outfit providers and stable library rows
-
-- Outfits shows the providers supplying the equipped pieces. A manual copy gets a matching mod name only when one source matches all its model files.
-- Scrolling past external references keeps staging checkboxes and review actions on managed mods.
 
 ## Current plans & progress
 

@@ -2,7 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.192
+## Current delivery candidate: v8.8.193
+
+Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
 
 Verify #1121 installed switches between identical providers, row state, journal and Undo on disposable copies. Compare the preferred source and deployed bytes independently. Test refresh failures without repeating an already committed switch.
 
