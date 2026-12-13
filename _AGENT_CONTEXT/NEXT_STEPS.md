@@ -2,7 +2,9 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.193
+## Current delivery candidate: v8.8.194
+
+Verify #1180 with installed assemblies and disposable Sifu sources. Compare staged collisions, clear pairs and incomplete coverage. Preserve active choices and confirm refusal leaves game files untouched.
 
 Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
 

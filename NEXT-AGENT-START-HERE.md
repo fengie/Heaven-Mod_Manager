@@ -1,4 +1,4 @@
-# v8.8.193 — Safer interrupted deployment recovery
+# v8.8.194 — Larger Sifu package conflict checks
 
 Bootstrap `fengie/heaven-toolbox@main`. Follow [current actions](_AGENT_CONTEXT/NEXT_STEPS.md) and preserve open receiving criteria.
 

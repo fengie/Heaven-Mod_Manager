@@ -1,14 +1,19 @@
-# v8.8.193 — MHW Manual Mod Manager
+# v8.8.194 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 12:24:25 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 03:50:48 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.193**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.194**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.194 — Larger Sifu package conflict checks
+
+- Preview checks larger supported PAK files for conflicting assets, including Sifu character replacements with different filenames.
+- Incomplete checks report how many packages could not be inspected. Review those packages before applying. Unchanged deployments are not rescanned automatically.
 
 ## v8.8.193 — Safer interrupted deployment recovery
 
@@ -22,13 +27,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Armor details distinguish a preferred provider, normal load order, mixed providers and partial coverage.
 - Switching between identical outfit files now reports the provider change. Repeating a choice reports when nothing changed.
 - If the saved choice cannot be confirmed, check History before retrying. Manager logs the failure.
-
-## v8.8.191 — Library choices and inventory recovery
-
-- Stellar Blade keeps named optional add-ons off during discovery. Choose components individually. Sifu groups authored options without toggling an unrelated extra.
-- Search outfit references and incomplete packages. All clears filters. Resize or collapse bottom details without discarding staged changes.
-- Inventory read failures show an ERROR reference. Reopen Installed files to retry.
-- Known issue: Auto Select can propose unchosen add-ons and count a collection as one change. Review individual components before applying.
 
 ## Current plans & progress
 

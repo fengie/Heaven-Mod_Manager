@@ -1,7 +1,9 @@
-# v8.8.193 — Safer interrupted deployment recovery
+# v8.8.194 — Larger Sifu package conflict checks
 
-- Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
-- If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
+- Preview checks larger supported PAK files for conflicting assets, including Sifu character replacements with different filenames.
+- Incomplete checks report how many packages could not be inspected. Review those packages before applying. Unchanged deployments are not rescanned automatically.
+
+Verify #1180 with installed assemblies and disposable Sifu sources. Compare staged collisions, clear pairs and incomplete coverage. Preserve active choices and confirm refusal leaves game files untouched.
 
 Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
 
