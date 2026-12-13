@@ -4,17 +4,19 @@ using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class MultiGameTests : IDisposable
+public sealed class MultiGameTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static readonly JsonSerializerOptions JsonOptions=new(JsonSerializerDefaults.Web){WriteIndented=true};
     private static CancellationToken TestToken=>TestContext.Current.CancellationToken;
     private readonly string root=Path.Combine(Path.GetTempPath(),"umm-multigame-"+Guid.NewGuid().ToString("N"));
     public MultiGameTests()=>Directory.CreateDirectory(root);
-    public void Dispose(){try{Directory.Delete(root,true);}catch(IOException){}catch(UnauthorizedAccessException){}}
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 
     [Fact]
     public async Task Games_page_first_refresh_discovers_MHW_and_other_installed_games_once()
@@ -545,7 +547,7 @@ public sealed class MultiGameTests : IDisposable
         var game=Path.Combine(root,"game2");Directory.CreateDirectory(Path.Combine(game,"Mods"));
         var exe=Path.Combine(game,"Game.exe");await File.WriteAllBytesAsync(exe,[0x4d,0x5a],TestToken);
         var profile=GameProfile.Generic("g","G",game,"Game.exe","Mods");
-        var state=Path.Combine(root,"state2");var db=new ManagerDatabase(Path.Combine(state,"manager.db"));await db.InitializeAsync(TestToken);
+        var state=Path.Combine(root,"state2");var db = await databases.CreateAsync(Path.Combine(state,"manager.db"), TestToken);
         var hashing=new HashingService();var blobs=new BlobStore(Path.Combine(state,"blobs"),db);var scanner=new ModScanner(db,blobs,hashing,profile);
         var source=Path.Combine(root,"package");Directory.CreateDirectory(source);await File.WriteAllTextAsync(Path.Combine(source,"hello.pak"),"x",TestToken);
         var mod=new ModDescriptor("m","M","M",source,false,0);await db.UpsertModAsync(mod,TestToken);
@@ -559,7 +561,7 @@ public sealed class MultiGameTests : IDisposable
         var game=Path.Combine(root,"game3");Directory.CreateDirectory(Path.Combine(game,"Mods"));
         var exe=Path.Combine(game,"Game.exe");await File.WriteAllBytesAsync(exe,[0x4d,0x5a],TestToken);
         var profile=GameProfile.Generic("g","G",game,"Game.exe","Mods");
-        var state=Path.Combine(root,"state3");var db=new ManagerDatabase(Path.Combine(state,"manager.db"));await db.InitializeAsync(TestToken);
+        var state=Path.Combine(root,"state3");var db = await databases.CreateAsync(Path.Combine(state,"manager.db"), TestToken);
         var scanner=new ModScanner(db,new BlobStore(Path.Combine(state,"blobs"),db),new HashingService(),profile);
         var source=Path.Combine(root,"package3");Directory.CreateDirectory(Path.Combine(source,"Mods","Foo"));await File.WriteAllTextAsync(Path.Combine(source,"Mods","Foo","x.dll"),"x",TestToken);
         var mod=new ModDescriptor("m","M","M",source,false,0);await db.UpsertModAsync(mod,TestToken);
@@ -573,7 +575,7 @@ public sealed class MultiGameTests : IDisposable
     public async Task Generic_scanner_does_not_drop_MHW_named_folders(string target, string expected)
     {
         var profile=GameProfile.Generic("g","G",Path.Combine(root,"game"),"Game.exe",target);
-        var db=new ManagerDatabase(Path.Combine(root,"state","manager.db"));await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root,"state","manager.db"), TestToken);
         var scanner=new ModScanner(db,new BlobStore(Path.Combine(root,"blobs"),db),new HashingService(),profile);
         var source=Path.Combine(root,"package");Directory.CreateDirectory(Path.Combine(source,"nativePC"));
         await File.WriteAllTextAsync(Path.Combine(source,"nativePC","asset.bin"),"asset",TestToken);
@@ -585,7 +587,7 @@ public sealed class MultiGameTests : IDisposable
     public async Task Rescan_recaptures_a_missing_cached_blob()
     {
         var profile=GameProfile.Generic("g","G",Path.Combine(root,"game"),"Game.exe","");
-        var db=new ManagerDatabase(Path.Combine(root,"state","manager.db"));await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(root,"state","manager.db"), TestToken);
         var blobs=new BlobStore(Path.Combine(root,"blobs"),db);
         var scanner=new ModScanner(db,blobs,new HashingService(),profile);
         var source=Path.Combine(root,"package");Directory.CreateDirectory(source);

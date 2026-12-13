@@ -1,12 +1,14 @@
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using MhwModManager.Storage;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
-public sealed class GameScopedModStorageTests : IDisposable
+public sealed class GameScopedModStorageTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static CancellationToken TestToken=>TestContext.Current.CancellationToken;
     private readonly string tool=Path.Combine(Path.GetTempPath(),"umm-library-layout-"+Guid.NewGuid().ToString("N"));
 
@@ -80,8 +82,7 @@ public sealed class GameScopedModStorageTests : IDisposable
         var download = Directory.CreateDirectory(Path.Combine(storage.DownloadsRoot,"not-a-mod"));
         foreach (var folder in new[] { newPackage, existingPackage, download })
             File.WriteAllText(Path.Combine(folder.FullName,"payload.pak"), folder.Name + " payload");
-        var db=new ManagerDatabase(Path.Combine(tool,"state","manager.db"));
-        await db.InitializeAsync(TestToken);
+        var db = await databases.CreateAsync(Path.Combine(tool,"state","manager.db"), TestToken);
         var scanner=new ModScanner(db,new BlobStore(Path.Combine(tool,"blobs"),db),new HashingService(),game);
         var catalog=new CatalogService(db,scanner,storage.InstalledRoot,storage.LegacyInstalledRoot);
 
@@ -95,9 +96,5 @@ public sealed class GameScopedModStorageTests : IDisposable
         Assert.True(Directory.Exists(Path.Combine(storage.LegacyInstalledRoot,"ExistingPackage")));
     }
 
-    public void Dispose()
-    {
-        try{Directory.Delete(tool,true);}catch(IOException){}catch(UnauthorizedAccessException){}
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(tool);
 }
