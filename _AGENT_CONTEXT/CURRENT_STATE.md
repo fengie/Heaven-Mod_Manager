@@ -1,7 +1,9 @@
-# v8.8.184 — Readable mod columns and stable operation results
+# v8.8.185 — Release notifications while Manager is open
 
-- Restoring a compact layout keeps the Installed From and Planned Effect headings readable. Long effects leave space before Category.
-- Opening Coverage and returning to Mods keeps your last operation result visible. Coverage guidance stays on its own page.
+- Manager listens for new build numbers through ntfy.sh and checks GitHub independently at startup, on alerts and daily. The public relay sees your IP address. Turn off automatic program updates in Settings for manual checks only.
+- Updates wait for staged mod selections, active games and busy operations before restarting. Failed checks retry automatically.
+
+[Release notification tests](https://github.com/fengie/Heaven-Mod_Manager/issues/793#issuecomment-7662083551) passed 66 focused checks and an isolated relay smoke test on e1e9124. Confirm the production notification step after publication and keep an updated client open through the next release to verify receiving without clicking Check.
 
 [Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
 

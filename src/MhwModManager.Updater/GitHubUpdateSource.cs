@@ -17,6 +17,12 @@ public sealed class GitHubUpdateSource(
     private readonly Action<string> writeLog = log ?? (_ => { });
     private readonly UpdateSignedMetadataVerifier? signatureVerifier = signedMetadataVerifier;
 
+    // Keep only negative lookups. A failed download or verification must discover
+    // the release again, even when GitHub returns the same release list.
+    private sealed record FeedValidator(string Repository, long Build, EntityTagHeaderValue Tag);
+    private volatile FeedValidator? publicValidator;
+    private volatile FeedValidator? authenticatedValidator;
+
     public async Task<UpdateCandidate?> FindLatestAsync(
         UpdateBuildIdentity current,
         string? token,
@@ -32,7 +38,13 @@ public sealed class GitHubUpdateSource(
             HttpMethod.Get,
             $"{ApiBase}/repos/{releaseRepository}/releases?per_page=100",
             token);
+        var authenticated = !string.IsNullOrWhiteSpace(token);
+        var validator = authenticated ? authenticatedValidator : publicValidator;
+        if (validator?.Repository == releaseRepository && validator.Build == current.BuildNumber)
+            request.Headers.IfNoneMatch.Add(validator.Tag);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (response.StatusCode == HttpStatusCode.NotModified && request.Headers.IfNoneMatch.Count != 0)
+            return null;
         await EnsureSuccessAsync(response, authenticated: !string.IsNullOrWhiteSpace(token), ct);
         await using var stream = await response.Content.ReadAsStreamAsync(ct);
         var releases = await JsonSerializer.DeserializeAsync<List<GitHubReleaseDto>>(stream, UpdateProtocol.Json, ct) ?? [];
@@ -42,6 +54,10 @@ public sealed class GitHubUpdateSource(
             .Where(x => x.Build > current.BuildNumber)
             .OrderByDescending(x => x.Build)
             .FirstOrDefault();
+        var next = release.Release is null && response.Headers.ETag is { } tag
+            ? new FeedValidator(releaseRepository, current.BuildNumber, tag) : null;
+        if (authenticated) authenticatedValidator = next;
+        else publicValidator = next;
         if (release.Release is null) return null;
 
         var manifestAsset = release.Release.Assets.FirstOrDefault(a =>
