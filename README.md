@@ -1,6 +1,6 @@
 # v8.8.205 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 Â· 04:14:58 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 04:14:58 PM EST** _(repo-enforced)_
 
 Current product version: **8.8.205**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
