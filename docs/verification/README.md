@@ -8,15 +8,13 @@ The mapping is an inventory and test-coverage *intent*, not proof that each mapp
 
 Restore uses the pinned SDK and the tracked package lock for each executable or test root. The app and updater helper also have separate Windows x64 locks for release packaging. Libraries resolve within the consuming executable's graph.
 
-After an intentional dependency change, regenerate the locks from the repository root and review the resulting version and content hash changes.
+After an intentional dependency change, including a Dependabot update, verify each changed license from the package metadata and update `THIRD_PARTY_NOTICES.md`. From a clean baseline run the following command after applying the version edits.
 
 ```powershell
-dotnet restore MhwModManager.sln -p:RestoreLockedMode=false --force-evaluate
-dotnet restore src/MhwModManager.App/MhwModManager.App.csproj -r win-x64 -p:SelfContained=true -p:RestoreLockedMode=false --force-evaluate
-dotnet restore src/MhwModManager.Updater.Helper/MhwModManager.Updater.Helper.csproj -r win-x64 -p:SelfContained=true -p:RestoreLockedMode=false --force-evaluate
+pwsh -NoProfile -File scripts/testing/Update-DependencyLocks.ps1
 ```
 
-Repeat verification in default locked mode. NuGet audit and .NET SDK package pruning still apply.
+This regenerates both Windows x64 graphs and the solution locks, then verifies all three restores in locked mode. Review the diff for unexpected transitive versions and content hashes before committing. If a restore fails, inspect partial changes. Keep the normal CI lock policy, audit and SDK pruning enabled.
 
 ## Real code coverage
 
