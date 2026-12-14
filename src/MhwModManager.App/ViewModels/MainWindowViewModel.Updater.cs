@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -189,12 +190,19 @@ public sealed partial class MainWindowViewModel
             ProgramUpdateStatus = ex.Message + " The current build remains active.";
             s.Log.Warning(ex,"Program updater could not stage the update because available space is insufficient.");
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or
+            HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden })
         {
             programUpdateFailures = Math.Min(4, programUpdateFailures + 1);
-            ProgramUpdateStatus =
-                $"Automatic updates need one-time GitHub access in Windows Credential Manager ({UpdateProtocol.CredentialTarget}). The manager will continue normally.";
-            s.Log.Warning("Program updater authentication is not configured or was rejected.");
+            // Record only the boundary and status, never paths, tokens or response bodies.
+            Exception safe = ex is HttpRequestException http
+                ? new HttpRequestException("Update service denied access.", null, http.StatusCode)
+                : new UnauthorizedAccessException("Windows denied local update access.");
+            var id = await s.Telemetry.ReportBackgroundFailureAsync("Checking or staging the program update", safe);
+            var guidance = safe is UnauthorizedAccessException
+                ? "Windows denied local access. Check the update folder permissions and retry."
+                : MhwModManager.Diagnostics.ExceptionPolicy.Assess(safe).UserSummary;
+            ProgramUpdateStatus = $"ERROR: {guidance} The current build remains active. Reference {id}";
         }
         catch (Exception ex)
         {

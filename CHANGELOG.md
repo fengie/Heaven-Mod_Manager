@@ -1,3 +1,7 @@
+# v8.8.197 — December 13, 2026
+
+- Manager now distinguishes Windows access failures from HTTP 401 and 403 responses. The error alert and Settings show the same reference for the update attempt. Check the reported cause before retrying. Your current version stays active.
+
 # v8.8.196 — December 13, 2026
 
 - Use Older and Newer to review up to 20 errors in the current alert. Details follows the selected error and shows whether Manager saved its report.

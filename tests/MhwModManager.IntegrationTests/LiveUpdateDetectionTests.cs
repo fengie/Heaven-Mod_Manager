@@ -1,5 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using MhwModManager.App;
 using MhwModManager.Core;
 using MhwModManager.App.ViewModels;
 using MhwModManager.Updater;
@@ -9,6 +13,59 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class LiveUpdateDetectionTests
 {
+    [Theory]
+    [InlineData(0, "Windows")]
+    [InlineData(401, "HTTP 401")]
+    [InlineData(403, "HTTP 403")]
+    public Task Access_denials_report_the_correct_boundary_and_allow_retry(int status, string expected) =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var install = Directory.CreateDirectory(Path.Combine(services.Paths.ToolRoot, "install"));
+            foreach (var marker in new[] { UpdateProtocol.InstallMarkerFileName,
+                UpdateProtocol.BuildIdentityFileName, UpdateProtocol.ProductManifestFileName })
+                await File.WriteAllTextAsync(Path.Combine(install.FullName, marker), "fixture", ct);
+
+            using var http = new HttpClient(new Feed { Denial = (HttpStatusCode)status });
+            var source = new GitHubUpdateSource(http);
+            var errors = new List<MhwModManager.Diagnostics.OperationFailure>();
+            services.Telemetry.OperationFailed += errors.Add;
+            using var host = new HwndSource(new HwndSourceParameters("Update access test")
+                { Width = 620, Height = 220, WindowStyle = 0 });
+            var alert = new OperationFailureAlert();
+            host.RootVisual = alert;
+            alert.Observe(services.Telemetry);
+            var checks = 0;
+            using var view = new MainWindowViewModel(services, install.FullName, async token =>
+            {
+                if (++checks > 1) return null;
+                if (status == 0) throw new UnauthorizedAccessException("private-fixture");
+                await source.FindLatestAsync(services.BuildIdentity, "private-fixture", token);
+                return null;
+            });
+            await view.CheckForProgramUpdatesCommand.ExecuteAsync(null);
+            Assert.Contains(expected, view.ProgramUpdateStatus);
+            Assert.DoesNotContain("Credential Manager", view.ProgramUpdateStatus);
+            var error = Assert.Single(errors);
+            Assert.True(error.ReportSaved);
+            Assert.Contains(error.Id, view.ProgramUpdateStatus);
+            Assert.Contains(expected, error.Assessment.UserSummary);
+            Assert.DoesNotContain("private-fixture", error.ToString());
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            alert.Measure(new Size(620, 220));
+            alert.Arrange(new Rect(0, 0, 620, 220));
+            alert.UpdateLayout();
+            Assert.True(alert.IsVisible && alert.Details.ActualHeight > 0);
+            Assert.Contains(expected, alert.Details.Text);
+            Assert.Contains(error.Id, alert.Details.Text);
+            Assert.DoesNotContain("private-fixture", alert.Details.Text);
+            await view.CheckForProgramUpdatesCommand.ExecuteAsync(null);
+            Assert.Equal(2, checks);
+            Assert.Contains("up to date", view.ProgramUpdateStatus);
+            Assert.Single(errors);
+            Assert.Contains(error.Id, alert.Details.Text);
+            alert.Observe(null);
+        });
+
     [Fact]
     public async Task Unchanged_feed_revalidates_only_for_the_same_repository_and_build()
     {
@@ -248,11 +305,14 @@ public sealed class LiveUpdateDetectionTests
 
     private sealed class Feed : HttpMessageHandler
     {
+        public HttpStatusCode Denial { get; init; }
         public bool Changed { get; set; }
         public List<bool> Conditional { get; } = [];
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (Denial != 0) return Task.FromResult(new HttpResponseMessage(Denial)
+                { Content = new StringContent("private-fixture") });
             var matched = request.Headers.IfNoneMatch.Any(t => t.Tag == "\"unchanged\"");
             Conditional.Add(matched);
             const string newer = """[{"tag_name":"updater-main-751","immutable":true,"draft":false,"prerelease":false,"assets":[]}]""";

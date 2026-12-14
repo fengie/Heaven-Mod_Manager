@@ -1,8 +1,14 @@
-# v8.8.196 - immutable release verified
+# v8.8.197 — Explain update access errors without guessing at credentials
 
-Released source from `fengie/Heaven-Mod_Manager@main` at `8e3aa2697f3c4041c1beeff233dea15167da2727`. Public immutable [updater-main-768](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-768) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Release candidate, pending verification. Verify #1147 on the installed candidate. Check local denial and HTTP refusals with disposable inputs, matching alert and Settings references and successful retry. Keep previous physical acceptance open.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+## Prior release
+
+### v8.8.196 - immutable release verified
+
+Released source from `fengie/Heaven-Mod_Manager@main` at `8e3aa2697f3c4041c1beeff233dea15167da2727`. Public immutable [updater-main-768](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-768) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 <!-- BEGIN RELEASE PREPARATION NOTES -->
 <details>
