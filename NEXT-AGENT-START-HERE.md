@@ -1,6 +1,6 @@
-# v8.8.205 — Choose MHW outfits and complete file sets before Apply
+# v8.8.206 — Resolve staged conflicts one choice at a time
 
-Release candidate, pending verification. Verify #1121 with disposable MHW data. Stage All, preview, compare suggested winners, save outfit and file choices, recheck, Apply and Undo. Preserve Sifu #1180 and earlier receiving checks.
+Release candidate, pending verification. Verify #1121 on installed MHW. Stage All, choose outfits in sequence, go back, save, resolve remaining file sets, Apply and Undo. Verify compatible batches stay in Mods.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 

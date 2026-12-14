@@ -1,14 +1,18 @@
-# v8.8.205 — MHW Manual Mod Manager
+# v8.8.206 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 04:14:58 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 05:47:18 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.205**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.206**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.206 — Resolve staged conflicts one choice at a time
+
+Stage enable selected checks bulk selections immediately. For MHW, choose one provider per conflicting outfit, then review remaining file sets. Compare suggestions, go back or review your picks before saving each group. Identical outfit copies share a choice when no exact rule distinguishes them. Apply still controls game files.
 
 ## v8.8.205 — Choose MHW outfits and complete file sets before Apply
 
@@ -17,10 +21,6 @@ Stage All skips indexed copies of Manager. In deployment review, compare conflic
 ## v8.8.204 — Resolve conflicting PAK selections from deployment review
 
 - When Sifu or another Unreal game has conflicting PAK assets, review shows the asset count, a conflicting pair and both filenames. Stage off either package to recheck the remaining selection. Only Apply changes game files.
-
-## v8.8.203 — Make more Stellar Blade CNS outfits selectable
-
-- Manager now offers individual checkboxes for complete CNS outfits with trailing commas in their definitions. Apply creates valid JSON without modifying the originals. Review rows identify missing or multiple PAKs and invalid JSON lines.
 
 ## Current plans & progress
 
