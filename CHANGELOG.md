@@ -1,3 +1,7 @@
+# v8.8.203 — December 14, 2026
+
+- Manager now offers individual checkboxes for complete CNS outfits with trailing commas in their definitions. Apply creates valid JSON without modifying the originals. Review rows identify missing or multiple PAKs and invalid JSON lines.
+
 # v8.8.202 — December 14, 2026
 
 - When you select a mod, Manager can offer required local packages together. Review the names and include only sources you trust. Apply Mod Changes installs the selection together. WUCHANG Steam detects complete Mod Enabler packages by layout.

@@ -1,14 +1,18 @@
-# v8.8.202 — MHW Manual Mod Manager
+# v8.8.203 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 12:20:13 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 01:51:16 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.202**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.203**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.203 — Make more Stellar Blade CNS outfits selectable
+
+- Manager now offers individual checkboxes for complete CNS outfits with trailing commas in their definitions. Apply creates valid JSON without modifying the originals. Review rows identify missing or multiple PAKs and invalid JSON lines.
 
 ## v8.8.202 — Include local prerequisites with mod selections
 
@@ -17,11 +21,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.201 — Update the database and hashing libraries
 
 - Updated Microsoft.Data.Sqlite and System.IO.Hashing to 11.0.1. No library migration is required.
-
-## v8.8.200 — Protect settings when loading or saving fails
-
-- If Manager cannot read your settings, it leaves the file alone and starts with temporary settings and automatic mod activation off.
-- If a save fails, Manager keeps your changes in memory and shows an error with a diagnostic reference. Check file access before closing Manager.
 
 ## Current plans & progress
 

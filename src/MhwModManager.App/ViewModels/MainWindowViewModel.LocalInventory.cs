@@ -202,14 +202,16 @@ public sealed partial class MainWindowViewModel
     {
         using var trace = MasterDebugLog.BeginMethod();
         var managed = mods.SelectMany(row => row.Members).Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
-        var leaves = mods.SelectMany(row => row.Members).Where(CnsLeafPackage.IsLeaf)
-            .Select(m => m.Id.StartsWith(CnsLeafPackage.PartPrefix,StringComparison.Ordinal)
-                ? System.IO.Path.GetDirectoryName(m.SourcePath)! : m.SourcePath).ToHashSet(PathRules.Comparer);
+        var leaves = mods.SelectMany(row => row.Members).Where(CnsLeafPackage.IsLeaf).ToArray();
+        var parts = leaves.Where(m => m.Id.StartsWith(CnsLeafPackage.PartPrefix,StringComparison.Ordinal))
+            .Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
+        var folders = leaves.Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
         var bundles = inventory.Where(row => row.BundledSource is not null && managed.Contains(row.BundledSource))
             .ToLookup(row => row.BundledSource!, PathRules.Comparer);
         var outfits = inventory.Where(row => row.Sources.All(managed.Contains) &&
             (row.BundledSource is null || !bundles.Contains(row.BundledSource)) &&
-            (row.NeedsReview || !row.Files.All(file => leaves.Contains(System.IO.Path.GetDirectoryName(file)!)))).ToArray();
+            (row.NeedsReview && !row.TrailingCommasOnly || !row.Files.All(file => parts.Contains(file) ||
+                !row.NeedsReview && folders.Contains(System.IO.Path.GetDirectoryName(file)!)))).ToArray();
         var bySource = outfits.SelectMany(row => row.Sources.Select(path => (path, row)))
             .ToLookup(pair => pair.path, pair => pair.row, PathRules.Comparer);
         foreach (var mod in mods)
