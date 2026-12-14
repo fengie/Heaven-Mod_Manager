@@ -74,6 +74,13 @@ public sealed partial class MainWindowViewModel
         {
             using var trace = MasterDebugLog.BeginMethod();
             var references = libraryRows.Count - Mods.Count;
+            var installed = libraryRows.OfType<ExternalLibraryReference>().Count(row => row.IsExternalInstall);
+            if (installed > 0)
+            {
+                var remaining = references - installed;
+                return $"{Mods.Count} managed · {installed} on disk" +
+                    (remaining > 0 ? $" · {remaining} read-only" : string.Empty);
+            }
             return references > 0 ? $"{Mods.Count} managed · {references} read-only" : InstalledCountLabel;
         }
     }
