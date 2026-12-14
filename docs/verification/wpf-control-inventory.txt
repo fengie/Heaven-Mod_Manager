@@ -166,7 +166,9 @@ MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=PLANNED PROVID
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON ; Binding={Binding Detail,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON CODE ; Binding={Binding ReasonCode,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=TARGET ; Binding={Binding Path,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding PakConflict.Options}
 MainWindow.xaml | TabItem:Dashboard | ScrollViewer | Name=DashboardScroll
+MainWindow.xaml | TabItem:Dashboard/DataTemplate: | Button | Content=Stage off ; AutomationProperties.Name={Binding Name, StringFormat='Stage off {0}'} ; Command={Binding DataContext.StageOffPakCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GameDownloadsPathText, StringFormat='Downloads: {0}'}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GamePathText, StringFormat='Game folder: {0}'}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=ModLibraryPathText, StringFormat='Mod library: {0}'}

@@ -210,6 +210,37 @@
                                 <TextBlock Text="Pending deployment review" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Text="{Binding PlanPreviewText}" Margin="0,5,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                 <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Text="Read-only snapshot. Apply always checks the current setup again. Resolved overlaps do not require action; blockers must be resolved before any files change."/>
+                                <StackPanel Margin="0,0,0,8">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PakConflict}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource Warn}" TextWrapping="Wrap"
+                                               Text="{Binding PakConflict.TargetCount, StringFormat='Staged · {0} conflicting assets · Apply blocked'}"/>
+                                    <TextBlock TextWrapping="Wrap" Text="These packages replace the same asset. Stage one off to recheck the others. No game files change until Apply."/>
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Text="{Binding PakConflict.ExampleAsset}"/>
+                                    <ItemsControl ItemsSource="{Binding PakConflict.Options}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,5,0,0">
+                                                    <Button DockPanel.Dock="Left" Content="Stage off" Margin="0,0,10,0"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Stage off {0}'}"
+                                                            Command="{Binding DataContext.StageOffPakCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding}"/>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding PackagePath}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                                 <TextBlock Text="{Binding IoStoreReviewDetail}" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Warn}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">

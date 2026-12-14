@@ -2,7 +2,11 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.203
+## Current delivery candidate: v8.8.204
+
+Verify #1180 in installed Sifu. Select competing PAKs in disposable data, check the review pair, Stage off one, recheck and Apply. Preserve earlier #1121 and #1230 receiving checks.
+
+## Prior delivery: v8.8.203
 
 Verify #1121 on the installed Stellar Blade library. Check recovered outfit toggles, capture, Apply and Undo in disposable data and confirm ambiguous sources remain held. Preserve pending #1230, #1225 and #1226 checks.
 
