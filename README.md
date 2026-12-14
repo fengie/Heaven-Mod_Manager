@@ -1,14 +1,18 @@
-# v8.8.204 — MHW Manual Mod Manager
+# v8.8.205 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 03:17:39 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 Â· 04:14:58 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.204**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.205**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.205 — Choose MHW outfits and complete file sets before Apply
+
+Stage All skips indexed copies of Manager. In deployment review, compare conflicting outfits by model, suggest choices by coverage and load order, and change any pick before saving. For other file conflicts, choose one complete source per set while keeping unrelated parts active. Saved preferences survive Discard and can be undone separately from Apply.
 
 ## v8.8.204 — Resolve conflicting PAK selections from deployment review
 
@@ -17,10 +21,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.203 — Make more Stellar Blade CNS outfits selectable
 
 - Manager now offers individual checkboxes for complete CNS outfits with trailing commas in their definitions. Apply creates valid JSON without modifying the originals. Review rows identify missing or multiple PAKs and invalid JSON lines.
-
-## v8.8.202 — Include local prerequisites with mod selections
-
-- When you select a mod, Manager can offer required local packages together. Review the names and include only sources you trust. Apply Mod Changes installs the selection together. WUCHANG Steam detects complete Mod Enabler packages by layout.
 
 ## Current plans & progress
 

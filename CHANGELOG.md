@@ -1,3 +1,7 @@
+# v8.8.205 — December 14, 2026
+
+Stage All skips indexed copies of Manager. In deployment review, compare conflicting outfits by model, suggest choices by coverage and load order, and change any pick before saving. For other file conflicts, choose one complete source per set while keeping unrelated parts active. Saved preferences survive Discard and can be undone separately from Apply.
+
 # v8.8.204 — December 14, 2026
 
 - When Sifu or another Unreal game has conflicting PAK assets, review shows the asset count, a conflicting pair and both filenames. Stage off either package to recheck the remaining selection. Only Apply changes game files.
