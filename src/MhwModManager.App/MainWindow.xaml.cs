@@ -21,7 +21,7 @@ public partial class MainWindow:Window
         InitializeComponent();
         DataContext=new MainWindowViewModel(App.Services);
         FailureAlert.Observe(App.Services.Telemetry);
-        Activated+=(_,_)=>{ if(DataContext is MainWindowViewModel vm)vm.ResumeDeferredDiscovery(); };
+        Activated+=(_,_)=>{ if(DataContext is MainWindowViewModel vm){vm.ResumeDeferredDiscovery();vm.RefreshAfterReturningToManager();} };
         Closing+=OnClosing;
         Closed+=OnClosed;
         PreviewKeyDown+=OnPreviewKeyDown;

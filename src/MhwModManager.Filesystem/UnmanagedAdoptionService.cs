@@ -125,31 +125,82 @@ public sealed class UnmanagedAdoptionService(ManagerDatabase db,PlannerSnapshotR
         return files;
     }
 
+    // Display-only cache, scoped to this game session. Never used to authorize a write or adoption.
+    private sealed record Observation(long Length, DateTime Created, DateTime Modified, string Hash);
+    private Dictionary<string,Observation> lastObservations = new(PathRules.Comparer);
+
+    private async Task<bool> MatchesInstalledFileAsync(FileInfo file, string expected,
+        Dictionary<string,Observation> current, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!lastObservations.TryGetValue(file.FullName,out var saved) ||
+            saved.Length != file.Length || saved.Created != file.CreationTimeUtc || saved.Modified != file.LastWriteTimeUtc)
+        {
+            var digest = await hashing.HashFileAsync(file.FullName,true,ct);
+            saved = new(file.Length,file.CreationTimeUtc,file.LastWriteTimeUtc,digest.Sha256);
+        }
+        current[file.FullName] = saved;
+        return PathRules.Comparer.Equals(expected,saved.Hash);
+    }
+
     public async Task<HashSet<string>> RepresentedInventoryPathsAsync(IReadOnlyList<LocalModLocation> inventory,
         IReadOnlyList<ModDescriptor> mods, Func<string,string> destination, CancellationToken ct, Dictionary<string,string>? titles = null)
     {
         using var trace = MasterDebugLog.BeginMethod();
         var paths = new HashSet<string>(PathRules.Comparer);
         var byId = mods.ToDictionary(m => m.Id,StringComparer.OrdinalIgnoreCase);
+        var current = new Dictionary<string,Observation>(PathRules.Comparer);
+        var observed = new HashSet<string>(PathRules.Comparer);
+        var changed = new HashSet<string>(PathRules.Comparer);
+        foreach (var entry in inventory.Where(e => e.RegisteredProfileId == game.Id &&
+            PathRules.Comparer.Equals(e.InstallationRoot,game.GameRoot)))
+        {
+            observed.Add(entry.Location);
+            if (entry.FileEvidence == InstalledEvidenceKind.UnrealContainer)
+                foreach (var extension in new[] { ".ucas",".utoc",".sig" })
+                    observed.Add(Path.ChangeExtension(entry.Location,extension));
+        }
         await using (var connection = await db.OpenAsync(ct))
         {
             await using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT path,provider_mod_id FROM deployment_manifest WHERE provider_mod_id IS NOT NULL";
+            cmd.CommandText = """
+                SELECT d.path,d.provider_mod_id,COALESCE(NULLIF(d.expected_live_sha256,''),d.blob_sha256),b.size,d.deployed_at
+                FROM deployment_manifest d LEFT JOIN blobs b ON b.sha256=COALESCE(NULLIF(d.expected_live_sha256,''),d.blob_sha256)
+                WHERE d.provider_mod_id IS NOT NULL
+                """;
             await using var reader = await cmd.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
             {
                 var path = destination(reader.GetString(0));
+                if (observed.Contains(path))
+                {
+                    var file = new FileInfo(path);
+                    if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    // Avoid streaming untouched multi-GB assets on every focus change.
+                    // A later creation/write or missing metadata requires a full comparison.
+                    var knownSize = !reader.IsDBNull(3);
+                    var unchangedLarge = file.Length > 8 * 1024 * 1024 && knownSize &&
+                        DateTimeOffset.TryParse(reader.GetString(4),CultureInfo.InvariantCulture,DateTimeStyles.AssumeUniversal,out var deployed) &&
+                        file.LastWriteTimeUtc <= deployed.UtcDateTime && file.CreationTimeUtc <= deployed.UtcDateTime;
+                    if (reader.IsDBNull(2) || (knownSize && file.Length != reader.GetInt64(3)) ||
+                        (!unchangedLarge && !await MatchesInstalledFileAsync(file,reader.GetString(2),current,ct)))
+                    {
+                        changed.Add(path);
+                        continue;
+                    }
+                }
                 paths.Add(path);
                 if (titles != null && byId.TryGetValue(reader.GetString(1),out var mod)) titles[path] = mod.DisplayName;
             }
         }
+        lastObservations = current;
         var sources = mods.ToLookup(mod => Path.TrimEndingDirectorySeparator(mod.SourcePath),PathRules.Comparer);
         var adopted = await LoadAdoptedAsync(ct);
         foreach (var entry in inventory.Where(e => e.RegisteredProfileId == game.Id || e.PreviousProfileId == game.Id))
         {
             ct.ThrowIfCancellationRequested();
             var file = entry.Location;
-            if (paths.Contains(file)) continue;
+            if (paths.Contains(file) || changed.Contains(file)) continue;
             for (var dir = Path.GetDirectoryName(file); dir != null && !PathRules.Comparer.Equals(dir,entry.InstallationRoot);
                  dir = Path.GetDirectoryName(dir))
             {

@@ -4,11 +4,14 @@ namespace MhwModManager.Filesystem;
 
 // Definition identity is not a package boundary or permission to deploy assets.
 public sealed record CnsLibraryRow(string Key, string Title, string Status, string[] Files,
-    string[] Sources, bool NeedsReview) : ExternalLibraryReference(Key, Title, Status, Files);
+    string[] Sources, bool NeedsReview) : ExternalLibraryReference(Key, Title, Status, Files)
+{
+    public string? BundledSource { get; init; }
+}
 
 public static class CnsLibraryInventory
 {
-    private sealed record Entry(string Id, string Title, string File, string Source, bool Review);
+    private sealed record Entry(string Id, string Title, string File, string Source, bool Review, string Digest);
 
     public static IReadOnlyList<CnsLibraryRow> Read(IEnumerable<string> validatedRoots, CancellationToken ct,
         Action<Exception>? onFailure = null)
@@ -48,6 +51,9 @@ public static class CnsLibraryInventory
                             continue;
                         }
                         budget -= length;
+                        using var input = File.OpenRead(file);
+                        if (input.Length != length) throw new InvalidDataException("CNS definition changed while inspecting.");
+                        var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(input));
                         var names = new List<(string Id, string Title)>();
                         var review = false;
                         try { CnsManifestInspector.ReadLibrary(file, length, names, false, ct); }
@@ -63,7 +69,7 @@ public static class CnsLibraryInventory
                             rows.Add(Unresolved(root, file, "Too many outfits"));
                             continue;
                         }
-                        entries.AddRange(names.Select(n => new Entry(n.Id, n.Title, file, root, review)));
+                        entries.AddRange(names.Select(n => new Entry(n.Id, n.Title, file, root, review, digest)));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                     {
@@ -89,11 +95,20 @@ public static class CnsLibraryInventory
             ct.ThrowIfCancellationRequested();
             var files = group.Select(e => e.File).Distinct(PathRules.Comparer).ToArray();
             var roots = group.Select(e => e.Source).Distinct(PathRules.Comparer).ToArray();
-            var review = group.Any(e => e.Review) || group.Count() > 1;
+            // A mounted framework may carry a whole default wardrobe. Only fold
+            // repeated records when every copy of the defining file is identical.
+            var owners = group.Where(e => Path.GetRelativePath(e.Source, e.File).Replace('\\','/').Equals(
+                "SB/Content/Paks/~mods/CustomNanosuitSystem/" + Path.GetFileName(e.File),
+                StringComparison.OrdinalIgnoreCase)).ToArray();
+            var bundled = owners.Length == 1 && !group.Any(e => e.Review) &&
+                files.Length == group.Count() && group.All(e => e.Digest == owners[0].Digest &&
+                    PathRules.Comparer.Equals(Path.GetFileName(e.File), Path.GetFileName(owners[0].File)))
+                ? owners[0].Source : null;
+            var review = group.Any(e => e.Review) || (group.Count() > 1 && bundled is null);
             var origin = group.Count() > 1 ? $"{group.Count()} definitions · shared ID" : Path.GetFileName(roots[0]);
-            var status = review ? "Review" : "Read only";
+            var status = review ? "Review" : "No separate managed package";
             rows.Add(new(group.Key, group.OrderBy(e => e.Review).First().Title,
-                $"CNS · {status} · {origin} · {group.Key}", files, roots, review));
+                $"CNS · {status} · {origin} · {group.Key}", files, roots, review) { BundledSource = bundled });
         }
         return rows.OrderBy(r => r.DisplayName, PathRules.Comparer).ThenBy(r => r.ItemId, PathRules.Comparer).ToArray();
     }

@@ -2,7 +2,11 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.197
+## Current delivery candidate: v8.8.198
+
+Verify #1121 and #1220 in the installed app. Preserve pending choices on focus return and reload. Check shared outfit Apply and Undo in a disposable copy, including manual drops and removal. Keep #1147 installed recovery checks open.
+
+## Earlier candidate: v8.8.197
 
 Verify #1147 on the installed candidate. Check local denial and HTTP refusals with disposable inputs, matching alert and Settings references and successful retry. Keep previous physical acceptance open.
 

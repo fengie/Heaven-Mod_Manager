@@ -210,7 +210,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
                     }
                 }
 
-                var captured = await blobs.CaptureWithHashAsync(item.File, registerInDatabase:false, ct:token);
+                var captured = item.Definition is null
+                    ? await blobs.CaptureWithHashAsync(item.File, registerInDatabase:false, ct:token)
+                    : await CaptureDefinitionAsync(item.Definition, token);
                 var isConfiguration = ManagedIniTarget.IsManagedKey(item.Key);
                 if (isConfiguration && captured.Length > UnrealIniComposer.MaxDocumentBytes)
                     throw new InvalidDataException("Original INI contribution exceeds its supported byte budget.");
@@ -225,11 +227,42 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         return ordered;
     }
 
+    private async Task<HashResult> CaptureDefinitionAsync(string definition, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var temporary = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(temporary, definition, ct);
+            return await blobs.CaptureWithHashAsync(temporary, registerInDatabase:false, ct:ct);
+        }
+        finally { File.Delete(temporary); }
+    }
+
     private List<ScanCandidate> EnumerateCandidates(ModDescriptor mod, Dictionary<string,ModFileDescriptor> cache, bool packageOnly, CancellationToken ct, HashSet<string>? subset = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        SafeRecursiveTraversal.EnsureRootIsNotReparse(mod.SourcePath);
         var result = new List<ScanCandidate>();
+        if (CnsLeafPackage.IsLeaf(mod))
+        {
+            var split = mod.Id.StartsWith(CnsLeafPackage.PartPrefix, StringComparison.Ordinal);
+            var folder = split ? Path.GetDirectoryName(mod.SourcePath) : mod.SourcePath;
+            if (game is null || !CnsPackageLayout.SupportsProfile(game) || subset is not null || folder is null ||
+                CnsLeafPackage.Inspect(folder, ct) is not { } leaf || (!split && (leaf.Id != mod.Id || leaf.Selections.Length != 0)))
+                throw new InvalidDataException("The CNS definition or package layout changed. Review its original files before applying.");
+            if (split)
+            {
+                var part = leaf.Selections.SingleOrDefault(p => p.Id == mod.Id && PathRules.Comparer.Equals(p.Manifest,mod.SourcePath))
+                    ?? throw new InvalidDataException("CNS selection changed. Review the source package again.");
+                foreach (var path in part.Containers)
+                    result.Add(new(path, PathRules.Normalize("root/" + leaf.Mount + Path.GetFileName(path)), null));
+                result.Add(new(part.Manifest, PathRules.Normalize("root/" + leaf.Mount + part.Id + ".dekcns.json"), null, part.Json));
+                return result;
+            }
+            return leaf.Files.Select(path => new ScanCandidate(path,
+                PathRules.Normalize("root/" + leaf.Mount + Path.GetFileName(path)), null)).ToList();
+        }
+        SafeRecursiveTraversal.EnsureRootIsNotReparse(mod.SourcePath);
         var bound = managedIni?.Resolve(mod, game, ct);
         var boundKey = bound?.Key;
         var boundPath = bound?.File;
@@ -647,5 +680,5 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         f.FullName.Contains(Path.DirectorySeparatorChar + "__MACOSX" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
         f.FullName.Contains(Path.DirectorySeparatorChar + ".git" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    private sealed record ScanCandidate(string File,string Key,ModFileDescriptor? Cached);
+    private sealed record ScanCandidate(string File,string Key,ModFileDescriptor? Cached, string? Definition = null);
 }

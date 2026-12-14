@@ -25,6 +25,7 @@ public static partial class LocalModInventory
                 var title = ReadPackageName(entry.Location);
                 if (title != null) manifests[Path.GetDirectoryName(entry.Location)!] = title;
             }
+            var managedCnsIds = new HashSet<string>(PathRules.Comparer);
             var groups = new Dictionary<string,(string Title,string Owner,HashSet<string> Paths)>(PathRules.Comparer);
             foreach (var entry in files)
             {
@@ -37,6 +38,41 @@ public static partial class LocalModInventory
                 IEnumerable<string> members = [path];
                 switch (entry.FileEvidence)
                 {
+                    case InstalledEvidenceKind.CnsDefinition:
+                        if (!CnsPackageLayout.IsSidecarTarget(game, "root\\" + relative) ||
+                            HasLinkedAncestor(path)) continue;
+                        var records = new List<(string Id,string Title)>();
+                        try
+                        {
+                            CnsManifestInspector.ReadLibrary(path,new FileInfo(path).Length,records,false,ct);
+                        }
+                        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+                        {
+                            MasterDebugLog.Write("CNS","Unable to validate an installed definition.",error);
+                            key = relative; title = name; owner = "Review - invalid or unavailable CNS definition";
+                            break;
+                        }
+                        foreach (var record in records.GroupBy(r=>r.Id,PathRules.Comparer))
+                        {
+                            var identity = "CNS:" + record.Key;
+                            if (represented.Contains(path))
+                            {
+                                managedCnsIds.Add(identity);
+                                continue;
+                            }
+                            if (!groups.TryGetValue(identity,out var definition))
+                                definition = (record.First().Title,"CNS definition - runtime unverified",new HashSet<string>(PathRules.Comparer));
+                            if (definition.Paths.Count != 0 || record.Count() > 1)
+                                definition.Owner = "Review - multiple CNS definitions for the same ID";
+                            definition.Paths.Add(path);
+                            groups[identity] = definition;
+                        }
+                        continue;
+                    case InstalledEvidenceKind.NativePcOverride:
+                        key = Path.GetDirectoryName(relative)!;
+                        title = key;
+                        owner = "nativePC overrides";
+                        break;
                     case InstalledEvidenceKind.UnrealContainer:
                     case InstalledEvidenceKind.UnrealSource:
                         members = UnrealExtensions.Select(ext => Path.ChangeExtension(path,ext))
@@ -84,13 +120,19 @@ public static partial class LocalModInventory
                 if (remaining.Length != members.Count()) owner += " · partially managed";
                 members = remaining;
                 if (!groups.TryGetValue(key,out var group))
-                    groups[key] = group = (title,prefix + owner,new HashSet<string>(PathRules.Comparer));
+                    groups[key] = group = (title,owner,new HashSet<string>(PathRules.Comparer));
                 group.Paths.UnionWith(members);
             }
+            foreach (var conflict in managedCnsIds)
+                if (groups.TryGetValue(conflict,out var other))
+                    groups[conflict] = (other.Title,"Review - ID also present in a managed CNS definition",other.Paths);
             foreach (var (key,group) in groups)
             {
                 var identity = "installed:" + game.Id + ":" + (previous ? "previous:" + root.ToUpperInvariant() + ":" : "") + key.Replace('\\','/').ToUpperInvariant();
-                rows.Add(new(identity,group.Title,group.Owner,group.Paths.OrderBy(p=>p,PathRules.Comparer).ToArray()));
+                var installed = !previous && !group.Owner.Contains("source location",StringComparison.OrdinalIgnoreCase)
+                    && !group.Owner.StartsWith("Review",StringComparison.Ordinal);
+                var status = installed ? "On disk - external - " : prefix;
+                rows.Add(new(identity,group.Title,status + group.Owner,group.Paths.OrderBy(p=>p,PathRules.Comparer).ToArray()) { IsExternalInstall = installed });
             }
         }
         return rows.OrderBy(row=>row.DisplayName,PathRules.Comparer).ThenBy(row=>row.ItemId,PathRules.Comparer).ToArray();

@@ -213,6 +213,8 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
             var updated=await db.BackfillArchiveDisplayNameAsync(backfills,ct);
             MasterDebugLog.Write("CATALOG", $"Repaired filename-derived display titles for {updated} existing mod(s).");
         }
+        if (scanner.Profile is { } profile && CnsPackageLayout.SupportsProfile(profile))
+            await DiscoverCnsLeavesAsync(directories.Where(d => d.Value is not null).Select(d => d.Key), priority, ct);
         var shelves = await db.ReadShelfEntriesAsync(ct);
         var all = await db.GetModsAsync(true,ct);
         var sources = all.ToDictionary(mod => mod.Id, mod => mod.SourcePath, StringComparer.Ordinal);
@@ -290,6 +292,47 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
             entries.AddRange(wrappers.Select(wrapper => (wrapper.Id, "wrapper", (string?)null)));
         if (!previous.ToHashSet().SetEquals(entries))
             await db.SetShelfEntriesAsync(shelf, entries, ct);
+    }
+
+    private async Task DiscoverCnsLeavesAsync(IEnumerable<string> topLevel, int priority, CancellationToken ct)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var current = await db.GetModCatalogSourceIdentitiesAsync(ct);
+        var pending = db.GetPendingModIds().ToHashSet(PathRules.Comparer);
+        var roots = topLevel.ToHashSet(PathRules.Comparer);
+        var eligible = current.Where(m => roots.Contains(m.SourcePath) && m.CanInspectCollection &&
+            !m.HasSavedReferences && !pending.Contains(m.Id)).Select(m => m.SourcePath).ToArray();
+        var tracked = current.Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
+        var leaves = await Task.Run(() => CnsLeafPackage.Discover(eligible, tracked, ct), ct);
+        // Split records use a manifest file as their source. The directory alone
+        // therefore does not appear in tracked, even after successful discovery.
+        var registered = current.Where(m => m.Id.StartsWith(CnsLeafPackage.PartPrefix, StringComparison.Ordinal))
+            .ToLookup(m => Path.GetDirectoryName(m.SourcePath)!, m => m.Id, PathRules.Comparer);
+        foreach (var package in leaves)
+        {
+            ct.ThrowIfCancellationRequested();
+            var folder = Path.GetDirectoryName(package.Files[0])!;
+            var saved = registered[folder].ToHashSet(StringComparer.Ordinal);
+            if (saved.Count > 0 && !saved.IsSubsetOf(package.Selections.Select(part => part.Id)))
+            {
+                // Identity includes all definition bytes. Never admit a new generation
+                // beside old choices, even if the source now contains only one outfit.
+                MasterDebugLog.Write("CNS", "Shared package changed. Preserved saved outfits. Restore the original definitions before capture.");
+                continue;
+            }
+            if (package.Selections.Length > 0)
+            {
+                foreach (var part in package.Selections)
+                {
+                    if (saved.Contains(part.Id)) continue;
+                    await db.InsertDiscoveredModAsync(part.Id, part.Title, part.Title, part.Manifest,
+                        priority++, ct, queueAutomaticDiscovery: false, category: "CNS");
+                }
+                continue;
+            }
+            await db.InsertDiscoveredModAsync(package.Id, Path.GetFileName(folder), package.Title, folder,
+                priority++, ct, queueAutomaticDiscovery: false, category: "CNS");
+        }
     }
 
     private Task AddLocalFolderAsync(string dir, int priority, CancellationToken ct)

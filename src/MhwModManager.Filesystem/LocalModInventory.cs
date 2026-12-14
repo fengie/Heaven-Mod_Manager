@@ -8,7 +8,7 @@ namespace MhwModManager.Filesystem;
 
 public enum InstalledEvidenceKind
 {
-    None, DlssReceipt, ReshadeInjector, LoaderPair, UnrealContainer, BepInExPlugin, ReframeworkScript, NativePcOverride, UnrealSource, ModPayload, ModManifest, Ue4ssEntrypoint
+    None, DlssReceipt, ReshadeInjector, LoaderPair, UnrealContainer, BepInExPlugin, ReframeworkScript, NativePcOverride, UnrealSource, ModPayload, ModManifest, Ue4ssEntrypoint, CnsDefinition
 }
 
 public sealed record LocalModLocation(string Game, string Name, string Evidence, string Location)
@@ -24,6 +24,17 @@ public sealed record LocalModLocation(string Game, string Name, string Evidence,
 
 public record ExternalLibraryReference(string ItemId, string DisplayName, string OwnerLabel, IReadOnlyList<string> Locations, bool IsSteamWorkshop = false)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsExternalInstall { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string InventoryBadge
+    {
+        get
+        {
+            using var trace = MasterDebugLog.BeginMethod();
+            return IsExternalInstall ? "On disk" : "Read-only";
+        }
+    }
     [System.Text.Json.Serialization.JsonIgnore]
     public DateTimeOffset? ImportedAt { get; }
     [System.Text.Json.Serialization.JsonIgnore]
@@ -399,6 +410,9 @@ public static partial class LocalModInventory
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         const StringComparison cmp = StringComparison.OrdinalIgnoreCase;
+        if (path.EndsWith(".dekcns.json/",cmp) &&
+            path.StartsWith("/SB/Content/Paks/~mods/CustomNanosuitSystem/",cmp))
+            return (InstalledEvidenceKind.CnsDefinition,"CNS definition in game directory");
         if (path.EndsWith("/installation.json/", cmp) && path.Contains("/DLSS-Nexus-Backups/", cmp) &&
             IsCompletedDlssReceipt(fullPath)) return (InstalledEvidenceKind.DlssReceipt,"DLSS Nexus completed installation receipt");
         if (path.EndsWith("/dxgi.dll/", cmp))

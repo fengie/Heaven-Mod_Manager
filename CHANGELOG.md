@@ -1,3 +1,8 @@
+# v8.8.198 — December 13, 2026
+
+- Select supported Custom Nanosuit System outfits individually, including choices with shared assets. Bundled and unresolved entries remain separate. Refresh keeps existing choices stable.
+- Return to Manager after adding or removing files to refresh the current game. On disk identifies detected files and does not confirm loading in game.
+
 # v8.8.197 — December 13, 2026
 
 - Manager now distinguishes Windows access failures from HTTP 401 and 403 responses. The error alert and Settings show the same reference for the update attempt. Check the reported cause before retrying. Your current version stays active.

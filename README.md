@@ -1,14 +1,19 @@
-# v8.8.197 — MHW Manual Mod Manager
+# v8.8.198 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 08:26:17 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 09:29:09 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.197**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.198**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.198 — Choose individual Stellar Blade outfits and see manual installs
+
+- Select supported Custom Nanosuit System outfits individually, including choices with shared assets. Bundled and unresolved entries remain separate. Refresh keeps existing choices stable.
+- Return to Manager after adding or removing files to refresh the current game. On disk identifies detected files and does not confirm loading in game.
 
 ## v8.8.197 — Explain update access errors without guessing at credentials
 

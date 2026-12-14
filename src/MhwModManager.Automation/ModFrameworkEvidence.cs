@@ -55,6 +55,8 @@ public static class ModFrameworkEvidence
     {
         using var trace = MasterDebugLog.BeginMethod();
         var found = Classify(game, indexedPaths).ToHashSet(PathRules.Comparer);
+        if (CnsPackageLayout.SupportsProfile(game) && CnsLeafPackage.IsLeaf(mod))
+            found.Add(AutoCategoryService.CnsCategoryName);
         if (!Path.IsPathFullyQualified(mod.SourcePath) || !Directory.Exists(mod.SourcePath))
             return KnownFrameworks.Where(found.Contains).ToArray();
 
