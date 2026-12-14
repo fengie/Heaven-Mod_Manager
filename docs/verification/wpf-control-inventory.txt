@@ -144,10 +144,11 @@ MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mo
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedCatalogItem.Name, StringFormat='Mod: {0}'}
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedCatalogItem.Provider, FallbackValue='Select a catalog item to see its source and install options.', TargetNullValue='Select a catalog item to see its source and install options.', StringFormat='Catalog provider: {0}'}
 MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding LayoutReviewLabel} ; Command={Binding ShowLibraryReviewsCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding ReviewLabel} ; Command={Binding ReviewOutfitsCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding SuggestLabel} ; Command={Binding SuggestOutfitWinnersCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Add Folder ; Command={Binding AddAutoSortFolderCommand} ; AutomationProperties.Name=Add automatic mod sorting folder
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose a folder ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Import ZIP/RAR/7z Folder
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose archives ; Command={Binding ImportArchiveCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose outfit winners ; Command={Binding ReviewOutfitsCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Import Folder Once ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Separate and import mods from a selected folder without monitoring it
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Game ; Command={Binding LaunchModdedCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Without Mods ; Command={Binding LaunchSafeModeCommand}
@@ -155,6 +156,7 @@ MainWindow.xaml | TabItem:Dashboard | Button | Content=Open Mod Library ; Comman
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Preview Mod Changes ; Command={Binding PreviewApplyCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Remove Selected ; Command={Binding RemoveAutoSortFolderCommand} ; AutomationProperties.Name=Stop monitoring selected mod folder without deleting data
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Restore Last Working Setup ; Command={Binding RestoreLastGoodCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Review conflicting packages ; Command={Binding ReviewFileDecisionsCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Review Shared Files ; Command={Binding ShowOverlapsCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Save preferences and recheck ; Command={Binding SaveOutfitWinnersCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | IsEnabled={Binding HasPendingDeployment}

@@ -220,7 +220,7 @@
                                             </Style.Triggers>
                                         </Style>
                                     </StackPanel.Style>
-                                    <Button Content="Choose outfit winners" HorizontalAlignment="Left" Command="{Binding ReviewOutfitsCommand}">
+                                    <Button Content="{Binding ReviewLabel}" HorizontalAlignment="Left" Command="{Binding ReviewOutfitsCommand}">
                                         <Button.Style>
                                             <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
                                                 <Style.Triggers>
@@ -238,6 +238,9 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </StackPanel.Style>
+                                        <Button Content="{Binding SuggestLabel}" Command="{Binding SuggestOutfitWinnersCommand}"
+                                                ToolTip="Suggest outfits by coverage then load order, or fill only file sets with one complete choice. Nothing is saved."
+                                                HorizontalAlignment="Left" Margin="0,4"/>
                                         <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                             <ItemsControl ItemsSource="{Binding PendingOutfits}">
                                                 <ItemsControl.ItemTemplate>
@@ -260,6 +263,17 @@
                                     </StackPanel>
                                 </StackPanel>
                                 <TextBlock Text="{Binding OutfitReviewResult}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <Button Content="Review conflicting packages" Command="{Binding ReviewFileDecisionsCommand}"
+                                        ToolTip="Package choices can turn off entire mods. Use outfit preferences for individual armor models."
+                                        HorizontalAlignment="Left" Margin="0,5">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasFileDecisions}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                                 <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Text="Read-only snapshot. Apply always checks the current setup again. Resolved overlaps do not require action; blockers must be resolved before any files change."/>
                                 <StackPanel Margin="0,0,0,8">
                                     <StackPanel.Style>

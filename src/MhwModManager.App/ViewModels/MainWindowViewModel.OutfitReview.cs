@@ -6,19 +6,24 @@ using MhwModManager.Storage;
 namespace MhwModManager.App.ViewModels;
 
 public sealed record PendingOutfitOption(string Id, string Label);
-public sealed class PendingOutfit(string model, string label, PendingOutfitOption[] options)
+public sealed partial class PendingOutfit(string model, string label, PendingOutfitOption[] options) : ObservableObject
 {
+    public string[] Paths { get; init; } = [];
     public string Model { get; } = model;
     public string Label { get; } = label;
     public PendingOutfitOption[] Options { get; } = options;
-    public PendingOutfitOption? Choice { get; set; }
+    [ObservableProperty] private PendingOutfitOption? choice;
 }
 
 public sealed partial class MainWindowViewModel
 {
     [ObservableProperty] private bool canReviewOutfits;
+    [ObservableProperty] private bool hasFileDecisions;
     [ObservableProperty] private PendingOutfit[] pendingOutfits = [];
     [ObservableProperty] private string outfitReviewResult = "";
+    [ObservableProperty] private bool reviewingFiles;
+    [ObservableProperty] private string reviewLabel = "Choose outfit winners";
+    [ObservableProperty] private string suggestLabel = "Suggest by load order";
     private PlannerSnapshot? reviewedOutfits;
 
     partial void OnHasPendingReviewChanged(bool value)
@@ -27,9 +32,24 @@ public sealed partial class MainWindowViewModel
         reviewedOutfits = null;
         PendingOutfits = [];
         OutfitReviewResult = "";
-        CanReviewOutfits = value && s.Paths.Game.IsMonsterHunterWorld &&
+        HasFileDecisions = value && s.Paths.Game.IsMonsterHunterWorld && Conflicts.Count > 0 &&
+            PendingReviewRows.Any(r => r.Action == "Blocked" && !r.Path.StartsWith('<'));
+        var armor = value && s.Paths.Game.IsMonsterHunterWorld &&
             PendingReviewRows.Any(r => r.Action == "Blocked" && !r.Path.StartsWith('<') &&
                 PathRules.TryGetArmorComponent(r.Path, out _, out _));
+        ReviewingFiles = !armor && HasFileDecisions;
+        CanReviewOutfits = armor || ReviewingFiles;
+        ReviewLabel = ReviewingFiles ? "Choose file winners" : "Choose outfit winners";
+        SuggestLabel = ReviewingFiles ? "Fill single complete choices" : "Suggest by load order";
+    }
+
+    [RelayCommand]
+    private void ReviewFileDecisions()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!HasFileDecisions || busyCts != null || Conflicts.Count == 0) return;
+        SelectedConflict = Conflicts.FirstOrDefault(c => !PathRules.TryGetArmorComponent(c.Path, out _, out _)) ?? Conflicts[0];
+        SelectedTab = 3;
     }
 
     private async Task<PlannerSnapshot> ReadOutfitStage(CancellationToken ct)
@@ -45,13 +65,20 @@ public sealed partial class MainWindowViewModel
     private Task ReviewOutfits()
     {
         using var trace = MasterDebugLog.BeginMethod();
-        return RunBusy("outfits.review", "Checking outfit choices", "Matching the staged packages to armor slots…", true, async ct =>
+        return RunBusy("outfits.review", "Checking conflicts", "Matching staged sources…", true, async ct =>
         {
             if (!CanReviewOutfits) return;
             var generation = pendingReviewGeneration;
             var snapshot = await ReadOutfitStage(ct);
             if (generation != pendingReviewGeneration) return;
+            if (ReviewingFiles) { ReviewFiles(snapshot); return; }
             var names = OutfitRows.GroupBy(r => r.ModelId).ToDictionary(g => g.Key, g => g.First().Armor, PathRules.Comparer);
+            if (names.Count == 0)
+            {
+                foreach (var item in await s.PresentationReads.GetOutfitCoverageAsync(ct))
+                    names.TryAdd(item.ModelId, item.Armor);
+                if (generation != pendingReviewGeneration) return;
+            }
             var enabled = snapshot.Mods.Where(m => m.Enabled && !m.IsSuperseded).ToDictionary(m => m.Id);
             var conflicts = PendingReviewRows.Where(r => r.Action == "Blocked" && !r.Path.StartsWith('<'))
                 .Select(r => PathRules.TryGetArmorComponent(r.Path, out var model, out var piece) ? (model,piece) : default)
@@ -63,6 +90,7 @@ public sealed partial class MainWindowViewModel
             foreach (var group in conflicts.OrderBy(g => g.Key, PathRules.Comparer))
             {
                 var pieces = group.ToHashSet(PathRules.Comparer);
+                var saved = snapshot.ArmorOutfitChoices.GetValueOrDefault(group.Key);
                 var options = files[group.Key].GroupBy(p => p.f.ModId)
                     .Select(g => new { Mod = enabled[g.Key], Coverage = g.Select(p => p.piece).Distinct().Count(pieces.Contains), Count = g.Count() })
                     .Where(p => p.Coverage > 0).OrderByDescending(p => p.Coverage).ThenByDescending(p => p.Mod.Priority)
@@ -71,7 +99,7 @@ public sealed partial class MainWindowViewModel
                 var label = names.TryGetValue(group.Key, out var name) ? $"{name} · {group.Key}" : group.Key;
                 choices.Add(new(group.Key, $"{label} · {group.Count()} conflicts",
                     options.Select(p => new PendingOutfitOption(p.Mod.Id,
-                        $"{p.Mod.DisplayName} · {p.Coverage}/{pieces.Count} affected parts · {p.Count} files · order {p.Mod.Priority}")).ToArray()));
+                        $"{(saved == p.Mod.Id ? "Preferred · " : "")}{p.Mod.DisplayName} · {p.Coverage}/{pieces.Count} affected parts · {p.Count} files · order {p.Mod.Priority}")).ToArray()));
             }
             reviewedOutfits = snapshot;
             PendingOutfits = choices.ToArray();
@@ -81,23 +109,75 @@ public sealed partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private async Task SuggestOutfitWinners()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        await RunBusy("outfits.suggest", "Comparing choices", "Testing load order against staged files…", true, async ct =>
+        {
+            if (!CanReviewOutfits || reviewedOutfits is not { } snapshot) return;
+            if (ReviewingFiles)
+            {
+                foreach (var row in PendingOutfits.Where(r => r.Options.Length == 1)) row.Choice ??= row.Options[0];
+                OutfitReviewResult = $"Review the complete sources. {PendingOutfits.Count(r => r.Choice == null)} choices still open.";
+                return;
+            }
+            var rows = PendingOutfits.Where(row => row.Choice == null &&
+                !snapshot.ArmorOutfitChoices.ContainsKey(row.Model)).ToArray();
+            if (rows.Length == 0) { OutfitReviewResult = "No empty outfits without a saved preference."; return; }
+            // One planner pass per rank across all models. A suggestion is only a draft.
+            // Never treat an early guard or a mixed bundle as a resolved outfit.
+            var manual = PendingOutfits.Where(r => r.Choice != null).ToDictionary(r => r.Model, r => r.Choice!.Id);
+            var proposed = await Task.Run(() =>
+            {
+                var suggestions = new Dictionary<PendingOutfit, PendingOutfitOption>();
+                var picks = new Dictionary<string, string>(snapshot.ArmorOutfitChoices, PathRules.Comparer);
+                foreach (var (model, id) in manual) picks[model] = id;
+                for (var rank = 0; rank < Math.Min(10, rows.Max(r => r.Options.Length)); rank++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var trying = rows.Where(r => !suggestions.ContainsKey(r) && rank < r.Options.Length).ToArray();
+                    if (trying.Length == 0) break;
+                    foreach (var row in trying) picks[row.Model] = row.Options[rank].Id;
+                    var plan = s.Planner.Build(snapshot with { ArmorOutfitChoices = picks });
+                    var blocks = plan.Conflicts.Where(c => c.Blocking).ToArray();
+                    if (blocks.Any(b => b.Path.StartsWith('<') || b.ReasonCode == "outfit-file-rule")) break;
+                    foreach (var row in trying)
+                    {
+                        if (blocks.Any(c => PathRules.TryGetArmorComponent(c.Path, out var model, out _) && model == row.Model))
+                            picks.Remove(row.Model);
+                        else suggestions.Add(row, row.Options[rank]);
+                    }
+                }
+                return suggestions;
+            }, ct);
+            if (!ReferenceEquals(snapshot, reviewedOutfits)) return;
+            foreach (var (row, option) in proposed) row.Choice ??= option;
+            OutfitReviewResult = $"Filled {proposed.Count} of {rows.Length} open choices by coverage and load order. Review or change them before saving.";
+        });
+    }
+
+    [RelayCommand]
     private async Task SaveOutfitWinners()
     {
         using var trace = MasterDebugLog.BeginMethod();
         var saved = 0;
-        await RunBusy("outfits.save", "Saving outfit preferences", "Checking the staged sources again…", false, async ct =>
+        var kind = ReviewingFiles ? "file rules" : "outfit preferences";
+        await RunBusy("outfits.save", "Saving preferences", "Checking the staged sources again…", false, async ct =>
         {
             if (!CanReviewOutfits || reviewedOutfits is not { } before) return;
             var generation = pendingReviewGeneration;
-            var chosen = PendingOutfits.Where(p => p.Choice != null).Select(p =>
+            var selected = PendingOutfits.Where(p => p.Choice != null).ToArray();
+            var chosen = selected.Where(p => p.Paths.Length == 0).Select(p =>
                 new ArmorOutfitSelection(p.Model, p.Options.Single(o => ReferenceEquals(o, p.Choice)).Id)).ToArray();
-            if (chosen.Length == 0) { OutfitReviewResult = "Choose an outfit first."; return; }
+            if (selected.Length == 0) { OutfitReviewResult = "Choose a source first."; return; }
             var current = await ReadOutfitStage(ct);
             if (generation != pendingReviewGeneration ||
-                !before.Mods.SequenceEqual(current.Mods) || !before.Files.SequenceEqual(current.Files) ||
+                !before.Rules.SequenceEqual(current.Rules) || !before.Mods.SequenceEqual(current.Mods) || !before.Files.SequenceEqual(current.Files) ||
                 !before.ArmorOutfitChoices.OrderBy(p => p.Key).SequenceEqual(current.ArmorOutfitChoices.OrderBy(p => p.Key)))
-                throw new InvalidOperationException("The staged library changed. Preview again before saving outfit choices.");
+                throw new InvalidOperationException("The staged library changed. Preview again before saving choices.");
             var edits = new List<MetadataRowChange>();
+            foreach (var row in selected.Where(p => p.Paths.Length > 0))
+                edits.AddRange(FileWinnerEdits(current, row));
             foreach (var choice in chosen)
             {
                 if (current.ArmorOutfitChoices.Keys.Any(k => k.StartsWith(choice.ModelId + ":layer:", StringComparison.OrdinalIgnoreCase)))
@@ -113,14 +193,13 @@ public sealed partial class MainWindowViewModel
             // capture, dependency validation, activation and every game file change.
             var result = await s.Executor.ApplyWithMetadataAsync(
                 new DeploymentPlan(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], [], []),
-                $"Save {edits.Count} outfit preferences", edits, ct:ct);
+                $"Save {edits.Count} {kind}", edits, ct:ct);
             if (!result.Success) throw new InvalidOperationException(result.Message, result.Exception);
             saved = edits.Count;
             RequestRuleApply();
         });
         if (saved == 0) return;
         await PreviewApply();
-        OutfitReviewResult = $"Saved {saved} outfit preferences. No game files changed. Review before Apply.";
+        OutfitReviewResult = $"Saved {saved} {kind}. No game files changed. Review before Apply.";
     }
 }
-

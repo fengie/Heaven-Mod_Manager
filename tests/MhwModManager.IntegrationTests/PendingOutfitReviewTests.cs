@@ -36,6 +36,10 @@ public sealed class PendingOutfitReviewTests
             Assert.True(vm.CanReviewOutfits, vm.PlanPreviewText + vm.StatusText);
             await vm.ReviewOutfitsCommand.ExecuteAsync(null);
             Assert.Equal(2, vm.PendingOutfits.Length);
+            Assert.True(vm.HasFileDecisions);
+            await vm.SuggestOutfitWinnersCommand.ExecuteAsync(null);
+            Assert.All(vm.PendingOutfits, row => Assert.Equal("Blue", row.Choice?.Id));
+            Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).ArmorOutfitChoices);
             var root = new DirectoryInfo(AppContext.BaseDirectory);
             while (root is not null && !File.Exists(Path.Combine(root.FullName,"MhwModManager.sln"))) root = root.Parent;
             Assert.NotNull(root);
@@ -75,4 +79,3 @@ public sealed class PendingOutfitReviewTests
             Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).ArmorOutfitChoices);
         }, GameProfile.MonsterHunterWorld(Path.GetTempPath()));
 }
-
