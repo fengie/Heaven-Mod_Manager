@@ -25,6 +25,20 @@ public static class UnrealPakAssetReader
     public static IReadOnlyDictionary<string, string>? Read(Stream input, CancellationToken ct = default)
     {
         using var trace = MasterDebugLog.BeginMethod();
+        return ReadCore(input,false,ct);
+    }
+
+    // Directory evidence only. Compressed members never acquire an invented
+    // content digest or count toward verified conflict coverage.
+    internal static HashSet<string>? ReadTargetNames(Stream input,CancellationToken ct)
+    {
+        using var trace=MasterDebugLog.BeginMethod();
+        return ReadCore(input,true,ct)?.Keys.ToHashSet(PathRules.Comparer);
+    }
+
+    private static Dictionary<string,string>? ReadCore(Stream input,bool namesOnly,CancellationToken ct)
+    {
+        using var trace=MasterDebugLog.BeginMethod();
         if (!input.CanRead || !input.CanSeek || input.Length is <= LegacyFooterBytes or > MaximumContainerBytes)
             return null;
         try
@@ -34,7 +48,7 @@ public static class UnrealPakAssetReader
             input.ReadExactly(legacyFooter);
             if (BinaryPrimitives.ReadUInt32LittleEndian(legacyFooter) == Magic &&
                 BinaryPrimitives.ReadUInt32LittleEndian(legacyFooter[4..]) == 3)
-                return ReadLegacy(input, legacyFooter, ct);
+                return namesOnly ? null : ReadLegacy(input, legacyFooter, ct);
             if (input.Length <= FooterBytes) return null;
 
             var footerStart = input.Length - FooterBytes;
@@ -89,7 +103,7 @@ public static class UnrealPakAssetReader
                     if (!PathRules.IsSafeArchiveRelativePath(name) || name.Contains('/') || name.Contains('\\')) return null;
                     var entryOffset = directory.ReadInt32();
                     if (entryOffset < 0 || entryOffset > entriesSize - 4) return null;
-                    var hash = HashEntry(input, entries, entryOffset, payloadLimit, ref payloadBudget, hasher, scratch, ct);
+                    var hash = namesOnly ? string.Empty : HashEntry(input, entries, entryOffset, payloadLimit, ref payloadBudget, hasher, scratch, ct);
                     var asset = mount + parent + name;
                     if (asset.Contains("//", StringComparison.Ordinal) || !inventory.TryAdd(asset, hash)) return null;
                 }

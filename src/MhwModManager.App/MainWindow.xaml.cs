@@ -359,7 +359,11 @@ public partial class MainWindow:Window
         {
             synchronizingModSelection = false;
             ArrangeModDetails();
-            if (ModLibraryGrid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
+            if (ModLibraryGrid.DataContext is MainWindowViewModel vm)
+            {
+                vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
+                vm.ReportSelectionLimits(ModLibraryGrid.Items.OfType<ModRowViewModel>());
+            }
         }
     }
 
