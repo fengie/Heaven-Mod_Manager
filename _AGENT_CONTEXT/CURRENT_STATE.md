@@ -1,6 +1,6 @@
-# v8.8.197 — Explain update access errors without guessing at credentials
+# v8.8.198 — Choose individual Stellar Blade outfits and see manual installs
 
-Release candidate, pending verification. Verify #1147 on the installed candidate. Check local denial and HTTP refusals with disposable inputs, matching alert and Settings references and successful retry. Keep previous physical acceptance open.
+Release candidate, pending verification. Verify #1121 and #1220 in the installed app. Preserve pending choices on focus return and reload. Check shared outfit Apply and Undo in a disposable copy, including manual drops and removal. Keep #1147 installed recovery checks open.
 
 ## Prior release
 
