@@ -76,7 +76,40 @@ public sealed class CnsLeafPackageTests
     }
 
     [Fact]
-    public async Task NestedSuitStagesEachRecordAndSharesOnlyItsContainers()
+    public void SingleRecoveredRecordUsesStrictOutputAndDuplicateIdsStayHeld()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory();
+        try
+        {
+            var folder = home.CreateSubdirectory("suit").FullName;
+            var file = Path.Combine(folder,"suit.dekcns.json");
+            const string source = """[{"UniqueFitID":"Angel","OutfitPaths":["x",],"Extra":{"values":[3,4,],},},]""";
+            File.WriteAllText(file,source);
+            HashSet<string> tracked = new(PathRules.Comparer) { home.FullName };
+            List<CnsLeafPackage> Scan() => CnsLeafPackage.Discover([home.FullName],tracked,ct);
+            foreach (var ext in new[] { "ucas","utoc" })
+                File.WriteAllBytes(Path.Combine(folder,"suit." + ext), [1]);
+            Assert.Empty(Scan());
+            File.WriteAllBytes(Path.Combine(folder,"suit.pak"), [1]);
+            var part = Assert.Single(Assert.Single(Scan()).Selections);
+            Assert.Equal(3,part.Containers.Length);
+            using var doc = System.Text.Json.JsonDocument.Parse(part.Json);
+            Assert.Equal(4,doc.RootElement[0].GetProperty("Extra").GetProperty("values")[1].GetInt32());
+            Assert.Equal(source,File.ReadAllText(file));
+            File.WriteAllText(Path.Combine(home.FullName,"duplicate.dekcns.json"),source);
+            Assert.Empty(Scan());
+            File.Delete(Path.Combine(home.FullName,"duplicate.dekcns.json"));
+            File.WriteAllText(file,source.Replace("3,4","3 4"));
+            Assert.Empty(Scan());
+        }
+        finally { home.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task NestedSuitStagesEachRecordAndSharesOnlyItsContainers(bool trailing)
     {
         var ct = TestContext.Current.CancellationToken;
         var home = Directory.CreateTempSubdirectory();
@@ -88,7 +121,8 @@ public sealed class CnsLeafPackageTests
             var installed = Directory.CreateDirectory(GameModStorage.Resolve(home.FullName,game).InstalledRoot);
             var root = installed.CreateSubdirectory("Collection");
             var suit = root.CreateSubdirectory("misc/suit");
-            const string definition = """[{"UniqueFitID":"Blue","DisplayName":"Sky","OutfitPaths":["x"]},{"UniqueFitID":"Red","DisplayName":"Rose","OutfitPaths":["y"]}]""";
+            const string strict = """[{"UniqueFitID":"Blue","DisplayName":"Sky","OutfitPaths":["x"]},{"UniqueFitID":"Red","DisplayName":"Rose","OutfitPaths":["y"]}]""";
+            var definition = trailing ? strict.Replace("]}",",],}") : strict;
             File.WriteAllText(Path.Combine(suit.FullName,"colors.dekcns.json"), definition);
             foreach (var ext in new[] { "pak", "ucas", "utoc" })
                 File.WriteAllBytes(Path.Combine(suit.FullName,"mesh." + ext), [1,2,3]);
@@ -144,7 +178,7 @@ public sealed class CnsLeafPackageTests
             foreach (var (set,index) in new[] { (files,0),(others,1) })
             {
                 var json = Assert.Single(set,f=>f.Path.EndsWith(".dekcns.json",StringComparison.OrdinalIgnoreCase));
-                using var original = System.Text.Json.JsonDocument.Parse(definition);
+                using var original = System.Text.Json.JsonDocument.Parse(strict);
                 Assert.Equal("[" + original.RootElement[index].GetRawText() + "]",File.ReadAllText(blobs.PathFor(json.BlobSha256)));
             }
             Assert.Equal(definition,File.ReadAllText(child.SourcePath));

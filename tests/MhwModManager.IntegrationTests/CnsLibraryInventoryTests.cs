@@ -51,9 +51,24 @@ public sealed class CnsLibraryInventoryTests : IDisposable
         Assert.Equal(2, rows.Count(r => r.NeedsReview));
         var partial = Assert.Single(rows, row => row.Title == "Ocean");
         Assert.True(partial.NeedsReview);
+        Assert.Contains("No PAK",partial.Status);
+        Assert.Contains(rows,r => r.Status.Contains("Invalid JSON at line 1"));
         var path = Assert.Single(partial.Locations);
         Assert.Throws<InvalidDataException>(() => CnsManifestInspector.CountOutfits(path,
             new FileInfo(path).Length, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void MultipleAssetSetsWithoutAMappingStayVisibleForReview()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var root = Add("Collection","outfit",$"[{First}]");
+        foreach (var stem in new[] { "red", "blue" })
+            foreach (var ext in new[] { "pak", "utoc", "ucas" })
+                File.WriteAllBytes(Path.Combine(root,"deep","more",stem + "." + ext),[1]);
+        var row = Assert.Single(CnsLibraryInventory.Read([root],ct));
+        Assert.Contains("Multiple PAKs",row.Status);
+        Assert.Empty(CnsLeafPackage.Discover([root],new(PathRules.Comparer) { root },ct));
     }
 
     [Fact]

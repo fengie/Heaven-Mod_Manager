@@ -6,12 +6,13 @@ namespace MhwModManager.Filesystem;
 public sealed record CnsLibraryRow(string Key, string Title, string Status, string[] Files,
     string[] Sources, bool NeedsReview) : ExternalLibraryReference(Key, Title, Status, Files)
 {
+    public bool TrailingCommasOnly { get; init; }
     public string? BundledSource { get; init; }
 }
 
 public static class CnsLibraryInventory
 {
-    private sealed record Entry(string Id, string Title, string File, string Source, bool Review, string Digest);
+    private sealed record Entry(string Id, string Title, string File, string Source, bool Review, string Digest, int PakCount);
 
     public static IReadOnlyList<CnsLibraryRow> Read(IEnumerable<string> validatedRoots, CancellationToken ct,
         Action<Exception>? onFailure = null)
@@ -32,6 +33,8 @@ public static class CnsLibraryInventory
             try
             {
                 var snapshot = SafeRecursiveTraversal.Snapshot(root, remaining, ct);
+                var paks = snapshot.Files.Where(path => path.EndsWith(".pak", StringComparison.OrdinalIgnoreCase))
+                    .ToLookup(path => Path.GetDirectoryName(path)!, PathRules.Comparer);
                 remaining -= snapshot.Files.Count + snapshot.Directories.Count;
                 foreach (var file in snapshot.Files.Where(f => f.EndsWith(".dekcns.json", StringComparison.OrdinalIgnoreCase))
                              .Order(PathRules.Comparer))
@@ -59,7 +62,7 @@ public static class CnsLibraryInventory
                         try { CnsManifestInspector.ReadLibrary(file, length, names, false, ct); }
                         catch (InvalidDataException ex) when (ex.InnerException is System.Text.Json.JsonException)
                         {
-                            // Display only. Keep the strict parser for placement, identity and deployment.
+                            // Only isolated selections can regenerate strict JSON. Never deploy this file verbatim.
                             names.Clear();
                             review = true;
                             CnsManifestInspector.ReadLibrary(file, length, names, true, ct);
@@ -69,12 +72,16 @@ public static class CnsLibraryInventory
                             rows.Add(Unresolved(root, file, "Too many outfits"));
                             continue;
                         }
-                        entries.AddRange(names.Select(n => new Entry(n.Id, n.Title, file, root, review, digest)));
+                        var pakCount = paks[Path.GetDirectoryName(file)!].Count();
+                        entries.AddRange(names.Select(n => new Entry(n.Id, n.Title, file, root, review, digest, pakCount)));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                     {
                         if (ex is IOException or UnauthorizedAccessException) onFailure?.Invoke(ex);
-                        rows.Add(Unresolved(root, file, "Unreadable CNS definition"));
+                        var reason = ex.InnerException is System.Text.Json.JsonException { LineNumber: long line }
+                            ? $"Invalid JSON at line {line + 1}. Repair or replace the definition."
+                            : "Unreadable CNS definition";
+                        rows.Add(Unresolved(root, file, reason));
                     }
                 }
             }
@@ -106,9 +113,16 @@ public static class CnsLibraryInventory
                 ? owners[0].Source : null;
             var review = group.Any(e => e.Review) || (group.Count() > 1 && bundled is null);
             var origin = group.Count() > 1 ? $"{group.Count()} definitions · shared ID" : Path.GetFileName(roots[0]);
-            var status = review ? "Review" : "No separate managed package";
+            var recoverable = group.Count() == 1 && review;
+            var status = group.Count() > 1 && review ? "Review duplicate outfit ID" :
+                group.First().PakCount switch
+                {
+                    0 => "No PAK beside definition",
+                    > 1 => "Multiple PAKs - verify which files are required",
+                    _ => recoverable ? "Check package files (trailing commas)" : "No separate managed package"
+                };
             rows.Add(new(group.Key, group.OrderBy(e => e.Review).First().Title,
-                $"CNS · {status} · {origin} · {group.Key}", files, roots, review) { BundledSource = bundled });
+                $"CNS · {status} · {origin} · {group.Key}", files, roots, review) { BundledSource = bundled, TrailingCommasOnly = recoverable });
         }
         return rows.OrderBy(r => r.DisplayName, PathRules.Comparer).ThenBy(r => r.ItemId, PathRules.Comparer).ToArray();
     }

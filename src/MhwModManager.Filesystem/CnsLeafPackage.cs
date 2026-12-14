@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using MhwModManager.Core;
 
 namespace MhwModManager.Filesystem;
@@ -7,7 +8,7 @@ namespace MhwModManager.Filesystem;
 internal sealed record CnsSelection(string Id, string Title, string Manifest, string Json, string[] Containers);
 
 // Share a single asset set, or require an unambiguous bijection across sets.
-// Bind the catalog identity to the original leaf, file set and strict definition bytes.
+// Bind the catalog identity to the original leaf, file set and original definition bytes.
 public sealed record CnsLeafPackage(string Id, string Title, string[] Files, string Mount)
 {
     internal CnsSelection[] Selections { get; init; } = [];
@@ -27,13 +28,13 @@ public sealed record CnsLeafPackage(string Id, string Title, string[] Files, str
         var found = new List<CnsLeafPackage>();
         var rows = CnsLibraryInventory.Read(roots, ct, error =>
             MasterDebugLog.Write("CNS", "A collection could not be fully inspected.", error));
-        var blocked = rows.Where(row => row.NeedsReview).SelectMany(row => row.Files)
+        var blocked = rows.Where(row => row.NeedsReview && !row.TrailingCommasOnly).SelectMany(row => row.Files)
             .Select(file => Path.GetDirectoryName(file)!).ToHashSet(PathRules.Comparer);
         var owners = roots.ToHashSet(PathRules.Comparer);
         foreach (var row in rows.Where(row => row.NeedsReview))
             foreach (var file in row.Files)
                 owners.Remove(file); // A limit or incomplete traversal uses the source root as its marker.
-        foreach (var folder in rows.Where(row => !row.NeedsReview).SelectMany(row => row.Files)
+        foreach (var folder in rows.Where(row => !row.NeedsReview || row.TrailingCommasOnly).SelectMany(row => row.Files)
             .Select(file => Path.GetDirectoryName(file)!).Distinct(PathRules.Comparer))
         {
             ct.ThrowIfCancellationRequested();
@@ -111,6 +112,7 @@ public sealed record CnsLeafPackage(string Id, string Title, string[] Files, str
         foreach (var name in names) identity.Append('\0').Append(name.ToUpperInvariant());
         var records = new List<(string Id, string Title)>();
         var definitions = new List<(string Path,string Json)>();
+        var requiresSplit = false;
         foreach (var path in manifests)
         {
             ct.ThrowIfCancellationRequested();
@@ -118,10 +120,25 @@ public sealed record CnsLeafPackage(string Id, string Title, string[] Files, str
             if (length > CnsManifestInspector.MaxBytes) return null;
             using var file = File.OpenRead(path);
             if (file.Length != length) return null;
-            CnsManifestInspector.ReadLibrary(path, length, records, false, ct);
-            using var document = System.Text.Json.JsonDocument.Parse(file);
+            var normalize = false;
+            var namesInFile = new List<(string Id, string Title)>();
+            try { CnsManifestInspector.ReadLibrary(path, length, namesInFile, false, ct); }
+            catch (InvalidDataException error) when (error.InnerException is JsonException)
+            {
+                namesInFile.Clear();
+                CnsManifestInspector.ReadLibrary(path, length, namesInFile, true, ct);
+                normalize = requiresSplit = true;
+            }
+            records.AddRange(namesInFile);
+            using var document = JsonDocument.Parse(file, new JsonDocumentOptions { AllowTrailingCommas = normalize });
             foreach (var record in document.RootElement.EnumerateArray())
-                definitions.Add((path,record.GetRawText()));
+            {
+                // Capture a strict selection even for a single recovered record. Keep source bytes
+                // in the identity so edits invalidate the selection before capture.
+                var json = normalize ? JsonSerializer.Serialize(record) : record.GetRawText();
+                if (normalize && Encoding.UTF8.GetByteCount(json) + 2 > CnsManifestInspector.MaxBytes) return null;
+                definitions.Add((path,json));
+            }
             file.Position = 0;
             identity.Append('\0').Append(Convert.ToHexString(SHA256.HashData(file)));
         }
@@ -130,7 +147,7 @@ public sealed record CnsLeafPackage(string Id, string Title, string[] Files, str
         var id = Prefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToString())));
         var title = string.Join(" / ", records.Select(r => r.Title).Distinct(PathRules.Comparer));
         if (definitions.Count != records.Count) return null;
-        if (records.Count == 1) return new(id, title, entries, mount);
+        if (records.Count == 1 && !requiresSplit) return new(id, title, entries, mount);
         var parts = records.Select((record,index) =>
         {
             var key = Encoding.UTF8.GetBytes(id + "\0" + record.Id);
