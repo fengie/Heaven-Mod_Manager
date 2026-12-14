@@ -44,6 +44,8 @@ public sealed partial class MainWindowViewModel
         using var __mhwTrace=MasterDebugLog.BeginMethod();
         if(discoveryUserEdits is not null) discoveryUserEdits[id]=state;
         OnModChoiceChanged();
+        prerequisiteRevision++;
+        if(state.enabled && !suppressChanged) PrerequisiteCheck=CheckPrerequisitesAsync(prerequisiteRevision);
     }
 
     private void RequestDiscoveryCheck()

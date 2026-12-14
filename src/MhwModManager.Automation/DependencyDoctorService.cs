@@ -3,7 +3,7 @@ using MhwModManager.Storage;
 
 namespace MhwModManager.Automation;
 
-public sealed class DependencyDoctorService(ManagerDatabase db, string gameRoot, GameProfile? game = null)
+public sealed partial class DependencyDoctorService(ManagerDatabase db, string gameRoot, GameProfile? game = null)
 {
     private const string LoaderProxyPath = @"root\dinput8.dll";
     private const string LoaderCorePath = @"root\loader.dll";

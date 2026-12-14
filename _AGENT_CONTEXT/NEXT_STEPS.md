@@ -2,7 +2,11 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.201
+## Current delivery candidate: v8.8.202
+
+Verify #1230 in the installed build. Select a WUCHANG Steam PAK with one local enabler. Check decline, inclusion, Discard, Apply and Undo in a disposable library. Preserve the pending #1225 and #1226 receiving checks.
+
+## Prior delivery: v8.8.201
 
 Verify #1225 and #1226 on the packaged build. Confirm both 11.0.1 libraries, disposable catalog intake, restart, Apply and Undo. Preserve earlier receiving checks.
 
