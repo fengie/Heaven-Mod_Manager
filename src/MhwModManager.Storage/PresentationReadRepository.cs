@@ -60,8 +60,7 @@ public sealed class PresentationReadRepository(ManagerDatabase db)
                     options.Add(new(rows.GetString(0),mod.Id,mod.DisplayName,rows.GetString(2),
                         rows.GetInt32(3),rows.GetInt32(4),rows.GetBoolean(5)));
         }
-        if (options.Any(o => IsManual(o.DisplayName)))
-            await LabelManualOptionsAsync(connection,options,ct);
+        await DescribeOutfitOptionsAsync(connection,options,ct);
         return options.OrderByDescending(o => o.WinningFiles)
             .ThenBy(o => o.DisplayName,StringComparer.OrdinalIgnoreCase)
             .ToLookup(o => o.ModelId,StringComparer.OrdinalIgnoreCase);
@@ -78,7 +77,7 @@ public sealed class PresentationReadRepository(ManagerDatabase db)
 
     // Adoption captures many unrelated models in one folder. Match one model at a
     // time, using only complete indexed path/digest sets from selectable sources.
-    private static async Task LabelManualOptionsAsync(Microsoft.Data.Sqlite.SqliteConnection connection,
+    private static async Task DescribeOutfitOptionsAsync(Microsoft.Data.Sqlite.SqliteConnection connection,
         List<ArmorOutfitOption> options, CancellationToken ct)
     {
         using var trace = MasterDebugLog.BeginMethod();
@@ -126,6 +125,44 @@ public sealed class PresentationReadRepository(ManagerDatabase db)
             options[i] = option with { DisplayName = label };
         }
 
+        var layers=new Dictionary<(string,string),string>();
+        await using var layerQuery=connection.CreateCommand();
+        layerQuery.CommandText="""
+            SELECT c.model_id,c.mod_id,s.value FROM armor_outfit_choices c
+            JOIN settings s ON s.key=$prefix||c.mod_id WHERE instr(c.model_id,':layer:')>0
+            """;
+        layerQuery.Parameters.AddWithValue("$prefix",ArmorOutfitPreference.ComponentSourcePrefix);
+        await using var layerReader=await layerQuery.ExecuteReaderAsync(ct);
+        while(await layerReader.ReadAsync(ct))
+        {
+            var key=layerReader.GetString(0);
+            layers[(key[..key.IndexOf(':')],layerReader.GetString(2))]=layerReader.GetString(1);
+        }
+        var targets=files.ToDictionary(p=>p.Key,p=>p.Value.Select(x=>x.Split('\0')[0]).ToHashSet(PathRules.Comparer));
+        foreach(var group in options.Select((item,index)=>(item,index)).GroupBy(x=>x.item.ModelId))
+        {
+            var rows=group.ToArray();
+            foreach(var (item,index) in rows)
+            {
+                var key=(item.ModelId,item.ModId);
+                layers.TryGetValue(key,out var layerId);
+                options[index]=item with { LayerId=layerId };
+                if(!targets.TryGetValue(key,out var paths) || paths.Count!=item.FileCount || paths.Count==0)continue;
+                var bases=rows.Where(x=>x.item.FileCount>item.FileCount &&
+                    targets.TryGetValue((item.ModelId,x.item.ModId),out var other) && other.Count==x.item.FileCount &&
+                    paths.IsProperSubsetOf(other)).ToArray();
+                var same=rows.Where(x=>x.item.FileCount==item.FileCount &&
+                    files.TryGetValue((item.ModelId,x.item.ModId),out var other) && files[key].SetEquals(other))
+                    .OrderByDescending(x=>x.item.IsPreferred || layers.ContainsKey((item.ModelId,x.item.ModId)))
+                    .ThenByDescending(x=>x.item.WinningFiles).ThenBy(x=>manualIndices.Contains(x.index))
+                    .ThenBy(x=>x.item.ModId,StringComparer.Ordinal).ToArray();
+                options[index]=options[index] with {
+                    IsPartial=bases.Length>0, FitsBase=bases.Any(x=>x.item.IsPreferred),
+                    CopyOf=same[0].item.ModId==item.ModId?null:same[0].item.ModId,
+                    Copies=same.Length };
+            }
+        }
+
         // Different manual captures can cover the same armor. Keep their identities
         // distinct even when the two captures supply exactly the same pieces.
         foreach (var group in manualIndices.GroupBy(i => (options[i].ModelId,options[i].DisplayName)))
@@ -137,9 +174,9 @@ public sealed class PresentationReadRepository(ManagerDatabase db)
                 foreach (var index in sameSize.OrderBy(i => options[i].ModId,StringComparer.Ordinal))
                 {
                     var item = options[index];
-                    var number = sameSize.Count() > 1 ? $" · #{++sequence}" : string.Empty;
+                    var number = sameSize.Count() > 1 ? $" \u00b7 #{++sequence}" : string.Empty;
                     var unit = item.FileCount == 1 ? "file" : "files";
-                    options[index] = item with { DisplayName = $"{item.DisplayName} · {item.FileCount} {unit}{number}" };
+                    options[index] = item with { DisplayName = $"{item.DisplayName} \u00b7 {item.FileCount} {unit}{number}" };
                 }
             }
         }
@@ -180,7 +217,7 @@ public sealed class PresentationReadRepository(ManagerDatabase db)
             var model = r.GetString(1);
             var choices = options[model].ToArray();
             var pieces = r.IsDBNull(2) ? string.Empty : r.GetString(2);
-            var shown = pieces.Length == 0 ? choices : choices.Where(o => o.WinningFiles > 0);
+            var shown = pieces.Length == 0 ? choices.Where(o=>o.CopyOf is null || o.IsPreferred || o.IsLayer) : choices.Where(o => o.WinningFiles > 0);
             rows.Add(new(r.GetString(0),model,choices.Length,pieces,
                 string.Join(", ",shown.Select(o => o.DisplayName)),
                 r.IsDBNull(3) ? null : r.GetString(3)));
@@ -196,12 +233,35 @@ public sealed record ArmorOutfitSelection(string ModelId,string? ModId);
 public sealed record ArmorOutfitOption(string ModelId,string ModId,string DisplayName,string Pieces,
     int FileCount,int WinningFiles,bool IsPreferred)
 {
+    public string? LayerId {get;init;}
+    public bool IsLayer
+    {
+        get
+        {
+            using var trace=MasterDebugLog.BeginMethod();
+            return LayerId is not null;
+        }
+    }
+    public bool IsPartial {get;init;}
+    public bool FitsBase {get;init;}
+    public string? CopyOf {get;init;}
+    public int Copies {get;init;}=1;
+    public int SourceNumber {get;init;}
+    public string LayerAction
+    {
+        get
+        {
+            using var trace=MasterDebugLog.BeginMethod();
+            return IsLayer?"Remove layer":"Add layer";
+        }
+    }
     public string Summary
     {
         get
         {
             using var trace = MasterDebugLog.BeginMethod();
-            return $"{Pieces} Â· {WinningFiles} of {FileCount} files in use" + (IsPreferred ? " Â· Preferred outfit" : "");
+            return (SourceNumber>0?$"#{SourceNumber} | ":"") + (IsLayer?"Layer | ":IsPartial?"Partial replacement | ":"") +
+                (Copies>1?$"{Copies} identical copies | ":"") + $"{Pieces} \u00b7 {WinningFiles} of {FileCount} files in use" + (IsPreferred ? " \u00b7 Preferred outfit" : "");
         }
     }
 }

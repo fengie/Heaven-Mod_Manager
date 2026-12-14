@@ -180,6 +180,8 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         }
         if (automatic)
         {
+            if(WuchangLayout.Matches(game) && candidates.Any(item=>item.Key.EndsWith(@"\dsound.dll",StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("Select the WUCHANG loader explicitly before applying it.");
             if (candidates.Any(item => Path.GetExtension(item.File).ToLowerInvariant() is ".zip" or ".7z" or ".rar"))
                 throw new InvalidDataException("Contains a transport archive; import its contents before activation.");
             if (game?.AdapterId == "unreal-paks")
@@ -269,6 +271,9 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         if (cache.Keys.Any(key => ManagedIniTarget.IsManagedKey(key) &&
                 !PathRules.Comparer.Equals(key, boundKey)))
             throw new InvalidDataException("Restore or explicitly reconcile the approved INI source binding before refreshing this package.");
+        if (subset is null && bound is null && WuchangLayout.Loader(mod.SourcePath,game,ct) is { } loader)
+            return loader.Select(member=>new ScanCandidate(Path.Combine(mod.SourcePath,member),
+                PathRules.Normalize("root/"+member),null)).ToList();
         if (game is not null && subset is null && bound is null && UnrealMovieTargets.ReadPackage(mod.SourcePath, game, ct) is { } movies)
         {
             return movies.Members.Select(member =>

@@ -35,7 +35,14 @@ public sealed partial class MainWindowViewModel
         return ChangeOutfit(new(outfit.ModelId,null));
     }
 
-    private Task ChangeOutfit(ArmorOutfitSelection selection)
+    [RelayCommand]
+    private Task ToggleArmorLayer(ArmorOutfitOption option)
+    {
+        using var trace=MasterDebugLog.BeginMethod();
+        return ChangeOutfit(new(option.ModelId,option.IsLayer?null:option.ModId),option);
+    }
+
+    private Task ChangeOutfit(ArmorOutfitSelection selection,ArmorOutfitOption? layer=null)
     {
         using var trace = MasterDebugLog.BeginMethod();
         return RunBusy("coverage.choose","Changing armor outfit","Checking the selected outfit and its game files…",false,async ct =>
@@ -56,6 +63,9 @@ public sealed partial class MainWindowViewModel
 
             var snapshot = await s.PlannerSnapshots.LoadAsync(ct);
             var stage = snapshot.Mods.ToDictionary(m => m.Id,m => (enabled:m.Enabled,priority:m.Priority),PathRules.Comparer);
+            if(layer is not null && !layer.IsLayer && (!layer.FitsBase ||
+                !armor.Options.Any(o=>o.ModId==layer.ModId && o.FitsBase && !o.IsLayer)))
+                throw new InvalidOperationException("Choose a matching base first, then select a partial replacement.");
             if (selection.ModId is { } provider)
             {
                 var family = LogicalModFamilies.Build(snapshot.Mods,snapshot.Files,s.Paths.Game)
@@ -70,17 +80,45 @@ public sealed partial class MainWindowViewModel
                 s.Database.SetPendingModIds(previousPending.Append(component.Id));
             }
 
-            // Only an explicitly selected generated component changes activation.
-            // Legacy choices never activate their disabled source on upgrade.
             var sources=await s.Database.GetSettingsByPrefixAsync(ArmorOutfitPreference.ComponentSourcePrefix,ct);
+            var modelId=selection.ModelId;
+            var prefix=ArmorLayers.Prefix(modelId);
+            snapshot.ArmorOutfitChoices.TryGetValue(modelId,out var priorBase);
+            var layers=snapshot.ArmorOutfitChoices.Where(p=>p.Key.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
+                .ToDictionary(p=>p.Key,p=>p.Value,PathRules.Comparer);
+            var before=new Dictionary<string,string>(layers,PathRules.Comparer);
+            if(layer is not null)
+            {
+                if(priorBase is null || !sources.ContainsKey(ArmorOutfitPreference.ComponentSourcePrefix+priorBase))
+                    throw new InvalidOperationException("Choose the base outfit first, then add a layer.");
+                if(layer.IsLayer)
+                {
+                    if(!layers.Remove(ArmorLayers.Key(modelId,priorBase,layer.LayerId!)))
+                        throw new InvalidOperationException("This layer changed. Refresh the outfit before retrying.");
+                }
+                else layers.Add(ArmorLayers.Key(modelId,priorBase,selection.ModId!),selection.ModId!);
+                selection=new(modelId,priorBase);
+            }
+            else if(priorBase!=selection.ModId || selection.ModId is null) layers.Clear();
+
             foreach(var mod in snapshot.Mods.Where(mod=>sources.ContainsKey(ArmorOutfitPreference.ComponentSourcePrefix+mod.Id)))
-                if(mod.Id!=selection.ModId && snapshot.Files.Any(file=>file.ModId==mod.Id &&
-                    PathRules.TryGetArmorComponent(file.Path,out var model,out _) && PathRules.Comparer.Equals(model,selection.ModelId)))
+                if(mod.Id!=selection.ModId && !layers.ContainsValue(mod.Id) && snapshot.Files.Any(file=>file.ModId==mod.Id &&
+                    PathRules.TryGetArmorComponent(file.Path,out var model,out _) && PathRules.Comparer.Equals(model,modelId)))
                     stage[mod.Id]=(false,mod.Priority);
 
-            // Refresh the index after capture, including the membership of this exact armor model.
             snapshot = await s.PlannerSnapshots.LoadAsync(null,selection,ct);
-            var metadata = await ArmorOutfitPreference.PrepareAsync(s.Database,selection,snapshot,ct);
+            var choices=new Dictionary<string,string>(snapshot.ArmorOutfitChoices,PathRules.Comparer);
+            var metadata = (await ArmorOutfitPreference.PrepareAsync(s.Database,selection,snapshot,ct)).ToList();
+            foreach(var key in before.Keys.Union(layers.Keys,PathRules.Comparer))
+            {
+                if(before.ContainsKey(key)==layers.ContainsKey(key))continue;
+                var adding=layers.TryGetValue(key,out var id);
+                var row=new Dictionary<string,string?> { ["model_id"]=key, ["mod_id"]=adding?id:before[key] };
+                metadata.Add(new("armor_outfit_choices",new(){["model_id"]=key},adding?null:row,adding?row:null));
+                if(adding)choices[key]=id!;
+                else choices.Remove(key);
+            }
+            snapshot=snapshot with { ArmorOutfitChoices=choices };
             foreach(var mod in snapshot.Mods) stage.TryAdd(mod.Id,(mod.Enabled,mod.Priority));
             var staged = snapshot.Mods.Select(m => m with { Enabled=stage[m.Id].enabled, Priority=stage[m.Id].priority }).ToArray();
             var plan = await Task.Run(() => s.Planner.Build(snapshot with { Mods=staged }),ct);
@@ -118,14 +156,19 @@ public sealed partial class MainWindowViewModel
                 string.Equals(before, change.AfterBlobSha256, StringComparison.OrdinalIgnoreCase));
             var refreshed = OutfitRows.FirstOrDefault(r => r.ModelId == armor.ModelId && r.Armor == armor.Armor);
             var preferred = refreshed?.Options.FirstOrDefault(o => o.IsPreferred);
-            var confirmed = refreshed is not null && (requestedSource is null
+            var confirmed = refreshed is not null && (layer is not null
+                ? refreshed.Options.Any(o=>o.ModId==layer.ModId && o.IsLayer!=layer.IsLayer &&
+                    (layer.IsLayer || o.WinningFiles==o.FileCount))
+                : requestedSource is null
                 ? preferred is null
                 : preferred?.ModId == requestedSource && preferred.WinningFiles > 0);
             MasterDebugLog.Write("OUTFIT-RESULT",
                 $"model={armor.ModelId} committed={committed} confirmed={confirmed} changes={plan.Changes.Count} identical={unchanged} status={refreshed?.Status} preferredFiles={preferred?.WinningFiles}/{preferred?.FileCount}");
             if (!confirmed)
                 throw new InvalidOperationException("Could not confirm the outfit after refresh. Check the armor details and History before retrying.");
-            StatusText = OutfitFeedback = requestedSource is null ? "Armor uses the normal load order." :
+            StatusText = OutfitFeedback = layer is not null
+                ? (layer.IsLayer ? "Layer removed. Other choices kept." : "Layer added over the selected base.")
+                : requestedSource is null ? "Armor uses the normal load order." :
                 !committed ? "This outfit is already preferred. No changes were needed." :
                 plan.Changes.Count == 0 ? "Preference saved. No game files needed updating." :
                 unchanged ? $"Provider changed to {preferred!.DisplayName}. The outfit files have identical contents." :

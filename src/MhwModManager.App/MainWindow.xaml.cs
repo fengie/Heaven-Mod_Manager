@@ -24,6 +24,7 @@ public partial class MainWindow:Window
         Activated+=(_,_)=>{ if(DataContext is MainWindowViewModel vm){vm.ResumeDeferredDiscovery();vm.RefreshAfterReturningToManager();} };
         Closing+=OnClosing;
         Closed+=OnClosed;
+        OutfitSearchBox.TextChanged += (_, _) => FilterOutfits(OutfitGrid, OutfitSearchBox.Text);
         PreviewKeyDown+=OnPreviewKeyDown;
         SourceInitialized+=OnSourceInitialized;
         if (Application.Current is App app && app.Appearance is { } appearance)
@@ -359,7 +360,11 @@ public partial class MainWindow:Window
         {
             synchronizingModSelection = false;
             ArrangeModDetails();
-            if (ModLibraryGrid.DataContext is MainWindowViewModel vm) vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
+            if (ModLibraryGrid.DataContext is MainWindowViewModel vm)
+            {
+                vm.ReplaceBulkSelection(ModLibraryGrid.SelectedItems);
+                vm.ReportSelectionLimits(ModLibraryGrid.Items.OfType<ModRowViewModel>());
+            }
         }
     }
 
@@ -535,13 +540,60 @@ public partial class MainWindow:Window
         }
     }
 
+    internal static void FilterOutfits(DataGrid grid, string text)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var query = text.Trim();
+        grid.Items.Filter = query.Length == 0 ? null : item => item is OutfitRow row &&
+            (row.Armor.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             row.ModelId.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             row.Providers.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             row.Options.Any(option => option.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private static bool IsFindShortcut(Key key, ModifierKeys modifiers)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return key == Key.F && modifiers == ModifierKeys.Control;
+    }
+
+    internal static bool HandleOutfitKey(Key key, ModifierKeys modifiers, TextBox search, DataGrid grid)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!search.IsVisible) return false;
+        if (IsFindShortcut(key, modifiers))
+        {
+            search.Focus();
+            search.SelectAll();
+            return true;
+        }
+        if (modifiers != ModifierKeys.None || !search.IsKeyboardFocusWithin) return false;
+        if (key == Key.Escape)
+        {
+            search.Clear();
+            return true;
+        }
+        if (key != Key.Return) return false;
+        if (grid.Items.Count > 0)
+        {
+            grid.SelectedItem = grid.Items[0];
+            grid.ScrollIntoView(grid.SelectedItem);
+        }
+        return true;
+    }
+
     private void OnPreviewKeyDown(object sender,KeyEventArgs e)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        if (HandleOutfitKey(e.Key, Keyboard.Modifiers, OutfitSearchBox, OutfitGrid))
+        {
+            e.Handled = true;
+            return;
+        }
         // Let the existing Enter binding filter and select before inspecting the rendered row.
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && ModSearchBox.IsKeyboardFocusWithin)
             Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(RevealSearchResult));
-        if(e.Key!=Key.F||Keyboard.Modifiers!=ModifierKeys.Control)return;
+        if (!IsFindShortcut(e.Key, Keyboard.Modifiers)) return;
         if(DataContext is MainWindowViewModel vm)vm.SelectedTab=1;
         ModSearchBox.Focus();
         ModSearchBox.SelectAll();

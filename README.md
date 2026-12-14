@@ -1,14 +1,21 @@
-# v8.8.198 — MHW Manual Mod Manager
+# v8.8.199 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 09:29:09 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 12:07:08 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.198**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.199**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.199 — Compose armor layers and inspect WUCHANG selections
+
+- In Outfits, press Ctrl+F to find armor, a model ID or an outfit. Enter selects the first match and Esc clears the search. Scroll Outfit options separately from the armor list.
+- Choose a base outfit and layer compatible pieces over it. Identical sources share an option. Overlapping changes still require review.
+- Select supported WUCHANG clothing and material patches individually. Select All explains which entries need review or a choice in Details.
+- See separate totals for managed mods, files detected on disk and read-only references.
 
 ## v8.8.198 — Choose individual Stellar Blade outfits and see manual installs
 
@@ -18,22 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.197 — Explain update access errors without guessing at credentials
 
 - Manager now distinguishes Windows access failures from HTTP 401 and 403 responses. The error alert and Settings show the same reference for the update attempt. Check the reported cause before retrying. Your current version stays active.
-
-## v8.8.196 — Review recent errors without losing the original reference
-
-- Use Older and Newer to review up to 20 errors in the current alert. Details follows the selected error and shows whether Manager saved its report.
-- Dismiss clears this list. Switching games clears it too. Saved reports remain in local storage.
-
-## v8.8.195 — Verified error reports and recovery details
-
-- Select Details on an ERROR alert to see recovery steps and the matching reference. Select Summary to return.
-- Manager checks the saved report against the failed operation. If storage silently drops it, the alert warns you and keeps the reference visible.
-
-## v8.8.194 — Game switching and larger Sifu package checks
-
-- Switching games keeps read-only library references separate from managed choices. External and CNS entries show a read-only badge.
-- Preview checks larger supported PAK files for conflicting assets, including Sifu character replacements with different filenames.
-- Incomplete checks report how many packages could not be inspected. Review those packages before applying. Unchanged deployments are not rescanned automatically.
 
 ## Current plans & progress
 
