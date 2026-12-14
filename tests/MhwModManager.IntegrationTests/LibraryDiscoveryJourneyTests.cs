@@ -83,13 +83,13 @@ public sealed class LibraryDiscoveryJourneyTests
         var source = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot,"Collection","nested","colors"));
         // Use titles outside the random temp suffix alphabet. Absolute path matches
         // are a separate search defect and can obscure the inventory assertion.
-        const string original = """[{"UniqueFitID":"A","DisplayName":"Sky-946","OutfitPaths":["a"]},{"UniqueFitID":"B","DisplayName":"Rose-946","OutfitPaths":["b"]}]""";
+        const string original = """[{"UniqueFitID":"A","DisplayName":"Sky Outfit","OutfitPaths":["a"]},{"UniqueFitID":"B","DisplayName":"Rose Outfit","OutfitPaths":["b"]}]""";
         var manifest = Path.Combine(source.FullName,"colors.dekcns.json");
         File.WriteAllText(manifest, original);
         foreach (var extension in Extensions)
             File.WriteAllBytes(Path.Combine(source.FullName,"mesh" + extension),[1,2,3]);
         var destination = Path.Combine(game.LiveModRoot,"~mods","CustomNanosuitSystem","Cosmetics","Manual");
-        const string manual = """[{"UniqueFitID":"C","DisplayName":"Ocean-946","OutfitPaths":["c"]}]""";
+        const string manual = """[{"UniqueFitID":"C","DisplayName":"Ocean Outfit","OutfitPaths":["c"]}]""";
         var outside = Path.Combine(destination,"loose.dekcns.json");
         void Drop()
         {
@@ -131,7 +131,7 @@ public sealed class LibraryDiscoveryJourneyTests
             void CheckManual()
             {
                 vm.ModViewMode="Enabled";
-                var row=Find("Ocean-946");
+                var row=Find("Ocean Outfit");
                 Assert.Contains(Descendants<TextBlock>(row),b=>b.Text=="On disk");
                 Assert.Empty(Descendants<CheckBox>(row));
                 observedTotals.Add(vm.LibraryCountLabel);
@@ -140,8 +140,8 @@ public sealed class LibraryDiscoveryJourneyTests
             var seed = int.TryParse(Environment.GetEnvironmentVariable("MHW_PLAYTEST_SEED"),out var supplied) ? supplied : 946;
             TestContext.Current.TestOutputHelper?.WriteLine($"Exploration seed {seed}, externalFirst={externalFirst}");
             var random = new Random(seed);
-            var first=externalFirst ? "Rose-946" : "Sky-946";
-            var other=externalFirst ? "Sky-946" : "Rose-946";
+            var first=externalFirst ? "Rose Outfit" : "Sky Outfit";
+            var other=externalFirst ? "Sky Outfit" : "Rose Outfit";
             if (externalFirst) CheckManual();
             Assert.False(ToggleFor(first).IsChecked);
             ToggleFor(first).SetCurrentValue(ToggleButton.IsCheckedProperty,true);
