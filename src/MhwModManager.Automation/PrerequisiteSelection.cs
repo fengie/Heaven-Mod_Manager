@@ -20,6 +20,7 @@ public sealed partial class DependencyDoctorService
 
         void IncludeUnique(IEnumerable<ModDescriptor> candidates)
         {
+            using var includeTrace=MasterDebugLog.BeginMethod();
             var matches=candidates.Take(2).ToArray();
             if(matches.Length!=1)return;
             var m=matches[0];
@@ -31,10 +32,15 @@ public sealed partial class DependencyDoctorService
             queue.Enqueue(m.Id);
         }
 
-        bool Has(ModDescriptor m,string path)=>files[m.Id].Any(f=>PathRules.Comparer.Equals(f.Path,path));
-        bool Live(string path)=>File.Exists(ModRequirementReader.LivePath(gameRoot,path));
+        var providers=files.SelectMany(group=>group).ToLookup(f=>f.Path,f=>f.ModId,PathRules.Comparer);
+        bool Live(string path)
+        {
+            using var pathTrace=MasterDebugLog.BeginMethod();
+            return File.Exists(ModRequirementReader.LivePath(gameRoot,path));
+        }
         static bool IsPakSource(string source)
         {
+            using var sourceTrace=MasterDebugLog.BeginMethod();
             if(File.Exists(source))return source.EndsWith(".pak",StringComparison.OrdinalIgnoreCase);
             if(!Directory.Exists(source)||(File.GetAttributes(source)&FileAttributes.ReparsePoint)!=0)return false;
             return Directory.EnumerateFiles(source,"*.pak",SearchOption.TopDirectoryOnly).Any();
@@ -52,9 +58,9 @@ public sealed partial class DependencyDoctorService
                 IncludeUnique(mods.Where(m=>ModRequirementReader.MatchesToken(m,req.Token)&&
                     ModRequirementReader.VersionSatisfies(m,req,out _)));
             foreach(var path in spec.RequiredPaths.Concat(spec.RequiredTexturePaths))
-                if(!Live(path))IncludeUnique(mods.Where(m=>Has(m,path)));
+                if(!Live(path))IncludeUnique(mods.Where(m=>providers[path].Contains(m.Id,PathRules.Comparer)));
             if(spec.RequiresNativeLoader&&!Live(LoaderProxyPath)&&!Live(LoaderCorePath))
-                IncludeUnique(mods.Where(m=>Has(m,LoaderProxyPath)&&Has(m,LoaderCorePath)));
+                IncludeUnique(mods.Where(m=>providers[LoaderProxyPath].Contains(m.Id,PathRules.Comparer)&&providers[LoaderCorePath].Contains(m.Id,PathRules.Comparer)));
             if(!checkedWuchang&&game is not null&&WuchangLayout.Matches(game)&&
                 (indexed.Any(f=>f.Path.EndsWith(".pak",StringComparison.OrdinalIgnoreCase))||
                  indexed.Length==0&&IsPakSource(mod.SourcePath)))

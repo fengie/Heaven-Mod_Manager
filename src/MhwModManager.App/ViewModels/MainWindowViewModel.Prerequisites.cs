@@ -43,8 +43,12 @@ public sealed partial class MainWindowViewModel
         var enabled=stage.Where(p=>p.Value.enabled).Select(p=>p.Key).ToArray();
         var revision=prerequisiteRevision;
         var additions=await Task.Run(()=>s.Dependencies.FindPrerequisitesAsync(requested,enabled,ct),ct);
-        bool Current()=>revision==prerequisiteRevision&&!ct.IsCancellationRequested&&busyCts is null&&
+        bool Current()
+        {
+            using var checkTrace=MasterDebugLog.BeginMethod();
+            return revision==prerequisiteRevision&&!ct.IsCancellationRequested&&busyCts is null&&
             rows.SequenceEqual(Mods)&&!stage.Except(CaptureStage()).Any();
+        }
         if(additions.Length==0||!Current())return;
         var targets=rows.Where(row=>row.MemberCount==1&&row.CanStage&&!row.HasUnavailableSource&&
             additions.Contains(row.Members.Single().Id,PathRules.Comparer)).ToArray();
