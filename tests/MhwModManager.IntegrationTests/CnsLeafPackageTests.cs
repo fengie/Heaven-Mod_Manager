@@ -156,9 +156,27 @@ public sealed class CnsLeafPackageTests
             await Assert.ThrowsAsync<InvalidDataException>(()=>scanner.CaptureAsync(child,ct));
             File.Delete(requirement);
             var definitionPath = Path.Combine(suit.FullName,"colors.dekcns.json");
-            File.WriteAllText(definitionPath, definition.Replace("Blue","Gray"));
-            await Assert.ThrowsAsync<InvalidDataException>(()=>scanner.CaptureAsync(child,ct));
+            // A source edit changes the content-bound IDs of both records. Refresh
+            // must not create replacement providers alongside the saved choices.
+            db.SetPendingModIds([sibling.Id]);
+            foreach (var changed in new[] { definition.Replace("Sky","Azure"), definition.Replace("Blue","Gray"),
+                """[{"UniqueFitID":"Red","DisplayName":"Rose","OutfitPaths":["y"]}]""" })
+            {
+                File.WriteAllText(definitionPath, changed);
+                await catalog.RefreshFoldersAsync(ct);
+                var saved = (await db.GetModsAsync(true,ct)).Where(CnsLeafPackage.IsLeaf).ToArray();
+                Assert.Equal(2, saved.Length);
+                Assert.Contains(saved,m=>m.Id==child.Id && !m.Enabled && m.Priority==child.Priority);
+                Assert.Contains(saved,m=>m.Id==sibling.Id && !m.Enabled && m.Priority==sibling.Priority);
+                Assert.Equal(sibling.Id,Assert.Single(db.GetPendingModIds()));
+                await Assert.ThrowsAsync<InvalidDataException>(()=>scanner.CaptureAsync(child,ct));
+            }
+            db.SetPendingModIds([]);
             File.WriteAllText(definitionPath,definition);
+            await catalog.RefreshFoldersAsync(ct);
+            Assert.Equal(2, (await db.GetModsAsync(true,ct)).Count(CnsLeafPackage.IsLeaf));
+            Assert.Equal(4, (await scanner.CaptureAsync(child,ct)).Count);
+            Assert.Equal(4, (await scanner.CaptureAsync(sibling,ct)).Count);
             File.Delete(Path.Combine(suit.FullName,"mesh.utoc"));
             await Assert.ThrowsAsync<InvalidDataException>(()=>scanner.CaptureAsync(child,ct));
             Assert.False(Directory.Exists(game.GameRoot));

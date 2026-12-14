@@ -304,15 +304,30 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
             !m.HasSavedReferences && !pending.Contains(m.Id)).Select(m => m.SourcePath).ToArray();
         var tracked = current.Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
         var leaves = await Task.Run(() => CnsLeafPackage.Discover(eligible, tracked, ct), ct);
+        // Split records use a manifest file as their source. The directory alone
+        // therefore does not appear in tracked, even after successful discovery.
+        var registered = current.Where(m => m.Id.StartsWith(CnsLeafPackage.PartPrefix, StringComparison.Ordinal))
+            .ToLookup(m => Path.GetDirectoryName(m.SourcePath)!, m => m.Id, PathRules.Comparer);
         foreach (var package in leaves)
         {
             ct.ThrowIfCancellationRequested();
             var folder = Path.GetDirectoryName(package.Files[0])!;
+            var saved = registered[folder].ToHashSet(StringComparer.Ordinal);
+            if (saved.Count > 0 && !saved.IsSubsetOf(package.Selections.Select(part => part.Id)))
+            {
+                // Identity includes all definition bytes. Never admit a new generation
+                // beside old choices, even if the source now contains only one outfit.
+                MasterDebugLog.Write("CNS", "Shared package changed. Preserved saved outfits. Restore the original definitions before capture.");
+                continue;
+            }
             if (package.Selections.Length > 0)
             {
                 foreach (var part in package.Selections)
+                {
+                    if (saved.Contains(part.Id)) continue;
                     await db.InsertDiscoveredModAsync(part.Id, part.Title, part.Title, part.Manifest,
                         priority++, ct, queueAutomaticDiscovery: false, category: "CNS");
+                }
                 continue;
             }
             await db.InsertDiscoveredModAsync(package.Id, Path.GetFileName(folder), package.Title, folder,
