@@ -99,6 +99,16 @@ public sealed partial class MainWindowViewModel
         finally { suppressBulkSelectionNotifications = false; NotifyBulkSelection(); }
     }
 
+    internal void ReportSelectionLimits(IEnumerable<ModRowViewModel> visible)
+    {
+        using var trace=MasterDebugLog.BeginMethod();
+        var held=visible.Where(row=>!row.CanStage).ToArray();
+        var review=held.Count(row=>!row.CanEditParts);
+        StatusText=$"Selected {BulkSelectedCount} eligible mod(s)." +
+            (review>0?$" {review} need layout review. Inspect Existing Mod Layouts before enabling.":"") +
+            (held.Length>review?$" {held.Length-review} require individual choices in Details.":"");
+    }
+
     [RelayCommand]
     private void SelectAllVisible()
     {
@@ -107,7 +117,7 @@ public sealed partial class MainWindowViewModel
         suppressBulkSelectionNotifications = true;
         try { foreach (var row in targets) row.BulkSelected = true; }
         finally { suppressBulkSelectionNotifications = false; NotifyBulkSelection(); }
-        StatusText = $"Marked {targets.Length} visible mod(s). No game files changed.";
+        ReportSelectionLimits(ModsView.Cast<ModRowViewModel>());
     }
 
     [RelayCommand]

@@ -107,7 +107,8 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
                     try
                     {
                         if ((folder.Attributes & FileAttributes.ReparsePoint)!=0) { entries[folder.FullName]=null; continue; }
-                        entries[folder.FullName]=folder.EnumerateDirectories().Skip(1).Any() &&
+                        entries[folder.FullName]=WuchangLayout.Matches(scanner.Profile) && folder.EnumerateFiles("cloth*_p.pak").Any() ||
+                            folder.EnumerateDirectories().Skip(1).Any() &&
                             folder.EnumerateFiles().Take(17).Any(file=>file.Extension.Equals(".txt",StringComparison.OrdinalIgnoreCase) ||
                                 file.Extension.Equals(".md",StringComparison.OrdinalIgnoreCase));
                     }
@@ -129,6 +130,8 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         var inspectedFamilyRoots = new HashSet<string>(PathRules.Comparer);
         var savedShelves = inspectShelf is null ? null : await db.ReadShelfEntriesAsync(ct);
         var protectedSourceIds = current.Where(row => row.HasSavedReferences).Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+        var pendingIds=db.GetPendingModIds().ToHashSet(PathRules.Comparer);
+        protectedSourceIds.UnionWith(pendingIds);
         var priority=100000;
         foreach(var (dir,mayHaveFamily) in directories)
         {
@@ -138,6 +141,10 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
             {
                 inspectedFamilyRoots.Add(dir);
                 if (mayHaveFamily is null) continue;
+                if (WuchangLayout.Matches(scanner.Profile) && mayHaveFamily.Value &&
+                    !verifiedFamilyRoots.Contains(dir) && tracked is not null &&
+                    tracked.Any(m=>!m.CanInspectCollection || m.HasSavedReferences || pendingIds.Contains(m.Id)) &&
+                    Directory.EnumerateFiles(dir,"cloth*_p.pak").Any())continue;
                 if (mayHaveFamily.Value && await DiscoverFamilyAsync(dir,priority,ct)) continue;
                 if (verifiedFamilyRoots.Contains(dir))
                 {
@@ -231,6 +238,29 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         Volatile.Write(ref reconciledTopLevelFolders, directories.Select(entry=>entry.Key).ToHashSet(PathRules.Comparer));
     }
 
+    private async Task<bool> IsCoveredClothingAsync(string source,IEnumerable<ModDescriptor> mods,CancellationToken ct)
+    {
+        using var trace=MasterDebugLog.BeginMethod();
+        var peer=Path.Combine(modsRoot,Path.GetFileName(source));
+        if(PathRules.Comparer.Equals(peer,source) ||
+            !mods.Any(m=>PathRules.Comparer.Equals(m.SourcePath,peer) && m.FamilyRole=="Main" &&
+                !m.IsSuperseded && !m.RequiresLayoutReview && !m.NeedsRevalidation))return false;
+        var parts=WuchangLayout.Clothing(source,scanner.Profile,ct);
+        var original=WuchangLayout.Clothing(peer,scanner.Profile,ct);
+        if(parts is null || original is null || parts.Length!=original.Length ||
+            File.Exists(Path.Combine(source,"mod-intake.json")))return false;
+        foreach(var part in parts)
+        {
+            var path=Path.Combine(part.SourceDirectory,part.Files![0]);
+            var target=Path.Combine(peer,Path.GetRelativePath(source,path));
+            if(!original.Any(p=>PathRules.Comparer.Equals(Path.Combine(p.SourceDirectory,p.Files![0]),target)))return false;
+            CheckShelfSourceComponents(path);
+            CheckShelfSourceComponents(target);
+            if(await shelfCopyHashes.ContentAsync([new FileInfo(path)],ct)!=await shelfCopyHashes.ContentAsync([new FileInfo(target)],ct))return false;
+        }
+        return true;
+    }
+
     private async Task ReconcileShelfAsync(string shelf, IReadOnlyList<ManagedCollectionUnit> units,
         IReadOnlyList<ModCatalogSourceIdentity> wrappers, IEnumerable<(string Id,string Role,string? Canonical)> previous,
         int priority, HashSet<string> verifiedFamilyRoots, HashSet<string> inspectedFamilyRoots, HashSet<string> protectedSourceIds,
@@ -255,6 +285,14 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         {
             var wasFamily = verifiedFamilyRoots.Contains(unit.SourcePath);
             var foundFamily = false;
+            if(!wasFamily && unit.NeedsReview && WuchangLayout.Matches(scanner.Profile) &&
+                PathRules.Comparer.Equals(Path.GetFileName(shelf),"~mods") &&
+                byPath[unit.SourcePath].All(m=>!m.Enabled && !protectedSourceIds.Contains(m.Id)) &&
+                await Task.Run(()=>IsCoveredClothingAsync(unit.SourcePath,all,ct),ct))
+            {
+                foreach(var copy in byPath[unit.SourcePath])entries.Add((copy.Id,"wrapper",null));
+                continue;
+            }
             if ((wasFamily || unit.NeedsReview) && !PathRules.Comparer.Equals(unit.SourcePath,shelf))
             {
                 inspectedFamilyRoots.Add(unit.SourcePath);
@@ -263,7 +301,9 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
             }
             if (foundFamily || wasFamily)
             {
-                foreach(var wrapper in byPath[unit.SourcePath].Where(mod=>!mod.Enabled))
+                foreach(var wrapper in byPath[unit.SourcePath].Where(mod=>!mod.Enabled &&
+                    !(foundFamily && WuchangLayout.Matches(scanner.Profile) &&
+                      Directory.EnumerateFiles(unit.SourcePath,"cloth*_p.pak").Any())))
                     entries.Add((wrapper.Id,"wrapper",null));
                 continue;
             }

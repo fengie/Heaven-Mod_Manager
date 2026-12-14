@@ -145,6 +145,7 @@ public partial class ModRowViewModel:ObservableObject
     public string? Category{get;}
     public IReadOnlyList<ModDescriptor> Members{get;}
     private readonly IReadOnlyList<ModDescriptor> _compositionMembers;
+    private readonly string? authoredBaseId;
     public IReadOnlyList<ModDescriptor> ArchivedMembers{get;}
     public ObservableRangeCollection<ModPartRowViewModel> Parts{get;}=[];
     public ObservableRangeCollection<ModFamilySuggestionRow> SuggestedParents{get;}=[];
@@ -319,6 +320,14 @@ public partial class ModRowViewModel:ObservableObject
         // A texture match affects presentation only. It cannot introduce or
         // satisfy a required dependency, even when the texture is already on.
         addonLabels = family.AddonLabels;
+        // Individual material patches have independent PAK file identities.
+        // Ordinary directory-based families keep their existing bulk behavior.
+        if(Members.Count>1 && Members.Count(m=>m.FamilyRole=="Main")==1 &&
+            Members.Where(m=>m.FamilyRole=="Optional").All(m=>m.AuthoredPartLabel is not null &&
+                m.SourcePath.EndsWith(".pak",StringComparison.OrdinalIgnoreCase)) &&
+            Members.All(m=>m.FamilyId==Members[0].FamilyId && m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true &&
+                m.ChoiceGroup is null && m.FamilyRole is "Main" or "Optional"))
+            authoredBaseId=Members.Single(m=>m.FamilyRole=="Main").Id;
         // A parameter family has no base switch. Its independent choices must
         // not be reduced to a single checkbox that only stages the extras.
         IEnumerable<ModDescriptor> displayOrder = Members;
@@ -389,6 +398,7 @@ public partial class ModRowViewModel:ObservableObject
             foreach(var member in Members)
             {
                 var current = _stagedMembers[member.Id];
+                if(value.Value && authoredBaseId is not null && member.Id!=authoredBaseId)continue;
                 _stagedMembers[member.Id]=(value.Value && (member.ChoiceGroup is null || choices.Contains(member.Id)),current.priority);
             }
         }
@@ -527,7 +537,9 @@ public partial class ModRowViewModel:ObservableObject
         foreach(var part in Parts)if(_stagedMembers.TryGetValue(part.MemberId,out var state))part.SetSilently(state.enabled);}
     private void SetSummaryFromMembers(){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        _updatingSummary=true;try{var enabled=StagedEnabledMembers;StagedEnabled=enabled==0?false:enabled==MemberCount?true:null;}finally{_updatingSummary=false;}SyncParts();RaiseStateChanged();}
+        _updatingSummary=true;try{var enabled=StagedEnabledMembers;StagedEnabled=enabled==0?false:
+            authoredBaseId is not null && _stagedMembers[authoredBaseId].enabled ? true :
+            enabled==MemberCount?true:null;}finally{_updatingSummary=false;}SyncParts();RaiseStateChanged();}
     private void RaiseStateChanged(){
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         OnPropertyChanged(nameof(Priority));OnPropertyChanged(nameof(AppliedEnabled));OnPropertyChanged(nameof(AppliedEnabledMembers));OnPropertyChanged(nameof(HasStagedChanges));OnPropertyChanged(nameof(StagedEnabledMembers));OnPropertyChanged(nameof(WillEnable));OnPropertyChanged(nameof(WillDisable));OnPropertyChanged(nameof(PendingStateLabel));OnPropertyChanged(nameof(StateLabel));OnPropertyChanged(nameof(PartsLabel));}

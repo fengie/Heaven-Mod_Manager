@@ -24,6 +24,7 @@ public static class AuthoredPackageFamily
     {
         using var trace = MasterDebugLog.BeginMethod();
         SafeRecursiveTraversal.EnsureRootIsNotReparse(root);
+        if(WuchangLayout.Clothing(root,game,ct) is { } clothing)return clothing;
         var dirs = Directory.EnumerateDirectories(root).Take(33).ToArray();
         if (dirs.Length is < 2 or > 32) return [];
         Array.Sort(dirs, PathRules.Comparer);
