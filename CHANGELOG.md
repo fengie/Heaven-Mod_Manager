@@ -1,3 +1,9 @@
+# v8.8.199 — December 13, 2026
+
+- Choose a base outfit and layer compatible pieces over it. Identical sources share an option. Overlapping changes still require review.
+- Select supported WUCHANG clothing and material patches individually. Select All explains which entries need review or a choice in Details.
+- See separate totals for managed mods, files detected on disk and read-only references.
+
 # v8.8.198 — December 13, 2026
 
 - Select supported Custom Nanosuit System outfits individually, including choices with shared assets. Bundled and unresolved entries remain separate. Refresh keeps existing choices stable.
