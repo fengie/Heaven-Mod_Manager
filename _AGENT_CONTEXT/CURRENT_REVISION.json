@@ -49,6 +49,13 @@
                                           "runId":  49182701170,
                                           "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.196-heaven-windows-closure.log"
                                       },
+    "lastClosedVerification": {
+        "sourceSha": "8e3aa2697f3c4041c1beeff233dea15167da2727",
+        "updaterBuild": 768,
+        "installedClientE2ERun": 49184148864,
+        "evidence": "https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49184148864/artifacts/16705955936",
+        "artifactSha256": "4fcfded98390725bdec2c444b24b5c6b05b5cdf854cf99178d36d22f36ef1167"
+    },
     "publishedRelease":  {
                              "tag":  "updater-main-768",
                              "version":  "8.8.196",
