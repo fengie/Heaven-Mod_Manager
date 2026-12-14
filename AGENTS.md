@@ -1,12 +1,8 @@
 # Agent Instructions — Heaven Mod Manager (MHW product)
 
-This repository, `fengie/Heaven-Mod_Manager@main`, is the canonical working state for the MHW Manual Mod Manager product only. The mandatory global programming-agent bootstrap, reusable engineering doctrine, shared Git policy, personal plugins, Heaven Bridge, Agent Control, and reusable operator/developer tools are owned by `fengie/heaven-toolbox@main`.
+Start with the player's workflow and what would prove it works. `fengie/Heaven-Mod_Manager@main` owns the multi-game Manager, tests, product evidence and continuity. Keep reusable tools, training and agent infrastructure in `fengie/heaven-toolbox@main`. Keep only necessary product adapters here.
 
-## Authority and truth
-
-Higher-priority platform/safety instructions and the user's current explicit request outrank repository guidance. For MHW work, fresh MHW repository/runtime evidence defines product truth. Heaven Toolbox defines reusable global defaults; MHW defines only MHW-specific source, tests, `_AGENT_CONTEXT/`, product workflows/scripts, bugs, plans, release state, evidence, and continuity.
-
-Do not recreate independent global training, plugin, bridge, Agent Control, or shared-tool copies in this repository. Reusable changes land in Heaven Toolbox first. MHW may keep only product-specific adapters when a real product dependency requires one.
+Platform, safety and current user instructions take precedence. Verify Manager behavior against current source and the installed build separately. Preserve ownership, review and rollback.
 
 ## Mandatory Toolbox-first bootstrap
 
@@ -68,7 +64,9 @@ The README is a current-state surface, not the historical release ledger. Its re
 
 ## Collaboration and continuity
 
-Use one primary owner per mutable boundary. Senior context is best spent on architecture, difficult reasoning, review, integration, and verification; bounded mechanical work may be delegated when that is actually cheaper to synthesize.
+Keep one integration owner. Reuse running checks and one observer per job. Follow current Toolbox guidance for delegation.
+
+For UI changes test light and dark modes at narrow and normal widths. Check keyboard focus, scrolling and retained selections. Exercise failures with disposable data. Verify visible recovery guidance and a matching private diagnostic. For deployment changes compare planned and actual paths and bytes against an independent baseline, then verify Undo. Keep personal libraries and game files untouched during tests.
 
 A completed task must leave durable successor context that works without private chat history: exact revision, what changed, checks actually run, integration state, unresolved risks/assumptions, and ordered next actions.
 
