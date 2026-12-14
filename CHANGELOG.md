@@ -1,5 +1,6 @@
-# v8.8.199 — December 13, 2026
+# v8.8.199 — December 14, 2026
 
+- In Outfits, press Ctrl+F to find armor, a model ID or an outfit. Enter selects the first match and Esc clears the search. Scroll Outfit options separately from the armor list.
 - Choose a base outfit and layer compatible pieces over it. Identical sources share an option. Overlapping changes still require review.
 - Select supported WUCHANG clothing and material patches individually. Select All explains which entries need review or a choice in Details.
 - See separate totals for managed mods, files detected on disk and read-only references.
