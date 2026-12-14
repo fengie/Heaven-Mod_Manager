@@ -1,6 +1,6 @@
-# v8.8.201 â€” Update the database and hashing libraries
+# v8.8.202 — Include local prerequisites with mod selections
 
-Release candidate, pending verification. Verify #1225 and #1226 on the packaged build. Confirm both 11.0.1 libraries, disposable catalog intake, restart, Apply and Undo. Preserve earlier receiving checks.
+Release candidate, pending verification. Verify #1230 in the installed build. Select a WUCHANG Steam PAK with one local enabler. Check decline, inclusion, Discard, Apply and Undo in a disposable library. Preserve the pending #1225 and #1226 receiving checks.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 

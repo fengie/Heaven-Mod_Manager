@@ -1,14 +1,18 @@
-# v8.8.201 — MHW Manual Mod Manager
+# v8.8.202 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 07:40:16 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 12:20:13 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.201**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.202**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.202 — Include local prerequisites with mod selections
+
+- When you select a mod, Manager can offer required local packages together. Review the names and include only sources you trust. Apply Mod Changes installs the selection together. WUCHANG Steam detects complete Mod Enabler packages by layout.
 
 ## v8.8.201 — Update the database and hashing libraries
 
@@ -18,18 +22,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - If Manager cannot read your settings, it leaves the file alone and starts with temporary settings and automatic mod activation off.
 - If a save fails, Manager keeps your changes in memory and shows an error with a diagnostic reference. Check file access before closing Manager.
-
-## v8.8.199 — Compose armor layers and inspect WUCHANG selections
-
-- In Outfits, press Ctrl+F to find armor, a model ID or an outfit. Enter selects the first match and Esc clears the search. Scroll Outfit options separately from the armor list.
-- Choose a base outfit and layer compatible pieces over it. Identical sources share an option. Overlapping changes still require review.
-- Select supported WUCHANG clothing and material patches individually. Select All explains which entries need review or a choice in Details.
-- See separate totals for managed mods, files detected on disk and read-only references.
-
-## v8.8.198 — Choose individual Stellar Blade outfits and see manual installs
-
-- Select supported Custom Nanosuit System outfits individually, including choices with shared assets. Bundled and unresolved entries remain separate. Refresh keeps existing choices stable.
-- Return to Manager after adding or removing files to refresh the current game. On disk identifies detected files and does not confirm loading in game.
 
 ## Current plans & progress
 

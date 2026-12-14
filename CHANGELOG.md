@@ -1,3 +1,7 @@
+# v8.8.202 — December 14, 2026
+
+- When you select a mod, Manager can offer required local packages together. Review the names and include only sources you trust. Apply Mod Changes installs the selection together. WUCHANG Steam detects complete Mod Enabler packages by layout.
+
 # v8.8.201 — December 14, 2026
 
 - Updated Microsoft.Data.Sqlite and System.IO.Hashing to 11.0.1. No library migration is required.

@@ -1,6 +1,6 @@
-# v8.8.201 — Update the database and hashing libraries
+# v8.8.202 — Include local prerequisites with mod selections
 
-Release candidate, pending verification. Verify #1225 and #1226 on the packaged build. Confirm both 11.0.1 libraries, disposable catalog intake, restart, Apply and Undo. Preserve earlier receiving checks.
+Release candidate, pending verification. Verify #1230 in the installed build. Select a WUCHANG Steam PAK with one local enabler. Check decline, inclusion, Discard, Apply and Undo in a disposable library. Preserve the pending #1225 and #1226 receiving checks.
 
 ## Prior release
 

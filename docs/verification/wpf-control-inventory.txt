@@ -437,6 +437,7 @@ ViewModels/MainWindowViewModel.Import.cs | ImportArchive | OpenFileDialog dlg |
 ViewModels/MainWindowViewModel.ManagedCollections.cs | InspectExistingModCollections | ModLayoutReviewWindow  |
 ViewModels/MainWindowViewModel.ManagedCollections.cs | ReanalyzeManagedCollections | MessageBox.Show | "Preview existing mod collection separation"
 ViewModels/MainWindowViewModel.ManagedCollections.cs | ReanalyzeManagedCollections | ModIntakeReviewWindow  |
+ViewModels/MainWindowViewModel.Prerequisites.cs | CheckPrerequisitesAsync | MessageBox.Show | "Mod prerequisites"
 ViewModels/MainWindowViewModel.Workflows.cs | OpenWorkflows | WorkflowWindow window |
 WorkflowWindow.xaml |  | TabControl | Name=Tabs ; SelectionChanged=PageChanged
 WorkflowWindow.xaml |  | TabItem | Header=Compatibility Rules
