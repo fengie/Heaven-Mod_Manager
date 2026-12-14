@@ -2,29 +2,44 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.196
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Verify #1147 in the installed build with two different errors. Use Older and Newer by keyboard, match each reference and storage status, and verify dismissal and switching games clear the list.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
-Verify #1147 with released assemblies and disposable storage. Exercise saved, rejected, ignored and removed reports, matching references, recovery details and game changes.
+> ## Current delivery candidate: v8.8.196
+>
+> Verify #1147 in the installed build with two different errors. Use Older and Newer by keyboard, match each reference and storage status, and verify dismissal and switching games clear the list.
+>
+> Verify #1147 with released assemblies and disposable storage. Exercise saved, rejected, ignored and removed reports, matching references, recovery details and game changes.
+>
+> Verify #1121 by switching WUCHANG and Stellar Blade in both directions, scrolling and checking read-only rows and managed controls. Verify #1180 with installed assemblies and disposable Sifu sources. Compare staged collisions, clear pairs and incomplete coverage. Preserve active choices and confirm refusal leaves game files untouched.
+>
+> Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
+>
+> Verify #1121 installed switches between identical providers, row state, journal and Undo on disposable copies. Compare the preferred source and deployed bytes independently. Test refresh failures without repeating an already committed switch.
+>
+> Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
+>
+> Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
+>
+> H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
+>
+> [Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
 
-Verify #1121 by switching WUCHANG and Stellar Blade in both directions, scrolling and checking read-only rows and managed controls. Verify #1180 with installed assemblies and disposable Sifu sources. Compare staged collisions, clear pairs and incomplete coverage. Preserve active choices and confirm refusal leaves game files untouched.
-
-Verify #1181 with released assemblies on disposable NTFS roots. Preserve replacements before and after identity capture and confirm normal Undo restores the original layout.
-
-Verify #1121 installed switches between identical providers, row state, journal and Undo on disposable copies. Compare the preferred source and deployed bytes independently. Test refresh failures without repeating an already committed switch.
-
-Verify #1121 installed library choices and #946 inventory recovery. Explicit Auto Select remains unresolved under #1137. H2 private startup and restart left optional trios off. Test installed discovery, manual selection, Undo and Sifu component choices separately. Preserve the #1137 pending write and #1164 recovery.
-
-Verify installed outfit winners and scroll mixed external and managed rows in both directions (#1121). H2 verified 19 named provider files against deployed bytes and reproduced the recycled row failure in an isolated grid. Check the installed build separately. Preserve the prior library and recovery data.
-
-H1 operation alert source 3cd643c9 passed 71 focused checks, including a failed refresh and a refused error report in a disposable database. Verify the installed ERROR panel, keyboard dismissal and recovery in both themes (#946). Preserve existing release gates and confirm updater health separately.
-
-[Nested layout review](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7667831795) covered 160 physical sources under eight folders on H2 with the candidate method. Combined source 13183f68 passed 100 focused checks on H1. Verify the installed command, 1,209 unique members on the unchanged fixture, and the final row at compact size. Check both themes, keyboard focus and the footer (#1079). Confirm [8.8.187 publication](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49079886058) and installed health separately.
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Current release acceptance
 
-[Windows run 48997787985](https://github.com/fengie/Heaven-Mod_Manager/actions/runs/48997787985) covers v8.8.183 source 0f25c7caf654cd0d23a701e1112217d690d1adb7. [Build 749](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-749) is published. Verify installed behavior separately.
+Current v8.8.196 Windows verification: source `8e3aa2697f3c4041c1beeff233dea15167da2727`; run `49182701170` (0 failures).
+
+Verified immutable GitHub release: [updater-main-768](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-768), exact source `8e3aa2697f3c4041c1beeff233dea15167da2727`, ZIP SHA-256 `d6d85f297617d536430ec4f79c3236ce36187bbeb21909b0a319b21d05ffee35` and manifest SHA-256 `c38f48c0e6a69e086b8282dad5352476de96e0bb838b21c5ef0045e93a331b83`. Public release and tag ref independently match the built artifact.
+
+This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
+
+Unresolved receiving, recovery and ownership obligations in the preserved preparation notes remain current until independently verified. Review those criteria in this document; only prior source/publication phase instructions are superseded by this receipt.
 
 ## Installed workflow checks
 
