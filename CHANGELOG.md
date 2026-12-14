@@ -1,3 +1,7 @@
+# v8.8.204 — December 14, 2026
+
+- When Sifu or another Unreal game has conflicting PAK assets, review shows the asset count, a conflicting pair and both filenames. Stage off either package to recheck the remaining selection. Only Apply changes game files.
+
 # v8.8.203 — December 14, 2026
 
 - Manager now offers individual checkboxes for complete CNS outfits with trailing commas in their definitions. Apply creates valid JSON without modifying the originals. Review rows identify missing or multiple PAKs and invalid JSON lines.

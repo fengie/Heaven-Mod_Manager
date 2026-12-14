@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.204 | December 14, 2026 · 03:17:39 PM EST | Resolve conflicting PAK selections from deployment review |
 | 8.8.203 | December 14, 2026 · 01:51:16 PM EST | Make more Stellar Blade CNS outfits selectable |
 | 8.8.202 | December 14, 2026 · 12:20:13 PM EST | Include local prerequisites with mod selections |
 | 8.8.201 | December 14, 2026 · 07:40:16 AM EST | Update the database and hashing libraries |

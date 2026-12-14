@@ -1,14 +1,18 @@
-# v8.8.203 — MHW Manual Mod Manager
+# v8.8.204 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 01:51:16 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 03:17:39 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.203**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.204**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.204 — Resolve conflicting PAK selections from deployment review
+
+- When Sifu or another Unreal game has conflicting PAK assets, review shows the asset count, a conflicting pair and both filenames. Stage off either package to recheck the remaining selection. Only Apply changes game files.
 
 ## v8.8.203 — Make more Stellar Blade CNS outfits selectable
 
@@ -17,10 +21,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 ## v8.8.202 — Include local prerequisites with mod selections
 
 - When you select a mod, Manager can offer required local packages together. Review the names and include only sources you trust. Apply Mod Changes installs the selection together. WUCHANG Steam detects complete Mod Enabler packages by layout.
-
-## v8.8.201 — Update the database and hashing libraries
-
-- Updated Microsoft.Data.Sqlite and System.IO.Hashing to 11.0.1. No library migration is required.
 
 ## Current plans & progress
 
