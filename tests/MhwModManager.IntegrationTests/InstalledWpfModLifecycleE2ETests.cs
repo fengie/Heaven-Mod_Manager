@@ -10,6 +10,84 @@ using Xunit;
 
 namespace MhwModManager.IntegrationTests;
 
+// Exercise the catalog independently of the hosted, fixed-count UI suite.
+public sealed class SavedShelfCatalogTests
+{
+    private static CancellationToken TestToken => TestContext.Current.CancellationToken;
+
+    internal static async Task<(string first, string second, string[] duplicateNames, Dictionary<string, byte[]> files)>
+        SeedSavedShelfAsync(string installed, MhwModManager.Storage.ManagerDatabase db)
+    {
+        var wrapper = Directory.CreateDirectory(Path.Combine(installed, "Travel shelf")).FullName;
+        var first = Directory.CreateDirectory(Path.Combine(wrapper, "Blue Outfit")).FullName;
+        var second = Directory.CreateDirectory(Path.Combine(wrapper, "Deeper", "Gold Outfit")).FullName;
+        var files = new Dictionary<string, byte[]>
+        {
+            [Path.Combine(first, "blue_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Blue", [1, 2, 3]),
+            [Path.Combine(first, "blue_P.sig")] = [9],
+            [Path.Combine(second, "gold_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Gold", [4, 5, 6]),
+            [Path.Combine(second, "gold_P.sig")] = [9]
+        };
+        foreach (var choice in new[] { "Low", "High" })
+        {
+            var option = Directory.CreateDirectory(Path.Combine(wrapper, "Choose options", choice));
+            files[Path.Combine(option.FullName, "option.pak")] = System.Text.Encoding.UTF8.GetBytes(choice);
+        }
+        // Two plain folders arrived while Manager was closed. Neither has a saved index.
+        var duplicateNames = new[] { "Amber Costume", "Coral Costume" };
+        foreach (var name in duplicateNames)
+        {
+            var source = Directory.CreateDirectory(Path.Combine(installed, name));
+            Directory.CreateDirectory(Path.Combine(source.FullName, "Extras"));
+            files[Path.Combine(source.FullName, "costume_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Costume", [11, 12, 13]);
+            files[Path.Combine(source.FullName, "README.txt")] = [65, 66];
+        }
+        foreach (var (path, bytes) in files) File.WriteAllBytes(path, bytes);
+        await db.InsertDiscoveredModAsync("old-shelf", "Travel shelf", "Travel shelf", wrapper, 10, TestToken);
+        await db.InsertDiscoveredModAsync("saved-blue", "Blue Outfit", "Blue Outfit", first, 42, TestToken);
+        await db.FinishDiscoveryAsync(["old-shelf","saved-blue"],TestToken); // Existing catalog predates automatic intake.
+
+        return (first, second, duplicateNames, files);
+    }
+
+    [Fact]
+    public async Task SavedShelfCatalogRetainsBothNamedChildrenAcrossRefresh()
+    {
+        var root = Directory.CreateTempSubdirectory("mhw-saved-shelf-").FullName;
+        var db = new MhwModManager.Storage.ManagerDatabase(Path.Combine(root,"State","manager.db"));
+        try
+        {
+            await db.InitializeAsync(TestToken);
+            var game = GameProfile.Generic("e2e-game-a", "E2E Fake Game A", Path.Combine(root,"game"),
+                "FakeA.exe", @"Quartz\Content\Paks", "unreal-paks");
+            var installed = GameModStorage.Resolve(root, game).InstalledRoot;
+            var (first, second, duplicateNames, files) = await SeedSavedShelfAsync(installed, db);
+            var intake = new MhwModManager.Automation.GameModIntakeService(root, Path.Combine(root,"State"), () => [game]);
+            var scanner = new ModScanner(db, new BlobStore(Path.Combine(root,"blobs"),db), new HashingService(), game);
+            var catalog = new CatalogService(db, scanner, installed,
+                inspectShelf: (dir, ct) => intake.InspectManagedShelf(dir, game, ct),
+                discoverChildren: (dir, ct) => intake.SelectableManagedFolders(dir, game, ct));
+            for (var pass = 0; pass < 2; pass++)
+            {
+                await catalog.RefreshFoldersAsync(TestToken);
+                var rows = await db.GetModsAsync(TestToken);
+                Assert.Equal("saved-blue", Assert.Single(rows, m => m.SourcePath == first).Id);
+                Assert.Equal("Gold Outfit", Assert.Single(rows, m => m.SourcePath == second).DisplayName);
+                Assert.Single(rows, m => duplicateNames.Contains(m.DisplayName));
+                Assert.All(rows, row => Assert.False(row.Enabled));
+            }
+            foreach (var (path, bytes) in files) Assert.Equal(bytes, File.ReadAllBytes(path));
+        }
+        finally
+        {
+            await using (var connection = await db.OpenAsync(CancellationToken.None))
+                Microsoft.Data.Sqlite.SqliteConnection.ClearPool(connection);
+            Directory.Delete(root, recursive:true);
+        }
+    }
+
+}
+
 /// <summary>
 /// Runs an actual published WinExe in a disposable Windows runner and drives its
 /// native accessibility tree. The normal test suite reports SKIP; only the hosted
@@ -55,48 +133,43 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
     public async Task PreviouslyCatalogedCollectionShowsItsIndividualModsOnOpen()
     {
         using var run = new DisposableWpfRun(seedInbox: false, unreal: true);
-        var wrapper = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, "Travel shelf")).FullName;
-        var first = Directory.CreateDirectory(Path.Combine(wrapper, "Blue Outfit")).FullName;
-        var second = Directory.CreateDirectory(Path.Combine(wrapper, "Deeper", "Gold Outfit")).FullName;
-        var files = new Dictionary<string, byte[]>
-        {
-            [Path.Combine(first, "blue_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Blue", [1, 2, 3]),
-            [Path.Combine(first, "blue_P.sig")] = [9],
-            [Path.Combine(second, "gold_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Gold", [4, 5, 6]),
-            [Path.Combine(second, "gold_P.sig")] = [9]
-        };
-        foreach (var choice in new[] { "Low", "High" })
-        {
-            var option = Directory.CreateDirectory(Path.Combine(wrapper, "Choose options", choice));
-            files[Path.Combine(option.FullName, "option.pak")] = System.Text.Encoding.UTF8.GetBytes(choice);
-        }
-        // Two plain folders arrived while Manager was closed. Neither has a saved index.
-        var duplicateNames = new[] { "Amber Costume", "Coral Costume" };
-        foreach (var name in duplicateNames)
-        {
-            var source = Directory.CreateDirectory(Path.Combine(run.InstalledRoot, name));
-            Directory.CreateDirectory(Path.Combine(source.FullName, "Extras"));
-            files[Path.Combine(source.FullName, "costume_P.pak")] = UnrealPackageFixtures.Pak("Acceptance/Costume", [11, 12, 13]);
-            files[Path.Combine(source.FullName, "README.txt")] = [65, 66];
-        }
-        foreach (var (path, bytes) in files) File.WriteAllBytes(path, bytes);
         var db = run.OpenCatalog();
         try
         {
             await db.InitializeAsync(TestToken);
-            await db.InsertDiscoveredModAsync("old-shelf", "Travel shelf", "Travel shelf", wrapper, 10, TestToken);
-            await db.InsertDiscoveredModAsync("saved-blue", "Blue Outfit", "Blue Outfit", first, 42, TestToken);
-            await db.FinishDiscoveryAsync(["old-shelf","saved-blue"],TestToken); // Existing catalog predates automatic intake.
-
+            var (first, second, duplicateNames, files) = await SavedShelfCatalogTests.SeedSavedShelfAsync(run.InstalledRoot, db);
             var window = await WaitForMainWindowAsync(run.Launch(), TestToken);
             await SelectModsTabAsync(window, TestToken);
             var grid = await WaitForElementAsync(() => Find(window, e => e.Current.ControlType == ControlType.DataGrid
                 && e.Current.Name == "Mod library"), UiTimeout, "ordinary collection library", TestToken);
+            // A virtualized DataGrid only exposes checkboxes for realized cells.
+            // Traverse the unfiltered grid without selecting or changing any package.
+            AutomationElement? RevealToggle(string name)
+            {
+                var toggle = FindModToggle(grid, name);
+                if (toggle is not null && !toggle.Current.IsOffscreen) return toggle;
+                var item = grid.FindFirst(TreeScope.Descendants, new AndCondition(
+                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem),
+                    new PropertyCondition(AutomationElement.NameProperty, name)));
+                if (item is not null && item.TryGetCurrentPattern(ScrollItemPattern.Pattern, out var pattern)
+                    && pattern is ScrollItemPattern scrollItem)
+                    scrollItem.ScrollIntoView();
+                else if (grid.TryGetCurrentPattern(ScrollPattern.Pattern, out var scrolling)
+                    && scrolling is ScrollPattern scroll && scroll.Current.VerticallyScrollable)
+                    scroll.Scroll(ScrollAmount.NoAmount, scroll.Current.VerticalScrollPercent >= 100
+                        ? ScrollAmount.LargeDecrement : ScrollAmount.SmallIncrement);
+                return null;
+            }
             foreach (var name in new[] { "Blue Outfit", "Gold Outfit" })
             {
-                var row = await WaitForElementAsync(() => FindModToggle(grid, name), UiTimeout, name, TestToken);
+                var row = await WaitForElementAsync(() => RevealToggle(name), UiTimeout, name, TestToken);
                 if(name=="Blue Outfit")Assert.Equal(ToggleState.Off, ((TogglePattern)row.GetCurrentPattern(TogglePattern.Pattern)).Current.ToggleState);
             }
+            var discovered = await db.GetModsAsync(TestToken);
+            Assert.Contains(discovered, m => m.SourcePath == second && m.DisplayName == "Gold Outfit");
+            var costume = Assert.Single(discovered, m => duplicateNames.Contains(m.DisplayName));
+            await WaitForElementAsync(() => RevealToggle(costume.DisplayName), UiTimeout,
+                "visible unique costume", TestToken);
             Assert.Null(FindModToggle(grid, "Travel shelf"));
             await WaitForAsync(() => duplicateNames.Count(name => FindModToggle(grid, name) is not null) == 1,
                 UiTimeout, "one selectable package for two identical source folders", TestToken);
