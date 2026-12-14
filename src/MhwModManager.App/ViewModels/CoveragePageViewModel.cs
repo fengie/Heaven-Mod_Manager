@@ -52,7 +52,7 @@ public sealed class CoveragePageViewModel
             var choices = options[x.ModelId].OrderBy(o => o.DisplayName, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(o => o.ModId, StringComparer.Ordinal)
                 .Select((o,index)=>o with { SourceNumber=index+1 }).ToArray();
-            return new OutfitRow(x.Armor, x.ModelId, choices.Count(o=>o.CopyOf is null || o.WinningFiles>0 || o.IsLayer || o.IsPreferred), x.WinningPieces,
+            return new OutfitRow(x.Armor, x.ModelId, choices.Length, x.WinningPieces,
                 OutfitStatus(choices), x.PreviewPath, x.Providers) { Options = choices };
         }).ToArray();
         await dispatcher.InvokeAsync(()=>

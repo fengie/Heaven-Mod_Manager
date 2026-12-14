@@ -44,7 +44,9 @@ public sealed class ArmorLayerTests
             var row=vm.OutfitRows.First(r=>r.ModelId==model);
             vm.SelectedOutfit=row;
             Assert.True(row.Options.Count==5,string.Join(",",row.Options.Select(o=>o.ModId+o.FileCount)));
+            Assert.Equal(5,row.Available);
             Assert.Equal(4,row.PickerOptions.Count);
+            Assert.Equal("Outfits (4)",row.OptionsLabel);
             Assert.True(row.PickerOptions.Single(o=>o.ModId=="top").IsPartial);
             await vm.ChooseOutfitCommand.ExecuteAsync(row.PickerOptions.Single(o=>o.ModId=="base"));
             Assert.True(row.Options.Any(o=>o.IsPreferred),vm.OutfitFeedback);

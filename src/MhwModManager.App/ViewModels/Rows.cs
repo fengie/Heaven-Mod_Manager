@@ -618,7 +618,9 @@ public sealed class OutfitRow(string armor,string modelId,int available,string w
         get
         {
             using var trace = MasterDebugLog.BeginMethod();
-            return Available==0 ? "Details" : $"Outfits ({Available})";
+            // Available counts physical sources even when the picker groups copies.
+            var visible=Options.Count==0?Available:PickerOptions.Count;
+            return visible==0 ? "Details" : $"Outfits ({visible})";
         }
     }
     public bool HasPreference
