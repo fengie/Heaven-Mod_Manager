@@ -1,6 +1,6 @@
-# v8.8.206 — Resolve staged conflicts one choice at a time
+# v8.8.207 — Choose individual add-ons in mixed conflict sets
 
-Release candidate, pending verification. Verify #1121 on installed MHW. Stage All, choose outfits in sequence, go back, save, resolve remaining file sets, Apply and Undo. Verify compatible batches stay in Mods.
+Release candidate, pending verification. Verify #1121 with a mixed three-package conflict. Link one checked patch, keep the independent alternative separate, then separate the patch from Mods. Verify staged choices and review before Apply.
 
 ## Prior release
 
