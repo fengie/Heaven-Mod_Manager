@@ -25,6 +25,10 @@ public sealed class CoveragePageViewModel
         var active = options.Count(o => o.WinningFiles > 0);
         if (preferred >= 0 && options[preferred].WinningFiles == 0) return "Pick inactive";
         if (active == 0) return "Available / off";
+        if(preferred>=0 && options.Any(o=>o.IsLayer) &&
+            options.Where(o=>o.IsLayer).All(o=>o.WinningFiles==o.FileCount) &&
+            options.Where(o=>o.IsLayer || o.IsPreferred).Sum(o=>o.WinningFiles)==options[preferred].FileCount &&
+            options.All(o=>o.WinningFiles==0 || o.IsPreferred || o.IsLayer)) return "Layered";
         if (active > 1) return "Mixed";
         if (preferred < 0) return "Load order";
         if (options[preferred].WinningFiles < options[preferred].FileCount) return "Partial";
@@ -46,8 +50,9 @@ public sealed class CoveragePageViewModel
         {
             // Keep each button in the same position when the winning file count changes.
             var choices = options[x.ModelId].OrderBy(o => o.DisplayName, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(o => o.ModId, StringComparer.Ordinal).ToArray();
-            return new OutfitRow(x.Armor, x.ModelId, choices.Length, x.WinningPieces,
+                .ThenBy(o => o.ModId, StringComparer.Ordinal)
+                .Select((o,index)=>o with { SourceNumber=index+1 }).ToArray();
+            return new OutfitRow(x.Armor, x.ModelId, choices.Count(o=>o.CopyOf is null || o.WinningFiles>0 || o.IsLayer || o.IsPreferred), x.WinningPieces,
                 OutfitStatus(choices), x.PreviewPath, x.Providers) { Options = choices };
         }).ToArray();
         await dispatcher.InvokeAsync(()=>

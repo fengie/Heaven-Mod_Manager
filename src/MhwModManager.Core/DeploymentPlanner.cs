@@ -89,6 +89,7 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
         familyBlockers.AddRange(conflictingChoices);
         if (familyBlockers.Count > 0)
             return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], familyBlockers, []);
+        Dictionary<string,string>? explicitComposition=null;
         if (snapshot.ArmorOutfitChoices.Count > 0 && GameAdapters.Resolve(game).SupportsMhwConflictSemantics)
         {
             // Pick one source's complete structural piece. Keep stock fallbacks for files that
@@ -102,12 +103,17 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 selectedPaths[file.Path]=owner;
                 if (file.FileClass == FileClass.Structural) pieces[(model,piece)]=owner;
             }
+            if(ArmorLayers.Resolve(snapshot,enabled.Keys.ToHashSet(StringComparer.Ordinal),selectedPaths) is { } problem)
+                return new(Guid.NewGuid().ToString("N"),DateTimeOffset.UtcNow,[],[new ConflictDecision("<armor>",
+                    ConflictKind.Incompatible,true,null,"outfit-layer",problem,Confidence.Explicit)],[]);
+            if(snapshot.ArmorOutfitChoices.Keys.Any(key=>key.Contains(":layer:",StringComparison.OrdinalIgnoreCase)))
+                explicitComposition=selectedPaths;
             var effectiveFiles = new List<ModFileDescriptor>();
             foreach (var file in snapshot.Files)
             {
                 var pinnedPiece = PathRules.TryGetArmorComponent(file.Path,out var model,out var piece) &&
                     pieces.TryGetValue((model,piece),out var owner) && owner != file.ModId;
-                if (pinnedPiece || selectedPaths.TryGetValue(file.Path,out var selected) && selected != file.ModId)
+                if (selectedPaths.TryGetValue(file.Path,out var selected) ? selected != file.ModId : pinnedPiece)
                 {
                     if (enabled.ContainsKey(file.ModId) && snapshot.ExactWinners.TryGetValue(file.Path,out var exact) && exact==file.ModId)
                         return new(Guid.NewGuid().ToString("N"),DateTimeOffset.UtcNow,[],[new ConflictDecision(file.Path,
@@ -275,6 +281,11 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 // material/physics payload. With identical target paths and verified
                 // content, choosing either physical provider cannot mix generations.
                 // Group identity and overwrite precedence are *not* inferred here.
+                // Every structural target must belong to the explicit, validated
+                // base + layers. Unexpected siblings still need atomic review.
+                if (explicitComposition is not null && bundle.All(file=>
+                        explicitComposition.TryGetValue(file.Path,out var picked) && picked==file.ModId))
+                    continue;
                 if (IsSafeAtomicBundleComposition(memberSet, ruleIndex, enabled) ||
                     HasEquivalentAtomicBundlePayloads(bundle, memberSet) ||
                     HasIndependentNamespacedAtomicPayloads(bundle, memberSet))
