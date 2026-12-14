@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.201 | December 14, 2026 · 07:40:16 AM EST | Update the database and hashing libraries |
 | 8.8.200 | December 14, 2026 · 04:21:15 AM EST | Protect settings when loading or saving fails |
 | 8.8.199 | December 14, 2026 · 12:07:08 AM EST | Compose armor layers and inspect WUCHANG selections |
 | 8.8.198 | December 13, 2026 · 09:29:09 PM EST | Choose individual Stellar Blade outfits and see manual installs |
