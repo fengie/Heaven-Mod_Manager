@@ -1,3 +1,8 @@
+# v8.8.200 — December 14, 2026
+
+- If Manager cannot read your settings, it leaves the file alone and starts with temporary settings and automatic mod activation off.
+- If a save fails, Manager keeps your changes in memory and shows an error with a diagnostic reference. Check file access before closing Manager.
+
 # v8.8.199 — December 14, 2026
 
 - In Outfits, press Ctrl+F to find armor, a model ID or an outfit. Enter selects the first match and Esc clears the search. Scroll Outfit options separately from the armor list.
