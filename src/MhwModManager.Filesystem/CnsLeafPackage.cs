@@ -4,17 +4,21 @@ using MhwModManager.Core;
 
 namespace MhwModManager.Filesystem;
 
-// The selectable unit is a complete container and all of its definitions.
+internal sealed record CnsSelection(string Id, string Title, string Manifest, string Json, string[] Containers);
+
+// Share a single asset set, or require an unambiguous bijection across sets.
 // Bind the catalog identity to the original leaf, file set and strict definition bytes.
 public sealed record CnsLeafPackage(string Id, string Title, string[] Files, string Mount)
 {
+    internal CnsSelection[] Selections { get; init; } = [];
+    public const string PartPrefix = "cns-part-";
     private const string Prefix = "cns-leaf-";
     private const string Cosmetics = "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/";
 
     public static bool IsLeaf(ModDescriptor mod)
     {
         using var trace = MasterDebugLog.BeginMethod();
-        return mod.Id.StartsWith(Prefix, StringComparison.Ordinal);
+        return mod.Id.StartsWith(Prefix, StringComparison.Ordinal) || mod.Id.StartsWith(PartPrefix, StringComparison.Ordinal);
     }
 
     internal static List<CnsLeafPackage> Discover(string[] roots, HashSet<string> tracked, CancellationToken ct)
@@ -67,13 +71,33 @@ public sealed record CnsLeafPackage(string Id, string Title, string[] Files, str
         if (entries.Length is < 4 or > 12 || entries.Any(path =>
             (File.GetAttributes(path) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
             !PathRules.IsSafeArchiveRelativePath(Path.GetFileName(path)) || new FileInfo(path).Length == 0)) return null;
+        // A thumbnail is never a deployable member.
+        entries = entries.Where(p => !Path.GetExtension(p).Equals(".png", StringComparison.OrdinalIgnoreCase)).ToArray();
         var names = entries.Select(path => Path.GetFileName(path)).ToArray();
-        var containers = names.Where(UnrealPakLayout.IsMember).ToArray();
-        if (containers.Length != 3 || !UnrealPakLayout.Complete(containers, singleStem:true) ||
-            !new HashSet<string>(containers.Select(p => Path.GetExtension(p)), PathRules.Comparer)
-                .SetEquals([".pak", ".utoc", ".ucas"])) return null;
+        var containers = entries.Where(UnrealPakLayout.IsMember).ToArray();
         var manifests = entries.Where(p => p.EndsWith(".dekcns.json", StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (manifests.Length + containers.Length != entries.Length) return null;
+        if (manifests.Length == 0 || manifests.Length + containers.Length != entries.Length) return null;
+        var sets = containers.GroupBy(p => Path.GetFileNameWithoutExtension(p), PathRules.Comparer).ToArray();
+        if (sets.Length == 0 || sets.Any(set => set.Count() != 3 ||
+            !UnrealPakLayout.Complete(set.Select(p=>Path.GetFileName(p)), singleStem:true) ||
+            !new HashSet<string>(set.Select(p => Path.GetExtension(p)), PathRules.Comparer)
+                .SetEquals([".pak", ".utoc", ".ucas"]))) return null;
+        var assets = new Dictionary<string,string[]>(PathRules.Comparer);
+        if (sets.Length == 1)
+        {
+            foreach (var file in manifests) assets.Add(file,containers);
+        }
+        else
+        {
+            if (sets.Length != manifests.Length) return null;
+            foreach (var set in sets)
+            {
+                var stem = set.Key.EndsWith("_P",StringComparison.OrdinalIgnoreCase) ? set.Key[..^2] : set.Key;
+                var matches = manifests.Where(p => PathRules.Comparer.Equals(Path.GetFileName(p),stem + ".dekcns.json") ||
+                    PathRules.Comparer.Equals(Path.GetFileName(p),set.Key + ".dekcns.json")).ToArray();
+                if (matches.Length != 1 || !assets.TryAdd(matches[0],set.ToArray())) return null;
+            }
+        }
 
         var mount = Cosmetics;
         var full = folder.Replace('\\','/') + "/";
@@ -86,19 +110,33 @@ public sealed record CnsLeafPackage(string Id, string Title, string[] Files, str
         var identity = new StringBuilder(Path.GetFullPath(folder).ToUpperInvariant());
         foreach (var name in names) identity.Append('\0').Append(name.ToUpperInvariant());
         var records = new List<(string Id, string Title)>();
+        var definitions = new List<(string Path,string Json)>();
         foreach (var path in manifests)
         {
             ct.ThrowIfCancellationRequested();
             var length = new FileInfo(path).Length;
             if (length > CnsManifestInspector.MaxBytes) return null;
             using var file = File.OpenRead(path);
+            if (file.Length != length) return null;
             CnsManifestInspector.ReadLibrary(path, length, records, false, ct);
+            using var document = System.Text.Json.JsonDocument.Parse(file);
+            foreach (var record in document.RootElement.EnumerateArray())
+                definitions.Add((path,record.GetRawText()));
+            file.Position = 0;
             identity.Append('\0').Append(Convert.ToHexString(SHA256.HashData(file)));
         }
         if (records.Count == 0 || records.Select(r => r.Id).Distinct(PathRules.Comparer).Count() != records.Count)
             return null;
         var id = Prefix + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity.ToString())));
         var title = string.Join(" / ", records.Select(r => r.Title).Distinct(PathRules.Comparer));
-        return new(id, title, entries, mount);
+        if (definitions.Count != records.Count) return null;
+        if (records.Count == 1) return new(id, title, entries, mount);
+        var parts = records.Select((record,index) =>
+        {
+            var key = Encoding.UTF8.GetBytes(id + "\0" + record.Id);
+            return new CnsSelection(PartPrefix + Convert.ToHexStringLower(SHA256.HashData(key)),
+                record.Title, definitions[index].Path, "[" + definitions[index].Json + "]", assets[definitions[index].Path]);
+        }).ToArray();
+        return new(id, title, entries, mount) { Selections = parts };
     }
 }

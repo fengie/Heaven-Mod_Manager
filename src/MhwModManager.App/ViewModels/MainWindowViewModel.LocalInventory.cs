@@ -192,7 +192,8 @@ public sealed partial class MainWindowViewModel
         using var trace = MasterDebugLog.BeginMethod();
         var managed = mods.SelectMany(row => row.Members).Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
         var leaves = mods.SelectMany(row => row.Members).Where(CnsLeafPackage.IsLeaf)
-            .Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
+            .Select(m => m.Id.StartsWith(CnsLeafPackage.PartPrefix,StringComparison.Ordinal)
+                ? System.IO.Path.GetDirectoryName(m.SourcePath)! : m.SourcePath).ToHashSet(PathRules.Comparer);
         var bundles = inventory.Where(row => row.BundledSource is not null && managed.Contains(row.BundledSource))
             .ToLookup(row => row.BundledSource!, PathRules.Comparer);
         var outfits = inventory.Where(row => row.Sources.All(managed.Contains) &&

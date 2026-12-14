@@ -379,7 +379,7 @@ public sealed class ManagerDatabase
         while (await r.ReadAsync(ct))
         {
             list.Add(new(
-                r.GetString(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt64(4) != 0, r.GetInt32(5),
+                r.GetString(0), r.GetString(1), r.GetString(2), SourceFile(r.GetString(0),r.GetString(3)), r.GetInt64(4) != 0, r.GetInt32(5),
                 r.IsDBNull(6) ? null : r.GetString(6), r.IsDBNull(7) ? null : r.GetString(7), r.IsDBNull(8) ? null : r.GetString(8),
                 r.IsDBNull(9) ? null : r.GetString(9), r.IsDBNull(10) ? null : r.GetString(10),
                 r.IsDBNull(11) ? null : r.GetString(11), r.IsDBNull(12) ? null : r.GetString(12), r.IsDBNull(13) ? null : r.GetString(13),
@@ -454,9 +454,9 @@ public sealed class ManagerDatabase
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         await using var c = await OpenAsync(ct);
         await using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT source_path FROM mods";
+        cmd.CommandText = "SELECT id,source_path FROM mods";
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) paths.Add(r.GetString(0));
+        while (await r.ReadAsync(ct)) paths.Add(SourceFile(r.GetString(0),r.GetString(1)));
         return paths;
     }
 
@@ -487,7 +487,7 @@ public sealed class ManagerDatabase
             """;
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
-            list.Add(new(r.GetString(0), r.GetString(1), r.GetString(2),
+            list.Add(new(r.GetString(0), r.GetString(1), SourceFile(r.GetString(0),r.GetString(2)),
                 r.IsDBNull(3) ? null : r.GetString(3),
                 r.IsDBNull(4) ? null : r.GetString(4)) { CanInspectCollection = r.GetBoolean(5), HasSavedReferences = r.GetBoolean(6) });
         return list;
@@ -563,6 +563,21 @@ public sealed class ManagerDatabase
         await tx.CommitAsync(ct);
     }
 
+    // The unique source column keys a record within a manifest. A Windows file name
+    // cannot contain '|'. Expose only the original file to filesystem consumers.
+    private static string SourceKey(string id, string path)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return id.StartsWith("cns-part-", StringComparison.Ordinal) ? path + "|" + id : path;
+    }
+
+    private static string SourceFile(string id, string key)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return id.StartsWith("cns-part-", StringComparison.Ordinal) && key.EndsWith("|" + id, StringComparison.Ordinal)
+            ? key[..^(id.Length + 1)] : key;
+    }
+
     public async Task InsertDiscoveredModAsync(string id, string name, string display, string path, int priority, CancellationToken ct,
         bool queueAutomaticDiscovery = true, string? category = null)
     {
@@ -581,7 +596,7 @@ public sealed class ManagerDatabase
         cmd.Parameters.AddWithValue("$id", id);
         cmd.Parameters.AddWithValue("$name", name);
         cmd.Parameters.AddWithValue("$display", display);
-        cmd.Parameters.AddWithValue("$path", path);
+        cmd.Parameters.AddWithValue("$path", SourceKey(id,path));
         cmd.Parameters.AddWithValue("$priority", priority);
         cmd.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
         cmd.Parameters.AddWithValue("$category", (object?)category ?? DBNull.Value);
@@ -646,7 +661,7 @@ public sealed class ManagerDatabase
         cmd.Parameters.AddWithValue("$id",mod.Id);
         cmd.Parameters.AddWithValue("$n",mod.Name);
         cmd.Parameters.AddWithValue("$d",mod.DisplayName);
-        cmd.Parameters.AddWithValue("$s",mod.SourcePath);
+        cmd.Parameters.AddWithValue("$s",SourceKey(mod.Id,mod.SourcePath));
         cmd.Parameters.AddWithValue("$e",mod.Enabled?1:0);
         cmd.Parameters.AddWithValue("$p",mod.Priority);
         cmd.Parameters.AddWithValue("$f",(object?)mod.FamilyId??DBNull.Value);

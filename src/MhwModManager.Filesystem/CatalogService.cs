@@ -308,6 +308,13 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         {
             ct.ThrowIfCancellationRequested();
             var folder = Path.GetDirectoryName(package.Files[0])!;
+            if (package.Selections.Length > 0)
+            {
+                foreach (var part in package.Selections)
+                    await db.InsertDiscoveredModAsync(part.Id, part.Title, part.Title, part.Manifest,
+                        priority++, ct, queueAutomaticDiscovery: false, category: "CNS");
+                continue;
+            }
             await db.InsertDiscoveredModAsync(package.Id, Path.GetFileName(folder), package.Title, folder,
                 priority++, ct, queueAutomaticDiscovery: false, category: "CNS");
         }
