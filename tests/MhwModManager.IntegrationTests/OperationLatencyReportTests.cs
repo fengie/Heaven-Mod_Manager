@@ -1,3 +1,4 @@
+using MhwModManager.Testing;
 using System.Text.Json;
 using MhwModManager.Diagnostics;
 using MhwModManager.Storage;
@@ -116,12 +117,12 @@ public sealed class OperationLatencyReportTests
     public async Task Missing_cpu_and_allocation_json_are_reported_as_unknown_not_zero()
     {
         var root = Path.Combine(Path.GetTempPath(), "mhwmm-latency-null-" + Guid.NewGuid().ToString("N"));
+        var databases = new FixtureDatabases();
         var ct = TestContext.Current.CancellationToken;
         try
         {
             Directory.CreateDirectory(root);
-            var database = new ManagerDatabase(Path.Combine(root, "manager.db"));
-            await database.InitializeAsync(ct);
+            var database = await databases.CreateAsync(Path.Combine(root, "manager.db"), ct);
             await using (var connection = await database.OpenAsync(ct))
             await using (var command = connection.CreateCommand())
             {
@@ -144,9 +145,7 @@ public sealed class OperationLatencyReportTests
         }
         finally
         {
-            try { Directory.Delete(root, recursive: true); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            await databases.DeleteFixtureAsync(root);
         }
     }
 

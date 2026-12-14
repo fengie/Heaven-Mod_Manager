@@ -1,3 +1,4 @@
+using MhwModManager.Testing;
 using System.IO.Compression;
 using MhwModManager.Automation;
 using MhwModManager.Core;
@@ -8,8 +9,9 @@ using Xunit;
 namespace MhwModManager.IntegrationTests;
 
 /// <summary>Real service-chain acceptance against uniquely owned temporary game library roots.</summary>
-public sealed class BulkImportInboxFunctionalTests : IDisposable
+public sealed class BulkImportInboxFunctionalTests : IAsyncDisposable
 {
+    private readonly FixtureDatabases databases = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "umm-e2e-intake-" + Guid.NewGuid().ToString("N"));
 
@@ -29,7 +31,7 @@ public sealed class BulkImportInboxFunctionalTests : IDisposable
         var originalBytes = await File.ReadAllBytesAsync(original, TestToken);
         var game = GameProfile.MonsterHunterWorld(Path.Combine(root, "MHW"));
         var paths = GameModStorage.Resolve(managerRoot, game);
-        var db = await CreateDatabaseAsync();
+        var db = await databases.CreateAsync(Path.Combine(root, "Db", "manager.db"), TestToken);
         var inspector = new ArchiveInspector();
         var routing = new GameModIntakeService(managerRoot, Path.Combine(managerRoot, "State"),
             () => new[] { game }, inspector);
@@ -94,18 +96,5 @@ public sealed class BulkImportInboxFunctionalTests : IDisposable
             Directory.EnumerateFileSystemEntries(paths.InboxRoot).Any());
     }
 
-    private async Task<ManagerDatabase> CreateDatabaseAsync()
-    {
-        var database = new ManagerDatabase(Path.Combine(root, "Db", "manager.db"));
-        await database.InitializeAsync(TestToken);
-        return database;
-    }
-
-    public void Dispose()
-    {
-        try { if (Directory.Exists(root)) Directory.Delete(root, true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
-        GC.SuppressFinalize(this);
-    }
+    public ValueTask DisposeAsync() => databases.DeleteFixtureAsync(root);
 }
