@@ -15,6 +15,10 @@ public static class ExceptionPolicy
         return ex switch
         {
             OperationCanceledException => new(FailureCategory.ExpectedTransient,"The operation was cancelled."),
+            HttpRequestException { StatusCode: System.Net.HttpStatusCode.Unauthorized } =>
+                new(FailureCategory.RecoverableOperationFailure,"HTTP 401. The service requires valid authentication. Check access before retrying.",401),
+            HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden } =>
+                new(FailureCategory.RecoverableOperationFailure,"HTTP 403. The service refused the request. Check access or rate limits before retrying.",403),
             UnauthorizedAccessException => new(FailureCategory.UserActionRequired,"Windows denied access to a required file or folder."),
             FileNotFoundException or DirectoryNotFoundException => new(FailureCategory.UserActionRequired,"A required file or folder is missing."),
             InvalidDataException => new(FailureCategory.DataIntegrityFailure,"Stored or imported data failed an integrity/safety check."),
