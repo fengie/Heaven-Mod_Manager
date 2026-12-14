@@ -11,6 +11,27 @@ namespace MhwModManager.IntegrationTests;
 public sealed class InstalledPackageLibraryTests
 {
     [Fact]
+    public Task ReturningDuringInitialScanQueuesOneRefreshInsteadOfDroppingTheChange() =>
+        IsolatedWpfSession.RunAsync((services, _) =>
+        {
+            using var vm = new MainWindowViewModel(services);
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var running = typeof(MainWindowViewModel).GetField("localInventoryScan", flags)!;
+            var queued = typeof(MainWindowViewModel).GetField("localInventoryChanged", flags)!;
+            vm.RefreshAfterReturningToManager();
+            Assert.Null(running.GetValue(vm));
+            var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            running.SetValue(vm, pending.Task);
+            Assert.True(vm.CheckingDiscoveredLibrary);
+            vm.RefreshAfterReturningToManager();
+            vm.RefreshAfterReturningToManager();
+            Assert.Same(pending.Task, running.GetValue(vm));
+            pending.SetResult();
+            Assert.True((bool)queued.GetValue(vm)!);
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task ReturningToManagerRefreshesManualOutfitsWithoutChangingStagedChoices() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {

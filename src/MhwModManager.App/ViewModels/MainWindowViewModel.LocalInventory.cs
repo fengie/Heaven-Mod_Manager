@@ -286,7 +286,9 @@ public sealed partial class MainWindowViewModel
     {
         using var trace = MasterDebugLog.BeginMethod();
         // Reuse the queued current-game scan. Do not request imports or change pending state.
-        if (!CheckingDiscoveredLibrary) InvalidateLocalInventory();
+        // The first scan may already have passed the changed file. Invalidation
+        // ignores pre-start activation and coalesces visits during any scan.
+        InvalidateLocalInventory();
     }
 
     private void InvalidateLocalInventory()
