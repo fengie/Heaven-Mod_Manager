@@ -397,6 +397,8 @@ ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header 
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header = "SOURCE PACKAGE"
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | TextBox details | IsReadOnly = true
 OperationFailureAlert.xaml |  | Button | Content=Dismiss ; Click=Dismiss ; AutomationProperties.Name=Dismiss operation error ; parent=Collapsed
+OperationFailureAlert.xaml |  | Button | Name=Newer ; Content=Newer ; Click=Navigate ; AutomationProperties.Name=Show newer error ; parent=Collapsed
+OperationFailureAlert.xaml |  | Button | Name=Older ; Content=Older ; Click=Navigate ; AutomationProperties.Name=Show older error ; parent=Collapsed
 OperationFailureAlert.xaml |  | Button | Name=ShowEvidence ; Content=Details ; Click=ToggleEvidence ; parent=Collapsed
 OperationFailureAlert.xaml |  | TextBox | Name=Details ; IsReadOnly=True ; AutomationProperties.Name=Operation error details ; parent=Collapsed
 OperationFailureAlert.xaml |  | UserControl | Visibility=Collapsed

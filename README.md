@@ -1,14 +1,19 @@
-# v8.8.195 — MHW Manual Mod Manager
+# v8.8.196 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 05:06:04 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 06:02:26 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.195**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.196**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.196 — Review recent errors without losing the original reference
+
+- Use Older and Newer to review up to 20 errors in the current alert. Details follows the selected error and shows whether Manager saved its report.
+- Dismiss clears this list. Switching games clears it too. Saved reports remain in local storage.
 
 ## v8.8.195 — Verified error reports and recovery details
 
@@ -20,11 +25,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 - Switching games keeps read-only library references separate from managed choices. External and CNS entries show a read-only badge.
 - Preview checks larger supported PAK files for conflicting assets, including Sifu character replacements with different filenames.
 - Incomplete checks report how many packages could not be inspected. Review those packages before applying. Unchanged deployments are not rescanned automatically.
-
-## v8.8.193 — Safer interrupted deployment recovery
-
-- Recovery checks the saved directory identity before removing an empty scratch folder. A replacement at the same path stays untouched.
-- If a crash interrupts identity recording, Manager leaves any unverified scratch folder in place and logs the skipped cleanup.
 
 ## Current plans & progress
 
