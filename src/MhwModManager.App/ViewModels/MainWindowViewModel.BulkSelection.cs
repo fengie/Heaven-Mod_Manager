@@ -152,7 +152,7 @@ public sealed partial class MainWindowViewModel
     private void StageSelected(bool enabled)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var targets = Mods.Where(row => row.BulkSelected && row.CanStage).ToArray();
+        var targets = Mods.Where(row => row.BulkSelected && row.CanStage && (!enabled || !row.IsManagerDistribution)).ToArray();
         if (targets.Length == 0)
         {
             StatusText = selectedCollections > 0

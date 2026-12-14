@@ -147,6 +147,7 @@ MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding LayoutReviewLabe
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Add Folder ; Command={Binding AddAutoSortFolderCommand} ; AutomationProperties.Name=Add automatic mod sorting folder
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose a folder ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Import ZIP/RAR/7z Folder
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose archives ; Command={Binding ImportArchiveCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose outfit winners ; Command={Binding ReviewOutfitsCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Import Folder Once ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Separate and import mods from a selected folder without monitoring it
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Game ; Command={Binding LaunchModdedCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Without Mods ; Command={Binding LaunchSafeModeCommand}
@@ -155,6 +156,7 @@ MainWindow.xaml | TabItem:Dashboard | Button | Content=Preview Mod Changes ; Com
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Remove Selected ; Command={Binding RemoveAutoSortFolderCommand} ; AutomationProperties.Name=Stop monitoring selected mod folder without deleting data
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Restore Last Working Setup ; Command={Binding RestoreLastGoodCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Review Shared Files ; Command={Binding ShowOverlapsCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Save preferences and recheck ; Command={Binding SaveOutfitWinnersCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | IsEnabled={Binding HasPendingDeployment}
 MainWindow.xaml | TabItem:Dashboard | ComboBox | ItemsSource={Binding AutoSortFolders} ; SelectedItem={Binding SelectedAutoSortFolder,Mode=TwoWay} ; AutomationProperties.Name=Monitored mod download folders
 MainWindow.xaml | TabItem:Dashboard | DataGrid | ItemsSource={Binding PendingReviewRows} ; IsReadOnly=True ; AutomationProperties.Name=Pending deployment review
@@ -167,8 +169,11 @@ MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON ; Bindi
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON CODE ; Binding={Binding ReasonCode,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=TARGET ; Binding={Binding Path,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding PakConflict.Options}
+MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding PendingOutfits}
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
 MainWindow.xaml | TabItem:Dashboard | ScrollViewer | Name=DashboardScroll
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | Button | Content=Stage off ; AutomationProperties.Name={Binding Name, StringFormat='Stage off {0}'} ; Command={Binding DataContext.StageOffPakCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
+MainWindow.xaml | TabItem:Dashboard/DataTemplate: | ComboBox | AutomationProperties.Name={Binding Label} ; ItemsSource={Binding Options} ; SelectedItem={Binding Choice,Mode=TwoWay}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GameDownloadsPathText, StringFormat='Downloads: {0}'}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GamePathText, StringFormat='Game folder: {0}'}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=ModLibraryPathText, StringFormat='Mod library: {0}'}
@@ -276,6 +281,7 @@ MainWindow.xaml | TabItem:Mods/Style:DataGridRow | ExternalLibraryItemConverter 
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Find Mod Causing Startup Crash ; Command={Binding AutoDiagnoseCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report game crash ; Command={Binding ReportGameCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report GPU/graphics crash ; Command={Binding ReportGpuGraphicsCrashCommand}
+MainWindow.xaml | TabItem:Needs attention | Button | Content=Review staged outfits ; Command={Binding PreviewApplyCommand}
 MainWindow.xaml | TabItem:Needs attention | DataGrid | ItemsSource={Binding Conflicts} ; SelectedItem={Binding SelectedConflict} ; IsReadOnly=True ; AutomationProperties.Name=Unresolved conflicts
 MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=AFFECTED CONTENT ; Binding={Binding Scope}
 MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=CONFIDENCE ; Binding={Binding ConfidenceLabel}

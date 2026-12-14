@@ -2,6 +2,7 @@ using System.IO.Compression;
 using MhwModManager.Automation;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
+using MhwModManager.App.ViewModels;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -103,6 +104,31 @@ public sealed class ManagerDistributionTests
         Assert.False(Plan(files, true).IsBlocked);
         Assert.False(Plan(files[..2], true).IsBlocked);
     }
+
+    [Fact]
+    public Task StageAllSkipsHistoricalApplicationAndKeepsOtherChoices() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
+            var app = new ModDescriptor("app", "Plugin", "Plugin", "source", false, 1);
+            var mod = new ModDescriptor("armor", "Armor", "Armor", "armor", false, 2);
+            var files = Product.Select(name => new ModFileDescriptor(app.Id, "nativePC/" + name,
+                "digest", null, 1, DateTimeOffset.UnixEpoch, FileClass.Plugin)).ToArray();
+            foreach (var family in LogicalModFamilies.Build([app, mod], files))
+                vm.Mods.Add(new ModRowViewModel(family, () => { },
+                    new Dictionary<string,(bool,int)> { [app.Id] = (true, 1) }));
+            var excluded = Assert.Single(vm.Mods, row => row.IsManagerDistribution);
+            Assert.False(excluded.CanEditParts);
+            Assert.Contains("Manager", excluded.FamilyHint);
+            await vm.EnableSelectedCommand.ExecuteAsync(vm.Mods.ToArray());
+            Assert.False(excluded.StagedEnabled);
+            Assert.True(vm.Mods.Single(row => !row.IsManagerDistribution).StagedEnabled);
+            var old = new ModRowViewModel(LogicalModFamilies.Build([app with { Enabled = true }], files).Single(), () => { });
+            Assert.True(old.CanStage);
+            old.StagedEnabled = false;
+            Assert.False(old.StagedEnabled);
+            Assert.False(LogicalModFamilies.Build([app], files[..4]).Single().IsManagerDistribution);
+        });
 
     private static DeploymentPlan Plan(string[] paths, bool enabled)
     {
