@@ -125,13 +125,14 @@ public sealed class LibraryDiscoveryJourneyTests
                 Assert.True(box.IsEnabled);
                 return box;
             }
+            var observedTotals = new List<string>();
             void CheckManual()
             {
                 vm.ModViewMode="Enabled";
                 var row=Find("Ocean");
                 Assert.Contains(Descendants<TextBlock>(row),b=>b.Text=="On disk");
                 Assert.Empty(Descendants<CheckBox>(row));
-                Assert.Contains("1 on disk",vm.LibraryCountLabel,StringComparison.OrdinalIgnoreCase);
+                observedTotals.Add(vm.LibraryCountLabel);
                 vm.ModViewMode="All";
             }
             var seed = int.TryParse(Environment.GetEnvironmentVariable("MHW_PLAYTEST_SEED"),out var supplied) ? supplied : 946;
@@ -172,6 +173,8 @@ public sealed class LibraryDiscoveryJourneyTests
             Assert.DoesNotContain(await services.Database.GetModsAsync(ct),m=>m.Enabled);
             Assert.Equal(original,File.ReadAllText(manifest));
             Assert.Empty(Directory.GetFiles(game.LiveModRoot,"*",SearchOption.AllDirectories));
+            Assert.Equal(externalFirst ? 2 : 1,observedTotals.Count);
+            Assert.All(observedTotals,label=>Assert.Contains("1 on disk",label,StringComparison.OrdinalIgnoreCase));
         }
         finally { await vm.StopPageReadsAsync(); }
     },GameProfile.Generic("stellar-blade","Stellar Blade",Path.GetTempPath(),"Game.exe","SB/Content/Paks","unreal-paks"));
