@@ -2,6 +2,10 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
+## Current delivery candidate: v8.8.197
+
+Verify #1147 on the installed candidate. Check local denial and HTTP refusals with disposable inputs, matching alert and Settings references and successful retry. Keep previous physical acceptance open.
+
 <!-- BEGIN RELEASE PREPARATION NOTES -->
 <details>
 <summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>

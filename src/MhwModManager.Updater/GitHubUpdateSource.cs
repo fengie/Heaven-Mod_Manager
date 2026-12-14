@@ -258,9 +258,8 @@ public sealed class GitHubUpdateSource(
             ? "GitHub updater authentication failed."
             : $"GitHub updater request failed with HTTP {(int)response.StatusCode}.";
         _ = await response.Content.ReadAsStringAsync(ct);
-        throw authFailure && authenticated
-            ? new UnauthorizedAccessException(detail)
-            : new HttpRequestException(detail, null, response.StatusCode);
+        // Keep remote refusals distinct from local access failures while staging.
+        throw new HttpRequestException(detail, null, response.StatusCode);
     }
 
     private static long ParseBuildNumber(string tag)

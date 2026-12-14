@@ -1,14 +1,18 @@
-# v8.8.196 — MHW Manual Mod Manager
+# v8.8.197 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 13, 2026 · 06:02:26 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 13, 2026 · 08:26:17 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.196**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.197**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.197 — Explain update access errors without guessing at credentials
+
+- Manager now distinguishes Windows access failures from HTTP 401 and 403 responses. The error alert and Settings show the same reference for the update attempt. Check the reported cause before retrying. Your current version stays active.
 
 ## v8.8.196 — Review recent errors without losing the original reference
 
