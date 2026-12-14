@@ -1,3 +1,7 @@
+# v8.8.201 — December 14, 2026
+
+- Updated Microsoft.Data.Sqlite and System.IO.Hashing to 11.0.1. No library migration is required.
+
 # v8.8.200 — December 14, 2026
 
 - If Manager cannot read your settings, it leaves the file alone and starts with temporary settings and automatic mod activation off.

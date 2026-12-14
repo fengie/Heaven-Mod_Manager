@@ -1,14 +1,18 @@
-# v8.8.200 — MHW Manual Mod Manager
+# v8.8.201 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 04:21:15 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 07:40:16 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.200**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.201**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.201 — Update the database and hashing libraries
+
+- Updated Microsoft.Data.Sqlite and System.IO.Hashing to 11.0.1. No library migration is required.
 
 ## v8.8.200 — Protect settings when loading or saving fails
 

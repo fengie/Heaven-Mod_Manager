@@ -1,10 +1,12 @@
-# v8.8.200 — Protect settings when loading or saving fails
+# v8.8.201 â€” Update the database and hashing libraries
 
-Release candidate, pending verification. Verify #1147 with disposable settings. Check the visible alert and matching diagnostic reference, unchanged file bytes after tab changes, then successful persistence after restoring access and reopening. Preserve earlier receiving checks.
+Release candidate, pending verification. Verify #1225 and #1226 on the packaged build. Confirm both 11.0.1 libraries, disposable catalog intake, restart, Apply and Undo. Preserve earlier receiving checks.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
 ## Prior release
+
+Build 773 (8.8.200) shipped at e3d522ab. Verify #1147 with disposable settings. Check the visible alert and matching diagnostic reference, unchanged file bytes after tab changes, then successful persistence after restoring access and reopening. Preserve earlier receiving checks.
 
 Build 772 (8.8.199) shipped at 125f79c9. Installed-client run 49225375352 verified upgrade and rollback. [Outfits receiving evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7689598968) covers isolated installed components. Physical keyboard and wheel use remain unverified.
 
