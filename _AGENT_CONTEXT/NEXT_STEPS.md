@@ -2,9 +2,18 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.199
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Verify #1121 and #946 on the installed release with disposable data. Check layered Apply and Undo, WUCHANG optional choices and on-disk totals in both discovery orders. Search can still match unrelated ancestor folders (#1137). Preserve pending choices and earlier #1220 and #1147 receiving checks.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> ## Current delivery candidate: v8.8.199
+> 
+> Verify #1121 and #946 on the installed release with disposable data. Check layered Apply and Undo, WUCHANG optional choices and on-disk totals in both discovery orders. Search can still match unrelated ancestor folders (#1137). Preserve pending choices and earlier #1220 and #1147 receiving checks.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Earlier candidate: v8.8.198
 
@@ -45,9 +54,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Current release acceptance
 
-Current v8.8.196 Windows verification: source `8e3aa2697f3c4041c1beeff233dea15167da2727`; run `49182701170` (0 failures).
+Current v8.8.199 Windows verification: source `125f79c9820b9f0fdbb4694a76e48142720facc8`; run `49223778373` (0 failures).
 
-Verified immutable GitHub release: [updater-main-768](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-768), exact source `8e3aa2697f3c4041c1beeff233dea15167da2727`, ZIP SHA-256 `d6d85f297617d536430ec4f79c3236ce36187bbeb21909b0a319b21d05ffee35` and manifest SHA-256 `c38f48c0e6a69e086b8282dad5352476de96e0bb838b21c5ef0045e93a331b83`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-772](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-772), exact source `125f79c9820b9f0fdbb4694a76e48142720facc8`, ZIP SHA-256 `b3f960e61f6bd5cc71b29ce2e1b95237493fe01dce6bd01b87ada866c8d494e9` and manifest SHA-256 `39322134a9418ac08c9abea381ffe4ac39054c979b9c8c60de6f9e1be13153ff`. Public release and tag ref independently match the built artifact.
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
