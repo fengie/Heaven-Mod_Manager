@@ -159,10 +159,16 @@ public sealed record ModContentStats(
     public double TextureRatio => TotalFiles == 0 ? 0 : TextureFiles / (double)TotalFiles;
 }
 
+public sealed record PakConflictOption(string ModId, string Name, string PackagePath);
+public sealed record PakConflictReview(int TargetCount, string ExampleAsset, IReadOnlyList<PakConflictOption> Options);
+
 public sealed record ConflictDecision(
     string Path, ConflictKind Kind, bool Blocking, string? WinnerModId,
     string ReasonCode, string Explanation, Confidence Confidence,
-    string? RuleId = null, bool Inferred = false, int ResolverScore = 0, string? Evidence = null);
+    string? RuleId = null, bool Inferred = false, int ResolverScore = 0, string? Evidence = null)
+{
+    public PakConflictReview? PakReview { get; init; }
+}
 
 public sealed record DeploymentManifestEntry(
     string Path, string? ProviderModId, string? BlobSha256, string? ExpectedLiveSha256,

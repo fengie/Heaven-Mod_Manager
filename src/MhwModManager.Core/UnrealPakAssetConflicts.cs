@@ -68,7 +68,14 @@ internal static class UnrealPakAssetConflicts
                 $"{overlaps} internal Unreal asset target(s) have different bytes in selected PAK files. " +
                 $"'{pair.Changed.Item.ModName}' ({pair.Changed.Item.File.Path}) and '{pair.Other.Item.ModName}' ({pair.Other.Item.File.Path}) " +
                 $"both supply '{pair.Path}'. Disable a competing package or choose compatible variants before applying.",
-                Confidence.High));
+                Confidence.High)
+            {
+                PakReview = new(overlaps, pair.Path,
+                [
+                    new(pair.Changed.Item.ModId, pair.Changed.Item.ModName, pair.Changed.Item.File.Path),
+                    new(pair.Other.Item.ModId, pair.Other.Item.ModName, pair.Other.Item.File.Path)
+                ])
+            });
         }
         if (unavailable > 0)
             decisions.Add(new("<unreal-pak-coverage>", ConflictKind.PossibleOverlay, false, null,

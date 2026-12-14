@@ -2,7 +2,10 @@ namespace MhwModManager.Core;
 
 /// <summary>A read-only presentation of the actual planner output, never a second resolver.</summary>
 public sealed record DeploymentReviewRow(string Action, string Path, string BeforeProvider, string AfterProvider,
-    string? BeforeDigest, string? AfterDigest, string ReasonCode, string Detail);
+    string? BeforeDigest, string? AfterDigest, string ReasonCode, string Detail)
+{
+    public PakConflictReview? PakReview { get; init; }
+}
 
 public static class DeploymentReview
 {
@@ -14,7 +17,7 @@ public static class DeploymentReview
         if (plan.IsBlocked)
             return plan.Conflicts.Where(decision => decision.Blocking)
                 .Select(decision => new DeploymentReviewRow("Blocked", decision.Path, "Not evaluated",
-                    "No safe winner", null, null, decision.ReasonCode, DescribeDecision(decision)))
+                    "No safe winner", null, null, decision.ReasonCode, DescribeDecision(decision)) { PakReview = decision.PakReview })
                 .ToArray();
 
         var names = mods.ToDictionary(mod => mod.Id, mod => mod.DisplayName, PathRules.Comparer);

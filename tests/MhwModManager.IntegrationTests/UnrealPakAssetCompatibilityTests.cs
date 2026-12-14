@@ -1,6 +1,12 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using System.Xml.Linq;
 using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
@@ -137,6 +143,30 @@ public sealed class UnrealPakAssetCompatibilityTests
     }
 
     [Fact]
+    public void SelectAllReviewCountsAssetsAndIdentifiesExactPackagesEvenWithMatchingNames()
+    {
+        var game = GameProfile.Generic("sifu", "Sifu", Path.GetTempPath(), "Sifu.exe",
+            "Sifu/Content/Paks", "unreal-paks");
+        var mods = "abc".Select(c => c.ToString()).Select((id,index) =>
+            new ModDescriptor(id,id,"Same name",Path.GetTempPath(),true,index)).ToArray();
+        var files = mods.Select(m => new ModFileDescriptor(m.Id,
+            @"root\Sifu\Content\Paks\~mods\" + m.Id + ".pak", new string(m.Id[0],64),
+            null,100,DateTimeOffset.UnixEpoch,FileClass.Other)).ToArray();
+        var planner = new DeploymentPlanner(new ConflictEngine(game), game, pakAssets: file =>
+            Enumerable.Range(0,82).ToDictionary(i => $"Test/{i:D2}.uasset", _ => file.BlobSha256));
+        var snapshot = new PlannerSnapshot(mods,files,[],new Dictionary<string,string>(),
+            new Dictionary<string,string>(),new Dictionary<string,DeploymentManifestEntry>(),new Dictionary<string,string?>());
+        var plan = planner.Build(snapshot);
+        Assert.True(plan.IsBlocked);
+        Assert.Empty(plan.Changes);
+        var pair = Assert.IsType<PakConflictReview>(Assert.Single(DeploymentReview.Project(plan,mods)).PakReview);
+        Assert.Equal(82,pair.TargetCount);
+        Assert.Equal("Test/00.uasset",pair.ExampleAsset);
+        Assert.Equal(2,pair.Options.Select(x => x.ModId).Distinct().Count());
+        Assert.All(pair.Options,x => Assert.EndsWith(x.ModId + ".pak",x.PackagePath));
+    }
+
+    [Fact]
     public Task PreviewAndApplyReportEmbeddedConflictAndPreserveThePendingSelection()
     {
         var profile = GameProfile.Generic("sifu", "Sifu", Path.Combine(Path.GetTempPath(), "unused-sifu-fixture"),
@@ -177,9 +207,44 @@ public sealed class UnrealPakAssetCompatibilityTests
                 Assert.All(await services.Database.GetModsAsync(ct), row => Assert.False(row.Enabled));
                 Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
 
-                Assert.Single(vm.Mods, row => row.Members.Any(member => member.Name == "Beta package"))
-                    .StagedEnabled = false;
-                await vm.PreviewApplyCommand.ExecuteAsync(null);
+                var review = Assert.IsType<PakConflictReview>(vm.PakConflict);
+                Assert.True(review.TargetCount > 0);
+                Assert.Contains("Thing.uasset", review.ExampleAsset, StringComparison.OrdinalIgnoreCase);
+                var beta = Assert.Single(review.Options, item => item.Name == "Beta package");
+                var alpha = Assert.Single(review.Options, item => item.Name == "Alpha package");
+                Assert.EndsWith("beta.pak", beta.PackagePath, StringComparison.OrdinalIgnoreCase);
+                var root = new DirectoryInfo(AppContext.BaseDirectory);
+                while (root is not null && !File.Exists(Path.Combine(root.FullName,"MhwModManager.sln"))) root = root.Parent;
+                Assert.NotNull(root);
+                var template = XDocument.Load(Path.Combine(root.FullName,"src","MhwModManager.App","MainWindow.xaml"))
+                    .Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding PakConflict.Options}");
+                var panel = (ItemsControl)System.Windows.Markup.XamlReader.Parse(template.ToString());
+                var host = new Window { Content = panel, DataContext = vm, Width = 450, Height = 250,
+                    ShowActivated = false, ShowInTaskbar = false, Opacity = 0 };
+                try
+                {
+                    host.Show();
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    host.UpdateLayout();
+                    Assert.Equal(2,panel.Items.Count);
+                    var presenter = Assert.IsType<ContentPresenter>(panel.ItemContainerGenerator.ContainerFromItem(beta));
+                    var dock = Assert.IsType<DockPanel>(System.Windows.Media.VisualTreeHelper.GetChild(presenter,0));
+                    var button = Assert.IsType<Button>(dock.Children[0]);
+                    Assert.Same(vm.StageOffPakCommand,button.Command);
+                    Assert.Same(beta,button.CommandParameter);
+                    var peer = new ButtonAutomationPeer(button);
+                    Assert.Equal("Stage off Beta package",peer.GetName());
+                    ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)!).Invoke();
+                    await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                    Assert.NotNull(vm.StageOffPakCommand.ExecutionTask);
+                    await vm.StageOffPakCommand.ExecutionTask;
+                }
+                finally { host.Close(); }
+                Assert.Null(vm.PakConflict);
+                await vm.StageOffPakCommand.ExecuteAsync(alpha); // A stale action cannot change the survivor.
+                Assert.True(Assert.Single(vm.Mods, row => row.ContainsMember(alpha.ModId)).StagedEnabled);
+                Assert.False(Assert.Single(vm.Mods, row => row.ContainsMember(beta.ModId)).StagedEnabled);
+                Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest);
                 Assert.DoesNotContain(vm.PendingReviewRows, row => row.ReasonCode == "unreal-pak-asset-conflict");
                 await vm.ApplyCommand.ExecuteAsync(null);
                 var manifest = (await services.PlannerSnapshots.LoadAsync(ct)).CurrentManifest;
