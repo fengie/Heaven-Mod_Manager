@@ -1,6 +1,17 @@
-# v8.8.205 — Choose MHW outfits and complete file sets before Apply
+# v8.8.205 - immutable release verified
 
-Release candidate, pending verification. Verify #1121 with disposable MHW data. Stage All, preview, compare suggested winners, save outfit and file choices, recheck, Apply and Undo. Preserve Sifu #1180 and earlier receiving checks.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `f244bb49b318db2c1209cc226e6e938e5f9f9ace`. Public immutable [updater-main-780](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-780) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Release candidate, pending verification. Verify #1121 with disposable MHW data. Stage All, preview, compare suggested winners, save outfit and file choices, recheck, Apply and Undo. Preserve Sifu #1180 and earlier receiving checks.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Prior release
 
@@ -61,11 +72,11 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.196 source `8e3aa2697f3c4041c1beeff233dea15167da2727` passed run `49182701170` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.196-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.205 source `f244bb49b318db2c1209cc226e6e938e5f9f9ace` passed run `49407003159` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.205-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-768](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-768), exact source `8e3aa2697f3c4041c1beeff233dea15167da2727`, ZIP SHA-256 `d6d85f297617d536430ec4f79c3236ce36187bbeb21909b0a319b21d05ffee35` and manifest SHA-256 `c38f48c0e6a69e086b8282dad5352476de96e0bb838b21c5ef0045e93a331b83`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-780](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-780), exact source `f244bb49b318db2c1209cc226e6e938e5f9f9ace`, ZIP SHA-256 `ead93c90b1e59df3aaa9d8ff9481c4aa7fa16a7985b8af171e7c9b766034e797` and manifest SHA-256 `cb8de6e5409cb306f37729f8daad3d626f547bbcc3ac5ce4374bc9d8f6c2bc2c`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `8e3aa2697f3c4041c1beeff233dea15167da2727` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `f244bb49b318db2c1209cc226e6e938e5f9f9ace` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 

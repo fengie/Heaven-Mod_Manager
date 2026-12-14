@@ -2,9 +2,18 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.205
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Verify #1121 with disposable MHW data. Stage All, preview, compare suggested winners, save outfit and file choices, recheck, Apply and Undo. Preserve Sifu #1180 and earlier receiving checks.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> ## Current delivery candidate: v8.8.205
+> 
+> Verify #1121 with disposable MHW data. Stage All, preview, compare suggested winners, save outfit and file choices, recheck, Apply and Undo. Preserve Sifu #1180 and earlier receiving checks.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Prior delivery: v8.8.204
 
@@ -69,9 +78,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Current release acceptance
 
-Current v8.8.196 Windows verification: source `8e3aa2697f3c4041c1beeff233dea15167da2727`; run `49182701170` (0 failures).
+Current v8.8.205 Windows verification: source `f244bb49b318db2c1209cc226e6e938e5f9f9ace`; run `49407003159` (0 failures).
 
-Verified immutable GitHub release: [updater-main-768](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-768), exact source `8e3aa2697f3c4041c1beeff233dea15167da2727`, ZIP SHA-256 `d6d85f297617d536430ec4f79c3236ce36187bbeb21909b0a319b21d05ffee35` and manifest SHA-256 `c38f48c0e6a69e086b8282dad5352476de96e0bb838b21c5ef0045e93a331b83`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-780](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-780), exact source `f244bb49b318db2c1209cc226e6e938e5f9f9ace`, ZIP SHA-256 `ead93c90b1e59df3aaa9d8ff9481c4aa7fa16a7985b8af171e7c9b766034e797` and manifest SHA-256 `cb8de6e5409cb306f37729f8daad3d626f547bbcc3ac5ce4374bc9d8f6c2bc2c`. Public release and tag ref independently match the built artifact.
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
