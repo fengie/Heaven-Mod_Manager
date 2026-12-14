@@ -17,7 +17,7 @@ public static class WuchangLayout
             file.EndsWith("_p.pak", StringComparison.OrdinalIgnoreCase);
     }
 
-    internal static bool Matches(GameProfile? game)
+    public static bool Matches(GameProfile? game)
     {
         using var trace=MasterDebugLog.BeginMethod();
         return game is { Id:"wuchang-fallen-feathers", AdapterId:"unreal-paks" } &&
@@ -25,7 +25,7 @@ public static class WuchangLayout
             PathRules.Comparer.Equals(game.ExecutableRelativePath.Replace('/','\\'),Runtime+@"\Project_Plague-Win64-Shipping.exe");
     }
 
-    internal static string[]? Loader(string folder,GameProfile? game,CancellationToken ct)
+    public static string[]? Loader(string folder,GameProfile? game,CancellationToken ct)
     {
         using var trace=MasterDebugLog.BeginMethod();
         if(!Matches(game))return null;
