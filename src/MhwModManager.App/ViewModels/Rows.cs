@@ -605,12 +605,22 @@ public sealed class OutfitRow(string armor,string modelId,int available,string w
         // collection can leave a recycled RowDetails presenter on the old row.
         OnPropertyChanged(string.Empty);
     }
+    public IReadOnlyList<MhwModManager.Storage.ArmorOutfitOption> PickerOptions
+    {
+        get
+        {
+            using var trace=MasterDebugLog.BeginMethod();
+            return Options.Where(o=>o.CopyOf is null || o.WinningFiles>0 || o.IsLayer || o.IsPreferred).ToArray();
+        }
+    }
     public string OptionsLabel
     {
         get
         {
             using var trace = MasterDebugLog.BeginMethod();
-            return Available==0 ? "Details" : $"Outfits ({Available})";
+            // Available counts physical sources even when the picker groups copies.
+            var visible=Options.Count==0?Available:PickerOptions.Count;
+            return visible==0 ? "Details" : $"Outfits ({visible})";
         }
     }
     public bool HasPreference

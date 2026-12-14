@@ -68,6 +68,7 @@ MainWindow.xaml |  | OperationFailureAlert | Name=FailureAlert
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Completed package progress ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Current package file and byte progress ; parent={Binding BusyVisibility}, {Binding BusyItemProgressVisibility}
 MainWindow.xaml |  | ProgressBar | Visibility={Binding BusyVisibility}
+MainWindow.xaml |  | Slider | Name=WorkspaceZoom ; AutomationProperties.Name=Workspace zoom
 MainWindow.xaml |  | TabItem | Header={Binding CoverageTabLabel}
 MainWindow.xaml |  | TabItem | Header=Browse Mods
 MainWindow.xaml |  | TabItem | Header=Dashboard
@@ -82,6 +83,7 @@ MainWindow.xaml |  | TextBox | Text={Binding ApplyFeedback,Mode=OneWay} ; Automa
 MainWindow.xaml |  | TextBox | Text={Binding LaunchFeedback,Mode=OneWay} ; AutomationProperties.Name=Launch result details
 MainWindow.xaml |  | Window | AllowDrop=True ; PreviewDragOver=OnWindowPreviewDragOver ; PreviewDrop=OnWindowPreviewDrop
 MainWindow.xaml |  | WorkspaceNavigationTabs | Name=MainTabs ; SelectedIndex={Binding SelectedTab} ; SelectionChanged=OnMainTabSelectionChanged
+MainWindow.xaml |  | WorkspaceNavigationTabs.LayoutTransform |
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | Button | Content=See shared files ; Command={Binding ShowOverlapsCommand}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | Button | Content=View mod options ; Command={Binding SetModViewCommand} ; CommandParameter=All
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGrid | ItemsSource={Binding OutfitRows} ; SelectedItem={Binding SelectedOutfit,Mode=TwoWay} ; IsReadOnly=True
@@ -98,8 +100,10 @@ MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabControl 
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabItem | Header=Details
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabItem | Header=Outfit options
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | Button | Content=Use normal load order ; IsEnabled={Binding HasPreference} ; Command={Binding DataContext.ClearOutfitChoiceCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
-MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | ItemsControl | ItemsSource={Binding Options}
-MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options/DataTemplate: | Button | Content=Use outfit ; Command={Binding DataContext.ChooseOutfitCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Use outfit {0}'}
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | CheckBox | Name=ShowCopies ; Content=Show identical copies
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | ItemsControl |
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options/DataTemplate: | Button | Command={Binding DataContext.ChooseOutfitCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Use outfit {0}'}
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options/DataTemplate: | Button | Content={Binding LayerAction} ; Command={Binding DataContext.ToggleArmorLayerCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding LayerAction}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Clear Search ; Command={Binding ClearCatalogSearchCommand} ; Visibility={Binding CatalogClearSearchVisibility} ; AutomationProperties.Name=Clear catalog search ; parent={Binding CatalogEmptyVisibility}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=GameBanana website ; Command={Binding OpenGameBananaBrowseCommand} ; AutomationProperties.Name={Binding SelectedGame.DisplayName,StringFormat='Browse {0} mods on GameBanana'} ; parent={Binding CatalogProviderWebLinksVisibility}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Index All Available ; Command={Binding IndexAllAvailableModsCommand} ; Visibility={Binding CatalogLoadMoreVisibility} ; AutomationProperties.Name=Index all available mods
