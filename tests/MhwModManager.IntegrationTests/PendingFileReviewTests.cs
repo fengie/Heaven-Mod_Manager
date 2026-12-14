@@ -44,6 +44,17 @@ public sealed class PendingFileReviewTests
             Assert.All(await services.Database.GetModsAsync(ct), m => Assert.False(m.Enabled));
             Assert.False(File.Exists(Path.Combine(services.Paths.GameRoot, target)));
             Assert.DoesNotContain(vm.PendingReviewRows, r => r.Action == "Blocked");
+            var pending = vm.Mods.SelectMany(m => m.StagedChanges()).OrderBy(p => p.Key).ToArray();
+            Assert.Equal(2, pending.Length);
+            await vm.UndoKeepingStageCommand.ExecuteAsync(null);
+            Assert.False(vm.HasPendingReview);
+            Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).ExactWinners);
+            Assert.Equal(pending, vm.Mods.SelectMany(m => m.StagedChanges()).OrderBy(p => p.Key).ToArray());
+            await vm.PreviewApplyCommand.ExecuteAsync(null);
+            await vm.ReviewOutfitsCommand.ExecuteAsync(null);
+            row = Assert.Single(vm.PendingOutfits);
+            row.Choice = row.Options.Single(o => o.Id == "Amber");
+            await vm.SaveOutfitWinnersCommand.ExecuteAsync(null);
             await vm.ApplyCommand.ExecuteAsync(null);
             Assert.Equal("Amber", await File.ReadAllTextAsync(Path.Combine(services.Paths.GameRoot, target), ct));
             Assert.Equal("Amber", await File.ReadAllTextAsync(Path.Combine(services.Paths.GameRoot, second), ct));
@@ -56,7 +67,9 @@ public sealed class PendingFileReviewTests
                 var incomplete = plan with { Rules = rules, ExactWinners = rules.ToDictionary(r => r.PathPattern!, r => r.WinnerModId!, PathRules.Comparer) };
                 Assert.Contains(services.Planner.Build(incomplete).Conflicts, c => c.Blocking && c.ReasonCode == "bundle-mixed-providers");
             }
-            Assert.True((await services.Executor.UndoLastAsync(ct)).Success);
+            Assert.DoesNotContain(vm.Mods, m => m.HasStagedChanges);
+            await vm.UndoKeepingStageCommand.ExecuteAsync(null);
+            Assert.DoesNotContain(vm.Mods, m => m.HasStagedChanges);
             Assert.False(File.Exists(Path.Combine(services.Paths.GameRoot, target)));
             Assert.True((await services.Executor.UndoLastAsync(ct)).Success);
             Assert.Empty((await services.PlannerSnapshots.LoadAsync(ct)).ExactWinners);

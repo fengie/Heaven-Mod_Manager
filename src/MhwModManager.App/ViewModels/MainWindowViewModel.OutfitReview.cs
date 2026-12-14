@@ -43,6 +43,28 @@ public sealed partial class MainWindowViewModel
         SuggestLabel = ReviewingFiles ? "Fill single complete choices" : "Suggest by load order";
     }
 
+    // Undo reverses a committed operation. Uncommitted edits belong to the user.
+    [RelayCommand]
+    private async Task UndoKeepingStage()
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!Mods.Any(row => row.HasStagedChanges))
+        {
+            await Undo();
+            return;
+        }
+        await RunBusy("deployment.undo", "Undo Last Change", "Restoring the previous setup and keeping pending choices…", false, async ct =>
+        {
+            var result = await s.Executor.UndoLastAsync(ct);
+            if (!result.Success) throw new InvalidOperationException($"{result.Message} Rollback completed: {result.RollbackCompleted}.", result.Exception);
+            InvalidatePendingReview();
+            await ReloadMods(ct, preserveStagedChanges:true);
+            await RefreshAnalysis(ct);
+            await RefreshActivity(ct);
+            StatusText = result.Message;
+        });
+    }
+
     [RelayCommand]
     private void ReviewFileDecisions()
     {

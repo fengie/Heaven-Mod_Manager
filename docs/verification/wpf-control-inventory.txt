@@ -62,7 +62,7 @@ MainWindow.xaml |  | GameChoiceMenu.ItemContainerStyle |
 MainWindow.xaml |  | GameChoiceMenu.ItemTemplate |
 MainWindow.xaml |  | KeyBinding | Key=Enter ; Modifiers=Control ; Command={Binding ApplyCommand}
 MainWindow.xaml |  | KeyBinding | Key=F5 ; Command={Binding RefreshAnalysisNowCommand}
-MainWindow.xaml |  | KeyBinding | Key=Z ; Modifiers=Control ; Command={Binding UndoCommand}
+MainWindow.xaml |  | KeyBinding | Key=Z ; Modifiers=Control ; Command={Binding UndoKeepingStageCommand}
 MainWindow.xaml |  | Menu |
 MainWindow.xaml |  | OperationFailureAlert | Name=FailureAlert
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Completed package progress ; parent={Binding BusyVisibility}
@@ -234,7 +234,7 @@ MainWindow.xaml | TabItem:Mods | Button | Content=Separate Existing Mod Collecti
 MainWindow.xaml | TabItem:Mods | Button | Content=Set category ; Command={Binding AssignCustomCategoryCommand}
 MainWindow.xaml | TabItem:Mods | Button | Content=Stage disable selected ; Command={Binding DisableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
 MainWindow.xaml | TabItem:Mods | Button | Content=Stage enable selected ; Command={Binding EnableSelectedCommand} ; CommandParameter={Binding SelectedItems,ElementName=ModLibraryGrid} ; IsEnabled={Binding HasBulkSelection}
-MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoCommand} ; AutomationProperties.Name=Undo Last Applied Change
+MainWindow.xaml | TabItem:Mods | Button | Content=Undo ; Command={Binding UndoKeepingStageCommand} ; AutomationProperties.Name=Undo Last Applied Change
 MainWindow.xaml | TabItem:Mods | Button | Content=Use view ; Command={Binding UseSavedLibraryViewCommand}
 MainWindow.xaml | TabItem:Mods | Button | Name=ModBottomToggle ; Visibility=Collapsed ; Content=Collapse details ; Click=OnToggleBottomDetails
 MainWindow.xaml | TabItem:Mods | ComboBox | ItemsSource={Binding LibraryCategories} ; SelectedItem={Binding CategoryFilter,Mode=TwoWay} ; AutomationProperties.Name=Category filter

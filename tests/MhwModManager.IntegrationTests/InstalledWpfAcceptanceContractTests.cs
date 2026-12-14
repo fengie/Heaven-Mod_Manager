@@ -63,7 +63,10 @@ public sealed class InstalledWpfAcceptanceContractTests
             element.Name.LocalName == "Button" &&
             (string?)element.Attribute("Content") == "Undo");
 
-        Assert.Equal("{Binding UndoCommand}", (string?)undo.Attribute("Command"));
+        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "KeyBinding" &&
+            (string?)element.Attribute("Key") == "Z" && (string?)element.Attribute("Modifiers") == "Control" &&
+            (string?)element.Attribute("Command") == "{Binding UndoKeepingStageCommand}");
+        Assert.Equal("{Binding UndoKeepingStageCommand}", (string?)undo.Attribute("Command"));
         Assert.Equal("Undo Last Applied Change",
             (string?)undo.Attribute("AutomationProperties.Name"));
     }
