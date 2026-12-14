@@ -1,3 +1,8 @@
+# v8.8.196 — December 13, 2026
+
+- Use Older and Newer to review up to 20 errors in the current alert. Details follows the selected error and shows whether Manager saved its report.
+- Dismiss clears this list. Switching games clears it too. Saved reports remain in local storage.
+
 # v8.8.195 — December 13, 2026
 
 - Select Details on an ERROR alert to see recovery steps and the matching reference. Select Summary to return.
