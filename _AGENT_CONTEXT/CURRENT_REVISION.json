@@ -7,13 +7,13 @@
     "currentVersion":  "8.8.201",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.201-release-unverified",
-    "nextMilestone":  "v8.8.201 — Update the database and hashing libraries",
-    "nextRequiredAction":  "Verify #1225 and #1226 on the packaged build. Confirm both 11.0.1 libraries, disposable catalog intake, restart, Apply and Undo. Preserve earlier receiving checks.",
-    "verificationAppliesToCommit":  "8e3aa2697f3c4041c1beeff233dea15167da2727",
-    "lastClosedVerificationCommit":  "8e3aa2697f3c4041c1beeff233dea15167da2727",
-    "lastClosedVerificationRun":  "v8.8.196 source 8e3aa2697f3c4041c1beeff233dea15167da2727: hosted Windows verification run 49182701170 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.196-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "v8.8.196 exact source 8e3aa2697f3c4041c1beeff233dea15167da2727 passed hosted Windows verification run 49182701170. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+    "status":  "v8.8.201-immutable-release-published",
+    "nextMilestone":  "Current v8.8.201 immutable updater-main-776 is source-verified at e3a5342bf3b2cff5a1e232599f77bd0486093250 (Windows Gate 49298589235), with exact ZIP/manifest SHA-256. Do not republish.",
+    "nextRequiredAction":  "Continue unresolved real-device, corpus and independent trust acceptance in _AGENT_CONTEXT/PROJECT_PLAN.md. Preserve immutable release and its exact-source receipt.",
+    "verificationAppliesToCommit":  "e3a5342bf3b2cff5a1e232599f77bd0486093250",
+    "lastClosedVerificationCommit":  "e3a5342bf3b2cff5a1e232599f77bd0486093250",
+    "lastClosedVerificationRun":  "v8.8.201 source e3a5342bf3b2cff5a1e232599f77bd0486093250: hosted Windows verification run 49298589235 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.201-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+    "verificationScopeNote":  "v8.8.201 exact source e3a5342bf3b2cff5a1e232599f77bd0486093250 passed hosted Windows verification run 49298589235. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -45,24 +45,17 @@
     "activePullRequest":  null,
     "activeIssue":  null,
     "lastClosedWindowsVerification":  {
-                                          "sourceSha":  "8e3aa2697f3c4041c1beeff233dea15167da2727",
-                                          "runId":  49182701170,
-                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.196-heaven-windows-closure.log"
+                                          "sourceSha":  "e3a5342bf3b2cff5a1e232599f77bd0486093250",
+                                          "runId":  49298589235,
+                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.201-heaven-windows-closure.log"
                                       },
-    "lastClosedVerification": {
-        "sourceSha": "8e3aa2697f3c4041c1beeff233dea15167da2727",
-        "updaterBuild": 768,
-        "installedClientE2ERun": 49184148864,
-        "evidence": "https://github.com/fengie/Heaven-Mod_Manager/actions/runs/49184148864/artifacts/16705955936",
-        "artifactSha256": "4fcfded98390725bdec2c444b24b5c6b05b5cdf854cf99178d36d22f36ef1167"
-    },
     "publishedRelease":  {
-                             "tag":  "updater-main-768",
-                             "version":  "8.8.196",
-                             "sourceSha":  "8e3aa2697f3c4041c1beeff233dea15167da2727",
-                             "buildNumber":  768,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.196-win-x64.zip",
-                             "artifactSha256":  "d6d85f297617d536430ec4f79c3236ce36187bbeb21909b0a319b21d05ffee35",
-                             "manifestSha256":  "c38f48c0e6a69e086b8282dad5352476de96e0bb838b21c5ef0045e93a331b83"
+                             "tag":  "updater-main-776",
+                             "version":  "8.8.201",
+                             "sourceSha":  "e3a5342bf3b2cff5a1e232599f77bd0486093250",
+                             "buildNumber":  776,
+                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.201-win-x64.zip",
+                             "artifactSha256":  "0024735ab93e3a51f8e1e865f71b5b71954cd607c77b1c94c5650a67aca04ac8",
+                             "manifestSha256":  "91f7c9b3ef313eaffad5507739dd35c6e07124f6b4d53c77e19fbebb7636f993"
                          }
 }
