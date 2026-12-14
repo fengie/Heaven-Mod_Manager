@@ -323,8 +323,7 @@ public partial class ModRowViewModel:ObservableObject
         // Individual material patches have independent PAK file identities.
         // Ordinary directory-based families keep their existing bulk behavior.
         if(Members.Count>1 && Members.Count(m=>m.FamilyRole=="Main")==1 &&
-            Members.Where(m=>m.FamilyRole=="Optional").All(m=>m.AuthoredPartLabel is not null &&
-                m.SourcePath.EndsWith(".pak",StringComparison.OrdinalIgnoreCase)) &&
+            Members.Where(m=>m.FamilyRole=="Optional").All(MhwModManager.Filesystem.WuchangLayout.IsMaterialPatch) &&
             Members.All(m=>m.FamilyId==Members[0].FamilyId && m.FamilyId?.StartsWith("authored:",StringComparison.Ordinal)==true &&
                 m.ChoiceGroup is null && m.FamilyRole is "Main" or "Optional"))
             authoredBaseId=Members.Single(m=>m.FamilyRole=="Main").Id;

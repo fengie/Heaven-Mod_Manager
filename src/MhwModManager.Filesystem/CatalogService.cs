@@ -243,7 +243,10 @@ public sealed partial class CatalogService(ManagerDatabase db,ModScanner scanner
         using var trace=MasterDebugLog.BeginMethod();
         var peer=Path.Combine(modsRoot,Path.GetFileName(source));
         if(PathRules.Comparer.Equals(peer,source) ||
-            !mods.Any(m=>PathRules.Comparer.Equals(m.SourcePath,peer) && m.FamilyRole=="Main" &&
+            !mods.Any(m=>m.FamilyRole=="Main" && (PathRules.Comparer.Equals(m.SourcePath,peer) ||
+                PathRules.Comparer.Equals(Path.GetDirectoryName(m.SourcePath),peer) &&
+                Path.GetFileName(m.SourcePath).StartsWith("cloth",StringComparison.OrdinalIgnoreCase) &&
+                m.SourcePath.EndsWith("_p.pak",StringComparison.OrdinalIgnoreCase)) &&
                 !m.IsSuperseded && !m.RequiresLayoutReview && !m.NeedsRevalidation))return false;
         var parts=WuchangLayout.Clothing(source,scanner.Profile,ct);
         var original=WuchangLayout.Clothing(peer,scanner.Profile,ct);

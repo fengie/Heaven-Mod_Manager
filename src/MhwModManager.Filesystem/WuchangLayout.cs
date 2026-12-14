@@ -2,10 +2,21 @@ using MhwModManager.Core;
 
 namespace MhwModManager.Filesystem;
 
-internal static class WuchangLayout
+public static class WuchangLayout
 {
     private const string Runtime=@"Project_Plague\Binaries\Win64";
     private const string Mount="Project_Plague/Content/";
+    public static bool IsMaterialPatch(ModDescriptor member)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (!member.HasAuthoredMainEvidence || member.AuthoredPartLabel is null) return false;
+        var file = Path.GetFileName(member.SourcePath);
+        return file.Length == 14 && file[0] is 'X' or 'Z' or 'x' or 'z' &&
+            file.AsSpan(1).StartsWith("cloth", StringComparison.OrdinalIgnoreCase) &&
+            char.IsAsciiDigit(file[6]) && char.IsAsciiDigit(file[7]) &&
+            file.EndsWith("_p.pak", StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static bool Matches(GameProfile? game)
     {
         using var trace=MasterDebugLog.BeginMethod();
