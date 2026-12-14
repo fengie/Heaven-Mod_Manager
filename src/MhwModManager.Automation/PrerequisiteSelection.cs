@@ -66,8 +66,11 @@ public sealed partial class DependencyDoctorService
                  indexed.Length==0&&IsPakSource(mod.SourcePath)))
             {
                 checkedWuchang=true;
-                if(!Live(@"root\Project_Plague\Binaries\Win64\dsound.dll")&&
-                   !Live(@"root\Project_Plague\Binaries\Win64\bitfix\sig.lua"))
+                var hasProxy=Live(@"root\Project_Plague\Binaries\Win64\dsound.dll");
+                var hasScript=Live(@"root\Project_Plague\Binaries\Win64\bitfix\sig.lua");
+                if(hasProxy!=hasScript)
+                    throw new InvalidDataException("WUCHANG Mod Enabler is incomplete. Review dsound.dll and bitfix/sig.lua in Win64 before applying mods.");
+                if(!hasProxy)
                     IncludeUnique(mods.Where(m=>Directory.Exists(m.SourcePath)&&
                         WuchangLayout.Loader(m.SourcePath,game,ct) is not null));
             }

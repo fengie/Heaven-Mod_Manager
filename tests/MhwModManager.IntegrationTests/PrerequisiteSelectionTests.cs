@@ -36,6 +36,14 @@ public sealed class PrerequisiteSelectionTests
             Assert.False(File.Exists(Path.Combine(s.Paths.GameRoot,@"Project_Plague\Binaries\Win64\dsound.dll")));
             foreach(var r in vm.Mods)r.DiscardStaged();
             Assert.Equal(0,vm.StagedCount);
+            var live=Path.Combine(s.Paths.GameRoot,@"Project_Plague\Binaries\Win64");
+            var proxy=Path.Combine(live,"dsound.dll");
+            File.WriteAllText(proxy,"existing");
+            var partial=await Assert.ThrowsAsync<InvalidDataException>(()=>
+                s.Dependencies.FindPrerequisitesAsync(["pak"],["pak"],ct));
+            Assert.Contains("incomplete",partial.Message);
+            Assert.Equal("existing",File.ReadAllText(proxy));
+            File.Delete(proxy);
             var other=Directory.CreateDirectory(Path.Combine(s.Paths.ModsRoot,"duplicate")).FullName;
             var second=Path.Combine(other,@"Project_Plague\Binaries\Win64");
             Directory.CreateDirectory(Path.Combine(second,"bitfix"));
