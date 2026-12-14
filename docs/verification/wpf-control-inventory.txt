@@ -86,7 +86,7 @@ MainWindow.xaml |  | WorkspaceNavigationTabs | Name=MainTabs ; SelectedIndex={Bi
 MainWindow.xaml |  | WorkspaceNavigationTabs.LayoutTransform |
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | Button | Content=See shared files ; Command={Binding ShowOverlapsCommand}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | Button | Content=View mod options ; Command={Binding SetModViewCommand} ; CommandParameter=All
-MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGrid | ItemsSource={Binding OutfitRows} ; SelectedItem={Binding SelectedOutfit,Mode=TwoWay} ; IsReadOnly=True
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGrid | Name=OutfitGrid ; ItemsSource={Binding OutfitRows} ; SelectedItem={Binding SelectedOutfit,Mode=TwoWay} ; IsReadOnly=True
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTemplateColumn | Header=LOOK
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTemplateColumn | Header=OPTIONS
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Header=ARMOR ; Binding={Binding Armor}
@@ -94,6 +94,7 @@ MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Head
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Header=MODS ; Binding={Binding Providers}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Header=STATUS ; Binding={Binding Status}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Header=USED PIECES ; Binding={Binding WinningPieces}
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | TextBox | Name=OutfitSearchBox ; AutomationProperties.Name=Search outfits ; parent={Binding Visibility,ElementName=OutfitGrid}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | TextBox | Text={Binding OutfitFeedback,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.Name=Outfit action result
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataGridTemplateColumn:OPTIONS/DataTemplate: | Button | Content={Binding OptionsLabel} ; AutomationProperties.Name={Binding Armor,StringFormat='View outfits for {0}'} ; Command={Binding DataContext.ShowOutfitOptionsCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabControl | AutomationProperties.Name=Armor details and outfit options ; SelectedIndex={Binding DataContext.OutfitDetailsTab,RelativeSource={RelativeSource AncestorType=Window},Mode=TwoWay}
@@ -102,6 +103,7 @@ MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabItem | H
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | Button | Content=Use normal load order ; IsEnabled={Binding HasPreference} ; Command={Binding DataContext.ClearOutfitChoiceCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | CheckBox | Name=ShowCopies ; Content=Show identical copies
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | ItemsControl |
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | ScrollViewer | AutomationProperties.Name=Outfit options list
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options/DataTemplate: | Button | Command={Binding DataContext.ChooseOutfitCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Use outfit {0}'}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options/DataTemplate: | Button | Content={Binding LayerAction} ; Command={Binding DataContext.ToggleArmorLayerCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding LayerAction}
 MainWindow.xaml | TabItem:Browse Mods | Button | Content=Clear Search ; Command={Binding ClearCatalogSearchCommand} ; Visibility={Binding CatalogClearSearchVisibility} ; AutomationProperties.Name=Clear catalog search ; parent={Binding CatalogEmptyVisibility}
@@ -357,11 +359,14 @@ MainWindow.xaml | TabItem:Shared Files/DataTemplate: | TextBox | Text={Binding M
 MainWindow.xaml.cs | event | AppearancePicker.SelectionChanged | inline
 MainWindow.xaml.cs | event | Closing | OnClosing
 MainWindow.xaml.cs | event | Microsoft.Win32.SystemEvents.UserPreferenceChanged | OnSystemAppearanceChanged
+MainWindow.xaml.cs | event | OutfitSearchBox.TextChanged | inline
 MainWindow.xaml.cs | event | PreviewKeyDown | OnPreviewKeyDown
 MainWindow.xaml.cs | event | workspaceHeaderPanel.OrderChanged | OnWorkspaceOrderChanged
 MainWindow.xaml.cs | event | workspaceSidebarSplitter.KeyUp | OnWorkspaceSplitterKeyUp
 MainWindow.xaml.cs | keyboard | Key.Enter
+MainWindow.xaml.cs | keyboard | Key.Escape
 MainWindow.xaml.cs | keyboard | Key.F
+MainWindow.xaml.cs | keyboard | Key.Return
 MainWindow.xaml.cs | MainWindow | MessageBox.Show | "Appearance"
 MainWindow.xaml.cs | OnClosing | MessageBox.Show | "Operation in progress"
 ModIntakeReviewWindow.cs | AskForAuthorInstructions | Button  | Content = "Cancel" ; IsCancel = true
