@@ -9,6 +9,69 @@ namespace MhwModManager.IntegrationTests;
 public sealed class InstalledPackageLibraryTests
 {
     [Fact]
+    public void ManualCnsDropShowsEachRecordThenForgetsRemovedFiles()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var home = Directory.CreateTempSubdirectory();
+        try
+        {
+            var game = GameProfile.Generic("stellar-blade","Stellar Blade",home.FullName,"Game.exe","SB/Content/Paks","unreal-paks");
+            var folder = home.CreateSubdirectory("SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/Collection");
+            var path = Path.Combine(folder.FullName,"pack.dekcns.json");
+            const string json = """[{"UniqueFitID":"Blue","DisplayName":"Sky","OutfitPaths":["x"]},{"UniqueFitID":"Red","DisplayName":"Rose","OutfitPaths":["y"]}]""";
+            File.WriteAllText(path,json);
+            File.WriteAllText(Path.Combine(home.FullName,"ignored.dekcns.json"),json);
+            var scan = LocalModInventory.RefreshCurrentInstallation([],game,ct);
+            var empty = new HashSet<string>(PathRules.Comparer);
+            var rows = LocalModInventory.InstalledPackages(scan,game,empty,ct);
+            Assert.Equal("Rose|Sky",string.Join("|",rows.Select(r=>r.DisplayName).Order()));
+            Assert.All(rows,r=>Assert.Equal("On disk",r.InventoryBadge));
+            var second = Path.Combine(folder.FullName,"duplicate.dekcns.json");
+            File.WriteAllText(second,json);
+            var duplicateScan = LocalModInventory.RefreshCurrentInstallation(scan,game,ct);
+            var duplicates = LocalModInventory.InstalledPackages(duplicateScan,game,empty,ct);
+            Assert.Equal(2,duplicates.Count);
+            Assert.All(duplicates,r=>{ Assert.False(r.IsExternalInstall); Assert.Contains("Review",r.OwnerLabel); });
+            var mixed = LocalModInventory.InstalledPackages(duplicateScan,game,new HashSet<string>([path],PathRules.Comparer),ct);
+            Assert.Equal(2,mixed.Count);
+            Assert.All(mixed,r=>{ Assert.Contains("managed CNS",r.OwnerLabel); Assert.Equal(second,Assert.Single(r.Locations)); });
+            File.Delete(second);
+            Assert.Empty(LocalModInventory.InstalledPackages(scan,game,new HashSet<string>([path],PathRules.Comparer),ct));
+            File.WriteAllText(path,"[]");
+            Assert.Contains("Review",Assert.Single(LocalModInventory.InstalledPackages(scan,game,empty,ct)).OwnerLabel);
+            File.Delete(path);
+            Assert.Empty(LocalModInventory.InstalledPackages(LocalModInventory.RefreshCurrentInstallation(scan,game,ct),game,empty,ct));
+        }
+        finally { home.Delete(true); }
+    }
+
+    [Fact]
+    public Task ReplacedFileIsNotHiddenByOldManifest() => IsolatedWpfSession.RunAsync(async (services,ct) =>
+    {
+        const string key = @"root\reframework\autorun\external.lua";
+        var path = services.Executor.Destination(key);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path,"first");
+        var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+        await using (var connection = await services.Database.OpenAsync(ct))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText="INSERT INTO deployment_manifest(path,provider_mod_id,expected_live_sha256,deployed_at) VALUES($path,'old',$hash,datetime('now'))";
+            command.Parameters.AddWithValue("$path",key);
+            command.Parameters.AddWithValue("$hash",hash);
+            await command.ExecuteNonQueryAsync(ct);
+        }
+        var scan = LocalModInventory.RefreshCurrentInstallation([],services.Paths.Game,ct);
+        Assert.Contains(path,await services.Adoption.RepresentedInventoryPathsAsync(scan,[],services.Executor.Destination,ct));
+        File.WriteAllText(path,"other");
+        var changed = await services.Adoption.RepresentedInventoryPathsAsync(scan,[],services.Executor.Destination,ct);
+        Assert.DoesNotContain(path,changed);
+        var row = Assert.Single(LocalModInventory.InstalledPackages(scan,services.Paths.Game,changed,ct),r=>r.Locations.Contains(path));
+        Assert.Contains("On disk",row.OwnerLabel);
+        Assert.Equal("other",File.ReadAllText(path));
+    });
+
+    [Fact]
     public void DiscoveryGroupsOwnedAndPreviousLocationsAndExcludesUnprovenPackages()
     {
         var ct = TestContext.Current.CancellationToken;
