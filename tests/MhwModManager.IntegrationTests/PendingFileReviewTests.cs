@@ -28,16 +28,13 @@ public sealed class PendingFileReviewTests
                 vm.Mods.Add(new ModRowViewModel(LogicalModFamilies.Build([mod]).Single(), () => { }));
             }
             await vm.EnableSelectedCommand.ExecuteAsync(vm.Mods.ToArray());
-            await vm.PreviewApplyCommand.ExecuteAsync(null);
             Assert.True(vm.CanReviewOutfits, vm.PlanPreviewText + vm.StatusText);
-            await vm.ReviewOutfitsCommand.ExecuteAsync(null);
             var row = Assert.Single(vm.PendingOutfits);
             Assert.True(vm.ReviewingFiles);
             Assert.Equal(2, row.Paths.Length);
             Assert.Equal(2, row.Options.Length);
-            await vm.SuggestOutfitWinnersCommand.ExecuteAsync(null);
             Assert.Null(row.Choice);
-            row.Choice = row.Options.Single(o => o.Id == "Amber");
+            vm.ChooseProviderCommand.Execute(row.Options.Single(o => o.Id == "Amber"));
             await vm.SaveOutfitWinnersCommand.ExecuteAsync(null);
             Assert.StartsWith("Saved 2", vm.OutfitReviewResult + vm.StatusText);
             Assert.All(vm.Mods, m => Assert.True(m.StagedEnabled));
@@ -53,7 +50,7 @@ public sealed class PendingFileReviewTests
             await vm.PreviewApplyCommand.ExecuteAsync(null);
             await vm.ReviewOutfitsCommand.ExecuteAsync(null);
             row = Assert.Single(vm.PendingOutfits);
-            row.Choice = row.Options.Single(o => o.Id == "Amber");
+            vm.ChooseProviderCommand.Execute(row.Options.Single(o => o.Id == "Amber"));
             await vm.SaveOutfitWinnersCommand.ExecuteAsync(null);
             await vm.ApplyCommand.ExecuteAsync(null);
             Assert.Equal("Amber", await File.ReadAllTextAsync(Path.Combine(services.Paths.GameRoot, target), ct));

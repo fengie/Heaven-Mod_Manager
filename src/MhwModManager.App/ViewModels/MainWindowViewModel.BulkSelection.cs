@@ -135,12 +135,24 @@ public sealed partial class MainWindowViewModel
     }
 
     [RelayCommand]
-    private Task EnableSelected(IList? selection)
+    private async Task EnableSelected(IList? selection)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         if (selection is not null) ReplaceBulkSelection(selection);
+        var bulk = Mods.Count(row => row.BulkSelected && row.CanStage && !row.IsManagerDistribution) > 1;
         StageSelected(true);
-        return Task.CompletedTask;
+        if (!bulk || !HasPendingDeployment || busyCts != null) return;
+        var origin = SelectedTab;
+        await PreviewApply();
+        if (HasPendingReview && pendingIoStoreReview is null &&
+            !PendingReviewRows.Any(row => row.Action is "Blocked" or "Dependency blocker" or "Source capture blocked"))
+        {
+            // The implicit check only needs to interrupt staging for a decision.
+            InvalidatePendingReview();
+            if (SelectedTab == 0) SelectedTab = origin;
+            return;
+        }
+        if (CanReviewOutfits) await ReviewOutfits();
     }
 
     [RelayCommand]

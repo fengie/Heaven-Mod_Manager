@@ -134,7 +134,7 @@
                             <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}"/>
                         </StackPanel>
 
-                        <Border Grid.Row="1" Margin="0,22,0,14" Style="{StaticResource HeroCard}">
+                        <Border Grid.Row="2" Margin="0,22,0,14" Style="{StaticResource HeroCard}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.6*"/>
@@ -162,7 +162,7 @@
                             </Grid>
                         </Border>
 
-                        <Border Grid.Row="2" Margin="0,0,0,14" Style="{StaticResource Card}">
+                        <Border Grid.Row="3" Margin="0,0,0,14" Style="{StaticResource Card}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1*"/>
@@ -199,7 +199,7 @@
                             </Grid>
                         </Border>
 
-                        <Border Grid.Row="3" Margin="0,0,0,14" Padding="14">
+                        <Border Grid.Row="1" Margin="0,8,0,14" Padding="14">
                             <Border.Style>
                                 <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -238,28 +238,50 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </StackPanel.Style>
-                                        <Button Content="{Binding SuggestLabel}" Command="{Binding SuggestOutfitWinnersCommand}"
-                                                ToolTip="Suggest outfits by coverage then load order, or fill only file sets with one complete choice. Nothing is saved."
-                                                HorizontalAlignment="Left" Margin="0,4"/>
-                                        <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                            <ItemsControl ItemsSource="{Binding PendingOutfits}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Margin="0,4,10,6">
-                                                            <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Label}"/>
-                                                            <ComboBox Margin="0,3,0,0" AutomationProperties.Name="{Binding Label}" ItemsSource="{Binding Options}"
-                                                                      SelectedItem="{Binding Choice,Mode=TwoWay}" ToolTip="{Binding SelectedItem.Label,RelativeSource={RelativeSource Self}}">
-                                                                <ComboBox.ItemTemplate>
-                                                                    <DataTemplate><TextBlock Text="{Binding Label}" MaxWidth="540" TextWrapping="Wrap"/></DataTemplate>
-                                                                </ComboBox.ItemTemplate>
-                                                            </ComboBox>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
+                                        <TextBlock Text="{Binding DecisionProgress}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,4"/>
+                                        <TextBlock Text="{Binding ActiveDecision.Label}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding ActiveDecision.Suggestion}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                                        <ScrollViewer MaxHeight="245" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                            <StackPanel>
+                                                <ItemsControl ItemsSource="{Binding ActiveDecision.Options}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button HorizontalContentAlignment="Left" Margin="0,3,10,3" Padding="10,7"
+                                                                    AutomationProperties.Name="{Binding Label}"
+                                                                    Command="{Binding DataContext.ChooseProviderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                    CommandParameter="{Binding}">
+                                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Text="{Binding DecisionSummary}" TextWrapping="Wrap"/>
+                                            </StackPanel>
                                         </ScrollViewer>
-                                        <TextBlock Margin="0,5" TextWrapping="Wrap" Text="Preferences survive Discard. Ctrl+Z reverses the last save. Apply changes game files separately."/>
-                                        <Button Content="Save preferences and recheck" HorizontalAlignment="Left" Command="{Binding SaveOutfitWinnersCommand}" Style="{StaticResource PrimaryButton}"/>
+                                        <TextBlock Text="{Binding ActiveDecision.Choice.Label, StringFormat='Selected · {0}', FallbackValue=''}" TextWrapping="Wrap"/>
+                                        <WrapPanel Margin="0,5">
+                                            <Button Content="Back" Command="{Binding PreviousDecisionCommand}" IsEnabled="{Binding CanGoBack}" Style="{StaticResource QuietButton}"/>
+                                            <Button Content="Next" Command="{Binding NextDecisionCommand}" Margin="6,0">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ActiveDecision.Choice}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                            <DataTrigger Binding="{Binding ActiveDecision}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                            <Button Content="Save preferences and recheck" Command="{Binding SaveOutfitWinnersCommand}" Margin="6,0">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding DecisionsComplete}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </WrapPanel>
+                                        <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Text="Saving keeps your choices even if you discard staged mods. Ctrl+Z undoes the last save. Apply changes game files separately."/>
                                     </StackPanel>
                                 </StackPanel>
                                 <TextBlock Text="{Binding OutfitReviewResult}" FontWeight="SemiBold" TextWrapping="Wrap"/>
