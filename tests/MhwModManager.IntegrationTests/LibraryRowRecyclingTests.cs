@@ -97,7 +97,7 @@ public sealed class LibraryRowRecyclingTests
         finally { window.Close(); }
     });
 
-    private static DataGrid ReadGrid(bool includeEffect = false)
+    internal static DataGrid ReadGrid(bool includeEffect = false)
     {
         XNamespace w = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -126,7 +126,7 @@ public sealed class LibraryRowRecyclingTests
         return Path.Combine(root.FullName, "src", "MhwModManager.App");
     }
 
-    private static HwndSource Show(FrameworkElement element)
+    internal static HwndSource Show(FrameworkElement element)
     {
         var host = new HwndSource(new HwndSourceParameters("Disposable mixed library")
         { Width = 460, Height = 300, WindowStyle = 0 });
@@ -135,7 +135,7 @@ public sealed class LibraryRowRecyclingTests
         return host;
     }
 
-    private static void Drain(FrameworkElement element)
+    internal static void Drain(FrameworkElement element)
     {
         element.Measure(new Size(460, 300));
         element.Arrange(new Rect(0, 0, 460, 300));
@@ -143,7 +143,7 @@ public sealed class LibraryRowRecyclingTests
         Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
     }
 
-    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {
