@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using MhwModManager.Core;
+using MhwModManager.Diagnostics;
 
 namespace MhwModManager.App;
 
@@ -32,6 +33,32 @@ public sealed class ManagerSettingsStore
 
     private readonly object sync = new();
     private readonly string path;
+    private bool loadedFile;
+    private Exception? restoreError;
+    private DiagnosticTelemetry? telemetry;
+    private Exception? saveError;
+
+    internal Task ObserveFailuresAsync(DiagnosticTelemetry observer)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        lock (sync)
+        {
+            telemetry = observer;
+            if (restoreError != null)
+                return observer.ReportBackgroundFailureAsync(
+                    "Settings are temporary. Automatic mod activation is off. Check settings.json and reopen Manager. Loading settings",
+                    restoreError);
+            return saveError == null ? Task.CompletedTask : ReportSaveFailureAsync(saveError);
+        }
+    }
+
+    private Task ReportSaveFailureAsync(Exception error)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return telemetry?.ReportBackgroundFailureAsync(
+            "Changes are in memory only. Check settings.json access before closing Manager. Saving settings", error)
+            ?? Task.CompletedTask;
+    }
 
     private ManagerSettingsStore(string path, ManagerSettings current)
     {
@@ -46,20 +73,31 @@ public sealed class ManagerSettingsStore
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        if (!File.Exists(path)) return new ManagerSettingsStore(path, new ManagerSettings());
 
         try
         {
             using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             using var reader = new StreamReader(stream);
             var current = JsonSerializer.Deserialize<ManagerSettings>(reader.ReadToEnd(), JsonOptions)
-                ?? new ManagerSettings();
-            return new ManagerSettingsStore(path, current);
+                ?? throw new JsonException();
+            return new ManagerSettingsStore(path, current) { loadedFile = true };
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new ManagerSettingsStore(path, new ManagerSettings());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            MasterDebugLog.Write("SETTINGS", $"Settings load failed; defaults will be used. path={path}", ex);
-            return new ManagerSettingsStore(path, new ManagerSettings());
+            // Never let an automatic layout save replace settings we could not restore.
+            Exception safe = ex switch
+            {
+                JsonException => new InvalidDataException("Invalid settings document."),
+                UnauthorizedAccessException => new UnauthorizedAccessException("Settings access denied."),
+                _ => new IOException("Settings could not be opened.", ex.HResult)
+            };
+            MasterDebugLog.Write("SETTINGS", "Settings unavailable. Using temporary settings.", safe);
+            return new ManagerSettingsStore(path, new ManagerSettings { AutoEnableDiscoveredMods = false })
+                { restoreError = safe };
         }
     }
 
@@ -70,7 +108,7 @@ public sealed class ManagerSettingsStore
         lock (sync)
         {
             update(Current);
-            SaveCurrent();
+            if (restoreError == null) SaveCurrent();
         }
     }
 
@@ -84,12 +122,19 @@ public sealed class ManagerSettingsStore
             if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
             File.WriteAllText(tempPath, JsonSerializer.Serialize(Current, JsonOptions));
             // A cooperative reader can finish reading its snapshot after replacement.
-            if (File.Exists(path)) File.Replace(tempPath, path, destinationBackupFileName: null);
-            else File.Move(tempPath, path, overwrite: true);
+            if (loadedFile) File.Replace(tempPath, path, destinationBackupFileName: null);
+            else File.Move(tempPath, path, overwrite: false);
+            loadedFile = true;
+            saveError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MasterDebugLog.Write("SETTINGS", $"Settings save failed; the current session will keep the selected values. path={path}", ex);
+            if (saveError != null) return;
+            saveError = ex is UnauthorizedAccessException
+                ? new UnauthorizedAccessException("Settings access denied.")
+                : new IOException("Settings could not be saved.", ex.HResult);
+            MasterDebugLog.Write("SETTINGS", "Settings save failed. Keeping session changes.", saveError);
+            _ = ReportSaveFailureAsync(saveError);
         }
         finally
         {

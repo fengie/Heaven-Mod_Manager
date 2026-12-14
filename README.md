@@ -1,14 +1,19 @@
-# v8.8.199 — MHW Manual Mod Manager
+# v8.8.200 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 12:07:08 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 04:21:15 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.199**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.200**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.200 — Protect settings when loading or saving fails
+
+- If Manager cannot read your settings, it leaves the file alone and starts with temporary settings and automatic mod activation off.
+- If a save fails, Manager keeps your changes in memory and shows an error with a diagnostic reference. Check file access before closing Manager.
 
 ## v8.8.199 — Compose armor layers and inspect WUCHANG selections
 
@@ -21,10 +26,6 @@ Keep this section intentionally short. The README shows the **current patch plus
 
 - Select supported Custom Nanosuit System outfits individually, including choices with shared assets. Bundled and unresolved entries remain separate. Refresh keeps existing choices stable.
 - Return to Manager after adding or removing files to refresh the current game. On disk identifies detected files and does not confirm loading in game.
-
-## v8.8.197 — Explain update access errors without guessing at credentials
-
-- Manager now distinguishes Windows access failures from HTTP 401 and 403 responses. The error alert and Settings show the same reference for the update attempt. Check the reported cause before retrying. Your current version stays active.
 
 ## Current plans & progress
 

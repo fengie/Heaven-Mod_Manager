@@ -53,6 +53,41 @@ public sealed class ManagerSettingsTests
         }
     }
 
+    [Theory]
+    [InlineData("locked")]
+    [InlineData("invalid")]
+    [InlineData("null")]
+    [InlineData("appeared")]
+    public void UnrestoredSettingsSurviveAutomaticLayoutSaves(string scenario)
+    {
+        var root = Directory.CreateTempSubdirectory("manager-settings-");
+        var path = Path.Combine(root.FullName, "settings.json");
+        try
+        {
+            const string original = """{"favoriteLibraryKeys":["preserve-me"],"autoEnableDiscoveredMods":false}""";
+            if (scenario != "appeared")
+                File.WriteAllText(path, scenario switch { "null" => "null", "invalid" => "{invalid", _ => original });
+            ManagerSettingsStore store;
+            using (scenario == "locked" ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None) : null)
+                store = ManagerSettingsStore.Load(path);
+            if (scenario == "appeared") File.WriteAllText(path, original);
+            var before = File.ReadAllBytes(path);
+            store.Update(settings => settings.LastSelectedTab = 4);
+            store.Update(settings => settings.LastSelectedTab = 5);
+            Assert.Equal(before, File.ReadAllBytes(path));
+            Assert.Equal(5, store.Current.LastSelectedTab);
+            Assert.Single(root.GetFiles());
+            if (scenario != "appeared") Assert.False(store.Current.AutoEnableDiscoveredMods);
+            File.WriteAllText(path, original);
+            var reopened = ManagerSettingsStore.Load(path);
+            reopened.Update(settings => settings.LastSelectedTab = 2);
+            var saved = ManagerSettingsStore.Load(path).Current;
+            Assert.Contains("preserve-me", saved.FavoriteLibraryKeys);
+            Assert.Equal(2, saved.LastSelectedTab);
+        }
+        finally { root.Delete(true); }
+    }
+
     [Fact]
     public void MalformedSettingsFallBackToSafeDefaults()
     {

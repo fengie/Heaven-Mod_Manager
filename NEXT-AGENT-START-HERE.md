@@ -1,10 +1,12 @@
-# v8.8.199 — Compose armor layers and inspect WUCHANG selections
+# v8.8.200 — Protect settings when loading or saving fails
 
-Release candidate, pending verification. Verify #1121 and #946 on the installed release with disposable data. Check layered Apply and Undo, WUCHANG optional choices and on-disk totals in both discovery orders. Search can still match unrelated ancestor folders (#1137). Preserve pending choices and earlier #1220 and #1147 receiving checks.
+Release candidate, pending verification. Verify #1147 with disposable settings. Check the visible alert and matching diagnostic reference, unchanged file bytes after tab changes, then successful persistence after restoring access and reopening. Preserve earlier receiving checks.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
 ## Prior release
+
+Build 772 (8.8.199) shipped at 125f79c9. Installed-client run 49225375352 verified upgrade and rollback. [Outfits receiving evidence](https://github.com/fengie/Heaven-Mod_Manager/issues/1121#issuecomment-7689598968) covers isolated installed components. Physical keyboard and wheel use remain unverified.
 
 Build 771 (8.8.198) shipped at 14504a74. All 852 listed files matched. Installed-client run 49207029530 verified update from build 60 and rollback to 60. Physical acceptance is separate.
 

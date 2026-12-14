@@ -2,7 +2,11 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.199
+## Current delivery candidate: v8.8.200
+
+Verify #1147 with disposable settings. Check the visible alert and matching diagnostic reference, unchanged file bytes after tab changes, then successful persistence after restoring access and reopening. Preserve earlier receiving checks.
+
+## Earlier delivery: v8.8.199
 
 Verify #1121 and #946 on the installed release with disposable data. Check layered Apply and Undo, WUCHANG optional choices and on-disk totals in both discovery orders. Search can still match unrelated ancestor folders (#1137). Preserve pending choices and earlier #1220 and #1147 receiving checks.
 

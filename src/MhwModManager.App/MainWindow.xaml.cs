@@ -21,6 +21,7 @@ public partial class MainWindow:Window
         InitializeComponent();
         DataContext=new MainWindowViewModel(App.Services);
         FailureAlert.Observe(App.Services.Telemetry);
+        _ = App.Services.Settings.ObserveFailuresAsync(App.Services.Telemetry);
         Activated+=(_,_)=>{ if(DataContext is MainWindowViewModel vm){vm.ResumeDeferredDiscovery();vm.RefreshAfterReturningToManager();} };
         Closing+=OnClosing;
         Closed+=OnClosed;
@@ -78,6 +79,7 @@ public partial class MainWindow:Window
         }
 
         FailureAlert.Observe(next.Telemetry);
+        _ = next.Settings.ObserveFailuresAsync(next.Telemetry);
         // This is after commit; failures during old-session cleanup must not roll back the
         // new active window/database to a disposed previous session.
         try

@@ -14,6 +14,8 @@ public sealed class OperationFailureAlertTests
 {
     [Theory]
     [InlineData("saved")]
+    [InlineData("restore")]
+    [InlineData("save")]
     [InlineData("abort")]
     [InlineData("ignore")]
     [InlineData("removed")]
@@ -27,7 +29,7 @@ public sealed class OperationFailureAlertTests
             await database.InitializeAsync(ct);
             using var logger = new LoggerConfiguration().CreateLogger();
             var telemetry = new DiagnosticTelemetry(database, logger);
-            var writable = mode == "saved";
+            var writable = mode is "saved" or "restore" or "save";
             if (!writable)
                 await database.ExecuteAsync(mode switch
                 {
@@ -51,6 +53,34 @@ public sealed class OperationFailureAlertTests
                         var surface = new Grid { Children = { alert } };
                         host.RootVisual = surface;
                         alert.Observe(telemetry);
+                        if (mode is "restore" or "save")
+                        {
+                            var path = Path.Combine(root.FullName, "sensitive-settings.json");
+                            if (mode == "restore") File.WriteAllText(path, "{invalid");
+                            var store = ManagerSettingsStore.Load(path);
+                            if (mode == "save") File.WriteAllText(path, "{invalid");
+                            var reports = new List<OperationFailure>();
+                            var received = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                            telemetry.OperationFailed += failure => { reports.Add(failure); received.TrySetResult(); };
+                            await store.ObserveFailuresAsync(telemetry);
+                            store.Update(settings => settings.LastSelectedTab = 3);
+                            store.Update(settings => settings.LastSelectedTab = 4);
+                            await received.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                            surface.Measure(new Size(620, 220));
+                            surface.Arrange(new Rect(0, 0, 620, 220));
+                            surface.UpdateLayout();
+                            var report = Assert.Single(reports);
+                            Assert.True(report.ReportSaved);
+                            Assert.True(alert.IsVisible);
+                            Assert.True(alert.Details.ActualHeight > 0);
+                            Assert.Contains("Reference " + report.Id, alert.Details.Text);
+                            Assert.Contains(mode == "restore" ? "temporary" : "in memory only", alert.Details.Text);
+                            Assert.DoesNotContain("sensitive", alert.Details.Text);
+                            Assert.Equal("{invalid", File.ReadAllText(path));
+                            done.SetResult();
+                            return;
+                        }
                         var metadata = new Dictionary<string,object?> { ["title"] = "Refreshing Mod Info" };
                         await telemetry.TrackAsync("catalog.reindex", (_,_) => Task.CompletedTask, metadata, ct);
                         await Assert.ThrowsAsync<OperationCanceledException>(() => telemetry.TrackAsync(
