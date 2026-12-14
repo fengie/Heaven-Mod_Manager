@@ -1,5 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Reflection;
+using MhwModManager.App.ViewModels;
 using MhwModManager.Core;
 using MhwModManager.Filesystem;
 using Xunit;
@@ -8,6 +10,48 @@ namespace MhwModManager.IntegrationTests;
 
 public sealed class InstalledPackageLibraryTests
 {
+    [Fact]
+    public Task ReturningToManagerRefreshesManualOutfitsWithoutChangingStagedChoices() =>
+        IsolatedWpfSession.RunAsync(async (services, ct) =>
+        {
+            var game = services.Paths.Game;
+            var mod = new ModDescriptor("pending","Pending","Pending",services.Paths.ModsRoot,false,7);
+            await services.Database.UpsertModAsync(mod,ct);
+            using var vm = new MainWindowViewModel(services);
+            var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build([mod])), () => { });
+            vm.Mods.Add(row);
+            row.StagedEnabled = true;
+            var stage = row.ExpandStage().ToArray();
+            // Seed only the disposable current game, never the host's installation registry.
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var scan = typeof(MainWindowViewModel).GetMethod("ScanLocalModInventoryAsync",flags)!;
+            var running = typeof(MainWindowViewModel).GetField("localInventoryScan",flags)!;
+            var initial = (Task)scan.Invoke(vm,[true,ct])!;
+            running.SetValue(vm,initial);
+            await initial;
+            var folder = Directory.CreateDirectory(Path.Combine(game.GameRoot,
+                "SB/Content/Paks/~mods/CustomNanosuitSystem/Cosmetics/Collection"));
+            var path = Path.Combine(folder.FullName,"manual.dekcns.json");
+            await VerifyReturn(present:true);
+            await VerifyReturn(present:false);
+            async Task VerifyReturn(bool present)
+            {
+                if (present)
+                    File.WriteAllText(path,"""[{"UniqueFitID":"Blue","DisplayName":"Sky","OutfitPaths":["x"]}]""");
+                else File.Delete(path);
+                vm.RefreshAfterReturningToManager();
+                await ((Task)running.GetValue(vm)!).WaitAsync(ct);
+                var external = vm.LibraryView.OfType<ExternalLibraryReference>().Where(x=>x.IsExternalInstall);
+                if (present) Assert.Equal("On disk",Assert.Single(external).InventoryBadge);
+                else Assert.Empty(external);
+                Assert.Same(row,Assert.Single(vm.Mods));
+                Assert.True(row.HasStagedChanges);
+                Assert.Equal(stage,row.ExpandStage().ToArray());
+                Assert.False(Assert.Single(await services.Database.GetModsAsync(ct)).Enabled);
+            }
+        }, GameProfile.Generic("stellar-blade","Stellar Blade",Path.GetTempPath(),"Game.exe",
+            "SB/Content/Paks","unreal-paks"));
+
     [Fact]
     public void ManualCnsDropShowsEachRecordThenForgetsRemovedFiles()
     {
