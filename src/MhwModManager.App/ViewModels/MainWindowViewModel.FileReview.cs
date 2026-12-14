@@ -38,8 +38,9 @@ public sealed partial class MainWindowViewModel
         }
         reviewedOutfits = snapshot;
         PendingOutfits = choices.ToArray();
-        OutfitReviewResult = $"{choices.Count} file sets. Only sources covering every file are listed. " +
-            $"{keys.Length - choices.Count} other sets require separate review.";
+        OutfitReviewResult = $"{choices.Count} conflicting file sets. Only complete sources are offered. " +
+            $"{choices.Count(r => r.Options.Length == 1)} filled automatically." +
+            (keys.Length > choices.Count ? $" {keys.Length - choices.Count} require separate review." : "");
     }
 
     private static IEnumerable<MetadataRowChange> FileWinnerEdits(PlannerSnapshot snapshot, PendingOutfit row)

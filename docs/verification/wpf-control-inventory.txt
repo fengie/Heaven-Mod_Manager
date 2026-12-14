@@ -145,13 +145,14 @@ MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mo
 MainWindow.xaml | TabItem:Browse Mods/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedCatalogItem.Provider, FallbackValue='Select a catalog item to see its source and install options.', TargetNullValue='Select a catalog item to see its source and install options.', StringFormat='Catalog provider: {0}'}
 MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding LayoutReviewLabel} ; Command={Binding ShowLibraryReviewsCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding ReviewLabel} ; Command={Binding ReviewOutfitsCommand}
-MainWindow.xaml | TabItem:Dashboard | Button | Content={Binding SuggestLabel} ; Command={Binding SuggestOutfitWinnersCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Add Folder ; Command={Binding AddAutoSortFolderCommand} ; AutomationProperties.Name=Add automatic mod sorting folder
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Back ; Command={Binding PreviousDecisionCommand} ; IsEnabled={Binding CanGoBack}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose a folder ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Import ZIP/RAR/7z Folder
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Choose archives ; Command={Binding ImportArchiveCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Import Folder Once ; Command={Binding ImportModFolderCommand} ; AutomationProperties.Name=Separate and import mods from a selected folder without monitoring it
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Game ; Command={Binding LaunchModdedCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Launch Without Mods ; Command={Binding LaunchSafeModeCommand}
+MainWindow.xaml | TabItem:Dashboard | Button | Content=Next ; Command={Binding NextDecisionCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Open Mod Library ; Command={Binding SetModViewCommand} ; CommandParameter=All
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Preview Mod Changes ; Command={Binding PreviewApplyCommand}
 MainWindow.xaml | TabItem:Dashboard | Button | Content=Remove Selected ; Command={Binding RemoveAutoSortFolderCommand} ; AutomationProperties.Name=Stop monitoring selected mod folder without deleting data
@@ -170,12 +171,12 @@ MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=PLANNED PROVID
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON ; Binding={Binding Detail,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON CODE ; Binding={Binding ReasonCode,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=TARGET ; Binding={Binding Path,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding ActiveDecision.Options}
 MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding PakConflict.Options}
-MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding PendingOutfits}
 MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
 MainWindow.xaml | TabItem:Dashboard | ScrollViewer | Name=DashboardScroll
+MainWindow.xaml | TabItem:Dashboard/DataTemplate: | Button | AutomationProperties.Name={Binding Label} ; Command={Binding DataContext.ChooseProviderCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | Button | Content=Stage off ; AutomationProperties.Name={Binding Name, StringFormat='Stage off {0}'} ; Command={Binding DataContext.StageOffPakCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
-MainWindow.xaml | TabItem:Dashboard/DataTemplate: | ComboBox | AutomationProperties.Name={Binding Label} ; ItemsSource={Binding Options} ; SelectedItem={Binding Choice,Mode=TwoWay}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GameDownloadsPathText, StringFormat='Downloads: {0}'}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=GamePathText, StringFormat='Game folder: {0}'}
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=ModLibraryPathText, StringFormat='Mod library: {0}'}

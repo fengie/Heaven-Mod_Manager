@@ -1,3 +1,7 @@
+# v8.8.206 — December 14, 2026
+
+Stage enable selected checks bulk selections immediately. For MHW, choose one provider per conflicting outfit, then review remaining file sets. Compare suggestions, go back or review your picks before saving each group. Identical outfit copies share a choice when no exact rule distinguishes them. Apply still controls game files.
+
 # v8.8.205 — December 14, 2026
 
 Stage All skips indexed copies of Manager. In deployment review, compare conflicting outfits by model, suggest choices by coverage and load order, and change any pick before saving. For other file conflicts, choose one complete source per set while keeping unrelated parts active. Saved preferences survive Discard and can be undone separately from Apply.

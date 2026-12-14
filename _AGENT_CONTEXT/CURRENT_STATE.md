@@ -1,6 +1,6 @@
-# v8.8.205 — Choose MHW outfits and complete file sets before Apply
+# v8.8.206 — Resolve staged conflicts one choice at a time
 
-Release candidate, pending verification. Verify #1121 with disposable MHW data. Stage All, preview, compare suggested winners, save outfit and file choices, recheck, Apply and Undo. Preserve Sifu #1180 and earlier receiving checks.
+Release candidate, pending verification. Verify #1121 on installed MHW. Stage All, choose outfits in sequence, go back, save, resolve remaining file sets, Apply and Undo. Verify compatible batches stay in Mods.
 
 ## Prior release
 
