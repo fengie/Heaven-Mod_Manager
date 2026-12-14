@@ -1,14 +1,14 @@
 # Third-Party Notices
 
-**Last updated:** November 23, 2026
+**Last updated:** December 14, 2026
 
 Universal Mod Manager uses third-party open-source packages. Their own licenses and notices continue to apply.
 
 | Dependency | Version | License |
 | --- | --- | --- |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT |
-| Microsoft.Data.Sqlite | 11.0.0 | MIT |
-| System.IO.Hashing | 11.0.0 | MIT |
+| Microsoft.Data.Sqlite | 11.0.1 | MIT |
+| System.IO.Hashing | 11.0.1 | MIT |
 | SharpCompress | 0.50.12 | MIT |
 | Serilog | 4.4.2 | Apache-2.0 |
 | Serilog.Sinks.File | 8.0.0 | Apache-2.0 |
