@@ -1,8 +1,19 @@
-# v8.8.203 — Make more Stellar Blade CNS outfits selectable
+# v8.8.203 - immutable release verified
 
-Release candidate, pending verification. Verify #1121 on the installed Stellar Blade library. Check recovered outfit toggles, capture, Apply and Undo in disposable data and confirm ambiguous sources remain held. Preserve pending #1230, #1225 and #1226 checks.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `6590f712db171ac4f7596b583a8783a0c4ac0923`. Public immutable [updater-main-778](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-778) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Release candidate, pending verification. Verify #1121 on the installed Stellar Blade library. Check recovered outfit toggles, capture, Apply and Undo in disposable data and confirm ambiguous sources remain held. Preserve pending #1230, #1225 and #1226 checks.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Prior release
 
@@ -33,9 +44,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Windows Gate `49182701170` passed for `8e3aa2697f3c4041c1beeff233dea15167da2727`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.196-heaven-windows-closure.log`.
+Windows Gate `49377956495` passed for `6590f712db171ac4f7596b583a8783a0c4ac0923`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.203-heaven-windows-closure.log`.
 
-Verified release `updater-main-768`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-778`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
