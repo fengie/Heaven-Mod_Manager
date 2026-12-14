@@ -1,8 +1,19 @@
-# v8.8.200 — Protect settings when loading or saving fails
+# v8.8.200 - source verified, publication unverified
 
-Release candidate, pending verification. Verify #1147 with disposable settings. Check the visible alert and matching diagnostic reference, unchanged file bytes after tab changes, then successful persistence after restoring access and reopening. Preserve earlier receiving checks.
+Canonical source: `fengie/Heaven-Mod_Manager@main` verified at `1f654726ea01a26eb9e3c53fed625f8669953c7d` (Windows Gate 49277662468); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Release candidate, pending verification. Verify #1147 with disposable settings. Check the visible alert and matching diagnostic reference, unchanged file bytes after tab changes, then successful persistence after restoring access and reopening. Preserve earlier receiving checks.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Prior release
 
@@ -31,9 +42,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Windows Gate `49182701170` passed for `8e3aa2697f3c4041c1beeff233dea15167da2727`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.196-heaven-windows-closure.log`.
+Windows Gate `49277662468` passed for `1f654726ea01a26eb9e3c53fed625f8669953c7d`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.200-heaven-windows-closure.log`.
 
-Verified release `updater-main-768`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Exact immutable release **NOT VERIFIED**.
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
