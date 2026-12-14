@@ -103,8 +103,11 @@ public sealed partial class MainWindowViewModel
     {
         using var trace=MasterDebugLog.BeginMethod();
         var held=visible.Where(row=>!row.CanStage).ToArray();
+        var applications=held.Count(row=>row.IsManagerDistribution);
+        held=held.Where(row=>!row.IsManagerDistribution).ToArray();
         var review=held.Count(row=>!row.CanEditParts);
         StatusText=$"Selected {BulkSelectedCount} eligible mod(s)." +
+            (applications>0?$" Skipped {applications} Manager application(s).":"") +
             (review>0?$" {review} need layout review. Inspect Existing Mod Layouts before enabling.":"") +
             (held.Length>review?$" {held.Length-review} require individual choices in Details.":"");
     }
@@ -152,7 +155,7 @@ public sealed partial class MainWindowViewModel
     private void StageSelected(bool enabled)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var targets = Mods.Where(row => row.BulkSelected && row.CanStage).ToArray();
+        var targets = Mods.Where(row => row.BulkSelected && row.CanStage && (!enabled || !row.IsManagerDistribution)).ToArray();
         if (targets.Length == 0)
         {
             StatusText = selectedCollections > 0

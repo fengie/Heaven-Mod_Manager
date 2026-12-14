@@ -170,6 +170,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if (IsManagerDistribution) return "Manager application · keep outside the mod library";
             var hint = HasUnavailableSource ? "Source unavailable · restore the source folder or reconnect its drive" :
                 !CanEditParts ? "Needs layout review" :
                 parameterHint is not null ? parameterHint :
@@ -214,6 +215,7 @@ public partial class ModRowViewModel:ObservableObject
     [ObservableProperty]private bool isPreviewGalleryExpanded;
     private readonly IReadOnlyDictionary<string,string>? addonLabels;
     private readonly string? parameterHint;
+    public bool IsManagerDistribution { get; }
     public bool CanStage
     {
         get
@@ -227,7 +229,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
-            return Members.All(member => !member.RequiresLayoutReview);
+            return (!IsManagerDistribution || AppliedEnabled) && Members.All(member => !member.RequiresLayoutReview);
         }
     }
     public int MemberCount=>Members.Count;
@@ -261,6 +263,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if (IsManagerDistribution && !AppliedEnabled) return "Application";
             if (!CanEditParts) return "Needs layout review";
             return AppliedEnabledMembers switch
             {
@@ -289,6 +292,7 @@ public partial class ModRowViewModel:ObservableObject
         get
         {
             using var __mhwTrace = MasterDebugLog.BeginMethod();
+            if (IsManagerDistribution) return StagedEnabled == true ? "Turn off Manager application" : "Excluded from staging";
             if (HasUnavailableSource) return "Source unavailable";
             return EffectiveState switch
             {
@@ -316,6 +320,7 @@ public partial class ModRowViewModel:ObservableObject
         Action? bulkSelectionChanged = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        IsManagerDistribution = family.IsManagerDistribution;
         Id=family.Id;Name=family.Name;packageTitle=family.DisplayName;Category=family.Category;Members=family.Members;ArchivedMembers=family.SupersededMembers;
         // A texture match affects presentation only. It cannot introduce or
         // satisfy a required dependency, even when the texture is already on.

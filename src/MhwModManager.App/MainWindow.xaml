@@ -20,7 +20,7 @@
     </Window.Resources>
     <Window.InputBindings>
         <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding ApplyCommand}"/>
-        <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoCommand}"/>
+        <KeyBinding Key="Z" Modifiers="Control" Command="{Binding UndoKeepingStageCommand}"/>
         <KeyBinding Key="F5" Command="{Binding RefreshAnalysisNowCommand}"/>
     </Window.InputBindings>
     <Grid x:Name="RootLayout">
@@ -209,6 +209,71 @@
                             <StackPanel>
                                 <TextBlock Text="Pending deployment review" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Text="{Binding PlanPreviewText}" Margin="0,5,0,0" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <StackPanel>
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CanReviewOutfits}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <Button Content="{Binding ReviewLabel}" HorizontalAlignment="Left" Command="{Binding ReviewOutfitsCommand}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PendingOutfits.Length}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                </Style.Triggers>
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+                                    <StackPanel Margin="0,4,0,8">
+                                        <StackPanel.Style>
+                                            <Style TargetType="StackPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PendingOutfits.Length}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </StackPanel.Style>
+                                        <Button Content="{Binding SuggestLabel}" Command="{Binding SuggestOutfitWinnersCommand}"
+                                                ToolTip="Suggest outfits by coverage then load order, or fill only file sets with one complete choice. Nothing is saved."
+                                                HorizontalAlignment="Left" Margin="0,4"/>
+                                        <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsControl ItemsSource="{Binding PendingOutfits}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,4,10,6">
+                                                            <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Label}"/>
+                                                            <ComboBox Margin="0,3,0,0" AutomationProperties.Name="{Binding Label}" ItemsSource="{Binding Options}"
+                                                                      SelectedItem="{Binding Choice,Mode=TwoWay}" ToolTip="{Binding SelectedItem.Label,RelativeSource={RelativeSource Self}}">
+                                                                <ComboBox.ItemTemplate>
+                                                                    <DataTemplate><TextBlock Text="{Binding Label}" MaxWidth="540" TextWrapping="Wrap"/></DataTemplate>
+                                                                </ComboBox.ItemTemplate>
+                                                            </ComboBox>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                        <TextBlock Margin="0,5" TextWrapping="Wrap" Text="Preferences survive Discard. Ctrl+Z reverses the last save. Apply changes game files separately."/>
+                                        <Button Content="Save preferences and recheck" HorizontalAlignment="Left" Command="{Binding SaveOutfitWinnersCommand}" Style="{StaticResource PrimaryButton}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Text="{Binding OutfitReviewResult}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <Button Content="Review conflicting packages" Command="{Binding ReviewFileDecisionsCommand}"
+                                        ToolTip="Package choices can turn off entire mods. Use outfit preferences for individual armor models."
+                                        HorizontalAlignment="Left" Margin="0,5">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasFileDecisions}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
                                 <TextBlock Margin="0,4,0,8" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Text="Read-only snapshot. Apply always checks the current setup again. Resolved overlaps do not require action; blockers must be resolved before any files change."/>
                                 <StackPanel Margin="0,0,0,8">
                                     <StackPanel.Style>
@@ -903,7 +968,7 @@
                                 <Button Content="Review and retry" Command="{Binding ApplyCommand}" Visibility="{Binding ReviewRetryVisibility}" ToolTip="Review a held change and retry after resolving its cause."/>
                                 <Button Content="Preview Mod Changes" Command="{Binding PreviewApplyCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2,0" ToolTip="See exactly what would change without editing game files." IsEnabled="{Binding HasPendingDeployment}" AutomationProperties.HelpText="{Binding PendingActionsHelp}"/>
                                 <Button Content="Discard Pending Changes" Command="{Binding DiscardStagedCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="9,5" Margin="2,0" ToolTip="Discard all pending enable/disable changes. Installed game files are not changed." IsEnabled="{Binding HasStagedChanges}" AutomationProperties.HelpText="{Binding PendingActionsHelp}"/>
-                                <Button Content="Undo" Command="{Binding UndoCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="2,0" ToolTip="Restore the previous applied mod setup. Ctrl+Z." AutomationProperties.Name="Undo Last Applied Change"/>
+                                <Button Content="Undo" Command="{Binding UndoKeepingStageCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="2,0" ToolTip="Restore the previous applied mod setup. Ctrl+Z." AutomationProperties.Name="Undo Last Applied Change"/>
                             </WrapPanel>
                         </Grid>
                     </Border>
@@ -1120,6 +1185,16 @@
                             <TextBlock Text="Review mod conflicts and clues from recent crashes. Problem marks never disable or delete a mod; they only help you narrow down what to check." Style="{StaticResource PageSubtitle}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                            <Button Content="Review staged outfits" Command="{Binding PreviewApplyCommand}" Margin="0,0,8,0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSemanticCoverage}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding HasStagedChanges}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
                             <Button Content="Report game crash" Command="{Binding ReportGameCrashCommand}" ToolTip="Record that the game crashed so the manager can compare recently changed mods with the last successful launch."/>
                             <Button Content="Report GPU/graphics crash" Command="{Binding ReportGpuGraphicsCrashCommand}" Style="{StaticResource AttentionButton}" ToolTip="Record a graphics-related crash so recently changed graphics and texture mods can be checked first."/>
                         </StackPanel>

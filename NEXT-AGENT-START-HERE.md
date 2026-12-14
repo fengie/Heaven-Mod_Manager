@@ -1,6 +1,6 @@
-# v8.8.204 — Resolve conflicting PAK selections from deployment review
+# v8.8.205 — Choose MHW outfits and complete file sets before Apply
 
-Release candidate, pending verification. Verify #1180 in installed Sifu. Select competing PAKs in disposable data, check the review pair, Stage off one, recheck and Apply. Preserve earlier #1121 and #1230 receiving checks.
+Release candidate, pending verification. Verify #1121 with disposable MHW data. Stage All, preview, compare suggested winners, save outfit and file choices, recheck, Apply and Undo. Preserve Sifu #1180 and earlier receiving checks.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 

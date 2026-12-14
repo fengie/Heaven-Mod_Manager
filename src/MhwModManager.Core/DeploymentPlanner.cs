@@ -286,6 +286,17 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 if (explicitComposition is not null && bundle.All(file=>
                         explicitComposition.TryGetValue(file.Path,out var picked) && picked==file.ModId))
                     continue;
+                // One explicitly pinned, complete source cannot mix structural generations.
+                // A partial path rule or an inferred match never grants this exception.
+                if (!PathRules.TryGetArmorComponent(paths[0], out _, out _) &&
+                    snapshot.ExactWinners.TryGetValue(paths[0], out var owner) && memberSet.Contains(owner) &&
+                    ruleIndex.FindIncompatible(memberSet) is null &&
+                    paths.All(path => snapshot.ExactWinners.GetValueOrDefault(path) == owner &&
+                        snapshot.Rules.Where(r => r.Kind == RuleKind.ExactWinner && PathRules.Comparer.Equals(r.PathPattern,path))
+                            .Select(r => r.Explicit && r.Scope == RuleScope.ExactPath && r.WinnerModId == owner).SequenceEqual([true]) &&
+                        bundle.Count(f => PathRules.Comparer.Equals(f.Path,path) && f.ModId == owner &&
+                            f.BlobSha256 is { Length:64 } && f.BlobSha256.All(Uri.IsHexDigit)) == 1))
+                    continue;
                 if (IsSafeAtomicBundleComposition(memberSet, ruleIndex, enabled) ||
                     HasEquivalentAtomicBundlePayloads(bundle, memberSet) ||
                     HasIndependentNamespacedAtomicPayloads(bundle, memberSet))

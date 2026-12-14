@@ -803,7 +803,7 @@ public sealed partial class XamlBindingSafetyTests
         Assert.Contains("if (selection is not null) ReplaceBulkSelection(selection);", selection);
         Assert.Contains("StageSelected(true);", selection);
         Assert.Contains("StageSelected(false);", selection);
-        Assert.Contains("Mods.Where(row => row.BulkSelected && row.CanStage).ToArray()", selection);
+        Assert.Contains("Mods.Where(row => row.BulkSelected && row.CanStage && (!enabled || !row.IsManagerDistribution)).ToArray()", selection);
         Assert.DoesNotContain("ApplyStagedChangesAsync(", selection);
         Assert.Contains("\"Disabled\"=>!m.AppliedEnabled", main);
         Assert.Contains("public string PendingStateLabel", rows);

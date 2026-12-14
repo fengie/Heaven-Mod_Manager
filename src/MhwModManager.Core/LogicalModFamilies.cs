@@ -10,6 +10,7 @@ public sealed record LogicalModFamily(
     string? Category,
     IReadOnlyList<ModDescriptor>? ArchivedMembers = null)
 {
+    public bool IsManagerDistribution { get; init; }
     public bool IsComposite => Members.Count > 1;
     public IReadOnlyDictionary<string,string>? AddonLabels { get; init; }
     public string? InferredTextureId { get; init; }
@@ -66,6 +67,25 @@ public static partial class LogicalModFamilies
     public static IReadOnlyList<LogicalModFamily> Build(IReadOnlyList<ModDescriptor> mods, IReadOnlyList<ModFileDescriptor>? files = null, GameProfile? game = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
+        // Historical application folders can predate intake validation. Keep their
+        // original IDs visible, but never infer a family with an installable mod.
+        if (files is { Count: > 0 })
+        {
+            var applications = files.Where(f => f.Path.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                                                f.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                .GroupBy(f => f.ModId, PathRules.Comparer)
+                .Where(g => ManagerDistributionLayout.Directories(g.Select(f => f.Path)).Any())
+                .Select(g => g.Key).ToHashSet(PathRules.Comparer);
+            if (applications.Count > 0)
+            {
+                var ordinary = Build(mods.Where(m => !applications.Contains(m.Id)).ToArray(),
+                    files.Where(f => !applications.Contains(f.ModId)).ToArray(), game);
+                return ordinary.Concat(mods.Where(m => !m.IsSuperseded && applications.Contains(m.Id))
+                        .Select(m => new LogicalModFamily("member:" + m.Id, m.Name, m.DisplayName, [m], m.Category)
+                            { IsManagerDistribution = true }))
+                    .OrderBy(f => f.DisplayName, PathRules.Comparer).ToArray();
+            }
+        }
         var archivedBySuccessor = mods.Where(m=>m.IsSuperseded&&!string.IsNullOrWhiteSpace(m.SupersededByModId))
             .GroupBy(m=>m.SupersededByModId!,StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.OrdinalIgnoreCase);

@@ -24,12 +24,7 @@ public sealed class RulesEditorService(ManagerDatabase db)
         }
         if (rule.Kind == RuleKind.ExactWinner)
         {
-            if (rule.WinnerModId is null || rule.Scope != RuleScope.ExactPath || rule.PathPattern is null) throw new InvalidDataException("Exact winners require a file and a provider.");
-            var path = PathRules.Normalize(rule.PathPattern);
-            if (!snapshot.Files.Any(f => StringComparer.OrdinalIgnoreCase.Equals(f.ModId, rule.WinnerModId) && PathRules.Comparer.Equals(f.Path, path)))
-                throw new InvalidDataException("The selected mod does not provide this file.");
-            if (snapshot.Rules.Any(r => r.Id != rule.Id && r.Kind == RuleKind.ExactWinner && PathRules.Comparer.Equals(r.PathPattern, path)))
-                throw new InvalidDataException("An exact-file rule already exists for this path. Select and edit that rule.");
+            var path = ValidateExactWinner(snapshot, rule);
             rule = rule with { PathPattern = path };
         }
         if (rule.Kind == RuleKind.ResourceProvider) throw new InvalidDataException("Use SaveProviderAsync for shared resource namespaces.");
@@ -44,6 +39,18 @@ public sealed class RulesEditorService(ManagerDatabase db)
         if (cycle is not null) throw new InvalidDataException("Overlay cycle: " + string.Join(" → ", cycle));
         await db.ExecuteAsync("INSERT INTO conflict_rules(id,kind,scope,left_mod_id,right_mod_id,winner_mod_id,path_pattern,reason,explicit,created_at) VALUES($i,$k,$s,$l,$r,$w,$p,$d,1,$u) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,scope=excluded.scope,left_mod_id=excluded.left_mod_id,right_mod_id=excluded.right_mod_id,winner_mod_id=excluded.winner_mod_id,path_pattern=excluded.path_pattern,reason=excluded.reason,explicit=1",
             new Dictionary<string, object?> { ["$i"] = rule.Id, ["$k"] = rule.Kind.ToString(), ["$s"] = rule.Scope.ToString(), ["$l"] = rule.LeftModId, ["$r"] = rule.RightModId, ["$w"] = rule.WinnerModId, ["$p"] = rule.PathPattern, ["$d"] = rule.Reason, ["$u"] = DateTimeOffset.UtcNow.ToString("O") }, ct);
+    }
+
+    public static string ValidateExactWinner(PlannerSnapshot snapshot, ConflictRule rule)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        if (rule.WinnerModId is null || rule.Scope != RuleScope.ExactPath || rule.PathPattern is null) throw new InvalidDataException("Exact winners require a file and a provider.");
+        var path = PathRules.Normalize(rule.PathPattern);
+        if (!snapshot.Files.Any(f => StringComparer.OrdinalIgnoreCase.Equals(f.ModId, rule.WinnerModId) && PathRules.Comparer.Equals(f.Path, path)))
+            throw new InvalidDataException("The selected mod does not provide this file.");
+        if (snapshot.Rules.Any(r => r.Id != rule.Id && r.Kind == RuleKind.ExactWinner && PathRules.Comparer.Equals(r.PathPattern, path)))
+            throw new InvalidDataException("An exact-file rule already exists for this path. Select and edit that rule.");
+        return path;
     }
 
     public async Task RemoveAsync(string id, CancellationToken ct = default)
