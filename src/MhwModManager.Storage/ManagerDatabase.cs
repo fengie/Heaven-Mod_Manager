@@ -563,7 +563,8 @@ public sealed class ManagerDatabase
         await tx.CommitAsync(ct);
     }
 
-    public async Task InsertDiscoveredModAsync(string id, string name, string display, string path, int priority, CancellationToken ct)
+    public async Task InsertDiscoveredModAsync(string id, string name, string display, string path, int priority, CancellationToken ct,
+        bool queueAutomaticDiscovery = true, string? category = null)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         await using var connection = await OpenAsync(ct);
@@ -572,8 +573,8 @@ public sealed class ManagerDatabase
         cmd.Transaction = tx;
         // A concurrent refresh or selection may already own this row. Discovery only inserts.
         cmd.CommandText = """
-            INSERT INTO mods(id,name,display_name,source_path,enabled,priority,imported_at,updated_at)
-            VALUES($id,$name,$display,$path,0,$priority,$now,$now)
+            INSERT INTO mods(id,name,display_name,source_path,enabled,priority,category,imported_at,updated_at)
+            VALUES($id,$name,$display,$path,0,$priority,$category,$now,$now)
             ON CONFLICT(id) DO NOTHING
             ON CONFLICT(source_path COLLATE NOCASE) DO NOTHING
             """;
@@ -583,7 +584,8 @@ public sealed class ManagerDatabase
         cmd.Parameters.AddWithValue("$path", path);
         cmd.Parameters.AddWithValue("$priority", priority);
         cmd.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
-        if (await cmd.ExecuteNonQueryAsync(ct) == 1)
+        cmd.Parameters.AddWithValue("$category", (object?)category ?? DBNull.Value);
+        if (await cmd.ExecuteNonQueryAsync(ct) == 1 && queueAutomaticDiscovery)
         {
             cmd.CommandText = "INSERT OR IGNORE INTO settings(key,value) VALUES('discovery.pending:' || $id,$id)";
             await cmd.ExecuteNonQueryAsync(ct);

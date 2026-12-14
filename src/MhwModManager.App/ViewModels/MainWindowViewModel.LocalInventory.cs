@@ -170,6 +170,10 @@ public sealed partial class MainWindowViewModel
             return MatchesNestedReview(review, FrameworkFilter, CategoryFilter, ModViewMode, SearchText);
         if (item is CnsLibraryRow outfit)
             return MatchesCnsRow(outfit, FrameworkFilter, CategoryFilter, ModViewMode, SearchText);
+        if (item is ModRowViewModel package && !string.IsNullOrWhiteSpace(SearchText) &&
+            package.CnsInventoryHint is not null && cnsRows.Any(row => row.BundledSource is not null &&
+                package.Members.Any(member => PathRules.Comparer.Equals(member.SourcePath, row.BundledSource)) &&
+                MatchesCnsRow(row, FrameworkFilter, CategoryFilter, ModViewMode, SearchText))) return true;
         if (item is not ExternalLibraryReference external) return FilterMod(item);
         if (!PathRules.Comparer.Equals(FrameworkFilter, AllFrameworks) &&
             !(FrameworkFilter == ModFrameworkEvidence.ReShade && external.ItemId == ModFrameworkEvidence.ReShade) &&
@@ -187,13 +191,21 @@ public sealed partial class MainWindowViewModel
     {
         using var trace = MasterDebugLog.BeginMethod();
         var managed = mods.SelectMany(row => row.Members).Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
-        var outfits = inventory.Where(row => row.Sources.All(managed.Contains)).ToArray();
+        var leaves = mods.SelectMany(row => row.Members).Where(CnsLeafPackage.IsLeaf)
+            .Select(m => m.SourcePath).ToHashSet(PathRules.Comparer);
+        var bundles = inventory.Where(row => row.BundledSource is not null && managed.Contains(row.BundledSource))
+            .ToLookup(row => row.BundledSource!, PathRules.Comparer);
+        var outfits = inventory.Where(row => row.Sources.All(managed.Contains) &&
+            (row.BundledSource is null || !bundles.Contains(row.BundledSource)) &&
+            (row.NeedsReview || !row.Files.All(file => leaves.Contains(System.IO.Path.GetDirectoryName(file)!)))).ToArray();
         var bySource = outfits.SelectMany(row => row.Sources.Select(path => (path, row)))
             .ToLookup(pair => pair.path, pair => pair.row, PathRules.Comparer);
         foreach (var mod in mods)
         {
             var count = mod.Members.SelectMany(member => bySource[member.SourcePath]).Distinct().Count();
-            mod.CnsInventoryHint = count == 0 ? null : $"CNS collection · {count} entries";
+            var bundled = mod.Members.Sum(member => bundles[member.SourcePath].Count());
+            mod.CnsInventoryHint = bundled > 0 ? $"CNS - {bundled} definitions included in this package" :
+                count == 0 ? null : $"CNS collection · {count} entries";
         }
         return outfits;
     }

@@ -230,6 +230,14 @@ public sealed class ModScanner(ManagerDatabase db, BlobStore blobs, HashingServi
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         SafeRecursiveTraversal.EnsureRootIsNotReparse(mod.SourcePath);
         var result = new List<ScanCandidate>();
+        if (CnsLeafPackage.IsLeaf(mod))
+        {
+            if (game is null || !CnsPackageLayout.SupportsProfile(game) || subset is not null ||
+                CnsLeafPackage.Inspect(mod.SourcePath, ct) is not { } leaf || leaf.Id != mod.Id)
+                throw new InvalidDataException("The CNS definition or package layout changed. Review its original files before applying.");
+            return leaf.Files.Select(path => new ScanCandidate(path,
+                PathRules.Normalize("root/" + leaf.Mount + Path.GetFileName(path)), null)).ToList();
+        }
         var bound = managedIni?.Resolve(mod, game, ct);
         var boundKey = bound?.Key;
         var boundPath = bound?.File;
