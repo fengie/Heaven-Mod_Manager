@@ -29,7 +29,7 @@ FomodInstallerWindow.cs | event | install.Click | InstallClicked
 FomodInstallerWindow.cs | event | radio.Checked | inline
 FomodInstallerWindow.cs | FomodInstallerWindow | Button cancel | Content = "Cancel" ; IsCancel = true
 FomodInstallerWindow.cs | FomodInstallerWindow | Button install | Content = "Install Mod" ; IsDefault = true
-FomodInstallerWindow.cs | FomodInstallerWindow | ScrollViewer  | Content = choices
+FomodInstallerWindow.cs | FomodInstallerWindow | ScrollViewer Child | Content = choices
 FomodInstallerWindow.cs | RenderChoices | CheckBox check | Content = optionLabel ; IsChecked = option.Selected ; IsEnabled = option.Type is not ("Required" or "NotUsable") && group.Type != "SelectAll"
 FomodInstallerWindow.cs | RenderChoices | RadioButton radio | Content = optionLabel ; IsChecked = option.Selected ; IsEnabled = option.Type is not ("Required" or "NotUsable")
 GameProfileEditorWindow.cs | AddField | TextBox box | IsReadOnly=readOnly
@@ -68,6 +68,8 @@ MainWindow.xaml |  | OperationFailureAlert | Name=FailureAlert
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Completed package progress ; parent={Binding BusyVisibility}
 MainWindow.xaml |  | ProgressBar | AutomationProperties.Name=Current package file and byte progress ; parent={Binding BusyVisibility}, {Binding BusyItemProgressVisibility}
 MainWindow.xaml |  | ProgressBar | Visibility={Binding BusyVisibility}
+MainWindow.xaml |  | ResizePane |
+MainWindow.xaml |  | ResizePane |
 MainWindow.xaml |  | Slider | Name=WorkspaceZoom ; AutomationProperties.Name=Workspace zoom
 MainWindow.xaml |  | TabItem | Header={Binding CoverageTabLabel}
 MainWindow.xaml |  | TabItem | Header=Browse Mods
@@ -94,15 +96,20 @@ MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Head
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Header=MODS ; Binding={Binding Providers}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Header=STATUS ; Binding={Binding Status}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | DataGridTextColumn | Header=USED PIECES ; Binding={Binding WinningPieces}
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | ResizePane |
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | ResizePane |
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | TextBox | Name=OutfitSearchBox ; AutomationProperties.Name=Search outfits ; parent={Binding Visibility,ElementName=OutfitGrid}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel} | TextBox | Text={Binding OutfitFeedback,Mode=OneWay} ; IsReadOnly=True ; AutomationProperties.Name=Outfit action result
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataGridTemplateColumn:OPTIONS/DataTemplate: | Button | Content={Binding OptionsLabel} ; AutomationProperties.Name={Binding Armor,StringFormat='View outfits for {0}'} ; Command={Binding DataContext.ShowOutfitOptionsCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabControl | AutomationProperties.Name=Armor details and outfit options ; SelectedIndex={Binding DataContext.OutfitDetailsTab,RelativeSource={RelativeSource AncestorType=Window},Mode=TwoWay}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabItem | Header=Details
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate: | TabItem | Header=Outfit options
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Details | ResizePane |
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Details | ScrollViewer |
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | Button | Content=Use normal load order ; IsEnabled={Binding HasPreference} ; Command={Binding DataContext.ClearOutfitChoiceCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | CheckBox | Name=ShowCopies ; Content=Show identical copies
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | ItemsControl |
+MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | ResizePane |
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options | ScrollViewer | AutomationProperties.Name=Outfit options list
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options/DataTemplate: | Button | Command={Binding DataContext.ChooseOutfitCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Use outfit {0}'}
 MainWindow.xaml | TabItem:{Binding CoverageTabLabel}/DataTemplate:/TabItem:Outfit options/DataTemplate: | Button | Content={Binding LayerAction} ; Command={Binding DataContext.ToggleArmorLayerCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding LayerAction}
@@ -134,7 +141,18 @@ MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=MOD ID ; Bin
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=SOURCE ; Binding={Binding Provider}
 MainWindow.xaml | TabItem:Browse Mods | DataGridTextColumn | Header=STATE ; Binding={Binding State}
 MainWindow.xaml | TabItem:Browse Mods | Expander | Header=Installed catalog origin checks
+MainWindow.xaml | TabItem:Browse Mods | GridSplitter | AutomationProperties.Name=Resize browse results and details
 MainWindow.xaml | TabItem:Browse Mods | KeyBinding | Key=Enter ; Command={Binding SearchCatalogCommand}
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ResizePane |
+MainWindow.xaml | TabItem:Browse Mods | ScrollViewer |
+MainWindow.xaml | TabItem:Browse Mods | ScrollViewer |
 MainWindow.xaml | TabItem:Browse Mods | ScrollViewer | AutomationProperties.Name=Catalog installation guidance
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogCategory,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Category contains
 MainWindow.xaml | TabItem:Browse Mods | TextBox | Text={Binding CatalogQuery,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search provider catalog
@@ -171,8 +189,29 @@ MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=PLANNED PROVID
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON ; Binding={Binding Detail,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=REASON CODE ; Binding={Binding ReasonCode,Mode=OneWay}
 MainWindow.xaml | TabItem:Dashboard | DataGridTextColumn | Header=TARGET ; Binding={Binding Path,Mode=OneWay}
+MainWindow.xaml | TabItem:Dashboard | GridSplitter | AutomationProperties.Name=Resize dashboard columns
 MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding ActiveDecision.Options}
 MainWindow.xaml | TabItem:Dashboard | ItemsControl | ItemsSource={Binding PakConflict.Options}
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ResizePane |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
+MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
 MainWindow.xaml | TabItem:Dashboard | ScrollViewer |
 MainWindow.xaml | TabItem:Dashboard | ScrollViewer | Name=DashboardScroll
 MainWindow.xaml | TabItem:Dashboard/DataTemplate: | Button | AutomationProperties.Name={Binding Label} ; Command={Binding DataContext.ChooseProviderCommand, RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
@@ -189,6 +228,7 @@ MainWindow.xaml | TabItem:History | DataGridTextColumn | Header=ACTION ; Binding
 MainWindow.xaml | TabItem:History | DataGridTextColumn | Header=STATUS ; Binding={Binding State}
 MainWindow.xaml | TabItem:History | DataGridTextColumn | Header=SUPPORT ID ; Binding={Binding Id}
 MainWindow.xaml | TabItem:History | DataGridTextColumn | Header=WHEN ; Binding={Binding Started}
+MainWindow.xaml | TabItem:History | ResizePane |
 MainWindow.xaml | TabItem:History/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedActivity.Description, FallbackValue='Select an activity to see its support ID.', TargetNullValue='Select an activity to see its support ID.', StringFormat='Action: {0}'}
 MainWindow.xaml | TabItem:History/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedActivity.Id, StringFormat='Support ID: {0}'}
 MainWindow.xaml | TabItem:History/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedActivity.State, StringFormat='Status: {0}'}
@@ -199,6 +239,7 @@ MainWindow.xaml | TabItem:Installed files | DataGridTextColumn | Header=Library 
 MainWindow.xaml | TabItem:Installed files | DataGridTextColumn | Header=Location ; Binding={Binding Location}
 MainWindow.xaml | TabItem:Installed files | DataGridTextColumn | Header=Name ; Binding={Binding Name}
 MainWindow.xaml | TabItem:Installed files | Label | Content=Search installed files across all games
+MainWindow.xaml | TabItem:Installed files | ResizePane |
 MainWindow.xaml | TabItem:Installed files | TextBox | Name=LocalModSearch ; Text={Binding LocalModQuery, UpdateSourceTrigger=PropertyChanged}
 MainWindow.xaml | TabItem:Installed files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedInstalledFile.Evidence, FallbackValue='Select an installed file to see its evidence and location.', TargetNullValue='Select an installed file to see its evidence and location.', StringFormat='Evidence: {0}'}
 MainWindow.xaml | TabItem:Installed files/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedInstalledFile.InstallationRoot, StringFormat='Registered installation: {0}'}
@@ -263,6 +304,8 @@ MainWindow.xaml | TabItem:Mods | GridSplitter | AutomationProperties.Name=Resize
 MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModBottomSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize bottom mod details
 MainWindow.xaml | TabItem:Mods | GridSplitter | Name=ModDetailsSplitter ; Visibility=Collapsed ; AutomationProperties.Name=Resize mod details pane ; KeyUp=OnWorkspaceSplitterKeyUp
 MainWindow.xaml | TabItem:Mods | KeyBinding | Key=Enter ; Command={Binding SubmitModSearchCommand}
+MainWindow.xaml | TabItem:Mods | ResizePane |
+MainWindow.xaml | TabItem:Mods | ScrollViewer |
 MainWindow.xaml | TabItem:Mods | ScrollViewer |
 MainWindow.xaml | TabItem:Mods | ScrollViewer | AutomationProperties.Name=Selected mod details ; parent=Collapsed
 MainWindow.xaml | TabItem:Mods | TextBox | Name=ModSearchBox ; Text={Binding SearchText,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name=Search mods
@@ -300,6 +343,12 @@ MainWindow.xaml | TabItem:Needs attention | Expander | Header=Technical details
 MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding AddonCandidates}
 MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding IssueSuspects}
 MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding SelectedConflict.Options}
+MainWindow.xaml | TabItem:Needs attention | ResizePane |
+MainWindow.xaml | TabItem:Needs attention | ResizePane |
+MainWindow.xaml | TabItem:Needs attention | ResizePane |
+MainWindow.xaml | TabItem:Needs attention | ResizePane |
+MainWindow.xaml | TabItem:Needs attention | ScrollViewer |
+MainWindow.xaml | TabItem:Needs attention | ScrollViewer |
 MainWindow.xaml | TabItem:Needs attention | ScrollViewer |
 MainWindow.xaml | TabItem:Needs attention | ScrollViewer | Name=AttentionScroll
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Clear mark ; Command={Binding DataContext.ClearIssueSuspectCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding ModId} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Clear problem mark for {0}'}
@@ -317,6 +366,9 @@ MainWindow.xaml | TabItem:Profiles | DataGrid | ItemsSource={Binding Profiles} ;
 MainWindow.xaml | TabItem:Profiles | DataGridTextColumn | Header=ENABLED MODS ; Binding={Binding EnabledMods}
 MainWindow.xaml | TabItem:Profiles | DataGridTextColumn | Header=PROFILE ; Binding={Binding Name}
 MainWindow.xaml | TabItem:Profiles | DataGridTextColumn | Header=UPDATED ; Binding={Binding UpdatedAt}
+MainWindow.xaml | TabItem:Profiles | ResizePane |
+MainWindow.xaml | TabItem:Profiles | ResizePane |
+MainWindow.xaml | TabItem:Profiles | ScrollViewer |
 MainWindow.xaml | TabItem:Profiles | TextBox | Text={Binding NewProfileName} ; AutomationProperties.Name=New profile name
 MainWindow.xaml | TabItem:Profiles/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedProfile.EnabledMods, StringFormat='Enabled mods: {0}'}
 MainWindow.xaml | TabItem:Profiles/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedProfile.Name, FallbackValue='Select a saved profile to see its details.', TargetNullValue='Select a saved profile to see its details.', StringFormat='Profile: {0}'}
@@ -348,6 +400,20 @@ MainWindow.xaml | TabItem:Settings | ComboBoxItem | Content=Follow device
 MainWindow.xaml | TabItem:Settings | ComboBoxItem | Content=Light
 MainWindow.xaml | TabItem:Settings | Expander | Header=Guides and diagnostics
 MainWindow.xaml | TabItem:Settings | ItemsControl | ItemsSource={Binding StorageCategories} ; AutomationProperties.Name=Manager storage categories
+MainWindow.xaml | TabItem:Settings | ResizePane |
+MainWindow.xaml | TabItem:Settings | ResizePane |
+MainWindow.xaml | TabItem:Settings | ResizePane |
+MainWindow.xaml | TabItem:Settings | ResizePane |
+MainWindow.xaml | TabItem:Settings | ResizePane |
+MainWindow.xaml | TabItem:Settings | ResizePane |
+MainWindow.xaml | TabItem:Settings | ResizePane |
+MainWindow.xaml | TabItem:Settings | ScrollViewer |
+MainWindow.xaml | TabItem:Settings | ScrollViewer |
+MainWindow.xaml | TabItem:Settings | ScrollViewer |
+MainWindow.xaml | TabItem:Settings | ScrollViewer |
+MainWindow.xaml | TabItem:Settings | ScrollViewer |
+MainWindow.xaml | TabItem:Settings | ScrollViewer |
+MainWindow.xaml | TabItem:Settings | ScrollViewer |
 MainWindow.xaml | TabItem:Settings | ScrollViewer |
 MainWindow.xaml | TabItem:Settings/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=CurrentProgramBuildText, StringFormat='Installed build: {0}'}
 MainWindow.xaml | TabItem:Settings/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=ProgramUpdateStatus, StringFormat='Update status: {0}'}
@@ -368,6 +434,12 @@ MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=MODS ; Bind
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=NEXUS MOD ; Binding={Binding NexusModId}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=ROLE ; Binding={Binding FamilyRole}
 MainWindow.xaml | TabItem:Shared Files | DataGridTextColumn | Header=SOURCE ; Binding={Binding ProvenanceSource}
+MainWindow.xaml | TabItem:Shared Files | ResizePane |
+MainWindow.xaml | TabItem:Shared Files | ResizePane |
+MainWindow.xaml | TabItem:Shared Files | ResizePane |
+MainWindow.xaml | TabItem:Shared Files | ResizePane |
+MainWindow.xaml | TabItem:Shared Files | ScrollViewer |
+MainWindow.xaml | TabItem:Shared Files | ScrollViewer |
 MainWindow.xaml | TabItem:Shared Files | ScrollViewer | Name=SharedFilesScroll
 MainWindow.xaml | TabItem:Shared Files/DataGridTemplateColumn:RESULT/DataTemplate: | Button | Content=Review choice ; Command={Binding DataContext.ReviewSharedFileChoiceCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Review choice for {0}'}
 MainWindow.xaml | TabItem:Shared Files/DataTemplate: | Button | Content=Explain selected file ; Command={Binding ExplainSelectedOverlapCommand}
@@ -422,6 +494,7 @@ ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header 
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header = "NESTED GROUP"
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header = "REASON / REVIEW"
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | DataGridTextColumn  | Header = "SOURCE PACKAGE"
+ModLayoutReviewWindow.cs | ModLayoutReviewWindow | GridSplitter divider |
 ModLayoutReviewWindow.cs | ModLayoutReviewWindow | TextBox details | IsReadOnly = true
 OperationFailureAlert.xaml |  | Button | Content=Dismiss ; Click=Dismiss ; AutomationProperties.Name=Dismiss operation error ; parent=Collapsed
 OperationFailureAlert.xaml |  | Button | Name=Newer ; Content=Newer ; Click=Navigate ; AutomationProperties.Name=Show newer error ; parent=Collapsed
@@ -429,6 +502,22 @@ OperationFailureAlert.xaml |  | Button | Name=Older ; Content=Older ; Click=Navi
 OperationFailureAlert.xaml |  | Button | Name=ShowEvidence ; Content=Details ; Click=ToggleEvidence ; parent=Collapsed
 OperationFailureAlert.xaml |  | TextBox | Name=Details ; IsReadOnly=True ; AutomationProperties.Name=Operation error details ; parent=Collapsed
 OperationFailureAlert.xaml |  | UserControl | Visibility=Collapsed
+PanelResize.cs | CreateGrip | Grip grip |
+PanelResize.cs | event | grip.KeyDown | inline
+PanelResize.cs | event | grip.MouseEnter | inline
+PanelResize.cs | event | grip.MouseLeave | inline
+PanelResize.cs | event | grip.PreviewMouseDoubleClick | inline
+PanelResize.cs | keyboard | Key.Down
+PanelResize.cs | keyboard | Key.Escape
+PanelResize.cs | keyboard | Key.Home
+PanelResize.cs | keyboard | Key.Left
+PanelResize.cs | keyboard | Key.Left
+PanelResize.cs | keyboard | Key.Right
+PanelResize.cs | keyboard | Key.Up
+PanelResize.cs | keyboard | Key.Up
+PanelResize.cs | ResizePane | CreateGrip | false, true, "height", Cursors.SizeNS
+PanelResize.cs | ResizePane | CreateGrip | true, false, "width", Cursors.SizeWE
+PanelResize.cs | ResizePane | CreateGrip | true, true, "width and height", Cursors.SizeNWSE
 StartupWindow.cs | event | maintenanceSkipButton.Click | OnSkipButtonClicked
 StartupWindow.cs | StartupWindow | Button maintenanceSkipButton | Content="Finish current stage, then open app"
 StartupWindow.cs | StartupWindow | ProgressBar progress |
@@ -485,16 +574,22 @@ WorkflowWindow.xaml | TabItem:Compatibility Rules | DataGridTextColumn | Header=
 WorkflowWindow.xaml | TabItem:Compatibility Rules | DataGridTextColumn | Header=Path ; Binding={Binding PathPattern, Mode=OneWay}
 WorkflowWindow.xaml | TabItem:Compatibility Rules | DataGridTextColumn | Header=Reason ; Binding={Binding Reason, Mode=OneWay}
 WorkflowWindow.xaml | TabItem:Compatibility Rules | DataGridTextColumn | Header=Scope ; Binding={Binding Scope, Mode=OneWay}
+WorkflowWindow.xaml | TabItem:Compatibility Rules | ResizePane |
 WorkflowWindow.xaml | TabItem:Compatibility Rules | TextBox | Name=RulePath ; AutomationProperties.Name=Rule path or scope
 WorkflowWindow.xaml | TabItem:Compatibility Rules | TextBox | Name=RuleReason ; Text=User compatibility decision ; AutomationProperties.Name=Rule reason
 WorkflowWindow.xaml | TabItem:File Decisions | DataGrid | Name=Files ; IsReadOnly=True ; SelectionChanged=FileSelected
 WorkflowWindow.xaml | TabItem:File Decisions | DataGridCheckBoxColumn | Header=Needs choice ; Binding={Binding Blocking, Mode=OneWay}
 WorkflowWindow.xaml | TabItem:File Decisions | DataGridTextColumn | Header=Game file ; Binding={Binding Path, Mode=OneWay}
 WorkflowWindow.xaml | TabItem:File Decisions | DataGridTextColumn | Header=Mod being used ; Binding={Binding WinnerName, Mode=OneWay}
+WorkflowWindow.xaml | TabItem:File Decisions | GridSplitter | AutomationProperties.Name=Resize folders and decisions
+WorkflowWindow.xaml | TabItem:File Decisions | ResizePane |
+WorkflowWindow.xaml | TabItem:File Decisions | ResizePane |
+WorkflowWindow.xaml | TabItem:File Decisions | ResizePane |
 WorkflowWindow.xaml | TabItem:File Decisions | TextBox | Name=Explanation ; IsReadOnly=True
 WorkflowWindow.xaml | TabItem:File Decisions | TextBox | Name=PathFilter ; AutomationProperties.Name=Search file decisions ; TextChanged=FilterChanged
 WorkflowWindow.xaml | TabItem:File Decisions | TreeView | Name=Folders ; SelectedItemChanged=FolderSelected
 WorkflowWindow.xaml | TabItem:Launch History | DataGrid | Name=TrustRows ; IsReadOnly=True
+WorkflowWindow.xaml | TabItem:Launch History | ResizePane |
 WorkflowWindow.xaml | TabItem:Portable Mod List | Button | Content=Export Current Mod List… ; Click=ExportRecipe
 WorkflowWindow.xaml | TabItem:Portable Mod List | Button | Content=Export Vortex Handoff… ; Click=ExportVortexHandoff
 WorkflowWindow.xaml | TabItem:Portable Mod List | Button | Content=Open Mod List… ; Click=OpenRecipe
@@ -506,6 +601,7 @@ WorkflowWindow.xaml | TabItem:Portable Mod List | DataGrid | Name=RecipeRows ; I
 WorkflowWindow.xaml | TabItem:Portable Mod List | DataGridTextColumn | Header=Evidence / next step ; Binding={Binding Detail, Mode=OneWay}
 WorkflowWindow.xaml | TabItem:Portable Mod List | DataGridTextColumn | Header=Mod ; Binding={Binding Entry.DisplayName, Mode=OneWay}
 WorkflowWindow.xaml | TabItem:Portable Mod List | DataGridTextColumn | Header=Status ; Binding={Binding Kind, Mode=OneWay}
+WorkflowWindow.xaml | TabItem:Portable Mod List | ResizePane |
 WorkflowWindow.xaml | TabItem:Portable Mod List | TextBox | Name=RecipeName ; Text=Imported setup ; AutomationProperties.Name=Imported profile name
 WorkflowWindow.xaml | TabItem:Profiles & Compare | Button | Content=Compare ; Click=CompareProfiles
 WorkflowWindow.xaml | TabItem:Profiles & Compare | Button | Content=No parent ; Click=ClearParent
@@ -514,16 +610,20 @@ WorkflowWindow.xaml | TabItem:Profiles & Compare | Button | Content=Use Right Pr
 WorkflowWindow.xaml | TabItem:Profiles & Compare | ComboBox | Name=ParentProfile ; AutomationProperties.Name=Parent profile
 WorkflowWindow.xaml | TabItem:Profiles & Compare | ComboBox | Name=ProfileA ; AutomationProperties.Name=Left profile
 WorkflowWindow.xaml | TabItem:Profiles & Compare | ComboBox | Name=ProfileB ; AutomationProperties.Name=Right profile
+WorkflowWindow.xaml | TabItem:Profiles & Compare | ResizePane |
 WorkflowWindow.xaml | TabItem:Profiles & Compare | TextBox | Name=ProfileDiff ; IsReadOnly=True
 WorkflowWindow.xaml | TabItem:Profiles & Compare | TextBox | Name=ProfileName ; Text=New setup ; AutomationProperties.Name=Profile name
 WorkflowWindow.xaml | TabItem:Relationships | Button | Content=Show Related Mods ; Click=GraphClick
 WorkflowWindow.xaml | TabItem:Relationships | ComboBox | Name=GraphMod ; AutomationProperties.Name=Mod to inspect relationships
+WorkflowWindow.xaml | TabItem:Relationships | ResizePane |
 WorkflowWindow.xaml | TabItem:Relationships | ScrollViewer |
 WorkflowWindow.xaml | TabItem:Safe Update | Button | Content=Preview Update ; Click=PreviewUpgrade
 WorkflowWindow.xaml | TabItem:Safe Update | Button | Name=UpgradeButton ; Content=Apply Update ; Click=Upgrade ; IsEnabled=False
 WorkflowWindow.xaml | TabItem:Safe Update | ComboBox | Name=NewMod ; AutomationProperties.Name=Updated mod
 WorkflowWindow.xaml | TabItem:Safe Update | ComboBox | Name=OldMod ; AutomationProperties.Name=Current mod
+WorkflowWindow.xaml | TabItem:Safe Update | ResizePane |
 WorkflowWindow.xaml | TabItem:Safe Update | TextBox | Name=UpdateDetails ; IsReadOnly=True
+WorkflowWindow.xaml | TabItem:Technical Game Details | ResizePane |
 WorkflowWindow.xaml | TabItem:Technical Game Details | TextBox | Name=AdapterDetails ; IsReadOnly=True
 WorkflowWindow.xaml.cs | BuildFolders | TreeViewItem all | Header = "All files in pending setup"
 WorkflowWindow.xaml.cs | BuildFolders | TreeViewItem node | Header = segment

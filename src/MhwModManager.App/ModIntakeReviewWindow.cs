@@ -116,13 +116,13 @@ public sealed class ModIntakeReviewWindow : Window
 
         layoutDetails = new ListBox
         {
-            Height = 110,
             Margin = new Thickness(0, 10, 0, 0),
             Visibility = Visibility.Collapsed
         };
         AutomationProperties.SetName(layoutDetails, "Selected layout file paths and shared destinations");
-        DockPanel.SetDock(layoutDetails, Dock.Bottom);
-        root.Children.Add(layoutDetails);
+        var detailPane = new ResizePane { Child = layoutDetails, InitialHeight = 110, WindowFraction = 0.36 };
+        DockPanel.SetDock(detailPane, Dock.Bottom);
+        root.Children.Add(detailPane);
 
         grid = new DataGrid
         {
@@ -161,7 +161,7 @@ public sealed class ModIntakeReviewWindow : Window
             Binding = new Binding(nameof(GameModIntakeItem.Reason)),
             Width = new DataGridLength(2.5, DataGridLengthUnitType.Star)
         });
-        root.Children.Add(grid);
+        root.Children.Add(new ResizePane { Child = grid });
         Content = root;
     }
 
@@ -336,7 +336,7 @@ public sealed class ModIntakeReviewWindow : Window
         AutomationProperties.SetName(input, "Version-specific author instructions");
         input.TextChanged += (_, _) => stage.IsEnabled = !string.IsNullOrWhiteSpace(input.Text);
         stage.Click += (_, _) => dialog.DialogResult = true;
-        panel.Children.Add(input);
+        panel.Children.Add(new ResizePane { Child = input });
         dialog.Content = panel;
         dialog.Loaded += (_, _) => input.Focus();
         return dialog.ShowDialog() == true ? input.Text : null;

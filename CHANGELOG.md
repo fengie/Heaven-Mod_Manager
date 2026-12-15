@@ -1,3 +1,7 @@
+# v8.8.209 — December 14, 2026
+
+Drag the bottom grip to change height, the right grip to change width, or the corner to change both. Double-click a grip to reset that panel. In Needs attention, shrink Suspected problem mods and expand the conflicts table independently. Panel sizes last while the view is open.
+
 # v8.8.208 — December 14, 2026
 
 In Mods, open Components and add-ons to switch armor variants independently. Enabling a matched sub-mod stages its main and replaces competing options. Turning off the sub-mod restores the main in the plan. Review saved links separately when they include other outfits. Search manual collections by armor name. Mixed or uncertain captures stay labeled for review.

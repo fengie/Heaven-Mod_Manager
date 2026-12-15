@@ -1,6 +1,6 @@
-# v8.8.208 — Choose individual MHW armor sub-mods
+# v8.8.209 — Resize workspace panels
 
-Release candidate, pending verification. Verify #1121 with Processed MHW files. Toggle independent and competing armor options, inspect imported collection names, and verify Apply and Undo against original file hashes in a disposable game root.
+Release candidate, pending verification. Verify #1079 by dragging both Needs attention panels, scrolling all conflicts, resizing adjacent panes, and resetting without changing selection or pending choices. Check compact review windows and both themes.
 
 ## Prior release
 

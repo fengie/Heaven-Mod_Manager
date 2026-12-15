@@ -40,7 +40,7 @@ public sealed class FamilyOverwriteReviewWindow : Window
         var paths = new ListBox { ItemsSource = sharedPaths };
         ScrollViewer.SetHorizontalScrollBarVisibility(paths, ScrollBarVisibility.Auto);
         VirtualizingPanel.SetIsVirtualizing(paths, true);
-        layout.Children.Add(paths);
+        layout.Children.Add(new ResizePane { Child = paths });
         Content = layout;
     }
 }

@@ -61,7 +61,7 @@ public sealed class OutfitSearchTests
         var tab = xml.Descendants(w+"TabItem").Single(t => (string?)t.Attribute("Header") == "Outfit options");
         var markup = new XElement(w+"StackPanel", new XAttribute(XNamespace.Xmlns+"x", x),
             new XElement(w+"StackPanel.Resources", new XElement(w+"Style", new XAttribute("TargetType","Button"))),
-            tab.Element(w+"ScrollViewer")!);
+            tab.Descendants(w+"ScrollViewer").Single());
         var panel = (StackPanel)XamlReader.Parse(markup.ToString());
         var options = Enumerable.Range(1, 30).Select(i =>
             new ArmorOutfitOption("pl007_0000", i.ToString(System.Globalization.CultureInfo.InvariantCulture), $"Option {i}", "", 2, 0, false)).ToArray();

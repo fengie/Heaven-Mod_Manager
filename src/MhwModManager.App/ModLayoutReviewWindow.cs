@@ -159,14 +159,23 @@ public sealed class ModLayoutReviewWindow : Window
         var root = new Grid { Margin = new Thickness(14) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star) });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star), MaxHeight = 180 });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(3, GridUnitType.Star), MinHeight = 100 });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(2, GridUnitType.Star), MinHeight = 88 });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        foreach (var element in new FrameworkElement[] { heading, note, grid, details, close })
+        foreach (var element in new FrameworkElement[] { heading, note, new ResizePane { Child = grid }, new ResizePane { Child = details }, close })
         {
             Grid.SetRow(element, root.Children.Count);
             root.Children.Add(element);
         }
+        var divider = new GridSplitter
+        {
+            Height = 6, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Stretch,
+            ResizeBehavior = GridResizeBehavior.PreviousAndCurrent, ResizeDirection = GridResizeDirection.Rows
+        };
+        divider.SetResourceReference(BackgroundProperty, "Border");
+        AutomationProperties.SetName(divider, "Resize layout groups and file details");
+        Grid.SetRow(divider, 3);
+        root.Children.Add(divider);
         Content = root;
     }
 }

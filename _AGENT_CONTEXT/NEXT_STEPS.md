@@ -2,7 +2,11 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.208
+## Current delivery candidate: v8.8.209
+
+Verify #1079 by dragging both Needs attention panels, scrolling all conflicts, resizing adjacent panes, and resetting without changing selection or pending choices. Check compact review windows and both themes.
+
+## Prior delivery: v8.8.208
 
 Verify #1121 with Processed MHW files. Toggle independent and competing armor options, inspect imported collection names, and verify Apply and Undo against original file hashes in a disposable game root.
 

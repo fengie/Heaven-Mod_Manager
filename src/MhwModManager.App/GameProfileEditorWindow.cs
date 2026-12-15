@@ -33,7 +33,7 @@ public sealed class GameProfileEditorWindow : Window
         for(var i=0;i<8;i++)root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         var form=new ScrollViewer{Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-        layout.Children.Add(form);
+        layout.Children.Add(new ResizePane { Child = form });
         var row=0;
         var heading=new StackPanel();
         heading.Children.Add(new TextBlock{Text="Game settings",FontSize=24,FontWeight=FontWeights.SemiBold});
