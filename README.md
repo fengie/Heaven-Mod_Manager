@@ -1,14 +1,18 @@
-# v8.8.208 — MHW Manual Mod Manager
+# v8.8.209 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 09:10:09 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 10:52:59 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.208**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.209**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.209 — Resize workspace panels
+
+Drag the bottom grip to change height, the right grip to change width, or the corner to change both. Double-click a grip to reset that panel. In Needs attention, shrink Suspected problem mods and expand the conflicts table independently. Panel sizes last while the view is open.
 
 ## v8.8.208 — Choose individual MHW armor sub-mods
 
@@ -17,10 +21,6 @@ In Mods, open Components and add-ons to switch armor variants independently. Ena
 ## v8.8.207 — Choose individual add-ons in mixed conflict sets
 
 Treat as Main Mod + Add-ons now opens an unchecked list of individual sources. Link only the add-ons you select and keep unrelated alternatives available for conflict review. To correct a previous manual grouping, select the group in Mods and use Separate add-on beside the affected component.
-
-## v8.8.206 — Resolve staged conflicts one choice at a time
-
-Stage enable selected checks bulk selections immediately. For MHW, choose one provider per conflicting outfit, then review remaining file sets. Compare suggestions, go back or review your picks before saving each group. Identical outfit copies share a choice when no exact rule distinguishes them. Apply still controls game files.
 
 ## Current plans & progress
 
