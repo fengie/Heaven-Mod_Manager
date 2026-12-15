@@ -1,6 +1,6 @@
-# v8.8.207 — Choose individual add-ons in mixed conflict sets
+# v8.8.208 — Choose individual MHW armor sub-mods
 
-Release candidate, pending verification. Verify #1121 with a mixed three-package conflict. Link one checked patch, keep the independent alternative separate, then separate the patch from Mods. Verify staged choices and review before Apply.
+Release candidate, pending verification. Verify #1121 with Processed MHW files. Toggle independent and competing armor options, inspect imported collection names, and verify Apply and Undo against original file hashes in a disposable game root.
 
 ## Prior release
 

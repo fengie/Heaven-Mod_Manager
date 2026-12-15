@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.208 | December 14, 2026 · 09:10:09 PM EST | Choose individual MHW armor sub-mods |
 | 8.8.207 | December 14, 2026 · 06:56:48 PM EST | Choose individual add-ons in mixed conflict sets |
 | 8.8.206 | December 14, 2026 · 05:47:18 PM EST | Resolve staged conflicts one choice at a time |
 | 8.8.205 | December 14, 2026 · 04:14:58 PM EST | Choose MHW outfits and complete file sets before Apply |
