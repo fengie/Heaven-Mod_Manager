@@ -257,6 +257,7 @@ public partial class ModRowViewModel:ObservableObject
     {
         get
         {
+            using var trace = MasterDebugLog.BeginMethod();
             var baseLabel=IsComposite?$"{MemberCount} parts • {BuildPartsLabel()}":importDetails ?? "Single package";
             return ArchivedCount>0?$"{baseLabel} • {ArchivedCount} older revision(s) archived":baseLabel;
         }

@@ -62,8 +62,11 @@ public static partial class LogicalModFamilies
             .Distinct(PathRules.Comparer).Count();
     }
 
-    private static bool ValidHash(ModFileDescriptor f) =>
-        f.BlobSha256 is { Length: 64 } digest && digest.All(Uri.IsHexDigit);
+    private static bool ValidHash(ModFileDescriptor f)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return f.BlobSha256 is { Length: 64 } digest && digest.All(Uri.IsHexDigit);
+    }
 
     private static string? ArchivePage(ModDescriptor m)
     {
@@ -129,9 +132,12 @@ public static partial class LogicalModFamilies
         }
     }
 
-    private static bool ManualTitle(ModDescriptor mod) =>
-        mod.DisplayName.StartsWith("Imported Manual Install ", StringComparison.OrdinalIgnoreCase) ||
+    private static bool ManualTitle(ModDescriptor mod)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return mod.DisplayName.StartsWith("Imported Manual Install ", StringComparison.OrdinalIgnoreCase) ||
         PathRules.Comparer.Equals(mod.DisplayName, "Imported Mod");
+    }
 
     // Only describe what the captured bytes prove. No catalog rename, new ID,
     // dependency or load-order change follows from a content match.
@@ -170,7 +176,11 @@ public static partial class LogicalModFamilies
             using var detailTrace = MasterDebugLog.BeginMethod();
             var targets = actual.ToLookup(f => f.Path, PathRules.Comparer);
             if (targets.Count != actual.Length || !actual.All(ValidHash)) return "Unverified · " + model;
-            bool Matches(ModFileDescriptor file) => targets[file.Path].Any(t => PathRules.Comparer.Equals(t.BlobSha256, file.BlobSha256));
+            bool Matches(ModFileDescriptor file)
+            {
+                using var trace = MasterDebugLog.BeginMethod();
+                return targets[file.Path].Any(t => PathRules.Comparer.Equals(t.BlobSha256, file.BlobSha256));
+            }
             var candidates = named[model].Where(x => x.Files.Length == actual.Length &&
                 x.Files.Select(f => f.Path).Distinct(PathRules.Comparer).Count() == actual.Length &&
                 x.Files.All(f => targets.Contains(f.Path) && ValidHash(f))).ToArray();
@@ -195,8 +205,11 @@ public static partial class LogicalModFamilies
         }
     }
 
-    private static string? ArmorModel(ModFileDescriptor file) =>
-        (file.Path.Replace('/', '\\').StartsWith(@"nativePC\pl\f_equip\", StringComparison.OrdinalIgnoreCase) ||
+    private static string? ArmorModel(ModFileDescriptor file)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return (file.Path.Replace('/', '\\').StartsWith(@"nativePC\pl\f_equip\", StringComparison.OrdinalIgnoreCase) ||
          file.Path.Replace('/', '\\').StartsWith(@"nativePC\pl\m_equip\", StringComparison.OrdinalIgnoreCase)) &&
         PathRules.TryGetArmorComponent(file.Path, out var model, out _) ? model : null;
+    }
 }
