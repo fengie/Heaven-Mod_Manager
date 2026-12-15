@@ -15,7 +15,7 @@ public sealed class PendingOutfitReviewTests
     public Task CompatibleBulkSelectionKeepsTheLibraryOpen() =>
         IsolatedWpfSession.RunAsync(async (services, ct) =>
         {
-            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false, SelectedTab = 1 };
+            using var vm = new MainWindowViewModel(services) { BackgroundMetadataRefreshEnabled = false };
             try
             {
                 foreach (var id in Sources)
@@ -27,8 +27,14 @@ public sealed class PendingOutfitReviewTests
                     var mod = new ModDescriptor(id, id, id, folder, false, 10);
                     await services.Database.UpsertModAsync(mod, ct);
                     await services.Scanner.CaptureAsync(mod, ct);
-                    vm.Mods.Add(new ModRowViewModel(LogicalModFamilies.Build([mod]).Single(), () => { }));
                 }
+                // Opening Mods starts real folder discovery. Finish registering every
+                // fixture first so discovery cannot claim a partially seeded source.
+                vm.SelectedTab = 1;
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                deadline.CancelAfter(TimeSpan.FromSeconds(30));
+                while (vm.PageReadsInProgress) await Task.Delay(10, deadline.Token);
+                Assert.Equal(Sources.Length, vm.Mods.Count);
                 await vm.EnableSelectedCommand.ExecuteAsync(vm.Mods.ToArray());
                 Assert.Equal(1, vm.SelectedTab);
                 Assert.False(vm.HasPendingReview);
