@@ -89,6 +89,9 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
         familyBlockers.AddRange(conflictingChoices);
         if (familyBlockers.Count > 0)
             return new(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, [], familyBlockers, []);
+        var armorParents = game?.IsMonsterHunterWorld == true
+            ? LogicalModFamilies.ArmorParents(snapshot.Mods, snapshot.Files)
+            : new Dictionary<string,string>(PathRules.Comparer);
         Dictionary<string,string>? explicitComposition=null;
         if (snapshot.ArmorOutfitChoices.Count > 0 && GameAdapters.Resolve(game).SupportsMhwConflictSemantics)
         {
@@ -103,6 +106,8 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
                 selectedPaths[file.Path]=owner;
                 if (file.FileClass == FileClass.Structural) pieces[(model,piece)]=owner;
             }
+            // A pinned main still admits its own selected options. A different
+            // outfit or an explicit layer keeps its normal precedence.
             if(ArmorLayers.Resolve(snapshot,enabled.Keys.ToHashSet(StringComparer.Ordinal),selectedPaths) is { } problem)
                 return new(Guid.NewGuid().ToString("N"),DateTimeOffset.UtcNow,[],[new ConflictDecision("<armor>",
                     ConflictKind.Incompatible,true,null,"outfit-layer",problem,Confidence.Explicit)],[]);
@@ -113,7 +118,9 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
             {
                 var pinnedPiece = PathRules.TryGetArmorComponent(file.Path,out var model,out var piece) &&
                     pieces.TryGetValue((model,piece),out var owner) && owner != file.ModId;
-                if (selectedPaths.TryGetValue(file.Path,out var selected) ? selected != file.ModId : pinnedPiece)
+                if (selectedPaths.TryGetValue(file.Path,out var selected) ? selected != file.ModId &&
+                    !(armorParents.TryGetValue(file.ModId, out var parent) && selected == parent &&
+                      !snapshot.ExactWinners.ContainsKey(file.Path)) : pinnedPiece)
                 {
                     if (enabled.ContainsKey(file.ModId) && snapshot.ExactWinners.TryGetValue(file.Path,out var exact) && exact==file.ModId)
                         return new(Guid.NewGuid().ToString("N"),DateTimeOffset.UtcNow,[],[new ConflictDecision(file.Path,
@@ -194,10 +201,18 @@ public sealed class DeploymentPlanner(ConflictEngine conflictEngine, GameProfile
         // High-confidence base/option/patch relationships become transient overlay rules. They are
         // recomputed from indexed source files every plan, so stale auto rules are never persisted.
         // Explicit user rules always win and suppress inference for that pair.
+        var archiveRules = armorParents.Where(pair => enabled.ContainsKey(pair.Key) && enabled.ContainsKey(pair.Value) &&
+            !snapshot.Rules.Any(rule => rule.Scope == RuleScope.ModPair && rule.LeftModId != null && rule.RightModId != null &&
+                ConflictEngine.PairKey(rule.LeftModId,rule.RightModId) == ConflictEngine.PairKey(pair.Key,pair.Value)))
+            .Select(pair => new ConflictRule("armor-overlay:" + pair.Key, RuleKind.Overlay, RuleScope.ModPair,
+                pair.Value, pair.Key, pair.Key, null, "Selected armor sub-mod replaces a verified subset of its main.",
+                false, DateTimeOffset.UnixEpoch)).ToArray();
         var autoRules = GameAdapters.Resolve(game).SupportsMhwConflictSemantics
             ? AutoCompatibility.GenerateOverlayRules(enabled, pairStats, snapshot.Rules)
             : Array.Empty<ConflictRule>();
-        var effectiveRules = snapshot.Rules.Concat(autoRules).ToArray();
+        var effectiveRules = snapshot.Rules.Concat(archiveRules).Concat(autoRules.Where(rule =>
+            !archiveRules.Any(link => ConflictEngine.PairKey(link.LeftModId!,link.RightModId!) ==
+                ConflictEngine.PairKey(rule.LeftModId!,rule.RightModId!)))).ToArray();
 
         var invalidOverlay = effectiveRules.FirstOrDefault(r =>
             r.Kind == RuleKind.Overlay &&

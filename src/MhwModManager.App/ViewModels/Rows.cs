@@ -145,6 +145,7 @@ public partial class ModRowViewModel:ObservableObject
     public string? Category{get;}
     public IReadOnlyList<ModDescriptor> Members{get;}
     private readonly IReadOnlyList<ModDescriptor> _compositionMembers;
+    private readonly IReadOnlyDictionary<string,string[]>? armorAlternatives;
     private readonly string? authoredBaseId;
     public IReadOnlyList<ModDescriptor> ArchivedMembers{get;}
     public ObservableRangeCollection<ModPartRowViewModel> Parts{get;}=[];
@@ -173,6 +174,7 @@ public partial class ModRowViewModel:ObservableObject
             if (IsManagerDistribution) return "Manager application · keep outside the mod library";
             var hint = HasUnavailableSource ? "Source unavailable · restore the source folder or reconnect its drive" :
                 !CanEditParts ? "Needs layout review" :
+                armorAlternatives != null && armorAlternatives.Count < Members.Count - 1 ? "Review manual links · stage unrelated parts separately" :
                 parameterHint is not null ? parameterHint :
                 addonLabels is not null ? $"{MemberCount} options · Edit individually in Components and add-ons" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
@@ -250,11 +252,13 @@ public partial class ModRowViewModel:ObservableObject
             return !HasStagedChanges?string.Empty:WillEnable?"Pending enable":WillDisable?"Pending disable":"Pending changes";
         }
     }
+    private readonly string? importDetails;
     public string PartsLabel
     {
         get
         {
-            var baseLabel=IsComposite?$"{MemberCount} parts • {BuildPartsLabel()}":"Single package";
+            using var trace = MasterDebugLog.BeginMethod();
+            var baseLabel=IsComposite?$"{MemberCount} parts • {BuildPartsLabel()}":importDetails ?? "Single package";
             return ArchivedCount>0?$"{baseLabel} • {ArchivedCount} older revision(s) archived":baseLabel;
         }
     }
@@ -325,6 +329,9 @@ public partial class ModRowViewModel:ObservableObject
         // A texture match affects presentation only. It cannot introduce or
         // satisfy a required dependency, even when the texture is already on.
         addonLabels = family.AddonLabels;
+        armorAlternatives = family.ArmorAlternatives;
+        importDetails = family.ImportDetails;
+        if (armorAlternatives is not null) authoredBaseId = Members[0].Id;
         // Individual material patches have independent PAK file identities.
         // Ordinary directory-based families keep their existing bulk behavior.
         if(Members.Count>1 && Members.Count(m=>m.FamilyRole=="Main")==1 &&
@@ -348,7 +355,7 @@ public partial class ModRowViewModel:ObservableObject
                 displayOrder = groups.SelectMany(group => group).Concat(extras);
             }
         }
-        _compositionMembers = addonLabels is not null ? [] : family.InferredTextureId is null ? Members
+        _compositionMembers = addonLabels is not null || armorAlternatives is not null ? [] : family.InferredTextureId is null ? Members
             : Members.Where(m => !PathRules.Comparer.Equals(m.Id, family.InferredTextureId)).ToArray();
         ImportedAt=Members.Max(member=>member.ImportedAt);
         LibraryPreferenceKey=string.Concat(Members.Select(member=>member.Id).Order(PathRules.Comparer)
@@ -380,7 +387,14 @@ public partial class ModRowViewModel:ObservableObject
                 if (pending.TryGetValue(member.Id, out var stage)) _stagedMembers[member.Id] = stage;
         EnsureRequiredCompositionMembers();
         ThumbnailPath=family.Members.Select(m=>m.PreviewPath).FirstOrDefault(p=>!string.IsNullOrWhiteSpace(p)&&System.IO.File.Exists(p));
-        foreach(var member in displayOrder)Parts.Add(new ModPartRowViewModel(member,addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName),_stagedMembers[member.Id].enabled,OnPartChanged));
+        foreach(var member in displayOrder)
+        {
+            var label = addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName);
+            if (armorAlternatives is not null)
+                label = member.Id == authoredBaseId ? "Main" : armorAlternatives.ContainsKey(member.Id)
+                    ? "Sub-mod · " + label : "Review manual link · " + label;
+            Parts.Add(new ModPartRowViewModel(member,label,_stagedMembers[member.Id].enabled,OnPartChanged));
+        }
         SetSummaryFromMembers();
     }
 
@@ -402,6 +416,7 @@ public partial class ModRowViewModel:ObservableObject
             foreach(var member in Members)
             {
                 var current = _stagedMembers[member.Id];
+                if (armorAlternatives is not null && member.Id != authoredBaseId && !armorAlternatives.ContainsKey(member.Id)) continue;
                 if(value.Value && authoredBaseId is not null && member.Id!=authoredBaseId)continue;
                 _stagedMembers[member.Id]=(value.Value && (member.ChoiceGroup is null || choices.Contains(member.Id)),current.priority);
             }
@@ -436,6 +451,16 @@ public partial class ModRowViewModel:ObservableObject
         if (enabled && !string.IsNullOrWhiteSpace(member.ChoiceGroup))
             foreach (var peer in Members.Where(item => item.Id != member.Id && item.ChoiceGroup == member.ChoiceGroup))
                 _stagedMembers[peer.Id] = (false, _stagedMembers[peer.Id].priority);
+        if (armorAlternatives is not null && authoredBaseId is not null)
+        {
+            if (enabled && armorAlternatives.TryGetValue(memberId, out var competing))
+            {
+                _stagedMembers[authoredBaseId] = (true, _stagedMembers[authoredBaseId].priority);
+                foreach (var id in competing) _stagedMembers[id] = (false, _stagedMembers[id].priority);
+            }
+            if (!enabled && memberId == authoredBaseId)
+                foreach (var id in armorAlternatives.Keys) _stagedMembers[id] = (false, _stagedMembers[id].priority);
+        }
         _stagedMembers[memberId]=(enabled,current.priority);
         EnsureRequiredCompositionMembers();
         SetSummaryFromMembers();

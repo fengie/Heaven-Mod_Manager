@@ -1,3 +1,7 @@
+# v8.8.208 — December 14, 2026
+
+In Mods, open Components and add-ons to switch armor variants independently. Enabling a matched sub-mod stages its main and replaces competing options. Turning off the sub-mod restores the main in the plan. Review saved links separately when they include other outfits. Search manual collections by armor name. Mixed or uncertain captures stay labeled for review.
+
 # v8.8.207 — December 14, 2026
 
 Treat as Main Mod + Add-ons now opens an unchecked list of individual sources. Link only the add-ons you select and keep unrelated alternatives available for conflict review. To correct a previous manual grouping, select the group in Mods and use Separate add-on beside the affected component.

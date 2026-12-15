@@ -1,14 +1,18 @@
-# v8.8.207 — MHW Manual Mod Manager
+# v8.8.208 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 06:56:48 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 14, 2026 · 09:10:09 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.207**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.208**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.208 — Choose individual MHW armor sub-mods
+
+In Mods, open Components and add-ons to switch armor variants independently. Enabling a matched sub-mod stages its main and replaces competing options. Turning off the sub-mod restores the main in the plan. Review saved links separately when they include other outfits. Search manual collections by armor name. Mixed or uncertain captures stay labeled for review.
 
 ## v8.8.207 — Choose individual add-ons in mixed conflict sets
 
@@ -17,10 +21,6 @@ Treat as Main Mod + Add-ons now opens an unchecked list of individual sources. L
 ## v8.8.206 — Resolve staged conflicts one choice at a time
 
 Stage enable selected checks bulk selections immediately. For MHW, choose one provider per conflicting outfit, then review remaining file sets. Compare suggestions, go back or review your picks before saving each group. Identical outfit copies share a choice when no exact rule distinguishes them. Apply still controls game files.
-
-## v8.8.205 — Choose MHW outfits and complete file sets before Apply
-
-Stage All skips indexed copies of Manager. In deployment review, compare conflicting outfits by model, suggest choices by coverage and load order, and change any pick before saving. For other file conflicts, choose one complete source per set while keeping unrelated parts active. Saved preferences survive Discard and can be undone separately from Apply.
 
 ## Current plans & progress
 
