@@ -387,7 +387,8 @@ public partial class ModRowViewModel:ObservableObject
         {
             var label = addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName);
             if (armorAlternatives is not null)
-                label = member.Id == authoredBaseId ? "Main" : "Sub-mod · " + label;
+                label = member.Id == authoredBaseId ? "Main" : armorAlternatives.ContainsKey(member.Id)
+                    ? "Sub-mod · " + label : "Review manual link · " + label;
             Parts.Add(new ModPartRowViewModel(member,label,_stagedMembers[member.Id].enabled,OnPartChanged));
         }
         SetSummaryFromMembers();
@@ -411,6 +412,7 @@ public partial class ModRowViewModel:ObservableObject
             foreach(var member in Members)
             {
                 var current = _stagedMembers[member.Id];
+                if (armorAlternatives is not null && member.Id != authoredBaseId && !armorAlternatives.ContainsKey(member.Id)) continue;
                 if(value.Value && authoredBaseId is not null && member.Id!=authoredBaseId)continue;
                 _stagedMembers[member.Id]=(value.Value && (member.ChoiceGroup is null || choices.Contains(member.Id)),current.priority);
             }

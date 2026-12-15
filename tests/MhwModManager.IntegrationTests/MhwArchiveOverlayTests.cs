@@ -70,4 +70,45 @@ public sealed class MhwArchiveOverlayTests
             }
         }
     }
+
+    [Fact]
+    public void Competing_children_switch_only_the_conflicting_option()
+    {
+        ModDescriptor[] mods = [..Mods, Mod("alt", "Winter alternate waist")];
+        var row = new ModRowViewModel(Assert.Single(LogicalModFamilies.Build(mods,
+            [..Files, File("alt", Waist, 'f')], Game)), () => { });
+        row.SetMemberEnabled("legs", true);
+        row.SetMemberEnabled("belt", true);
+        row.SetMemberEnabled("alt", true);
+        Assert.False(row.ExpandStage()["belt"].enabled);
+        Assert.True(row.ExpandStage()["alt"].enabled);
+        Assert.True(row.ExpandStage()["legs"].enabled);
+        row.SetMemberEnabled("base", false);
+        Assert.Empty(row.StagedChanges());
+    }
+
+    [Theory]
+    [InlineData("a", "Winter Armor (manual copy)")]
+    [InlineData("d", "Winter Armor + Winter waist (manual copy)")]
+    [InlineData("9", "Manual outfit")]
+    public void Generic_capture_titles_require_every_byte(string digest, string expected)
+    {
+        var copy = Mod("outfit-copy", "Imported Manual Install 2026-12-01 120000");
+        var files = Files.Concat(Files.Where(f => f.ModId == "base").Select(f => f with
+            { ModId = copy.Id, BlobSha256 = f.Path == Waist ? new string(digest[0],64) : f.BlobSha256 })).ToArray();
+        var capture = Assert.Single(LogicalModFamilies.Build([copy, ..Mods], files, Game), f => f.Members.Any(m => m.Id == copy.Id));
+        Assert.Equal(expected + " · pl014_0000", capture.DisplayName);
+        Assert.Equal(copy, Assert.Single(capture.Members));
+    }
+
+    [Fact]
+    public void Other_pages_partial_sets_and_explicit_splits_do_not_become_children()
+    {
+        foreach (var child in new[] { Mod("legs","Winter legs",page:"9999"),
+            Mods[0] with { FamilyId = "manual:split:123" }, Mods[0] with { RequiresLayoutReview = true } })
+            Assert.DoesNotContain(LogicalModFamilies.Build([child, Mods[1]], Files, Game),
+                f => f.ArmorAlternatives != null);
+        Assert.DoesNotContain(LogicalModFamilies.Build([Mods[0], Mods[1]],
+            [..Files, File("legs", @"nativePC\pl\ST_Tex\skin.tex", '4')], Game), f => f.ArmorAlternatives != null);
+    }
 }

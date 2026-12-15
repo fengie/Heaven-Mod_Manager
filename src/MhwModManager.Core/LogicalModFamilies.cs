@@ -93,8 +93,13 @@ public static partial class LogicalModFamilies
         var armor = game?.IsMonsterHunterWorld == true && files is { Count: > 0 }
             ? ArmorParents(mods, files) : new Dictionary<string,string>(PathRules.Comparer);
         var armorIds = armor.Keys.Concat(armor.Values).ToHashSet(PathRules.Comparer);
+        var linked = mods.Where(m => m.FamilyRole == "Main" && armorIds.Contains(m.Id) && m.FamilyId != null)
+            .Select(m => m.FamilyId).ToHashSet(PathRules.Comparer);
+        armorIds.UnionWith(mods.Where(m => linked.Contains(m.FamilyId)).Select(m => m.Id));
         var textureParents = game?.IsMonsterHunterWorld == true && files is { Count: > 0 }
             ? TextureParents(mods, files) : new Dictionary<string, string>(PathRules.Comparer);
+        foreach (var key in textureParents.Where(pair => armorIds.Contains(pair.Value) || armorIds.Contains(pair.Key))
+                     .Select(pair => pair.Key).ToArray()) textureParents.Remove(key);
         var overlays = mods.Where(m => textureParents.ContainsKey(m.Id))
             .ToLookup(m => textureParents[m.Id], PathRules.Comparer);
         var physical = mods.Where(m => !textureParents.ContainsKey(m.Id) && !armorIds.Contains(m.Id)).ToArray();
@@ -141,6 +146,7 @@ public static partial class LogicalModFamilies
         if (armor.Count > 0) AttachArmor(families, mods, files!, armor, archivedBySuccessor);
         if (textureParents.Count > 0) AttachTextures(families, overlays, archivedBySuccessor);
 
+        if (game?.IsMonsterHunterWorld == true && files is { Count: > 0 }) DescribeImports(families, mods, files, armor);
         return families
             .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase)
