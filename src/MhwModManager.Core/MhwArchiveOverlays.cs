@@ -12,7 +12,7 @@ public static partial class LogicalModFamilies
         var indexed = files.ToLookup(f => f.ModId, PathRules.Comparer);
         var candidates = mods.Where(m => !m.IsSuperseded && !m.RequiresLayoutReview &&
             !m.NeedsRevalidation && m.FamilyRole is null or "Main" or "Optional" && m.ChoiceGroup is null &&
-            !m.Id.StartsWith("outfit-", StringComparison.Ordinal) &&
+            !m.Id.StartsWith("outfit-", StringComparison.Ordinal) && !ManualTitle(m) &&
             (string.IsNullOrEmpty(m.FamilyId) || m.FamilyId.StartsWith("nexus:", StringComparison.Ordinal) ||
                 (m.FamilyId.StartsWith("manual:local-", StringComparison.Ordinal) && m.FamilyRole != null))).ToArray();
         var pages = candidates.ToDictionary(m => m.Id, ArchivePage, PathRules.Comparer);
@@ -27,6 +27,7 @@ public static partial class LogicalModFamilies
             var parts = indexed[child.Id].ToArray();
             if (parts.Length == 0 || parts.Select(f => f.Path.Replace('/', '\\')).Distinct(PathRules.Comparer).Count() != parts.Length)
                 continue;
+            if (!parts.All(f => PathRules.IsSafeArchiveRelativePath(f.Path))) continue;
             var model = ArmorModel(parts[0]);
             if (model == null || !parts.All(f => ArmorModel(f) == model && ValidHash(f) &&
                 f.FileClass is FileClass.Structural or FileClass.Texture or FileClass.GameData)) continue;
@@ -48,6 +49,9 @@ public static partial class LogicalModFamilies
             }
             if (matches.Count == 1) result.Add(child.Id, matches[0]);
         }
+        // A chain is not a flat choice. Never emit an intermediate package
+        // both as a child and as the root of another visible row.
+        foreach (var id in result.Values.Distinct(PathRules.Comparer).ToArray()) result.Remove(id);
         return result;
     }
 
@@ -93,11 +97,35 @@ public static partial class LogicalModFamilies
                 m.Id != main.Id && !m.IsSuperseded && !parents.ContainsKey(m.Id)).OrderBy(m => m.Id, PathRules.Comparer);
             ModDescriptor[] members = [main, ..options, ..retained];
             var conflicts = options.ToDictionary(m => m.Id, m => options.Where(peer => peer.Id != m.Id &&
-                indexed[m.Id].Any(a => indexed[peer.Id].Any(b => PathRules.Comparer.Equals(a.Path,b.Path) &&
+                indexed[m.Id].Any(a => indexed[peer.Id].Any(b => PathRules.Comparer.Equals(a.Path.Replace('/', '\\'),b.Path.Replace('/', '\\')) &&
                     !PathRules.Comparer.Equals(a.BlobSha256,b.BlobSha256)))).Select(peer => peer.Id).ToArray(), PathRules.Comparer);
             families.Add(new("logical:armor:" + main.Id, main.Name, CleanDisplayName(main.DisplayName), members,
                 main.Category, members.SelectMany(m => archived.GetValueOrDefault(m.Id) ?? []).ToArray())
                 { ArmorAlternatives = conflicts });
+        }
+    }
+
+    // Preserve saved links and their history. A full outfit for a different
+    // model is never an implied selection when toggling the recorded main.
+    private static void ReviewMixedArmor(List<LogicalModFamily> families, IReadOnlyList<ModFileDescriptor> files)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        var indexed = files.ToLookup(f => f.ModId, PathRules.Comparer);
+        for (var i = 0; i < families.Count; i++)
+        {
+            var family = families[i];
+            if (family.ArmorAlternatives != null || family.Members.Count < 2 ||
+                family.Members.Any(m => m.FamilyId?.StartsWith("manual:local-", StringComparison.Ordinal) != true ||
+                    m.ChoiceGroup != null) || family.Members.Where(m => m.FamilyRole == "Main").ToArray() is not [var main]) continue;
+            var own = indexed[main.Id].Select(ArmorModel).OfType<string>().ToHashSet(PathRules.Comparer);
+            if (own.Count == 0 || !family.Members.Any(m => m.FamilyRole == "Optional" &&
+                indexed[m.Id].Any(f => f.Path.EndsWith(".mod3", StringComparison.OrdinalIgnoreCase) &&
+                    ArmorModel(f) is { } model && !own.Contains(model)))) continue;
+            families[i] = family with
+            {
+                Members = [main, ..family.Members.Where(m => m.Id != main.Id)],
+                ArmorAlternatives = new Dictionary<string,string[]>(PathRules.Comparer)
+            };
         }
     }
 
@@ -125,14 +153,23 @@ public static partial class LogicalModFamilies
             if (actual.Length == 0) continue;
             var models = actual.GroupBy(ArmorModel).Where(g => g.Key != null).ToArray();
             if (models.Length == 0) continue;
-            if (models.Length > 1 || models[0].Count() != actual.Length)
-            {
-                families[i] = families[i] with { DisplayName = $"Manual collection · {models.Length} armor sets · {actual.Length} files" };
-                continue;
-            }
-            var model = models[0].Key!;
+            var descriptions = models.OrderBy(g => g.Key, PathRules.Comparer)
+                .Select(g => Describe(g.Key!,g.ToArray())).ToArray();
+            if (models.Length == 1 && models[0].Count() == actual.Length)
+                families[i] = families[i] with { DisplayName = descriptions[0], ImportDetails = descriptions[0] };
+            else
+                families[i] = families[i] with
+                {
+                    DisplayName = $"Manual collection · {models.Length} armor sets · {actual.Length} files",
+                    ImportDetails = string.Join(" | ", descriptions)
+                };
+        }
+
+        string Describe(string model, ModFileDescriptor[] actual)
+        {
+            using var detailTrace = MasterDebugLog.BeginMethod();
             var targets = actual.ToLookup(f => f.Path, PathRules.Comparer);
-            if (targets.Count != actual.Length || !actual.All(ValidHash)) continue;
+            if (targets.Count != actual.Length || !actual.All(ValidHash)) return "Unverified · " + model;
             bool Matches(ModFileDescriptor file) => targets[file.Path].Any(t => PathRules.Comparer.Equals(t.BlobSha256, file.BlobSha256));
             var candidates = named[model].Where(x => x.Files.Length == actual.Length &&
                 x.Files.Select(f => f.Path).Distinct(PathRules.Comparer).Count() == actual.Length &&
@@ -153,8 +190,8 @@ public static partial class LogicalModFamilies
                         titles.Add(string.Join(" + ", parts.Select(x => x.Source.DisplayName).Prepend(basis.Source.DisplayName)));
                 }
             }
-            var title = titles.Count == 1 ? titles[0] + " (manual copy)" : "Manual outfit";
-            families[i] = families[i] with { DisplayName = title + " · " + model };
+            var title = titles.Count == 1 ? titles[0] + " (manual copy)" : "Mixed or unverified outfit";
+            return title + " · " + model;
         }
     }
 

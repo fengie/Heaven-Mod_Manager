@@ -14,6 +14,7 @@ public sealed record LogicalModFamily(
     public bool IsComposite => Members.Count > 1;
     public IReadOnlyDictionary<string,string>? AddonLabels { get; init; }
     public IReadOnlyDictionary<string,string[]>? ArmorAlternatives { get; init; }
+    public string? ImportDetails { get; init; }
     public string? InferredTextureId { get; init; }
     public int EnabledMembers => Members.Count(x => x.Enabled);
     public IReadOnlyList<ModDescriptor> SupersededMembers => ArchivedMembers ?? Array.Empty<ModDescriptor>();
@@ -102,7 +103,13 @@ public static partial class LogicalModFamilies
                      .Select(pair => pair.Key).ToArray()) textureParents.Remove(key);
         var overlays = mods.Where(m => textureParents.ContainsKey(m.Id))
             .ToLookup(m => textureParents[m.Id], PathRules.Comparer);
-        var physical = mods.Where(m => !textureParents.ContainsKey(m.Id) && !armorIds.Contains(m.Id)).ToArray();
+        var captures = game?.IsMonsterHunterWorld == true
+            ? mods.Where(m => !m.IsSuperseded && string.IsNullOrWhiteSpace(m.FamilyId) &&
+                !textureParents.ContainsKey(m.Id) && (ManualTitle(m) || m.Id.StartsWith("outfit-", StringComparison.Ordinal))).ToArray()
+            : [];
+        var isolated = captures.Select(m => m.Id).ToHashSet(PathRules.Comparer);
+        var physical = mods.Where(m => !textureParents.ContainsKey(m.Id) && !armorIds.Contains(m.Id) &&
+            !isolated.Contains(m.Id)).ToArray();
         var inferred = GenericFamilyInference.InferKeys(physical, files ?? Array.Empty<ModFileDescriptor>(), out var familyEvidence, game is null || game.IsMonsterHunterWorld);
         foreach (var evidence in familyEvidence)
             MasterDebugLog.Write("FAMILY", $"GENERIC pair={evidence.LeftModId}<->{evidence.RightModId}; score={evidence.Score}; evidence={evidence.Summary}");
@@ -143,10 +150,16 @@ public static partial class LogicalModFamilies
 
         if (game is not null && CnsPackageLayout.SupportsProfile(game) && files is { Count: > 0 })
             CollectAddonOptions(families, files);
+        foreach (var capture in captures)
+            families.Add(CreateFamily("member:" + capture.Id, [capture], archivedBySuccessor.GetValueOrDefault(capture.Id)));
         if (armor.Count > 0) AttachArmor(families, mods, files!, armor, archivedBySuccessor);
         if (textureParents.Count > 0) AttachTextures(families, overlays, archivedBySuccessor);
 
-        if (game?.IsMonsterHunterWorld == true && files is { Count: > 0 }) DescribeImports(families, mods, files, armor);
+        if (game?.IsMonsterHunterWorld == true && files is { Count: > 0 })
+        {
+            ReviewMixedArmor(families, files);
+            DescribeImports(families, mods, files, armor);
+        }
         return families
             .OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Id, StringComparer.OrdinalIgnoreCase)

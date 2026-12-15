@@ -174,6 +174,7 @@ public partial class ModRowViewModel:ObservableObject
             if (IsManagerDistribution) return "Manager application · keep outside the mod library";
             var hint = HasUnavailableSource ? "Source unavailable · restore the source folder or reconnect its drive" :
                 !CanEditParts ? "Needs layout review" :
+                armorAlternatives != null && armorAlternatives.Count < Members.Count - 1 ? "Review manual links · stage unrelated parts separately" :
                 parameterHint is not null ? parameterHint :
                 addonLabels is not null ? $"{MemberCount} options · Edit individually in Components and add-ons" : HasSuggestedParents
                 ? $"Review {SuggestedParents.Count} possible parent relationship(s)"
@@ -251,11 +252,12 @@ public partial class ModRowViewModel:ObservableObject
             return !HasStagedChanges?string.Empty:WillEnable?"Pending enable":WillDisable?"Pending disable":"Pending changes";
         }
     }
+    private readonly string? importDetails;
     public string PartsLabel
     {
         get
         {
-            var baseLabel=IsComposite?$"{MemberCount} parts • {BuildPartsLabel()}":"Single package";
+            var baseLabel=IsComposite?$"{MemberCount} parts • {BuildPartsLabel()}":importDetails ?? "Single package";
             return ArchivedCount>0?$"{baseLabel} • {ArchivedCount} older revision(s) archived":baseLabel;
         }
     }
@@ -327,6 +329,7 @@ public partial class ModRowViewModel:ObservableObject
         // satisfy a required dependency, even when the texture is already on.
         addonLabels = family.AddonLabels;
         armorAlternatives = family.ArmorAlternatives;
+        importDetails = family.ImportDetails;
         if (armorAlternatives is not null) authoredBaseId = Members[0].Id;
         // Individual material patches have independent PAK file identities.
         // Ordinary directory-based families keep their existing bulk behavior.
