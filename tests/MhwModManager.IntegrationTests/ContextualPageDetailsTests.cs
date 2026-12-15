@@ -219,6 +219,8 @@ public sealed class ContextualPageDetailsTests
             new XElement(w + "StackPanel.Resources",
                 new XElement(w + "SolidColorBrush", new XAttribute(x + "Key", "Text"), new XAttribute("Color", "White")),
                 lineStyle), details);
+        foreach (var pane in markup.Descendants().Where(e => e.Name.LocalName == "ResizePane").ToList())
+            pane.Name = XName.Get("ResizePane", $"clr-namespace:MhwModManager.App;assembly={typeof(MhwModManager.App.ResizePane).Assembly.GetName().Name}");
         var panel = (StackPanel)XamlReader.Parse(markup.ToString());
         var apply = string.Join("\n", Enumerable.Repeat("A very long synthetic apply result with a file path and a reason.", 30))
             + "\nLast apply detail";
@@ -241,7 +243,7 @@ public sealed class ContextualPageDetailsTests
             panel.Arrange(new Rect(0, 0, 420, 320));
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
-            var message = Assert.IsType<TextBox>(expander.Content);
+            var message = Assert.IsType<TextBox>(Assert.IsType<MhwModManager.App.ResizePane>(expander.Content).Child);
             Assert.True(message.IsReadOnly);
             Assert.True(message.Focusable);
             Assert.Equal(TextWrapping.Wrap, message.TextWrapping);

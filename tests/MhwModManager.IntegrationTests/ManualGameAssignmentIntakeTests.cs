@@ -60,7 +60,7 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
                 window.EnableManualAssignment(Games,
                     (candidate, game) => service.AssignReviewedPackageAsync(candidate, game, TestToken));
                 var panel = Assert.IsType<DockPanel>(window.Content);
-                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var grid = Assert.Single(panel.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<DataGrid>());
                 var controls = Assert.Single(panel.Children.OfType<StackPanel>());
                 var actions = Assert.Single(controls.Children.OfType<WrapPanel>());
                 var games = Assert.Single(actions.Children.OfType<ComboBox>());
@@ -85,7 +85,7 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
             var window = new ModIntakeReviewWindow(new GameModIntakeScan([unrelated, selected]));
             try
             {
-                var grid = Assert.Single(Assert.IsType<DockPanel>(window.Content).Children.OfType<DataGrid>());
+                var grid = Assert.Single(Assert.IsType<DockPanel>(window.Content).Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<DataGrid>());
                 grid.Items.SortDescriptions.Add(new SortDescription(nameof(GameModIntakeItem.SourcePath), ListSortDirection.Ascending));
                 Assert.Same(selected, grid.Items[0]);
                 grid.SelectedItem = selected;
@@ -118,7 +118,7 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
             {
                 window.EnableManualAssignment(Games, (_, _) => throw new InvalidOperationException());
                 var panel = Assert.IsType<DockPanel>(window.Content);
-                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var grid = Assert.Single(panel.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<DataGrid>());
                 var controls = Assert.Single(panel.Children.OfType<StackPanel>());
                 var actions = Assert.Single(controls.Children.OfType<WrapPanel>());
                 var games = Assert.Single(actions.Children.OfType<ComboBox>());
@@ -157,8 +157,8 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
             try
             {
                 var panel = Assert.IsType<DockPanel>(window.Content);
-                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
-                var details = Assert.Single(panel.Children.OfType<ListBox>());
+                var grid = Assert.Single(panel.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<DataGrid>());
+                var details = Assert.Single(panel.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<ListBox>());
                 Assert.Equal(Visibility.Collapsed, details.Visibility);
                 grid.SelectedItem = held;
                 Assert.Equal(Visibility.Visible, details.Visibility);
@@ -294,7 +294,7 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
                 window.EnableManualAssignment(Games, (_, _) => throw new InvalidOperationException(),
                     (_, _) => throw new InvalidOperationException());
                 var panel = Assert.IsType<DockPanel>(window.Content);
-                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var grid = Assert.Single(panel.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<DataGrid>());
                 var controls = Assert.Single(panel.Children.OfType<StackPanel>());
                 var instructionButton = Assert.Single(controls.Children.OfType<Button>());
                 var assignment = Assert.Single(Assert.Single(controls.Children.OfType<WrapPanel>()).Children.OfType<Button>());
@@ -466,7 +466,7 @@ public sealed class ManualGameAssignmentIntakeTests : IDisposable
                 window.EnableManualAssignment(Games,
                     (candidate, game) => service.AssignReviewedPackageAsync(candidate, game, TestToken));
                 var panel = Assert.IsType<DockPanel>(window.Content);
-                var grid = Assert.Single(panel.Children.OfType<DataGrid>());
+                var grid = Assert.Single(panel.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<DataGrid>());
                 var controls = Assert.Single(panel.Children.OfType<StackPanel>());
                 var actions = Assert.Single(controls.Children.OfType<WrapPanel>());
                 var games = Assert.Single(actions.Children.OfType<ComboBox>());

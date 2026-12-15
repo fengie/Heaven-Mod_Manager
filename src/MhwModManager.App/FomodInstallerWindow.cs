@@ -29,7 +29,7 @@ public sealed class FomodInstallerWindow : Window
         buttons.Children.Add(install); buttons.Children.Add(cancel);
         DockPanel.SetDock(buttons, Dock.Bottom); root.Children.Add(buttons);
         DockPanel.SetDock(status, Dock.Bottom); root.Children.Add(status);
-        root.Children.Add(new ScrollViewer { Content = choices, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        root.Children.Add(new ResizePane { Child = new ScrollViewer { Content = choices, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
         Content = root;
         RenderChoices();
     }

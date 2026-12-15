@@ -50,7 +50,7 @@ public sealed class FamilySuggestionUiWiringTests
             var paths = Enumerable.Range(0, 256).Select(i => $"nativePC/file{i}.tex").ToArray();
             var review = new MhwModManager.App.FamilyOverwriteReviewWindow("Attach overlay?", "Future overlaps will also be affected.", paths);
             var layout = Assert.IsType<System.Windows.Controls.DockPanel>(review.Content);
-            var list = Assert.Single(layout.Children.OfType<System.Windows.Controls.ListBox>());
+            var list = Assert.Single(layout.Children.OfType<MhwModManager.App.ResizePane>().Select(p => p.Child).OfType<System.Windows.Controls.ListBox>());
             Assert.Equal(paths, list.ItemsSource.Cast<string>().ToArray());
             var buttons = Assert.Single(layout.Children.OfType<System.Windows.Controls.StackPanel>());
             Assert.Contains(buttons.Children.OfType<System.Windows.Controls.Button>(), button => button.IsCancel);

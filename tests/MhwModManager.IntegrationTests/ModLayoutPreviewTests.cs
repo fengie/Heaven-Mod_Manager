@@ -228,8 +228,8 @@ public sealed class ModLayoutPreviewTests
                 Assert.Same(Brushes.Black, window.Background);
                 window.Resources["Bg"] = Brushes.Ivory;
                 Assert.Same(Brushes.Ivory, window.Background);
-                var table = Assert.Single(client.Children.OfType<DataGrid>());
-                var details = Assert.Single(client.Children.OfType<TextBox>());
+                var table = Assert.Single(client.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<DataGrid>());
+                var details = Assert.Single(client.Children.OfType<MhwModManager.App.ResizePane>().Select(pane => pane.Child).OfType<TextBox>());
                 var close = Assert.Single(client.Children.OfType<Button>());
                 Assert.True(table.ActualHeight >= 110);
                 Assert.True(details.ActualHeight >= 70);

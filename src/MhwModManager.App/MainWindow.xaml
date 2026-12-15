@@ -134,7 +134,7 @@
                             <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}"/>
                         </StackPanel>
 
-                        <Border Grid.Row="2" Margin="0,22,0,14" Style="{StaticResource HeroCard}">
+                        <local:ResizePane Grid.Row="2" Margin="0,22,0,14"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource HeroCard}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1.6*"/>
@@ -150,7 +150,7 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <Border Grid.Column="1" Margin="24,0,0,0" Padding="18" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8">
+                                <local:ResizePane Grid.Column="1" Margin="24,0,0,0"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Padding="18" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8">
                                     <StackPanel>
                                         <TextBlock Text="APP &amp; GAME HEALTH" Style="{StaticResource Eyebrow}"/>
                                         <TextBlock Margin="0,10,0,0" Foreground="{DynamicResource AccentBright}" FontWeight="SemiBold" Text="{Binding ProgramUpdateStatus}" TextWrapping="Wrap"/>
@@ -158,11 +158,11 @@
                                         <Border Margin="0,14,0,0" Height="1" Background="{DynamicResource Border}"/>
                                         <TextBlock Margin="0,13,0,0" Foreground="{DynamicResource Muted}" FontSize="11" Text="{Binding GamePathText}" TextWrapping="Wrap"/>
                                     </StackPanel>
-                                </Border>
+                                </Border></ScrollViewer></local:ResizePane>
                             </Grid>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
 
-                        <Border Grid.Row="3" Margin="0,0,0,14" Style="{StaticResource Card}">
+                        <local:ResizePane Grid.Row="3" Margin="0,0,0,14"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="1*"/>
@@ -174,7 +174,7 @@
                                         <Run Text="{Binding EnabledCount,Mode=OneWay}"/><Run Text=" mods enabled"/>
                                     </TextBlock>
                                 </StackPanel>
-                                <Border Grid.Column="1" BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="16,0,0,0">
+                                <local:ResizePane Grid.Column="1"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border BorderBrush="{DynamicResource Border}" BorderThickness="1,0,0,0" Padding="16,0,0,0">
                                     <StackPanel>
                                         <TextBlock Text="Pending deployment" FontWeight="SemiBold"/>
                                         <TextBlock Margin="0,4,0,0" Text="{Binding StagedSummary}" TextWrapping="Wrap"/>
@@ -195,11 +195,11 @@
                                             <Run Text="{Binding BlockerCount,Mode=OneWay}"/><Run Text=" unresolved before applying"/>
                                         </TextBlock>
                                     </StackPanel>
-                                </Border>
+                                </Border></ScrollViewer></local:ResizePane>
                             </Grid>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
 
-                        <Border Grid.Row="1" Margin="0,8,0,14" Padding="14">
+                        <local:ResizePane Grid.Row="1" Margin="0,8,0,14"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Padding="14">
                             <Border.Style>
                                 <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                     <Setter Property="Visibility" Value="Collapsed"/>
@@ -241,7 +241,7 @@
                                         <TextBlock Text="{Binding DecisionProgress}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,4"/>
                                         <TextBlock Text="{Binding ActiveDecision.Label}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
                                         <TextBlock Text="{Binding ActiveDecision.Suggestion}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-                                        <ScrollViewer MaxHeight="245" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <local:ResizePane><ScrollViewer MaxHeight="245" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                             <StackPanel>
                                                 <ItemsControl ItemsSource="{Binding ActiveDecision.Options}">
                                                     <ItemsControl.ItemTemplate>
@@ -257,7 +257,7 @@
                                                 </ItemsControl>
                                                 <TextBlock Text="{Binding DecisionSummary}" TextWrapping="Wrap"/>
                                             </StackPanel>
-                                        </ScrollViewer>
+                                        </ScrollViewer></local:ResizePane>
                                         <TextBlock Text="{Binding ActiveDecision.Choice.Label, StringFormat='Selected · {0}', FallbackValue=''}" TextWrapping="Wrap"/>
                                         <WrapPanel Margin="0,5">
                                             <Button Content="Back" Command="{Binding PreviousDecisionCommand}" IsEnabled="{Binding CanGoBack}" Style="{StaticResource QuietButton}"/>
@@ -339,7 +339,7 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                                <DataGrid ItemsSource="{Binding PendingReviewRows}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" Height="270" EnableRowVirtualization="True" EnableColumnVirtualization="True" AutomationProperties.Name="Pending deployment review">
+                                <local:ResizePane InitialHeight="270"><DataGrid ItemsSource="{Binding PendingReviewRows}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True" EnableColumnVirtualization="True" AutomationProperties.Name="Pending deployment review">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="ACTION" Binding="{Binding Action,Mode=OneWay}" Width="150"/>
                                         <DataGridTextColumn Header="TARGET" Binding="{Binding Path,Mode=OneWay}" Width="260"/>
@@ -350,7 +350,7 @@
                                         <DataGridTextColumn Header="BEFORE SHA-256" Binding="{Binding BeforeDigest,Mode=OneWay}" Width="180"/>
                                         <DataGridTextColumn Header="AFTER SHA-256" Binding="{Binding AfterDigest,Mode=OneWay}" Width="180"/>
                                     </DataGrid.Columns>
-                                </DataGrid>
+                                </DataGrid></local:ResizePane>
                                 <WrapPanel Margin="0,8,0,0">
                                     <Button IsEnabled="{Binding HasPendingDeployment}">
                                         <Button.Style>
@@ -369,15 +369,18 @@
                                     <Button Content="Open Mod Library" Command="{Binding SetModViewCommand}" CommandParameter="All" Style="{StaticResource QuietButton}" Margin="8,0,0,0"/>
                                 </WrapPanel>
                             </StackPanel>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
 
                         <Grid Grid.Row="4">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.55*"/>
-                                <ColumnDefinition Width="1*"/>
+                                <ColumnDefinition Width="1.55*" MinWidth="230"/>
+                                <ColumnDefinition Width="1*" MinWidth="220"/>
                             </Grid.ColumnDefinitions>
+                            <GridSplitter Width="6" HorizontalAlignment="Right" VerticalAlignment="Stretch" Panel.ZIndex="1"
+                                          ResizeDirection="Columns" ResizeBehavior="CurrentAndNext" Background="{DynamicResource Border}"
+                                          AutomationProperties.Name="Resize dashboard columns"/>
 
-                            <Border Margin="0,0,7,0" Style="{StaticResource Card}">
+                            <local:ResizePane Margin="0,0,7,0"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -389,13 +392,13 @@
                                             <TextBlock Text="CURRENT" Foreground="{DynamicResource Good}" FontSize="10" FontWeight="Bold"/>
                                         </Border>
                                     </Grid>
-                                    <Border Margin="0,16,0,0" Padding="14" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6">
+                                    <local:ResizePane Margin="0,16,0,0"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Padding="14" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6">
                                         <TextBlock Text="{Binding UnmanagedAdoptionLabel}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-                                    </Border>
+                                    </Border></ScrollViewer></local:ResizePane>
                                     <StackPanel Margin="0,9,0,0">
                                         <TextBlock FontSize="10" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Text="{Binding ModLibraryPathText}"/>
                                         <TextBlock Margin="0,3,0,0" FontSize="10" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Text="{Binding GameDownloadsPathText}"/>
-                                        <Border Margin="0,14,0,0" Padding="12" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6">
+                                        <local:ResizePane Margin="0,14,0,0"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Padding="12" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6">
                                             <StackPanel>
                                                 <TextBlock Text="AUTO-SORT MOD DOWNLOADS" Style="{StaticResource Eyebrow}"/>
                                                 <TextBlock Margin="0,6,0,0" Text="{Binding AutoSortStatusText}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Muted}"/>
@@ -411,7 +414,7 @@
                                                             AutomationProperties.Name="Stop monitoring selected mod folder without deleting data"/>
                                                 </WrapPanel>
                                             </StackPanel>
-                                        </Border>
+                                        </Border></ScrollViewer></local:ResizePane>
                                     </StackPanel>
                                     <Grid Margin="0,16,0,0">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -424,9 +427,9 @@
                                         <Button Grid.Column="1" Margin="5,0,0,0" Style="{StaticResource ActionTile}" Content="Review Shared Files" Command="{Binding ShowOverlapsCommand}"/>
                                     </Grid>
                                 </StackPanel>
-                            </Border>
+                            </Border></ScrollViewer></local:ResizePane>
 
-                            <Border Grid.Column="1" Margin="7,0,0,0" Style="{StaticResource Card}">
+                            <local:ResizePane Grid.Column="1" Margin="7,0,0,0"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="Import mods" Style="{StaticResource SectionTitle}"/>
                                     <TextBlock Margin="0,6,0,0" Style="{StaticResource PageSubtitle}"
@@ -450,7 +453,7 @@
                                         </Button.Style>
                                     </Button>
                                 </StackPanel>
-                            </Border>
+                            </Border></ScrollViewer></local:ResizePane>
                         </Grid>
                     </Grid>
                 </ScrollViewer>
@@ -989,7 +992,7 @@
                             </DockPanel>
                         </Border>
                     </Grid>
-                    <Border Grid.Row="3" Margin="0,6,0,0" Style="{StaticResource SubtleCard}" Padding="6,5">
+                    <local:ResizePane Grid.Row="3" Margin="0,6,0,0" WindowFraction="0.25"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource SubtleCard}" Padding="6,5">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2.4*"/></Grid.ColumnDefinitions>
                             <TextBlock VerticalAlignment="Center"
@@ -1007,7 +1010,7 @@
                                 <Button Content="Undo" Command="{Binding UndoKeepingStageCommand}" Style="{StaticResource QuietButton}" MinHeight="32" Padding="10,5" Margin="2,0" ToolTip="Restore the previous applied mod setup. Ctrl+Z." AutomationProperties.Name="Undo Last Applied Change"/>
                             </WrapPanel>
                         </Grid>
-                    </Border>
+                    </Border></ScrollViewer></local:ResizePane>
                 </Grid>
                 </Grid>
             </TabItem>
@@ -1021,8 +1024,7 @@
                         <StackPanel>
                             <TextBlock Text="{Binding CoverageTitle}" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="{Binding CoverageSubtitle}" Style="{StaticResource PageSubtitle}"/>
-                            <TextBox Text="{Binding OutfitFeedback,Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                     MaxHeight="104" VerticalScrollBarVisibility="Auto" Margin="0,12,0,0"
+                            <local:ResizePane Margin="0,12,0,0" WindowFraction="0.25"><TextBox MaxHeight="104" Text="{Binding OutfitFeedback,Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                      AutomationProperties.Name="Outfit action result">
                                 <TextBox.Style>
                                     <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
@@ -1032,7 +1034,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </TextBox.Style>
-                            </TextBox>
+                            </TextBox></local:ResizePane>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
                                     <DataTrigger Binding="{Binding HasSemanticCoverage}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
@@ -1065,7 +1067,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <DataGrid x:Name="OutfitGrid" Grid.Row="1" Margin="0,20,0,0" ItemsSource="{Binding OutfitRows}" SelectedItem="{Binding SelectedOutfit,Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="88" RowDetailsVisibilityMode="VisibleWhenSelected">
+                    <local:ResizePane Grid.Row="1" Margin="0,20,0,0"><DataGrid x:Name="OutfitGrid" ItemsSource="{Binding OutfitRows}" SelectedItem="{Binding SelectedOutfit,Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" RowHeight="88" RowDetailsVisibilityMode="VisibleWhenSelected">
                         <DataGrid.Style>
                             <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -1081,7 +1083,7 @@
                                 <Border Margin="126,4,18,12" Padding="14" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8">
                                     <TabControl AutomationProperties.Name="Armor details and outfit options" SelectedIndex="{Binding DataContext.OutfitDetailsTab,RelativeSource={RelativeSource AncestorType=Window},Mode=TwoWay}">
                                         <TabItem Header="Outfit options">
-                                            <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"
+                                            <local:ResizePane><ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto"
                                                           HorizontalScrollBarVisibility="Disabled" CanContentScroll="False"
                                                           AutomationProperties.Name="Outfit options list">
                                                 <StackPanel Margin="12">
@@ -1141,10 +1143,10 @@
                                                             ToolTip="Remove the preference for this armor. Enabled packages stay available."
                                                             Command="{Binding DataContext.ClearOutfitChoiceCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                                                 </StackPanel>
-                                            </ScrollViewer>
+                                            </ScrollViewer></local:ResizePane>
                                         </TabItem>
                                         <TabItem Header="Details">
-                                    <Grid>
+                                    <local:ResizePane><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="270"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <Border Width="250" Height="160" CornerRadius="7" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Border}" BorderThickness="1" ClipToBounds="True" HorizontalAlignment="Left">
                                             <Grid>
@@ -1160,7 +1162,7 @@
                                             <TextBlock Text="Winning pieces" FontWeight="SemiBold"/>
                                             <TextBlock Margin="0,3,0,0" Text="{Binding WinningPieces}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
                                         </StackPanel>
-                                    </Grid>
+                                    </Grid></ScrollViewer></local:ResizePane>
                                         </TabItem>
                                     </TabControl>
                                 </Border>
@@ -1191,7 +1193,7 @@
                             <DataGridTextColumn Header="USED PIECES" Binding="{Binding WinningPieces}" Width="1.4*"/>
                             <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="120"/>
                         </DataGrid.Columns>
-                    </DataGrid>
+                    </DataGrid></local:ResizePane>
                 </Grid>
             </TabItem>
 
@@ -1236,7 +1238,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border Grid.Row="1" Margin="0,18,0,12" Style="{StaticResource Card}" Padding="12">
+                    <local:ResizePane Grid.Row="1" Margin="0,18,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}" Padding="12">
                         <StackPanel>
                             <TextBlock Text="Suspected problem mods" FontWeight="SemiBold"/>
                             <Button Content="Find Mod Causing Startup Crash" Command="{Binding AutoDiagnoseCrashCommand}"
@@ -1270,9 +1272,9 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </StackPanel>
-                    </Border>
+                    </Border></ScrollViewer></local:ResizePane>
 
-                    <Grid Grid.Row="2" Margin="0,0,0,14" MinHeight="120" MaxHeight="275">
+                    <local:ResizePane Grid.Row="2" Margin="0,0,0,14"><Grid MaxHeight="275">
                     <DataGrid ItemsSource="{Binding Conflicts}" SelectedItem="{Binding SelectedConflict}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Unresolved conflicts">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="ISSUE" Binding="{Binding Kind}" Width="145"/>
@@ -1295,8 +1297,8 @@
                             <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Muted}" Text="The pending setup has no mod conflicts that need your choice."/>
                         </StackPanel>
                     </Border>
-                    </Grid>
-                    <Border Grid.Row="3" Padding="14">
+                    </Grid></local:ResizePane>
+                    <local:ResizePane Grid.Row="3"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Padding="14">
                         <Border.Style>
                             <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                 <Style.Triggers><DataTrigger Binding="{Binding SelectedConflict}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
@@ -1328,7 +1330,7 @@
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
                                 <TextBlock Text="{Binding FamilyPickerMessage}" Margin="0,8" TextWrapping="Wrap"/>
-                                <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                                <local:ResizePane><ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
                                     <ItemsControl ItemsSource="{Binding AddonCandidates}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -1341,7 +1343,7 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                </ScrollViewer>
+                                </ScrollViewer></local:ResizePane>
                                 <WrapPanel Margin="0,8">
                                     <Button Content="Link checked add-ons" Command="{Binding SaveFamilyLinksCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
                                     <Button Content="Cancel" Command="{Binding CancelFamilyPickerCommand}"/>
@@ -1391,7 +1393,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                    </Border>
+                    </Border></ScrollViewer></local:ResizePane>
                 </Grid>
                 </ScrollViewer>
             </TabItem>
@@ -1413,7 +1415,7 @@
                         <TextBlock Text="Profiles" Style="{StaticResource PageTitle}"/>
                         <TextBlock Text="Save a complete mod setup and switch back to it later without rebuilding it by hand." Style="{StaticResource PageSubtitle}"/>
                     </StackPanel>
-                    <Border Grid.Row="1" Margin="0,20,0,12" Style="{StaticResource Card}" Padding="12">
+                    <local:ResizePane Grid.Row="1" Margin="0,20,0,12" WindowFraction="0.4"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}" Padding="12">
                         <StackPanel>
                             <TextBox Text="{Binding NewProfileName}" AutomationProperties.Name="New profile name" ToolTip="Name for the mod setup you are about to save."
                                      MaxWidth="420" HorizontalAlignment="Stretch"/>
@@ -1425,8 +1427,8 @@
 
                             </WrapPanel>
                         </StackPanel>
-                    </Border>
-                    <Grid Grid.Row="2">
+                    </Border></ScrollViewer></local:ResizePane>
+                    <local:ResizePane Grid.Row="2"><Grid>
                         <DataGrid ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Saved profiles">
                             <DataGrid.RowStyle>
                                 <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
@@ -1451,7 +1453,7 @@
                                 <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Muted}" Text="Name your current mod setup above, then choose Save Current Setup."/>
                             </StackPanel>
                         </Border>
-                    </Grid>
+                    </Grid></local:ResizePane>
                 </Grid>
             </TabItem>
 
@@ -1480,7 +1482,7 @@
                             <Button Margin="0,0,0,4" Content="Create Support Bundle" Command="{Binding ExportSupportCommand}"/>
                         </WrapPanel>
                     </StackPanel>
-                    <Grid Grid.Row="1" Margin="0,20,0,10">
+                    <local:ResizePane Grid.Row="1" Margin="0,20,0,10"><Grid>
                         <DataGrid SelectedItem="{Binding SelectedActivity,Mode=TwoWay}" ItemsSource="{Binding ActivityRows}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Recent activity">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="WHEN" Binding="{Binding Started}" Width="190"/>
@@ -1501,7 +1503,7 @@
                                 <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Muted}" Text="Applied changes, restores, and support actions will appear here."/>
                             </StackPanel>
                         </Border>
-                    </Grid>
+                    </Grid></local:ResizePane>
                     <TextBlock Grid.Row="2" Foreground="{DynamicResource Muted}" FontSize="11" Text="Support bundles contain logs and troubleshooting details, not your mod files or large game files."/>
                 </Grid>
             </TabItem>
@@ -1553,12 +1555,12 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border Grid.Row="1" Margin="0,18,0,12" Style="{StaticResource Card}" Padding="12">
+                    <local:ResizePane Grid.Row="1" Margin="0,18,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}" Padding="12">
                         <TextBlock Foreground="{DynamicResource Muted}" TextWrapping="Wrap"
                                    Text="Sharing a file is not always a problem. Select a row to see which mod is being used and why; unresolved choices appear in Needs Attention instead of being guessed."/>
-                    </Border>
+                    </Border></ScrollViewer></local:ResizePane>
 
-                    <Grid Grid.Row="2" MinHeight="120" MaxHeight="320">
+                    <local:ResizePane Grid.Row="2"><Grid MaxHeight="320">
                         <DataGrid ItemsSource="{Binding OverlapRows}" SelectedItem="{Binding SelectedOverlap,Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" AutomationProperties.Name="Asset overlaps">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="GAME FILE" Binding="{Binding DisplayName}" Width="2*"/>
@@ -1603,9 +1605,9 @@
                                 <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Muted}" Text="The enabled mods in this setup are not competing for the same files."/>
                             </StackPanel>
                         </Border>
-                    </Grid>
+                    </Grid></local:ResizePane>
 
-                    <Border Grid.Row="3" Margin="0,12,0,0" Style="{StaticResource Card}" Padding="14">
+                    <local:ResizePane Grid.Row="3" Margin="0,12,0,0"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}" Padding="14">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -1659,7 +1661,7 @@
                                 <TextBlock Margin="0,3,0,0" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Text="{Binding SelectedExplanation.Evidence}"/>
                             </StackPanel>
 
-                            <DataGrid Grid.Row="4" Margin="0,12,0,0" MaxHeight="150" ItemsSource="{Binding SelectedExplanation.Providers}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
+                            <local:ResizePane Grid.Row="4" Margin="0,12,0,0"><DataGrid MaxHeight="150" ItemsSource="{Binding SelectedExplanation.Providers}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="MOD" Binding="{Binding DisplayName}" Width="2*"/>
                                     <DataGridCheckBoxColumn Header="WILL USE" Binding="{Binding PlannedWinner}" Width="82"/>
@@ -1670,9 +1672,9 @@
                                     <DataGridTextColumn Header="NEXUS MOD" Binding="{Binding NexusModId}" Width="100"/>
                                     <DataGridTextColumn Header="SOURCE" Binding="{Binding ProvenanceSource}" Width="120"/>
                                 </DataGrid.Columns>
-                            </DataGrid>
+                            </DataGrid></local:ResizePane>
                         </Grid>
-                    </Border>
+                    </Border></ScrollViewer></local:ResizePane>
                 </Grid>
                 </ScrollViewer>
             </TabItem>
@@ -1703,7 +1705,7 @@
                             <TextBlock Text="Choose how the manager updates itself, refreshes mod information, and asks before important actions. Changes are saved automatically." Style="{StaticResource PageSubtitle}"/>
                         </StackPanel>
 
-                        <Border Margin="0,22,0,12" Style="{StaticResource Card}">
+                        <local:ResizePane Margin="0,22,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Game library" Style="{StaticResource SectionTitle}"/>
                                 <WrapPanel Margin="0,10,0,0">
@@ -1711,8 +1713,8 @@
                                     <Button Content="Game Settings" Command="{Binding ConfigureGameCommand}" Margin="0,0,6,4"/>
                                 </WrapPanel>
                             </StackPanel>
-                        </Border>
-                        <Border Margin="0,0,0,12" Style="{StaticResource Card}">
+                        </Border></ScrollViewer></local:ResizePane>
+                        <local:ResizePane Margin="0,0,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Program updates" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Margin="0,4,0,12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Text="While open, Manager listens for public build numbers via ntfy.sh, which can see your IP address. Manager verifies updates on GitHub at startup, on alerts and daily. Turn this off for manual checks only."/>
@@ -1728,9 +1730,9 @@
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
 
-                        <Border Margin="0,0,0,12" Style="{StaticResource Card}">
+                        <local:ResizePane Margin="0,0,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Interface" Style="{StaticResource SectionTitle}"/>
                                 <CheckBox Margin="0,12,0,0" Content="Use interface animations and transitions"
@@ -1742,9 +1744,9 @@
                                           AutomationProperties.Name="Remember last tab"/>
                                 <TextBlock Margin="24,4,0,0" Foreground="{DynamicResource Muted}" FontSize="11" Text="When disabled, the manager always opens on Dashboard."/>
                             </StackPanel>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
 
-                        <Border Margin="0,0,0,12" Style="{StaticResource Card}">
+                        <local:ResizePane Margin="0,0,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Safety confirmations" Style="{StaticResource SectionTitle}"/>
                                 <CheckBox Margin="0,12,0,0" Content="Ask before applying pending mod changes"
@@ -1756,9 +1758,9 @@
                                           AutomationProperties.Name="Confirm before discard"/>
                                 <TextBlock Margin="24,4,0,0" Foreground="{DynamicResource Muted}" FontSize="11" Text="Helps prevent accidental loss of staged enable, disable, and priority changes."/>
                             </StackPanel>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
 
-                        <Border Margin="0,0,0,12" Style="{StaticResource Card}">
+                        <local:ResizePane Margin="0,0,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Background refresh" Style="{StaticResource SectionTitle}"/>
                                 <CheckBox Margin="0,12,0,0" Content="Automatically enable safe newly discovered mods"
@@ -1770,9 +1772,9 @@
                                           AutomationProperties.Name="Background metadata refresh"/>
                                 <TextBlock Margin="24,4,0,0" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Text="When enabled, cached lineage, visuals, and update metadata can refresh about every four hours while the manager is idle. Opening Mods can still refresh information on demand."/>
                             </StackPanel>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
 
-                        <Border Margin="0,0,0,12" Style="{StaticResource Card}">
+                        <local:ResizePane Margin="0,0,0,12"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Privacy &amp; legal" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Margin="0,4,0,12"
@@ -1803,7 +1805,7 @@
                                            Text="{Binding LegalStatusText}"
                                            AutomationProperties.LiveSetting="Polite"/>
                             </StackPanel>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
                         <Expander Header="Guides and diagnostics">
                             <WrapPanel Margin="0,8,0,0">
                                 <Button Content="Open Heaven.gg Game Hub" Command="{Binding OpenHeavenGameGuideCommand}"
@@ -1812,7 +1814,7 @@
                             </WrapPanel>
                         </Expander>
 
-                        <Border Style="{StaticResource Card}">
+                        <local:ResizePane><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Storage" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Margin="0,4,0,12"
@@ -1855,7 +1857,7 @@
                                            Text="{Binding StorageStatusText}"
                                            AutomationProperties.LiveSetting="Polite"/>
                             </StackPanel>
-                        </Border>
+                        </Border></ScrollViewer></local:ResizePane>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -1921,10 +1923,13 @@
 
                     <Grid Grid.Row="1" Margin="0,18,0,12">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.45*"/>
+                            <ColumnDefinition Width="1.45*" MinWidth="300"/>
                             <ColumnDefinition Width="12"/>
-                            <ColumnDefinition Width="1*"/>
+                            <ColumnDefinition Width="1*" MinWidth="248"/>
                         </Grid.ColumnDefinitions>
+                        <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="{DynamicResource Border}"
+                                      AutomationProperties.Name="Resize browse results and details"/>
 
                         <Grid>
                             <Grid.RowDefinitions>
@@ -1933,7 +1938,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Border Style="{StaticResource SubtleCard}" Padding="10">
+                            <local:ResizePane WindowFraction="0.25"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border Style="{StaticResource SubtleCard}" Padding="10">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -1986,7 +1991,7 @@
                                                  ToolTip="Enter part of a category name to filter cached mods."/>
                                     </DockPanel>
                                 </Grid>
-                            </Border>
+                            </Border></ScrollViewer></local:ResizePane>
                             <Grid Grid.Row="1" Margin="2,8,2,8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <StackPanel>
@@ -2004,8 +2009,7 @@
                                                AutomationProperties.Name="{Binding CatalogResultCountLabel}"/>
                                 </Border>
                             </Grid>
-                            <Border Grid.Row="2"
-                                    Margin="0,0,0,8"
+                            <local:ResizePane Grid.Row="2" Margin="0,0,0,8" WindowFraction="0.25"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"><Border
                                     Style="{StaticResource SubtleCard}"
                                     Padding="10"
                                     AutomationProperties.Name="{Binding CatalogPresentationTitle}">
@@ -2049,8 +2053,8 @@
                                             Style="{StaticResource QuietButton}"
                                             AutomationProperties.Name="Retry failed catalog providers"/>
                                 </Grid>
-                            </Border>
-                            <Grid Grid.Row="3">
+                            </Border></ScrollViewer></local:ResizePane>
+                            <local:ResizePane Grid.Row="3"><Grid>
                                 <DataGrid ItemsSource="{Binding CatalogItems}"
                                           SelectedItem="{Binding SelectedCatalogItem,Mode=TwoWay}"
                                           AutoGenerateColumns="False"
@@ -2129,10 +2133,10 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                            </Grid>
+                            </Grid></local:ResizePane>
                         </Grid>
 
-                        <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14">
+                        <local:ResizePane Grid.Column="2"><Border Style="{StaticResource Card}" Padding="14">
                             <Grid>
                                 <Grid Visibility="{Binding CatalogEmptyVisibility}"
                                       AutomationProperties.Name="No catalog results to inspect"
@@ -2217,9 +2221,8 @@
                                             <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Muted}" FontSize="10">
                                                 <Run Text="Version "/><Run Text="{Binding SelectedCatalogItem.Version,Mode=OneWay}"/><Run Text=" · Updated "/><Run Text="{Binding SelectedCatalogItem.Updated,Mode=OneWay}"/>
                                             </TextBlock>
-                                            <TextBox Margin="0,10,0,0" Text="{Binding SelectedCatalogItem.Summary,Mode=OneWay}"
-                                                     Style="{StaticResource ContextDetailLine}" AutomationProperties.Name="Selected mod summary"
-                                                     MaxHeight="90" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                                            <local:ResizePane Margin="0,10,0,0" WindowFraction="0.25"><TextBox MaxHeight="90" Text="{Binding SelectedCatalogItem.Summary,Mode=OneWay}"
+                                                     Style="{StaticResource ContextDetailLine}" AutomationProperties.Name="Selected mod summary" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/></local:ResizePane>
                                         </StackPanel>
                                     </Grid>
                                     <WrapPanel Grid.Row="1" Margin="0,14,0,10">
@@ -2230,7 +2233,7 @@
                                                 AutomationProperties.Name="Load exact provider files"/>
                                         <Button Content="Open Provider Page" Command="{Binding OpenCatalogSourceCommand}" Margin="0,0,0,4"/>
                                     </WrapPanel>
-                                    <Grid Grid.Row="2">
+                                    <local:ResizePane Grid.Row="2"><Grid>
                                         <Border Visibility="{Binding CatalogFileStateVisibility}"
                                                 Style="{StaticResource SubtleCard}"
                                                 Padding="14"
@@ -2281,7 +2284,7 @@
                                                 </DataGridTemplateColumn>
                                             </DataGrid.Columns>
                                         </DataGrid>
-                                    </Grid>
+                                    </Grid></local:ResizePane>
                                     <StackPanel Grid.Row="3" Margin="0,10,0,0">
                                         <Button Content="Install Selected File"
                                                 Command="{Binding InstallCatalogFileCommand}"
@@ -2299,7 +2302,7 @@
                                                 </Style>
                                             </Button.Style>
                                         </Button>
-                                        <ScrollViewer Margin="0,8,0,0" MaxHeight="76" VerticalScrollBarVisibility="Auto"
+                                        <local:ResizePane Margin="0,8,0,0" WindowFraction="0.25"><ScrollViewer MaxHeight="76" VerticalScrollBarVisibility="Auto"
                                                       HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Catalog installation guidance">
                                             <StackPanel>
                                                 <TextBlock Foreground="{DynamicResource Muted}" FontSize="11"
@@ -2308,18 +2311,18 @@
                                                 <TextBlock Margin="0,5,0,0" Foreground="{DynamicResource Muted}" FontSize="11"
                                                            Text="{Binding CatalogStatusText}" TextWrapping="Wrap"/>
                                             </StackPanel>
-                                        </ScrollViewer>
+                                        </ScrollViewer></local:ResizePane>
                                     </StackPanel>
                                 </Grid>
                             </Grid>
-                        </Border>
+                        </Border></local:ResizePane>
                     </Grid>
 
                     <Expander Grid.Row="2" Header="Installed catalog origin checks" Foreground="{DynamicResource Text}">
                         <StackPanel Margin="0,8,0,0">
                             <TextBlock Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,0,0,8"
                                        Text="Checks only the exact provider mod/file identity recorded at install time. Missing files or changed metadata require review; the manager never guesses a replacement." TextWrapping="Wrap"/>
-                            <DataGrid MaxHeight="180"
+                            <local:ResizePane WindowFraction="0.25"><DataGrid MaxHeight="180"
                                       ItemsSource="{Binding CatalogOriginStatuses}"
                                       AutoGenerateColumns="False"
                                       IsReadOnly="True"
@@ -2332,7 +2335,7 @@
                                     <DataGridTextColumn Header="STATE" Binding="{Binding State}" Width="175"/>
                                     <DataGridTextColumn Header="DETAIL" Binding="{Binding Message}" Width="3*"/>
                                 </DataGrid.Columns>
-                            </DataGrid>
+                            </DataGrid></local:ResizePane>
                         </StackPanel>
                     </Expander>
                 </Grid>
@@ -2355,7 +2358,7 @@
                         <Label Target="{Binding ElementName=LocalModSearch}" Content="Search installed files across all games"/>
                         <TextBox x:Name="LocalModSearch" Text="{Binding LocalModQuery, UpdateSourceTrigger=PropertyChanged}"/>
                     </StackPanel>
-                    <DataGrid SelectedItem="{Binding SelectedInstalledFile,Mode=TwoWay}" ItemsSource="{Binding VisibleLocalModLocations}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
+                    <local:ResizePane><DataGrid SelectedItem="{Binding SelectedInstalledFile,Mode=TwoWay}" ItemsSource="{Binding VisibleLocalModLocations}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Game" Binding="{Binding Game}"/>
                             <DataGridTextColumn Header="Name" Binding="{Binding Name}"/>
@@ -2363,7 +2366,7 @@
                             <DataGridTextColumn Header="Evidence" Binding="{Binding Evidence}"/>
                             <DataGridTextColumn Header="Location" Binding="{Binding Location}" Width="*"/>
                         </DataGrid.Columns>
-                    </DataGrid>
+                    </DataGrid></local:ResizePane>
                 </DockPanel>
             </TabItem>
         </local:WorkspaceNavigationTabs>
@@ -2390,9 +2393,8 @@
                             <TextBlock Foreground="{DynamicResource Text}" Text="{Binding ApplyFeedback,StringFormat='Last apply: {0}'}"
                                        TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
                         </Expander.Header>
-                        <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding ApplyFeedback,Mode=OneWay}"
-                                 AutomationProperties.Name="Apply result details"
-                                 MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                        <local:ResizePane WindowFraction="0.25"><TextBox MaxHeight="112" Style="{StaticResource ContextDetailLine}" Text="{Binding ApplyFeedback,Mode=OneWay}"
+                                 AutomationProperties.Name="Apply result details" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/></local:ResizePane>
                     </Expander>
                     <Expander Foreground="{DynamicResource Text}" FontSize="12"
                               AutomationProperties.AutomationId="LastLaunchResult" AutomationProperties.Name="Last launch result"
@@ -2410,9 +2412,8 @@
                             <TextBlock Foreground="{DynamicResource Text}" Text="{Binding LaunchFeedback,StringFormat='Last launch: {0}'}"
                                        TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
                         </Expander.Header>
-                        <TextBox Style="{StaticResource ContextDetailLine}" Text="{Binding LaunchFeedback,Mode=OneWay}"
-                                 AutomationProperties.Name="Launch result details"
-                                 MaxHeight="112" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+                        <local:ResizePane WindowFraction="0.25"><TextBox MaxHeight="112" Style="{StaticResource ContextDetailLine}" Text="{Binding LaunchFeedback,Mode=OneWay}"
+                                 AutomationProperties.Name="Launch result details" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/></local:ResizePane>
                     </Expander>
                     <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}"
                                AutomationProperties.Name="Operation status" AutomationProperties.LiveSetting="Polite"/>
