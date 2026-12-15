@@ -136,7 +136,8 @@ public sealed partial class MainWindowViewModel
                 !Conflicts.Any(r => ReferenceEquals(r, conflict)) ||
                 !children.SequenceEqual(AddonCandidates.Where(o => o.Included).Select(o => o.Package)) ||
                 chosen.Any(m => !current.TryGetValue(m.Id, out var fresh) ||
-                    fresh.FamilyId != m.FamilyId || fresh.SourcePath != m.SourcePath ||
+                    fresh.FamilyId != m.FamilyId || fresh.FamilyRole != m.FamilyRole ||
+                    fresh.ChoiceGroup != m.ChoiceGroup || fresh.SourcePath != m.SourcePath ||
                     fresh.Priority != m.Priority || fresh.IsSuperseded || fresh.RequiresLayoutReview))
             {
                 FamilyPickerMessage = StatusText = "The conflict or package changed. Reopen the conflict and check the selected packages.";

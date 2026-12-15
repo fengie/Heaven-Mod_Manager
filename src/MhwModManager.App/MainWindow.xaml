@@ -546,19 +546,20 @@
                                                         <TextBlock FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap">
                                                             <Run Text="{Binding Role,Mode=OneWay}" Foreground="{DynamicResource AccentBright}"/><Run Text=" · "/><Run Text="{Binding NexusLabel,Mode=OneWay}"/>
                                                         </TextBlock>
-                                                        <Button Content="Separate add-on" HorizontalAlignment="Left" Margin="0,5,0,0"
-                                                                Command="{Binding DataContext.UnlinkManualAddonCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                                AutomationProperties.Name="{Binding Label,StringFormat='Separate add-on {0}'}">
-                                                            <Button.Style>
-                                                                <Style TargetType="Button" BasedOn="{StaticResource QuietButton}">
+                                                        <Border>
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
                                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                                     <Style.Triggers>
                                                                         <DataTrigger Binding="{Binding Role}" Value="Optional (manual)"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                                                         <DataTrigger Binding="{Binding Role}" Value="Component (manual)"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                                                     </Style.Triggers>
                                                                 </Style>
-                                                            </Button.Style>
-                                                        </Button>
+                                                            </Border.Style>
+                                                            <Button Style="{DynamicResource QuietButton}" Content="Separate add-on" HorizontalAlignment="Left" Margin="0,5,0,0"
+                                                                Command="{Binding DataContext.UnlinkManualAddonCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                                AutomationProperties.Name="{Binding Label,StringFormat='Separate add-on {0}'}"/>
+                                                        </Border>
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
