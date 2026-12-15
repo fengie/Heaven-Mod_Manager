@@ -1,8 +1,19 @@
-# v8.8.209 — Resize workspace panels
+# v8.8.209 - immutable release verified
 
-Release candidate, pending verification. Verify #1079 by dragging both Needs attention panels, scrolling all conflicts, resizing adjacent panes, and resetting without changing selection or pending choices. Check compact review windows and both themes.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `85270ce39f99ea6fc94b31767dab78fed5b6c1d5`. Public immutable [updater-main-785](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-785) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
+
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
+
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> Release candidate, pending verification. Verify #1079 by dragging both Needs attention panels, scrolling all conflicts, resizing adjacent panes, and resetting without changing selection or pending choices. Check compact review windows and both themes.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Prior release
 
@@ -33,9 +44,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Windows Gate `49182701170` passed for `8e3aa2697f3c4041c1beeff233dea15167da2727`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.196-heaven-windows-closure.log`.
+Windows Gate `49465406990` passed for `85270ce39f99ea6fc94b31767dab78fed5b6c1d5`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.209-heaven-windows-closure.log`.
 
-Verified release `updater-main-768`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-785`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
