@@ -2,7 +2,11 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.206
+## Current delivery candidate: v8.8.207
+
+Verify #1121 with a mixed three-package conflict. Link one checked patch, keep the independent alternative separate, then separate the patch from Mods. Verify staged choices and review before Apply.
+
+## Prior delivery: v8.8.206
 
 Verify #1121 on installed MHW. Stage All, choose outfits in sequence, go back, save, resolve remaining file sets, Apply and Undo. Verify compatible batches stay in Mods.
 

@@ -279,12 +279,16 @@ MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | 
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding Parts} ; IsEnabled={Binding CanEditParts}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate | ItemsControl | ItemsSource={Binding SuggestedParents}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Attach as add-on ; Command={Binding DataContext.ConfirmSuggestedFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Title, StringFormat='Attach as add-on to {0}'}
+MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | Button | Content=Separate add-on ; Command={Binding DataContext.UnlinkManualAddonCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding} ; AutomationProperties.Name={Binding Label,StringFormat='Separate add-on {0}'} ; parent={Binding CanEditParts}
 MainWindow.xaml | TabItem:Mods/DataTemplate:ModDetailsTemplate/DataTemplate: | CheckBox | IsChecked={Binding Enabled,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged} ; AutomationProperties.Name={Binding Label} ; parent={Binding CanEditParts}
 MainWindow.xaml | TabItem:Mods/Style:DataGridRow | ExternalLibraryItemConverter |
+MainWindow.xaml | TabItem:Needs attention | Button | Content=Cancel ; Command={Binding CancelFamilyPickerCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Find Mod Causing Startup Crash ; Command={Binding AutoDiagnoseCrashCommand}
+MainWindow.xaml | TabItem:Needs attention | Button | Content=Link checked add-ons ; Command={Binding SaveFamilyLinksCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report game crash ; Command={Binding ReportGameCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Report GPU/graphics crash ; Command={Binding ReportGpuGraphicsCrashCommand}
 MainWindow.xaml | TabItem:Needs attention | Button | Content=Review staged outfits ; Command={Binding PreviewApplyCommand}
+MainWindow.xaml | TabItem:Needs attention | ComboBox | ItemsSource={Binding FamilyMainOptions} ; SelectedItem={Binding FamilyMain} ; AutomationProperties.Name=Main package
 MainWindow.xaml | TabItem:Needs attention | DataGrid | ItemsSource={Binding Conflicts} ; SelectedItem={Binding SelectedConflict} ; IsReadOnly=True ; AutomationProperties.Name=Unresolved conflicts
 MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=AFFECTED CONTENT ; Binding={Binding Scope}
 MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=CONFIDENCE ; Binding={Binding ConfidenceLabel}
@@ -293,13 +297,16 @@ MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=ISSUE ; 
 MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=MODS ; Binding={Binding Providers}
 MainWindow.xaml | TabItem:Needs attention | DataGridTextColumn | Header=WHAT'S HAPPENING ; Binding={Binding Explanation}
 MainWindow.xaml | TabItem:Needs attention | Expander | Header=Technical details
+MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding AddonCandidates}
 MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding IssueSuspects}
 MainWindow.xaml | TabItem:Needs attention | ItemsControl | ItemsSource={Binding SelectedConflict.Options}
+MainWindow.xaml | TabItem:Needs attention | ScrollViewer |
 MainWindow.xaml | TabItem:Needs attention | ScrollViewer | Name=AttentionScroll
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Clear mark ; Command={Binding DataContext.ClearIssueSuspectCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding ModId} ; AutomationProperties.Name={Binding DisplayName,StringFormat='Clear problem mark for {0}'}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Separate from this group ; AutomationProperties.Name={Binding DisplayName,StringFormat='Separate {0} from incorrect family'} ; Command={Binding DataContext.SeparateConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding Token}
-MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Treat as Main Mod + Add-ons ; Command={Binding DataContext.ChainConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding Token}
+MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Treat as Main Mod + Add-ons ; Command={Binding DataContext.BeginChainConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | Button | Content=Use This Mod ; Command={Binding DataContext.ChooseConflictOptionCommand,RelativeSource={RelativeSource AncestorType=Window}} ; CommandParameter={Binding Token}
+MainWindow.xaml | TabItem:Needs attention/DataTemplate: | CheckBox | IsChecked={Binding Included,Mode=TwoWay} ; AutomationProperties.Name={Binding Package.DisplayName}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedConflict.Evidence, StringFormat='Evidence: {0}'}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedConflict.Providers, StringFormat='Providers: {0}'}
 MainWindow.xaml | TabItem:Needs attention/DataTemplate: | TextBox | Text={Binding Mode=OneWay, Path=SelectedConflict.Scope, FallbackValue='Select a conflict to see its evidence.', TargetNullValue='Select a conflict to see its evidence.', StringFormat='Affected files: {0}'}

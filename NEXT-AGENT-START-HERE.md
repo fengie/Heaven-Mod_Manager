@@ -1,6 +1,6 @@
-# v8.8.206 — Resolve staged conflicts one choice at a time
+# v8.8.207 — Choose individual add-ons in mixed conflict sets
 
-Release candidate, pending verification. Verify #1121 on installed MHW. Stage All, choose outfits in sequence, go back, save, resolve remaining file sets, Apply and Undo. Verify compatible batches stay in Mods.
+Release candidate, pending verification. Verify #1121 with a mixed three-package conflict. Link one checked patch, keep the independent alternative separate, then separate the patch from Mods. Verify staged choices and review before Apply.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 

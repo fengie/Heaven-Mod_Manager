@@ -1,3 +1,7 @@
+# v8.8.207 — December 14, 2026
+
+Treat as Main Mod + Add-ons now opens an unchecked list of individual sources. Link only the add-ons you select and keep unrelated alternatives available for conflict review. To correct a previous manual grouping, select the group in Mods and use Separate add-on beside the affected component.
+
 # v8.8.206 — December 14, 2026
 
 Stage enable selected checks bulk selections immediately. For MHW, choose one provider per conflicting outfit, then review remaining file sets. Compare suggestions, go back or review your picks before saving each group. Identical outfit copies share a choice when no exact rule distinguishes them. Apply still controls game files.

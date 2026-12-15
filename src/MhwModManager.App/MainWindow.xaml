@@ -546,6 +546,20 @@
                                                         <TextBlock FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap">
                                                             <Run Text="{Binding Role,Mode=OneWay}" Foreground="{DynamicResource AccentBright}"/><Run Text=" · "/><Run Text="{Binding NexusLabel,Mode=OneWay}"/>
                                                         </TextBlock>
+                                                        <Border>
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Role}" Value="Optional (manual)"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding Role}" Value="Component (manual)"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <Button Style="{DynamicResource QuietButton}" Content="Separate add-on" HorizontalAlignment="Left" Margin="0,5,0,0"
+                                                                Command="{Binding DataContext.UnlinkManualAddonCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                                AutomationProperties.Name="{Binding Label,StringFormat='Separate add-on {0}'}"/>
+                                                        </Border>
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -1294,7 +1308,54 @@
                             <Expander Header="Technical details" Margin="0,0,0,10" Foreground="{DynamicResource Muted}">
                                 <TextBlock Margin="0,8,0,0" Text="{Binding SelectedConflict.Evidence}" Foreground="{DynamicResource Muted}" FontSize="10" TextWrapping="Wrap"/>
                             </Expander>
+                            <StackPanel>
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding FamilyPickerMessage}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="Main package" FontWeight="SemiBold" Margin="0,4"/>
+                                <ComboBox ItemsSource="{Binding FamilyMainOptions}" SelectedItem="{Binding FamilyMain}" AutomationProperties.Name="Main package">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding DisplayName}"/>
+                                                <TextBlock Text="{Binding SourcePath}" Foreground="{DynamicResource Muted}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBlock Text="{Binding FamilyPickerMessage}" Margin="0,8" TextWrapping="Wrap"/>
+                                <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding AddonCandidates}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <CheckBox IsChecked="{Binding Included,Mode=TwoWay}" Margin="4" ToolTip="{Binding Package.SourcePath}" AutomationProperties.Name="{Binding Package.DisplayName}">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Package.DisplayName}" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Package.SourcePath}" FontSize="11" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <WrapPanel Margin="0,8">
+                                    <Button Content="Link checked add-ons" Command="{Binding SaveFamilyLinksCommand}" Style="{StaticResource PrimaryButton}" Margin="0,0,8,0"/>
+                                    <Button Content="Cancel" Command="{Binding CancelFamilyPickerCommand}"/>
+                                </WrapPanel>
+                            </StackPanel>
                             <ItemsControl ItemsSource="{Binding SelectedConflict.Options}">
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding FamilyPickerMessage}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -1306,7 +1367,7 @@
                                                 <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="205"/>
                                                 <TextBlock Text="{Binding Detail}" FontSize="10" Foreground="{DynamicResource Text}" TextWrapping="Wrap" MaxWidth="205" Margin="0,3,0,8"/>
                                                 <Button Content="Use This Mod" Margin="0,0,0,6" Command="{Binding DataContext.ChooseConflictOptionCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Token}" Style="{StaticResource PrimaryButton}"/>
-                                                <Button Content="Treat as Main Mod + Add-ons" Command="{Binding DataContext.ChainConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Token}" ToolTip="Manual override: use only after verifying the other packages really depend on this main mod. Sharing an armor slot is not proof of a family."/>
+                                                <Button Content="Treat as Main Mod + Add-ons" Command="{Binding DataContext.BeginChainConflictFamilyCommand,RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" ToolTip="Choose individual add-ons for this mod. Nothing is linked until you confirm."/>
                                                 <Button Content="Separate from this group"
                                                         Margin="0,7,0,0"
                                                         AutomationProperties.Name="{Binding DisplayName,StringFormat='Separate {0} from incorrect family'}"
