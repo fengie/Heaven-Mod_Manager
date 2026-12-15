@@ -145,6 +145,7 @@ public partial class ModRowViewModel:ObservableObject
     public string? Category{get;}
     public IReadOnlyList<ModDescriptor> Members{get;}
     private readonly IReadOnlyList<ModDescriptor> _compositionMembers;
+    private readonly IReadOnlyDictionary<string,string[]>? armorAlternatives;
     private readonly string? authoredBaseId;
     public IReadOnlyList<ModDescriptor> ArchivedMembers{get;}
     public ObservableRangeCollection<ModPartRowViewModel> Parts{get;}=[];
@@ -325,6 +326,8 @@ public partial class ModRowViewModel:ObservableObject
         // A texture match affects presentation only. It cannot introduce or
         // satisfy a required dependency, even when the texture is already on.
         addonLabels = family.AddonLabels;
+        armorAlternatives = family.ArmorAlternatives;
+        if (armorAlternatives is not null) authoredBaseId = Members[0].Id;
         // Individual material patches have independent PAK file identities.
         // Ordinary directory-based families keep their existing bulk behavior.
         if(Members.Count>1 && Members.Count(m=>m.FamilyRole=="Main")==1 &&
@@ -348,7 +351,7 @@ public partial class ModRowViewModel:ObservableObject
                 displayOrder = groups.SelectMany(group => group).Concat(extras);
             }
         }
-        _compositionMembers = addonLabels is not null ? [] : family.InferredTextureId is null ? Members
+        _compositionMembers = addonLabels is not null || armorAlternatives is not null ? [] : family.InferredTextureId is null ? Members
             : Members.Where(m => !PathRules.Comparer.Equals(m.Id, family.InferredTextureId)).ToArray();
         ImportedAt=Members.Max(member=>member.ImportedAt);
         LibraryPreferenceKey=string.Concat(Members.Select(member=>member.Id).Order(PathRules.Comparer)
@@ -380,7 +383,13 @@ public partial class ModRowViewModel:ObservableObject
                 if (pending.TryGetValue(member.Id, out var stage)) _stagedMembers[member.Id] = stage;
         EnsureRequiredCompositionMembers();
         ThumbnailPath=family.Members.Select(m=>m.PreviewPath).FirstOrDefault(p=>!string.IsNullOrWhiteSpace(p)&&System.IO.File.Exists(p));
-        foreach(var member in displayOrder)Parts.Add(new ModPartRowViewModel(member,addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName),_stagedMembers[member.Id].enabled,OnPartChanged));
+        foreach(var member in displayOrder)
+        {
+            var label = addonLabels?[member.Id] ?? member.AuthoredPartLabel ?? PartName(member.DisplayName);
+            if (armorAlternatives is not null)
+                label = member.Id == authoredBaseId ? "Main" : "Sub-mod · " + label;
+            Parts.Add(new ModPartRowViewModel(member,label,_stagedMembers[member.Id].enabled,OnPartChanged));
+        }
         SetSummaryFromMembers();
     }
 
@@ -436,6 +445,16 @@ public partial class ModRowViewModel:ObservableObject
         if (enabled && !string.IsNullOrWhiteSpace(member.ChoiceGroup))
             foreach (var peer in Members.Where(item => item.Id != member.Id && item.ChoiceGroup == member.ChoiceGroup))
                 _stagedMembers[peer.Id] = (false, _stagedMembers[peer.Id].priority);
+        if (armorAlternatives is not null && authoredBaseId is not null)
+        {
+            if (enabled && armorAlternatives.TryGetValue(memberId, out var competing))
+            {
+                _stagedMembers[authoredBaseId] = (true, _stagedMembers[authoredBaseId].priority);
+                foreach (var id in competing) _stagedMembers[id] = (false, _stagedMembers[id].priority);
+            }
+            if (!enabled && memberId == authoredBaseId)
+                foreach (var id in armorAlternatives.Keys) _stagedMembers[id] = (false, _stagedMembers[id].priority);
+        }
         _stagedMembers[memberId]=(enabled,current.priority);
         EnsureRequiredCompositionMembers();
         SetSummaryFromMembers();

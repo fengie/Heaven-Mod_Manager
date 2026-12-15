@@ -13,6 +13,7 @@ public sealed record LogicalModFamily(
     public bool IsManagerDistribution { get; init; }
     public bool IsComposite => Members.Count > 1;
     public IReadOnlyDictionary<string,string>? AddonLabels { get; init; }
+    public IReadOnlyDictionary<string,string[]>? ArmorAlternatives { get; init; }
     public string? InferredTextureId { get; init; }
     public int EnabledMembers => Members.Count(x => x.Enabled);
     public IReadOnlyList<ModDescriptor> SupersededMembers => ArchivedMembers ?? Array.Empty<ModDescriptor>();
@@ -89,11 +90,14 @@ public static partial class LogicalModFamilies
         var archivedBySuccessor = mods.Where(m=>m.IsSuperseded&&!string.IsNullOrWhiteSpace(m.SupersededByModId))
             .GroupBy(m=>m.SupersededByModId!,StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.OrdinalIgnoreCase);
+        var armor = game?.IsMonsterHunterWorld == true && files is { Count: > 0 }
+            ? ArmorParents(mods, files) : new Dictionary<string,string>(PathRules.Comparer);
+        var armorIds = armor.Keys.Concat(armor.Values).ToHashSet(PathRules.Comparer);
         var textureParents = game?.IsMonsterHunterWorld == true && files is { Count: > 0 }
             ? TextureParents(mods, files) : new Dictionary<string, string>(PathRules.Comparer);
         var overlays = mods.Where(m => textureParents.ContainsKey(m.Id))
             .ToLookup(m => textureParents[m.Id], PathRules.Comparer);
-        var physical = textureParents.Count == 0 ? mods : mods.Where(m => !textureParents.ContainsKey(m.Id)).ToArray();
+        var physical = mods.Where(m => !textureParents.ContainsKey(m.Id) && !armorIds.Contains(m.Id)).ToArray();
         var inferred = GenericFamilyInference.InferKeys(physical, files ?? Array.Empty<ModFileDescriptor>(), out var familyEvidence, game is null || game.IsMonsterHunterWorld);
         foreach (var evidence in familyEvidence)
             MasterDebugLog.Write("FAMILY", $"GENERIC pair={evidence.LeftModId}<->{evidence.RightModId}; score={evidence.Score}; evidence={evidence.Summary}");
@@ -134,6 +138,7 @@ public static partial class LogicalModFamilies
 
         if (game is not null && CnsPackageLayout.SupportsProfile(game) && files is { Count: > 0 })
             CollectAddonOptions(families, files);
+        if (armor.Count > 0) AttachArmor(families, mods, files!, armor, archivedBySuccessor);
         if (textureParents.Count > 0) AttachTextures(families, overlays, archivedBySuccessor);
 
         return families
