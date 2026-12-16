@@ -117,7 +117,7 @@ public static class CnsLibraryInventory
             var status = group.Count() > 1 && review ? "Review duplicate outfit ID" :
                 group.First().PakCount switch
                 {
-                    0 => "No PAK beside definition",
+                    0 => "No PAK beside definition - restore the matching .pak, .utoc and .ucas set",
                     > 1 => "Multiple PAKs - verify which files are required",
                     _ => recoverable ? "Check package files (trailing commas)" : "No separate managed package"
                 };
