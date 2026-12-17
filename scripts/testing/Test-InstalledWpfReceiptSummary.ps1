@@ -58,6 +58,43 @@ try {
     try { & $summaryScript -InventoryPath $inventory -EvidenceDirectory $receipts | Out-Null } catch { $rejected = $true }
     if (!$rejected) { throw 'Duplicate registry identity was accepted.' }
 
+    $join = Join-Path $PSScriptRoot 'Join-InstalledWpfProfiles.ps1'
+    $parts = New-Item -ItemType Directory -Path (Join-Path $root 'parts')
+    $source = 'a' * 40
+    $ids = @('alpha','beta','gamma','delta')
+    ConvertTo-Json -InputObject @(foreach ($id in $ids) { @{id=$id} }) | Set-Content $inventory -Encoding UTF8
+    foreach ($i in 0..4) {
+        $receipts = (New-Item -ItemType Directory -Path (Join-Path $parts.FullName "wpf-part-$i")).FullName
+        $count = if ($i -eq 0) { 14 } else { 2 }
+        @{ index=$i; succeeded=$count; sourceSha=$source; exeSha256=('b'*64) } |
+            ConvertTo-Json | Set-Content (Join-Path $receipts 'result.json') -Encoding UTF8
+        if ($i) {
+            Write-FixtureReceipt 'game' $ids[$i-1] ''
+            Write-FixtureReceipt 'repair' $ids[$i-1] ''
+        }
+    }
+    function Join-Fixture {
+        & $join -InventoryPath $inventory -Parts $parts.FullName -SourceSha $source -Destination (Join-Path $root ([guid]::NewGuid().ToString('N')))
+    }
+    function Assert-Rejected {
+        try { Join-Fixture | Out-Null } catch { return }
+        throw 'Accepted incomplete or inconsistent desktop evidence.'
+    }
+    $proof = Join-Fixture
+    if ($proof.succeeded -ne 16 -or $proof.verifiedGameProfiles.Count -ne 4) { throw 'Incomplete full proof.' }
+    Write-FixtureReceipt 'game' 'alpha' ''
+    Assert-Rejected
+    Remove-Item -LiteralPath (Join-Path $receipts 'game-alpha.json')
+    Remove-Item -LiteralPath (Join-Path $receipts 'repair-delta.json')
+    Assert-Rejected
+    Write-FixtureReceipt 'repair' 'delta' ''
+    $meta = Join-Path $receipts 'result.json'
+    foreach ($wrong in @(@{index=3},@{succeeded=1},@{sourceSha=('f'*40)},@{exeSha256=('f'*64)})) {
+        $record = @{index=4; succeeded=2; sourceSha=$source; exeSha256=('b'*64)}
+        foreach ($key in $wrong.Keys) { $record[$key] = $wrong[$key] }
+        $record | ConvertTo-Json | Set-Content $meta -Encoding UTF8
+        Assert-Rejected
+    }
     Write-Host 'PASS: Installed WPF matrix diagnostics distinguish passed, failed, invalid, not-run and unexpected receipts.'
 }
 finally {

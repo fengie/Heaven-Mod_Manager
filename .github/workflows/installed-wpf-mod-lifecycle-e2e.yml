@@ -21,6 +21,7 @@ on:
       - 'tests/MhwModManager.IntegrationTests/InstalledWpfAcceptanceContractTests.cs'
       - 'tests/MhwModManager.IntegrationTests/InstalledWpfAutomationRetryTests.cs'
       - 'scripts/testing/Get-InstalledWpfReceiptSummary.ps1'
+      - 'scripts/testing/Join-InstalledWpfProfiles.ps1'
       - 'scripts/testing/Test-InstalledWpfReceiptSummary.ps1'
       - 'tests/MhwModManager.IntegrationTests/BepInExPluginLibraryTests.cs'
       - '.github/workflows/installed-wpf-mod-lifecycle-e2e.yml'
@@ -45,13 +46,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  installed-wpf:
-    name: Actual packaged WPF app with fake game profiles
+  desktops:
+    name: WPF desktop ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((inputs.benchmark_warm_library || inputs.diagnostic_profile) && '[0]' || '[0,1,2,3,4]') }}
     if: ${{ github.event_name != 'pull_request' || (github.event.action != 'converted_to_draft' && (github.event.action == 'ready_for_review' || !github.event.pull_request.draft)) }}
     runs-on: windows-2025
     # Allow the full profile matrix to finish and reserve time for build and evidence.
     timeout-minutes: 95
     env:
+      PART: ${{ matrix.part }}
       MHW_RUN_INSTALLED_WPF_E2E: '1'
     steps:
       - name: Require disposable hosted Windows namespace
@@ -225,6 +231,7 @@ jobs:
         timeout-minutes: 12
         shell: powershell
         run: |
+          if ($env:PART -ne '0') { return }
           $ErrorActionPreference = 'Stop'
           $runner = '.\tests\MhwModManager.IntegrationTests\bin\Release\net10.0-windows10.0.19041.0\MhwModManager.IntegrationTests.exe'
           $evidence = $env:MHW_GAME_UI_EVIDENCE
@@ -244,8 +251,6 @@ jobs:
 
       - name: Verify remaining lifecycle cases and all registered game receipts
         if: ${{ !cancelled() && env.MHW_GAME_UI_EVIDENCE != '' && steps.picker.outcome == 'success' }}
-        # Run 45574865756 reached 34/37 completed profiles at the former 53m limit.
-        # Reserve two minutes per registered fixture; retain a finite hard deadline.
         timeout-minutes: 75
         shell: powershell
         run: |
@@ -254,10 +259,24 @@ jobs:
           $evidence = $env:MHW_GAME_UI_EVIDENCE
           $class = 'MhwModManager.IntegrationTests.InstalledWpfModLifecycleE2ETests'
           $methods = @("$class.NestedUnrealPackagesRemainSeparateThroughPreviewApplyAndUndo", "$class.InboxDropsAppearInOpenModsAndPreserveStagedSelections")
+          $profiles = @("$class.EveryDiscoveredGameRunsItsOwnInstalledModLifecycle", "$class.EveryDiscoveredGameCanRelinkItsMovedExecutable")
           $expectedCases = 16
-          $remainingCases = $expectedCases - 4
-          # Stream progress and retain partial diagnostics even if the bounded step times out.
-          & $runner '--filter-class' $class '--filter-not-method' @methods 2>&1 |
+          $index = [int]$env:PART
+          if ($index -eq 0) {
+            $remainingCases = $expectedCases - 4 - $profiles.Count
+            $filters = @('--filter-class', $class, '--filter-not-method') + $methods + $profiles
+          } else {
+            $inventory = ConvertFrom-Json -InputObject (Get-Content tests/fixtures/discovered-games/games.json -Raw -Encoding UTF8)
+            $selected = @(for ($i = $index - 1; $i -lt $inventory.Count; $i += 4) { $inventory[$i] })
+            if (!$selected.Count) { throw 'Empty profile shard.' }
+            $registry = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "profiles-$index")
+            $inventoryPath = Join-Path $registry.FullName 'games.json'
+            [IO.File]::WriteAllText($inventoryPath, (ConvertTo-Json -InputObject $selected -Depth 20), [Text.UTF8Encoding]::new($false))
+            $env:MHW_DISCOVERED_GAME_REGISTRY = $registry.FullName
+            $remainingCases = $profiles.Count
+            $filters = @('--filter-method') + $profiles
+          }
+          & $runner @filters 2>&1 |
             Tee-Object -Variable output | ForEach-Object {
               Add-Content -LiteralPath (Join-Path $evidence 'test-run.log') -Value $_ -Encoding UTF8
               Write-Host $_
@@ -269,52 +288,25 @@ jobs:
               $summary -notmatch 'failed:\s+0\b' -or $summary -notmatch 'skipped:\s+0\b') {
             throw "Expected $remainingCases passing remaining cases, zero failures and zero skips."
           }
-          $inventory = @(Get-Content -Raw -Encoding UTF8 tests/fixtures/discovered-games/games.json | ConvertFrom-Json)
-          $gameReceipts = @(Get-ChildItem -LiteralPath $evidence -Filter 'game-*.json' | ForEach-Object {
-            Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-          })
-          $expectedIds = @($inventory | ForEach-Object { $_.id } | Sort-Object)
-          $observedIds = @($gameReceipts | ForEach-Object { $_.Id } | Sort-Object)
-          if ($expectedIds.Count -eq 0 -or $observedIds.Count -ne $expectedIds.Count -or
-              (Compare-Object $expectedIds $observedIds) -or @($gameReceipts | Where-Object { $_.error }).Count) {
-            throw 'The installed UI receipts do not cover every registered fixture profile.'
+          if ($index -gt 0) {
+            $receiptSummary = & .\scripts\testing\Get-InstalledWpfReceiptSummary.ps1 -InventoryPath $inventoryPath -EvidenceDirectory $evidence
+            if (!$receiptSummary.complete) { throw 'Incomplete profile shard.' }
           }
-          $repairedIds = @(Get-ChildItem -LiteralPath $evidence -Filter 'repair-*.json' | ForEach-Object {
-            $row = Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($row.error) { throw $row.error }
-            $row.Id
-          } | Sort-Object)
-          if ($repairedIds.Count -ne $expectedIds.Count -or (Compare-Object $expectedIds $repairedIds)) {
-            throw 'The move-repair receipts do not cover the registered fixture inventory.'
-          }
-          # Keep the existing full inventory and test-count requirements, and
-          # additionally reject malformed or unexpected per-profile evidence.
-          $receiptSummary = & .\scripts\testing\Get-InstalledWpfReceiptSummary.ps1 `
-            -InventoryPath tests/fixtures/discovered-games/games.json -EvidenceDirectory $evidence
-          if (!$receiptSummary.complete) { throw 'Installed matrix contains incomplete or invalid receipts.' }
           $exe = Join-Path $env:MHW_WPF_E2E_PACKAGE_DIR 'MHW Mod Manager.exe'
-          if ('${{ steps.picker.outcome }}' -ne 'success') { throw 'The early package and Inbox checks failed. Per-game receipts were retained without a passing release proof.' }
-          $proof = [ordered]@{
-            schemaVersion = 1
+          @{
             sourceSha = (& git rev-parse HEAD).Trim()
-            hostedDisposable = $true
             exeSha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-            verifiedGameProfiles = $observedIds
-            succeeded = $expectedCases
-            failed = 0
-            skipped = 0
-          }
-          $proofJson = $proof | ConvertTo-Json -Depth 4
-          $proofJson | Set-Content -LiteralPath (Join-Path $evidence 'proof.json') -Encoding UTF8
-          Write-Host $proofJson
+            index = $index
+            succeeded = if ($index -eq 0) { $remainingCases + 4 } else { $remainingCases }
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'result.json') -Encoding UTF8
 
       - name: Report completed, failed and unreached fixture profiles
-        if: ${{ always() && env.MHW_GAME_UI_EVIDENCE != '' && (github.event_name != 'workflow_dispatch' || (!inputs.benchmark_warm_library && inputs.diagnostic_profile == '')) }}
+        if: ${{ always() && matrix.part != 0 && env.MHW_GAME_UI_EVIDENCE != '' && (github.event_name != 'workflow_dispatch' || (!inputs.benchmark_warm_library && inputs.diagnostic_profile == '')) }}
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
           $summary = & .\scripts\testing\Get-InstalledWpfReceiptSummary.ps1 `
-            -InventoryPath tests/fixtures/discovered-games/games.json -EvidenceDirectory $env:MHW_GAME_UI_EVIDENCE
+            -InventoryPath (Join-Path $env:RUNNER_TEMP "profiles-$env:PART/games.json") -EvidenceDirectory $env:MHW_GAME_UI_EVIDENCE
           $summary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $env:MHW_GAME_UI_EVIDENCE 'matrix-summary.json') -Encoding UTF8
           $lines = New-Object 'System.Collections.Generic.List[string]'
           $lines.Add('## Installed WPF profile diagnostics')
@@ -331,12 +323,47 @@ jobs:
           $lines | ForEach-Object { Write-Host $_ }
           $lines | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding UTF8
 
-      - name: Retain bounded evidence when artifact quota allows
-        if: always()
-        continue-on-error: true
+      - name: Retain isolated desktop evidence
+        if: always() && env.MHW_GAME_UI_EVIDENCE != ''
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4
         with:
-          name: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_profile != '' && 'installed-wpf-profile-diagnostic' || 'installed-wpf-mod-e2e' }}-${{ github.sha }}-${{ github.run_id }}
+          name: ${{ inputs.diagnostic_profile && 'installed-wpf-profile-diagnostic' || inputs.benchmark_warm_library && 'installed-wpf-warm' || 'wpf-part' }}-${{ matrix.part }}
           path: BuildLogs/installed-wpf-acceptance/*
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 3
+          overwrite: true
+
+  installed-wpf:
+    name: Actual packaged WPF app with fake game profiles
+    needs: desktops
+    if: ${{ always() && !cancelled() && needs.desktops.result != 'skipped' && !inputs.benchmark_warm_library && !inputs.diagnostic_profile }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Require every desktop
+        if: needs.desktops.result != 'success'
+        run: throw 'Incomplete installed WPF run.'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: wpf-part-*
+          path: parts
+      - name: Join all results before issuing one full proof
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Hosted proof required.' }
+          $proof = & .\scripts\testing\Join-InstalledWpfProfiles.ps1 -InventoryPath tests/fixtures/discovered-games/games.json -Parts parts -Destination joined -SourceSha (& git rev-parse HEAD).Trim()
+          $proofJson = $proof | ConvertTo-Json -Depth 4
+          $proofJson | Set-Content -LiteralPath joined/proof.json -Encoding UTF8
+          Write-Host $proofJson
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4
+        with:
+          name: installed-wpf-mod-e2e-${{ github.sha }}-${{ github.run_id }}
+          path: joined/*
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
