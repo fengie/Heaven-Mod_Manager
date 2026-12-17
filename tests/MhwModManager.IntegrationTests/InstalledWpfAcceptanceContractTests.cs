@@ -305,7 +305,9 @@ public sealed class InstalledWpfAcceptanceContractTests
             "tests", "fixtures", "discovered-games", "games.json")));
         var profiles = inventory.RootElement.GetArrayLength();
         Assert.True(profiles > 0);
-        var job = Regex.Match(workflow, @"(?m)^    timeout-minutes: (?<minutes>\d+)\r?$");
+        var desktop = Regex.Match(workflow, @"(?ms)^  desktops:\r?\n(?<body>.*?)(?=^  installed-wpf:)");
+        Assert.True(desktop.Success);
+        var job = Regex.Match(desktop.Groups["body"].Value, @"(?m)^    timeout-minutes: (?<minutes>\d+)\r?$");
         var step = Regex.Match(workflow,
             @"(?ms)^      - name: Verify remaining lifecycle cases and all registered game receipts\r?\n(?<body>.*?)(?=^      - name:)");
         Assert.True(job.Success && step.Success);
