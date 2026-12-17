@@ -128,8 +128,16 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.Contains("$filters = @('--filter-method') + $profiles", remainingBody, StringComparison.Ordinal);
         Assert.Contains("& $runner @filters 2>&1 |", remainingBody, StringComparison.Ordinal);
         Assert.Contains("if ($env:PART -ne '0') { return }", earlyBody, StringComparison.Ordinal);
-        Assert.Contains("$i = $index - 1; $i -lt $inventory.Count; $i += 4", remainingBody, StringComparison.Ordinal);
-        Assert.Contains("'[0,1,2,3,4]'", workflow, StringComparison.Ordinal);
+        Assert.Contains("$i = $index - 1; $i -lt $inventory.Count; $i += 8", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("'[0,1,2,3,4,5,6,7,8]'", workflow, StringComparison.Ordinal);
+        var jobs = workflow.ReplaceLineEndings("\n").Split("\n  desktops:\n");
+        Assert.Equal(2, jobs.Length);
+        Assert.Contains("dotnet publish", jobs[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("dotnet publish", jobs[1], StringComparison.Ordinal);
+        Assert.Contains("needs: build", jobs[1], StringComparison.Ordinal);
+        Assert.Contains("artifact-ids: ${{ needs.build.outputs.artifact }}", jobs[1], StringComparison.Ordinal);
+        Assert.Contains("EXPECTED_DIGEST: ${{ needs.build.outputs.digest }}", jobs[1], StringComparison.Ordinal);
+        Assert.Matches(@"(?s)Get-FileHash -LiteralPath \$zip -Algorithm SHA256.*Wrong test bundle.*ExtractToDirectory.*Wrong candidate.*Prepare disposable WPF", jobs[1]);
 
         var earlyCases = typeof(InstalledWpfModLifecycleE2ETests).GetMethods()
             .Where(method => method.IsDefined(typeof(FactAttribute), true) &&
