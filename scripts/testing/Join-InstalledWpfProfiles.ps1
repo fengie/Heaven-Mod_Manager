@@ -11,8 +11,8 @@ $inventory = ConvertFrom-Json -InputObject (Get-Content -LiteralPath $InventoryP
 $expectedIds = @($inventory | ForEach-Object { $_.id } | Sort-Object)
 New-Item -ItemType Directory -Path $Destination | Out-Null
 $exeHash = $null
-if (@(Get-ChildItem -LiteralPath $Parts -Directory).Count -ne 5) { throw 'Incomplete WPF job set.' }
-foreach ($index in 0..4) {
+if (@(Get-ChildItem -LiteralPath $Parts -Directory).Count -ne 9) { throw 'Incomplete WPF job set.' }
+foreach ($index in 0..8) {
     $part = Join-Path $Parts "wpf-part-$index"
     $result = Get-Content -LiteralPath (Join-Path $part 'result.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $cases = if ($index -eq 0) { 14 } else { 2 }
@@ -31,7 +31,7 @@ foreach ($index in 0..4) {
 $receiptSummary = & "$PSScriptRoot/Get-InstalledWpfReceiptSummary.ps1" -InventoryPath $InventoryPath -EvidenceDirectory $Destination
 $receiptSummary | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $Destination 'matrix-summary.json') -Encoding UTF8
 if (!$receiptSummary.complete) { throw 'Installed matrix contains incomplete or invalid receipts.' }
-# Two profile methods run in four pieces. Count each once after the full inventory passes.
+# Two profile methods run in eight pieces. Count each once after the full inventory passes.
 [ordered]@{
     schemaVersion = 1
     sourceSha = $SourceSha
