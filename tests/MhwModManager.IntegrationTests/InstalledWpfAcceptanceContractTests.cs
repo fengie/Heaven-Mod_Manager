@@ -124,7 +124,12 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.Contains(methods, earlyBody, StringComparison.Ordinal);
         Assert.Contains(methods, remainingBody, StringComparison.Ordinal);
         Assert.Contains("$output = @(& $runner '--filter-method' @methods 2>&1)", earlyBody, StringComparison.Ordinal);
-        Assert.Contains("& $runner '--filter-class' $class '--filter-not-method' @methods 2>&1 |", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("$filters = @('--filter-class', $class, '--filter-not-method') + $methods + $profiles", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("$filters = @('--filter-method') + $profiles", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("& $runner @filters 2>&1 |", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("if ($env:PART -ne '0') { return }", earlyBody, StringComparison.Ordinal);
+        Assert.Contains("$i = $index - 1; $i -lt $inventory.Count; $i += 4", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("'[0,1,2,3,4]'", workflow, StringComparison.Ordinal);
 
         var earlyCases = typeof(InstalledWpfModLifecycleE2ETests).GetMethods()
             .Where(method => method.IsDefined(typeof(FactAttribute), true) &&
@@ -133,7 +138,7 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.Equal(4, earlyCases);
         Assert.Contains($"'total:\\s+{earlyCases}\\b'", earlyBody, StringComparison.Ordinal);
         Assert.Contains($"'succeeded:\\s+{earlyCases}\\b'", earlyBody, StringComparison.Ordinal);
-        Assert.Contains($"$remainingCases = $expectedCases - {earlyCases}", remainingBody, StringComparison.Ordinal);
+        Assert.Contains($"$remainingCases = $expectedCases - {earlyCases} - $profiles.Count", remainingBody, StringComparison.Ordinal);
         foreach (var body in new[] { earlyBody, remainingBody })
         {
             Assert.Contains(@"'failed:\s+0\b'", body, StringComparison.Ordinal);
@@ -144,8 +149,11 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.Contains("steps.picker.outcome == 'success'", remainingBody, StringComparison.Ordinal);
         Assert.DoesNotContain("proof.json", earlyBody, StringComparison.Ordinal);
         Assert.Contains("if (!$receiptSummary.complete)", remainingBody, StringComparison.Ordinal);
-        Assert.Contains("succeeded = $expectedCases", remainingBody, StringComparison.Ordinal);
-        Assert.Contains("proof.json", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("succeeded = if ($index -eq 0) { $remainingCases + 4 } else { $remainingCases }", remainingBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("proof.json", remainingBody, StringComparison.Ordinal);
+        Assert.Contains("needs.desktops.result != 'success'", workflow, StringComparison.Ordinal);
+        Assert.True(workflow.IndexOf("Join-InstalledWpfProfiles.ps1 -InventoryPath", StringComparison.Ordinal) > early.Index);
+        Assert.Contains("joined/proof.json", workflow, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -165,7 +173,7 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.Contains("diagnostic-profile.json", step, StringComparison.Ordinal);
         Assert.DoesNotContain("proof.json", step, StringComparison.Ordinal);
         Assert.Contains("$env:MHW_DIAGNOSTIC_PROFILE -and $env:MHW_BENCHMARK_REQUESTED -eq 'true'", workflow, StringComparison.Ordinal);
-        Assert.Contains("'installed-wpf-profile-diagnostic' || 'installed-wpf-mod-e2e'", workflow, StringComparison.Ordinal);
+        Assert.Contains("'installed-wpf-profile-diagnostic' || inputs.benchmark_warm_library && 'installed-wpf-warm' || 'wpf-part'", workflow, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(workflow, "proof\\.json"));
     }
 
@@ -301,7 +309,7 @@ public sealed class InstalledWpfAcceptanceContractTests
         Assert.InRange(jobMinutes, matrixMinutes + 15, 120);
         Assert.Contains("Tee-Object -Variable output", step.Groups["body"].Value, StringComparison.Ordinal);
         Assert.Contains("$exit = $LASTEXITCODE", step.Groups["body"].Value, StringComparison.Ordinal);
-        Assert.Contains("$observedIds.Count -ne $expectedIds.Count", step.Groups["body"].Value, StringComparison.Ordinal);
+        Assert.Contains("if (!$receiptSummary.complete)", step.Groups["body"].Value, StringComparison.Ordinal);
     }
 
     private static string FindRepositoryRoot()
