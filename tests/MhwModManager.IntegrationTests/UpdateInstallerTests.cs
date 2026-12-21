@@ -10,10 +10,11 @@ namespace MhwModManager.IntegrationTests;
 [Collection(UpdaterGlobalStateFixture.Name)]
 public sealed class UpdateInstallerTests : IDisposable
 {
+    private readonly UpdatePackageStager.FixtureProfile profile = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string id = Guid.NewGuid().ToString("N");
     private readonly string installRoot;
-    private readonly string updaterTestRoot;
+    private string updaterTestRoot;
 
     public UpdateInstallerTests()
     {
@@ -25,6 +26,7 @@ public sealed class UpdateInstallerTests : IDisposable
     {
         try { Directory.Delete(installRoot, true); } catch { }
         try { Directory.Delete(updaterTestRoot, true); } catch { }
+        profile.Dispose();
     }
 
     [Fact]
@@ -749,6 +751,12 @@ public sealed class UpdateInstallerTests : IDisposable
     [Fact]
     public async Task Helper_process_resume_confirms_existing_launch_without_duplicate_target()
     {
+        // The real helper resolves its Windows profile in a separate process.
+        // Require the installed-client test boundary before creating any files.
+        profile.Dispose();
+        var installedRoot = UpdatePackageStager.GetUpdaterRoot();
+        UpdaterInstalledClientE2ETests.RequireUnoccupiedUpdaterRoot(installedRoot);
+        updaterTestRoot = Path.Combine(installedRoot, "tests", id);
         var fixture = await CreateFixtureAsync();
         var installer = new UpdateInstaller();
         var canonical = await CreateCanonicalHelperRequestAsync(fixture.Request);
@@ -1134,7 +1142,9 @@ public sealed class UpdateInstallerTests : IDisposable
             request.Manifest,
             stagingRoot,
             Path.Combine(stagingRoot, UpdateProtocol.ProductManifestFileName));
-        await WriteJsonAsync(pendingPath, staged);
+        // A client outside the test lease could have staged since the initial check.
+        await using (var output = new FileStream(pendingPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            await JsonSerializer.SerializeAsync(output, staged, UpdateProtocol.Json, TestToken);
 
         return new CanonicalHelperFixture(
             request,

@@ -10,6 +10,7 @@ namespace MhwModManager.IntegrationTests;
 [Collection(UpdaterGlobalStateFixture.Name)]
 public sealed class UpdaterStorageMaintenanceTests : IDisposable
 {
+    private readonly UpdatePackageStager.FixtureProfile profile = new();
     private readonly string root = Path.Combine(
         UpdatePackageStager.GetUpdaterRoot(),
         "tests",
@@ -18,6 +19,7 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(root, true); } catch { }
+        profile.Dispose();
     }
 
     [Theory]

@@ -13,12 +13,14 @@ namespace MhwModManager.IntegrationTests;
 [Collection(UpdaterGlobalStateFixture.Name)]
 public sealed class UpdaterCoreTests : IDisposable
 {
+    private readonly UpdatePackageStager.FixtureProfile profile = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(Path.GetTempPath(), "mhwmm-updater-core-" + Guid.NewGuid().ToString("N"));
 
     public void Dispose()
     {
         try { Directory.Delete(root, true); } catch { }
+        profile.Dispose();
     }
 
     [Theory]
@@ -425,8 +427,16 @@ public sealed class UpdaterCoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Handoff_copies_verified_owned_helper_closure_and_writes_sanitized_request()
+    public Task Handoff_copies_verified_owned_helper_closure_and_writes_sanitized_request() =>
+        VerifyHandoffAsync(checkJunction: false);
+
+    [Fact]
+    public Task Handoff_rejects_redirected_backup_and_recovers_after_removal() =>
+        VerifyHandoffAsync(checkJunction: true);
+
+    private async Task VerifyHandoffAsync(bool checkJunction)
     {
+        Assert.Equal(Path.Combine(profile.Local, "MhwModManager", "Updater"), UpdatePackageStager.GetUpdaterRoot());
         var install = Path.Combine(root, "handoff-install");
         var managerHome = Path.Combine(root, "manager-home");
         var stage = Path.Combine(
@@ -636,7 +646,7 @@ public sealed class UpdaterCoreTests : IDisposable
             request,
             TestToken);
 
-        if (OperatingSystem.IsWindows())
+        if (checkJunction && OperatingSystem.IsWindows())
         {
             var reparseTarget = Path.Combine(root, "request-reparse-target");
             Directory.CreateDirectory(reparseTarget);

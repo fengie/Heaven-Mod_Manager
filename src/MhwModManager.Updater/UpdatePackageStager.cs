@@ -113,10 +113,48 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
         return pending;
     }
 
+    // Synthetic tests run in the same profile as installed clients. Only allow
+    // a newly allocated local directory, never a path from a request or setting.
+    private static readonly AsyncLocal<FixtureProfile?> CurrentFixture = new();
+
+    internal sealed class FixtureProfile : IDisposable
+    {
+        private readonly DirectoryInfo directory;
+        private bool disposed;
+
+        internal FixtureProfile()
+        {
+            if (CurrentFixture.Value is not null)
+                throw new InvalidOperationException("An updater fixture is already active.");
+            directory = Directory.CreateTempSubdirectory("mhwmm-update-");
+            CurrentFixture.Value = this;
+        }
+
+        internal string Local
+        {
+            get
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                return directory.FullName;
+            }
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            CurrentFixture.Value = null;
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static string LocalData => CurrentFixture.Value?.Local ??
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
     public static string GetUpdaterRoot()
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var local = LocalData;
         if (string.IsNullOrWhiteSpace(local))
             throw new InvalidOperationException("Local application data directory is unavailable.");
         return Path.Combine(local, "MhwModManager", "Updater");
@@ -125,7 +163,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
     public static void EnsureUpdaterRoot(string updaterRoot)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"root={updaterRoot}");
-        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var local = LocalData;
         if (!Directory.Exists(local))
             throw new DirectoryNotFoundException($"Local application data root is missing: {local}");
         var productRoot = Path.Combine(local, "MhwModManager");
