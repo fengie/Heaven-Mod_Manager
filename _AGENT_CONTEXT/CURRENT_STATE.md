@@ -1,4 +1,8 @@
-# v8.8.210 - immutable release verified
+# v8.8.211 - operation latency report verification pending
+
+Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
+
+## Last published build
 
 Canonical state: `fengie/Heaven-Mod_Manager@main` at `f5128095fe1fd54447979adea0b664c19e4a5384`. Public immutable [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 

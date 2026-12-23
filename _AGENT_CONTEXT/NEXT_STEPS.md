@@ -1,5 +1,9 @@
 # Heaven Mod Manager — ordered next actions
 
+## Current delivery candidate: v8.8.211
+
+Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
+
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
 <!-- BEGIN RELEASE PREPARATION NOTES -->
