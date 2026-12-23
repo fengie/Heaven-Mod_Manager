@@ -1,8 +1,6 @@
-# v8.8.211 - operation latency report verification pending
+# v8.8.211 - immutable release verified
 
-Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
-
-Canonical state: The previous release used `fengie/Heaven-Mod_Manager@main` at `f5128095fe1fd54447979adea0b664c19e4a5384`. Public immutable [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `4c47ca074b6e70fa1500e6af39d34778726cddbc`. Public immutable [updater-main-789](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-789) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 <!-- BEGIN RELEASE PREPARATION NOTES -->
 <details>
@@ -11,6 +9,8 @@ Canonical state: The previous release used `fengie/Heaven-Mod_Manager@main` at `
 Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
 > Release candidate, pending verification. Verify #1079 by dragging both Needs attention panels, scrolling all conflicts, resizing adjacent panes, and resetting without changing selection or pending choices. Check compact review windows and both themes.
+
+> Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
 
 </details>
 <!-- END RELEASE PREPARATION NOTES -->
@@ -74,11 +74,11 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.210 source `f5128095fe1fd54447979adea0b664c19e4a5384` passed run `51297349589` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.210-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.211 source `4c47ca074b6e70fa1500e6af39d34778726cddbc` passed run `51456899277` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.211-heaven-windows-closure.log`.
 
-Verified immutable GitHub release: [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788), exact source `f5128095fe1fd54447979adea0b664c19e4a5384`, ZIP SHA-256 `e5f8f57914db789f0b52d36b2c1cf7fc45083e9945f30642002e62973452bf5b` and manifest SHA-256 `2eb802ce838dce2bc16b0b18e8162509122c2d8ff894bf490a1b598190cb8609`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-789](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-789), exact source `4c47ca074b6e70fa1500e6af39d34778726cddbc`, ZIP SHA-256 `1fd784fe864043120fac2b1e6a91f6d96e1ed36e7ee38b982462cd00e18b3390` and manifest SHA-256 `b7dd69d7d68f348c725c1c2b5907232f45aa04b9d4ad5bd6dbced8a66babf261`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `f5128095fe1fd54447979adea0b664c19e4a5384` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `4c47ca074b6e70fa1500e6af39d34778726cddbc` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 

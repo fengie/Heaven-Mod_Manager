@@ -1,11 +1,5 @@
 # Heaven Mod Manager — ordered next actions
 
-## Current delivery candidate: v8.8.211
-
-Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
-
-Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
-
 <!-- BEGIN RELEASE PREPARATION NOTES -->
 <details>
 <summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
@@ -15,6 +9,12 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 > ## Current delivery candidate: v8.8.210
 >
 > Verify #793 synthetic profile isolation and the dedicated hosted helper run. Match the merged source to its Windows verification, immutable release and installed-client evidence before advancing the shipped baseline.
+
+> ## Current delivery candidate: v8.8.211
+> 
+> Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
+> 
+> Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
 </details>
 <!-- END RELEASE PREPARATION NOTES -->
@@ -102,9 +102,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Current release acceptance
 
-Current v8.8.210 Windows verification: source `f5128095fe1fd54447979adea0b664c19e4a5384`; run `51297349589` (0 failures).
+Current v8.8.211 Windows verification: source `4c47ca074b6e70fa1500e6af39d34778726cddbc`; run `51456899277` (0 failures).
 
-Verified immutable GitHub release: [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788), exact source `f5128095fe1fd54447979adea0b664c19e4a5384`, ZIP SHA-256 `e5f8f57914db789f0b52d36b2c1cf7fc45083e9945f30642002e62973452bf5b` and manifest SHA-256 `2eb802ce838dce2bc16b0b18e8162509122c2d8ff894bf490a1b598190cb8609`. Public release and tag ref independently match the built artifact.
+Verified immutable GitHub release: [updater-main-789](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-789), exact source `4c47ca074b6e70fa1500e6af39d34778726cddbc`, ZIP SHA-256 `1fd784fe864043120fac2b1e6a91f6d96e1ed36e7ee38b982462cd00e18b3390` and manifest SHA-256 `b7dd69d7d68f348c725c1c2b5907232f45aa04b9d4ad5bd6dbced8a66babf261`. Public release and tag ref independently match the built artifact.
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
