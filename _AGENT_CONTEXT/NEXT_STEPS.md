@@ -2,9 +2,18 @@
 
 Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISION.json). Current work and ownership: [PROJECT_PLAN.md](PROJECT_PLAN.md). This is a compact successor queue, not a replacement for those sources.
 
-## Current delivery candidate: v8.8.210
+<!-- BEGIN RELEASE PREPARATION NOTES -->
+<details>
+<summary>Earlier preparation notes: phase instructions superseded by the current verification boundary</summary>
 
-Verify #793 synthetic profile isolation and the dedicated hosted helper run. Match the merged source to its Windows verification, immutable release and installed-client evidence before advancing the shipped baseline.
+Unresolved acceptance, risks and ownership constraints remain open until independently verified.
+
+> ## Current delivery candidate: v8.8.210
+>
+> Verify #793 synthetic profile isolation and the dedicated hosted helper run. Match the merged source to its Windows verification, immutable release and installed-client evidence before advancing the shipped baseline.
+
+</details>
+<!-- END RELEASE PREPARATION NOTES -->
 
 ## Prior delivery: v8.8.209
 
@@ -89,9 +98,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Current release acceptance
 
-Current v8.8.209 Windows verification: source `783ab6bf817d586d2d28503f59fba3a20b9308a6`; run `50129944045` (0 failures).
+Current v8.8.210 Windows verification: source `f5128095fe1fd54447979adea0b664c19e4a5384`; run `51297349589` (0 failures).
 
-Public release status: **NOT VERIFIED** for source `783ab6bf817d586d2d28503f59fba3a20b9308a6`. Successful build or another source's same-version release is not proof of publication. The stored receipt for `updater-main-785` remains bound to shipped source `85270ce39f99ea6fc94b31767dab78fed5b6c1d5`.
+Verified immutable GitHub release: [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788), exact source `f5128095fe1fd54447979adea0b664c19e4a5384`, ZIP SHA-256 `e5f8f57914db789f0b52d36b2c1cf7fc45083e9945f30642002e62973452bf5b` and manifest SHA-256 `2eb802ce838dce2bc16b0b18e8162509122c2d8ff894bf490a1b598190cb8609`. Public release and tag ref independently match the built artifact.
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 

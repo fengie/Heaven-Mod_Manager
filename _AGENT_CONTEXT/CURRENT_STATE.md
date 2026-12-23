@@ -1,6 +1,6 @@
-# v8.8.210 - updater fixture isolation
+# v8.8.210 - immutable release verified
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` targets v8.8.210. Verify #793 helper resume on hosted Windows and check publication separately. Windows Gate 50129944045 covers v8.8.209 only. Preserve updater-main-785 until a successor is verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` at `f5128095fe1fd54447979adea0b664c19e4a5384`. Public immutable [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 <!-- BEGIN RELEASE PREPARATION NOTES -->
 <details>
@@ -72,11 +72,11 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Current hosted-Windows closure: v8.8.209 source `783ab6bf817d586d2d28503f59fba3a20b9308a6` passed run `50129944045` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.209-heaven-windows-closure.log`.
+Current hosted-Windows closure: v8.8.210 source `f5128095fe1fd54447979adea0b664c19e4a5384` passed run `51297349589` with 0 failed checks. Exact evidence: `_AGENT_CONTEXT/EVIDENCE/v8.8.210-heaven-windows-closure.log`.
 
-Public release status: **NOT VERIFIED** for source `783ab6bf817d586d2d28503f59fba3a20b9308a6`. Successful build or another source's same-version release is not proof of publication. The stored receipt for `updater-main-785` remains bound to shipped source `85270ce39f99ea6fc94b31767dab78fed5b6c1d5`.
+Verified immutable GitHub release: [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788), exact source `f5128095fe1fd54447979adea0b664c19e4a5384`, ZIP SHA-256 `e5f8f57914db789f0b52d36b2c1cf7fc45083e9945f30642002e62973452bf5b` and manifest SHA-256 `2eb802ce838dce2bc16b0b18e8162509122c2d8ff894bf490a1b598190cb8609`. Public release and tag ref independently match the built artifact.
 
-The tested source remains `783ab6bf817d586d2d28503f59fba3a20b9308a6` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
+The tested source remains `f5128095fe1fd54447979adea0b664c19e4a5384` even though persistence creates a later evidence-only commit. Any source, workflow, test, or release-input change after that SHA requires fresh exact-input verification; an evidence-only commit must never be treated as the tested source.
 
 ## Historical context
 

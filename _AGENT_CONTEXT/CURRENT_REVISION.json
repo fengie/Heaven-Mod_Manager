@@ -7,13 +7,13 @@
     "currentVersion":  "8.8.210",
     "companyTrainingRoot":  "fengie/heaven-toolbox@main:_AGENT_TRAINING",
     "companyTrainingStatus":  "external-canonical",
-    "status":  "v8.8.210-verification-pending",
-    "nextMilestone":  "Verify v8.8.210 updater isolation and helper resume under #793.",
-    "nextRequiredAction":  "Check both Windows jobs and exact release provenance. Keep updater-main-785 as the shipped baseline until its successor is verified.",
-    "verificationAppliesToCommit":  "783ab6bf817d586d2d28503f59fba3a20b9308a6",
-    "lastClosedVerificationCommit":  "783ab6bf817d586d2d28503f59fba3a20b9308a6",
-    "lastClosedVerificationRun":  "v8.8.209 source 783ab6bf817d586d2d28503f59fba3a20b9308a6: hosted Windows verification run 50129944045 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.209-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
-    "verificationScopeNote":  "v8.8.209 exact source 783ab6bf817d586d2d28503f59fba3a20b9308a6 passed hosted Windows verification run 50129944045. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
+    "status":  "v8.8.210-immutable-release-published",
+    "nextMilestone":  "Current v8.8.210 immutable updater-main-788 is source-verified at f5128095fe1fd54447979adea0b664c19e4a5384 (Windows Gate 51297349589), with exact ZIP/manifest SHA-256. Do not republish.",
+    "nextRequiredAction":  "Continue unresolved real-device, corpus and independent trust acceptance in _AGENT_CONTEXT/PROJECT_PLAN.md. Preserve immutable release and its exact-source receipt.",
+    "verificationAppliesToCommit":  "f5128095fe1fd54447979adea0b664c19e4a5384",
+    "lastClosedVerificationCommit":  "f5128095fe1fd54447979adea0b664c19e4a5384",
+    "lastClosedVerificationRun":  "v8.8.210 source f5128095fe1fd54447979adea0b664c19e4a5384: hosted Windows verification run 51297349589 PASS; exact evidence _AGENT_CONTEXT/EVIDENCE/v8.8.210-heaven-windows-closure.log. The later evidence-only commit is not the tested source.",
+    "verificationScopeNote":  "v8.8.210 exact source f5128095fe1fd54447979adea0b664c19e4a5384 passed hosted Windows verification run 51297349589. Evidence-only persistence commits do not change tested-source identity; any later source/workflow/test change requires fresh exact-input verification.",
     "candidateSourceCommit":  null,
     "unresolvedRisks":  [
                             "#946: #985 and #986 merged source and native packaged lifecycle proof pass; real game launch, texture layering, comprehensive method coverage, measured texture benchmark timings and physical acceptance remain unverified.",
@@ -45,23 +45,23 @@
     "activePullRequest":  null,
     "activeIssue":  null,
     "lastClosedWindowsVerification":  {
-                                          "sourceSha":  "783ab6bf817d586d2d28503f59fba3a20b9308a6",
-                                          "runId":  50129944045,
-                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.209-heaven-windows-closure.log"
+                                          "sourceSha":  "f5128095fe1fd54447979adea0b664c19e4a5384",
+                                          "runId":  51297349589,
+                                          "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.210-heaven-windows-closure.log"
                                       },
     "lastClosedVerification":  {
-                                   "sourceSha":  "85270ce39f99ea6fc94b31767dab78fed5b6c1d5",
-                                   "updaterBuild":  785,
-                                   "installedClientE2ERun":  49467015557,
-                                   "evidence":  "_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.209.log"
+                                   "sourceSha":  "f5128095fe1fd54447979adea0b664c19e4a5384",
+                                   "updaterBuild":  788,
+                                   "installedClientE2ERun":  51300113646,
+                                   "evidence":  "_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.210.log"
                                },
     "publishedRelease":  {
-                             "tag":  "updater-main-785",
-                             "version":  "8.8.209",
-                             "sourceSha":  "85270ce39f99ea6fc94b31767dab78fed5b6c1d5",
-                             "buildNumber":  785,
-                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.209-win-x64.zip",
-                             "artifactSha256":  "d158137f93066100d3cf330c0f817eff780593cd7e6ca5cf65c2e94e1ec1bf8d",
-                             "manifestSha256":  "4977f7580918ab5e29a696d7d7bfe471bc9718f873c6157f36e8faca9c2d720a"
+                             "tag":  "updater-main-788",
+                             "version":  "8.8.210",
+                             "sourceSha":  "f5128095fe1fd54447979adea0b664c19e4a5384",
+                             "buildNumber":  788,
+                             "artifactName":  "MHW-Manual-Mod-Manager-v8.8.210-win-x64.zip",
+                             "artifactSha256":  "e5f8f57914db789f0b52d36b2c1cf7fc45083e9945f30642002e62973452bf5b",
+                             "manifestSha256":  "2eb802ce838dce2bc16b0b18e8162509122c2d8ff894bf490a1b598190cb8609"
                          }
 }
