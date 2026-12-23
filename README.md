@@ -1,14 +1,18 @@
-# v8.8.209 — MHW Manual Mod Manager
+# v8.8.210 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 14, 2026 · 10:52:59 PM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 23, 2026 · 04:07:00 AM EST** _(repo-enforced)_
 
-Current product version: **8.8.209**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.210**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.210 — Protect pending updates during testing
+
+Updater tests now stage simulated updates in temporary profiles. A separate Windows machine checks that resuming an update confirms the existing launch without opening a second copy.
 
 ## v8.8.209 — Resize workspace panels
 
@@ -17,10 +21,6 @@ Drag the bottom grip to change height, the right grip to change width, or the co
 ## v8.8.208 — Choose individual MHW armor sub-mods
 
 In Mods, open Components and add-ons to switch armor variants independently. Enabling a matched sub-mod stages its main and replaces competing options. Turning off the sub-mod restores the main in the plan. Review saved links separately when they include other outfits. Search manual collections by armor name. Mixed or uncertain captures stay labeled for review.
-
-## v8.8.207 — Choose individual add-ons in mixed conflict sets
-
-Treat as Main Mod + Add-ons now opens an unchecked list of individual sources. Link only the add-ons you select and keep unrelated alternatives available for conflict review. To correct a previous manual grouping, select the group in Mods and use Separate add-on beside the affected component.
 
 ## Current plans & progress
 

@@ -248,6 +248,20 @@ foreach($workflowFile in @(Get-ChildItem -LiteralPath $workflowRoot -File -Filte
     }
 }
 
+# A real helper resolves its own profile and cannot inherit the in-process fixture.
+$helperPath=Join-Path $workflowRoot 'updater-helper-resume.yml'
+$helper=[IO.File]::ReadAllText($helperPath)
+foreach($required in @('runs-on: windows-2025','persist-credentials: false','--explicit only --minimum-expected-tests 1 --filter-method MhwModManager.IntegrationTests.UpdateInstallerTests.Helper_process_resume_confirms_existing_launch_without_duplicate_target')){
+    if(-not $helper.Contains($required)){ $errors.Add("Hosted helper check missing $required") }
+}
+foreach($gate in @('workflow-feature-pr-gate.yml','windows-release-gate.yml')){
+    $caller=[IO.File]::ReadAllText((Join-Path $workflowRoot $gate))
+    $dependency=if($gate -eq 'windows-release-gate.yml'){'needs: updater-helper'}else{'needs: [admission, updater-helper]'}
+    if(-not $caller.Contains('uses: ./.github/workflows/updater-helper-resume.yml') -or -not $caller.Contains($dependency)){
+        $errors.Add("$gate must require isolated helper resume.")
+    }
+}
+
 $workflowFeatureGatePath=Join-Path $workflowRoot 'workflow-feature-pr-gate.yml'
 if(!(Test-Path -LiteralPath $workflowFeatureGatePath -PathType Leaf)){
     $errors.Add('workflow-feature-pr-gate.yml is missing.')

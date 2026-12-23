@@ -57,6 +57,7 @@ on:
       - 'scripts/testing/Test-HistoricalReceiptOnly.ps1'
       - 'scripts/testing/Test-VerificationContinuitySync.ps1'
       - '.github/workflows/windows-release-gate.yml'
+      - '.github/workflows/updater-helper-resume.yml'
       - '.github/workflows/workflow-feature-pr-gate.yml'
       # Package version and notice changes must receive the full native Windows gate;
       # security/AutoUpdate-only checks do not exercise restore and archive regressions.
@@ -152,13 +153,23 @@ jobs:
         shell: powershell
         run: Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'Manual dispatch admitted.'
 
+  updater-helper:
+    needs: admission
+    uses: ./.github/workflows/updater-helper-resume.yml
+
   verify:
     name: Build and test workflow feature set on Heaven
-    needs: admission
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: [admission, updater-helper]
+    if: >-
+      !cancelled() && needs.admission.result == 'success' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, Windows, X64, mhw-mods]
     timeout-minutes: 30
     steps:
+      - name: Require isolated updater helper
+        if: needs.updater-helper.result != 'success'
+        shell: powershell
+        run: throw 'Hosted helper resume did not pass.'
       - name: Check out exact pull request head
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

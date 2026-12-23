@@ -5,7 +5,8 @@ namespace MhwModManager.IntegrationTests;
 
 // The xUnit collection prevents concurrency inside one test process, but the
 // feature and publication CI workflows can run in different processes under
-// the same Windows user. They share the real updater's pending-update.json.
+// the same Windows user. Only real child processes require the dedicated
+// Windows profile. Synthetic in-process tests also isolate their updater root.
 [CollectionDefinition("Updater global state", DisableParallelization = true)]
 public sealed class UpdaterGlobalStateFixture : ICollectionFixture<UpdaterGlobalStateProcessLease>
 {
