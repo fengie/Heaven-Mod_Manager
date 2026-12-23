@@ -49,6 +49,12 @@
                                           "runId":  51456899277,
                                           "evidence":  "_AGENT_CONTEXT/EVIDENCE/v8.8.211-heaven-windows-closure.log"
                                       },
+    "lastClosedVerification":  {
+                                   "sourceSha":  "4c47ca074b6e70fa1500e6af39d34778726cddbc",
+                                   "updaterBuild":  789,
+                                   "installedClientE2ERun":  51459443561,
+                                   "evidence":  "_AGENT_CONTEXT/EVIDENCE/updater-installed-client-e2e-v8.8.211.log"
+                               },
     "publishedRelease":  {
                              "tag":  "updater-main-789",
                              "version":  "8.8.211",
