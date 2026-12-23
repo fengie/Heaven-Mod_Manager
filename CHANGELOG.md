@@ -1,3 +1,7 @@
+# v8.8.211 — December 23, 2026
+
+Latency reports now show how many operations finished and how many had usable timings. Missing or invalid durations no longer stop the export or hide completed work.
+
 # v8.8.210 — December 23, 2026
 
 Updater tests now stage simulated updates in temporary profiles. A separate Windows machine checks that resuming an update confirms the existing launch without opening a second copy.

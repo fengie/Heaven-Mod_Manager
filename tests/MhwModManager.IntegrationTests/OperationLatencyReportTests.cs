@@ -81,6 +81,7 @@ public sealed class OperationLatencyReportTests
         var rows = OperationLatencyReportService.Summarize(samples);
         var inbox = Assert.Single(rows, row => row.Operation == "automation.inbox");
         Assert.Equal(20, inbox.Completed);
+        Assert.Equal(20, inbox.Timed);
         Assert.Equal(1, inbox.Failed);
         Assert.Equal(0, inbox.Cancelled);
         Assert.Equal(1000, inbox.P50Ms);
@@ -150,15 +151,120 @@ public sealed class OperationLatencyReportTests
     }
 
     [Fact]
+    public async Task Untimed_report_keeps_completions_visible_without_suggesting_a_latency_comparison()
+    {
+        var root = Directory.CreateTempSubdirectory("latency-untimed-").FullName;
+        var databases = new FixtureDatabases();
+        var ct = TestContext.Current.CancellationToken;
+        try
+        {
+            var database = await databases.CreateAsync(Path.Combine(root, "manager.db"), ct);
+            await using (var connection = await database.OpenAsync(ct))
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    INSERT INTO diagnostics(time, kind, elapsed_ms, data_json)
+                    VALUES ($time, 'operation.completed', NULL, '{"operation":"deployment.preview"}')
+                    """;
+                command.Parameters.AddWithValue("$time",
+                    DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+                await command.ExecuteNonQueryAsync(ct);
+            }
+
+            var file = await new OperationLatencyReportService(database).GenerateAsync(root, ct);
+            var report = await File.ReadAllTextAsync(file, ct);
+            Assert.Contains("No timed completed operations", report, StringComparison.Ordinal);
+            var row = Assert.Single(report.Split('\n'), line =>
+                line.StartsWith("deployment.preview ", StringComparison.Ordinal));
+            Assert.Equal("deployment.preview 1 0 0 0 n/a n/a n/a n/a n/a",
+                string.Join(' ', row.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+        }
+        finally
+        {
+            await databases.DeleteFixtureAsync(root);
+        }
+    }
+
+    [Fact]
     public void Empty_or_nonfinite_samples_never_create_fabricated_latency_measurements()
     {
         var rows = OperationLatencyReportService.Summarize([
             new OperationLatencySample("metadata.sync", "completed", double.NaN, 0, 0),
             new OperationLatencySample("metadata.sync", "failed", 0, 0, 0)]);
         var row = Assert.Single(rows);
-        Assert.Equal(0, row.Completed);
+        Assert.Equal(1, row.Completed);
+        Assert.Equal(0, row.Timed);
+        Assert.Null(row.MaxMs);
         Assert.Equal(1, row.Failed);
         Assert.Null(row.P95Ms);
         Assert.Null(row.P50Ms);
+    }
+
+    [Fact]
+    public async Task Report_survives_untyped_elapsed_values_and_retains_unknown_resource_metrics()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "mhwmm-latency-null-" + Guid.NewGuid().ToString("N"));
+        var databases = new FixtureDatabases();
+        var ct = TestContext.Current.CancellationToken;
+        try
+        {
+            Directory.CreateDirectory(root);
+            var database = await databases.CreateAsync(Path.Combine(root, "manager.db"), ct);
+            await using (var connection = await database.OpenAsync(ct))
+            await using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    INSERT INTO diagnostics(time, kind, elapsed_ms, data_json) VALUES
+                        ($time, 'operation.completed', 250, $data),
+                        ($time, 'operation.completed', 'unknown', $data),
+                        ($time, 'operation.completed', X'FF', $data),
+                        ($time, 'operation.completed', NULL, $data),
+                        ($time, 'operation.completed', -1, $data),
+                        ($time, 'operation.completed', 0, $data),
+                        ($time, 'operation.failed', 'unknown', $data),
+                        ($time, 'operation.cancelled', NULL, $data),
+                        ($time, 'operation.completed', 1, '{"operation":"large","allocatedBytesDelta":9223372036854775807}'),
+                        ($time, 'operation.completed', 1, '{"operation":"large","allocatedBytesDelta":9223372036854775807}'),
+                        ($time, 'operation.completed', 1, '{"operation":"large","allocatedBytesDelta":9223372036854775808}');
+                    """;
+                command.Parameters.AddWithValue("$time",
+                    DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+                command.Parameters.AddWithValue("$data", "{\"operation\":\"metadata.sync\"}");
+                await command.ExecuteNonQueryAsync(ct);
+            }
+
+            var file = await new OperationLatencyReportService(database).GenerateAsync(root, ct);
+            var report = await File.ReadAllTextAsync(file, ct);
+            var row = Assert.Single(report.Split('\n'), line =>
+                line.TrimStart().StartsWith("metadata.sync", StringComparison.Ordinal));
+            var columns = row.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal("metadata.sync 6 2 1 1 0.0 250.0 250.0 n/a n/a", string.Join(' ', columns).TrimEnd());
+            var large = Assert.Single(report.Split('\n'), line =>
+                line.TrimStart().StartsWith("large ", StringComparison.Ordinal));
+            Assert.EndsWith("8796093022208.0", large.TrimEnd(), StringComparison.Ordinal);
+            Assert.DoesNotContain("No timed completed operations", report, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await databases.DeleteFixtureAsync(root);
+        }
+    }
+
+    [Fact]
+    public void Untimed_completions_keep_their_outcome_and_only_observed_resource_measurements()
+    {
+        var rows = OperationLatencyReportService.Summarize([
+            new OperationLatencySample("metadata.sync", "completed", double.NaN, 2, 1048576),
+            new OperationLatencySample("metadata.sync", "completed", double.PositiveInfinity, double.NaN, -1),
+            new OperationLatencySample("metadata.sync", "failed", 0, 0, 0)]);
+        var row = Assert.Single(rows);
+        Assert.Equal(2, row.Completed);
+        Assert.Equal(0, row.Timed);
+        Assert.Equal(1, row.Failed);
+        Assert.Null(row.P95Ms);
+        Assert.Null(row.P50Ms);
+        Assert.Null(row.MaxMs);
+        Assert.Equal(2, row.MeanCpuMs);
+        Assert.Equal(1, row.MeanAllocatedMiB);
     }
 }

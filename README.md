@@ -1,14 +1,18 @@
-# v8.8.210 — MHW Manual Mod Manager
+# v8.8.211 — MHW Manual Mod Manager
 
-> ⏱️ Last README update: **December 23, 2026 · 04:07:00 AM EST** _(repo-enforced)_
+> ⏱️ Last README update: **December 23, 2026 · 05:15:00 PM EST** _(repo-enforced)_
 
-Current product version: **8.8.210**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
+Current product version: **8.8.211**. [Download the latest published build](https://github.com/fengie/Heaven-Mod_Manager/releases/latest).
 
 Historical version timestamps: [`VERSION_TIMESTAMPS.md`](VERSION_TIMESTAMPS.md).
 
 ## Recent patches
 
 Keep this section intentionally short. The README shows the **current patch plus the two immediately preceding patches only**; complete history belongs in [`CHANGELOG.md`](CHANGELOG.md).
+
+## v8.8.211 — Keep completed operations in latency reports
+
+Latency reports now show how many operations finished and how many had usable timings. Missing or invalid durations no longer stop the export or hide completed work.
 
 ## v8.8.210 — Protect pending updates during testing
 
@@ -17,10 +21,6 @@ Updater tests now stage simulated updates in temporary profiles. A separate Wind
 ## v8.8.209 — Resize workspace panels
 
 Drag the bottom grip to change height, the right grip to change width, or the corner to change both. Double-click a grip to reset that panel. In Needs attention, shrink Suspected problem mods and expand the conflicts table independently. Panel sizes last while the view is open.
-
-## v8.8.208 — Choose individual MHW armor sub-mods
-
-In Mods, open Components and add-ons to switch armor variants independently. Enabling a matched sub-mod stages its main and replaces competing options. Turning off the sub-mod restores the main in the plan. Review saved links separately when they include other outfits. Search manual collections by armor name. Mixed or uncertain captures stay labeled for review.
 
 ## Current plans & progress
 
