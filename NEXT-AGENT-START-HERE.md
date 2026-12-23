@@ -1,8 +1,6 @@
-# v8.8.211 - operation latency report verification pending
+# v8.8.211 - immutable release verified
 
-Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
-
-Canonical source: The previous release used `fengie/Heaven-Mod_Manager@main` at `f5128095fe1fd54447979adea0b664c19e4a5384`. Public immutable [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `4c47ca074b6e70fa1500e6af39d34778726cddbc`. Public immutable [updater-main-789](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-789) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
@@ -13,6 +11,8 @@ Canonical source: The previous release used `fengie/Heaven-Mod_Manager@main` at 
 Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
 > Release candidate, pending verification. Verify #1079 by dragging both Needs attention panels, scrolling all conflicts, resizing adjacent panes, and resetting without changing selection or pending choices. Check compact review windows and both themes.
+
+> Verify #735 on v8.8.211. Export a report with missing, malformed and zero durations. Confirm DONE includes every completion and TIMED includes only finite nonnegative durations. Check exact Windows, installed-client and publication evidence before replacing updater-main-788. Preserve the continuity protocol and active Learned Rules.
 
 </details>
 <!-- END RELEASE PREPARATION NOTES -->
@@ -46,9 +46,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Windows Gate `51297349589` passed for `f5128095fe1fd54447979adea0b664c19e4a5384`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.210-heaven-windows-closure.log`.
+Windows Gate `51456899277` passed for `4c47ca074b6e70fa1500e6af39d34778726cddbc`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.211-heaven-windows-closure.log`.
 
-Verified release `updater-main-788`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
+Verified release `updater-main-789`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
