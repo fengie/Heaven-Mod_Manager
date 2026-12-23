@@ -9,7 +9,7 @@ Canonical source and verification state: [CURRENT_REVISION.json](CURRENT_REVISIO
 Unresolved acceptance, risks and ownership constraints remain open until independently verified.
 
 > ## Current delivery candidate: v8.8.210
-> 
+>
 > Verify #793 synthetic profile isolation and the dedicated hosted helper run. Match the merged source to its Windows verification, immutable release and installed-client evidence before advancing the shipped baseline.
 
 </details>
