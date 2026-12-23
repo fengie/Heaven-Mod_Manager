@@ -1,6 +1,6 @@
-# v8.8.210 - updater fixture isolation
+# v8.8.210 - immutable release verified
 
-Canonical source: `fengie/Heaven-Mod_Manager@main` targets v8.8.210. Verify #793 helper resume on hosted Windows and check publication separately. Windows Gate 50129944045 covers v8.8.209 only. Preserve updater-main-785 until a successor is verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical source: `fengie/Heaven-Mod_Manager@main` at `f5128095fe1fd54447979adea0b664c19e4a5384`. Public immutable [updater-main-788](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-788) contains this exact source. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 **Mandatory recursive continuity:** Every successor must read and inherit the full `_AGENT_CONTEXT/CONTINUITY_PROTOCOL.md` and active `_AGENT_CONTEXT/LEARNED_RULES.md`. Every successor must propagate these Core Rules and Learned Rules to the next agent, who must require its own successor to do the same. Do not break the chain. Neither prior chat history nor an earlier read substitutes for fresh project state.
 
@@ -44,9 +44,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Verification boundary
 
-Windows Gate `50129944045` passed for `783ab6bf817d586d2d28503f59fba3a20b9308a6`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.209-heaven-windows-closure.log`.
+Windows Gate `51297349589` passed for `f5128095fe1fd54447979adea0b664c19e4a5384`. Evidence `_AGENT_CONTEXT/EVIDENCE/v8.8.210-heaven-windows-closure.log`.
 
-Exact immutable release **NOT VERIFIED**. The stored receipt for `updater-main-785` remains bound to shipped source `85270ce39f99ea6fc94b31767dab78fed5b6c1d5`.
+Verified release `updater-main-788`. Artifact hashes are in the [publication receipt](_AGENT_CONTEXT/CURRENT_REVISION.json).
 
 Verify changes to source, workflow, tests or release inputs again. Evidence-only commits retain the tested source identity.
 
