@@ -4,6 +4,7 @@ This is the non-destructive historical timestamp ledger for MHW Manual Mod Manag
 
 | Version | Timestamp | Provenance |
 | --- | --- | --- |
+| 8.8.210 | December 23, 2026 · 04:07:00 AM EST | Protect pending updates during testing |
 | 8.8.209 | December 14, 2026 · 10:52:59 PM EST | Resize workspace panels |
 | 8.8.208 | December 14, 2026 · 09:10:09 PM EST | Choose individual MHW armor sub-mods |
 | 8.8.207 | December 14, 2026 · 06:56:48 PM EST | Choose individual add-ons in mixed conflict sets |

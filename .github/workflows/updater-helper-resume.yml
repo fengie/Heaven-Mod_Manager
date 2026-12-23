@@ -1,0 +1,30 @@
+name: Isolated updater helper resume
+on:
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  resume:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          global-json-file: global.json
+      - name: Run the real helper in a disposable Windows profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Dedicated hosted runner required.' }
+          ./scripts/ci/Assert-PinnedDotNetSdk.ps1
+          $project = 'tests/MhwModManager.IntegrationTests'
+          dotnet build "$project/MhwModManager.IntegrationTests.csproj" -c Release
+          if ($LASTEXITCODE) { throw 'Integration build failed.' }
+          $runner = "$project/bin/Release/net10.0-windows10.0.19041.0/MhwModManager.IntegrationTests.exe"
+          & $runner --explicit only --minimum-expected-tests 1 --filter-method MhwModManager.IntegrationTests.UpdateInstallerTests.Helper_process_resume_confirms_existing_launch_without_duplicate_target
+          if ($LASTEXITCODE) { throw 'Helper resume failed or was not exercised.' }

@@ -827,7 +827,7 @@ public sealed class UpdaterInstalledClientE2ETests
         finally { sandbox.Delete(recursive: true); }
     }
 
-    private static void RequireUnoccupiedUpdaterRoot(string updaterRoot)
+    internal static void RequireUnoccupiedUpdaterRoot(string updaterRoot)
     {
         if (!Directory.Exists(updaterRoot)) return;
         if ((File.GetAttributes(updaterRoot) & FileAttributes.ReparsePoint) != 0)

@@ -1,6 +1,6 @@
-# v8.8.209 - source verified, publication unverified
+# v8.8.210 - updater fixture isolation
 
-Canonical state: `fengie/Heaven-Mod_Manager@main` verified at `783ab6bf817d586d2d28503f59fba3a20b9308a6` (Windows Gate 50129944045); exact immutable release not yet verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
+Canonical state: `fengie/Heaven-Mod_Manager@main` targets v8.8.210. Verify #793 helper resume on hosted Windows and check publication separately. Windows Gate 50129944045 covers v8.8.209 only. Preserve updater-main-785 until a successor is verified. Bootstrap `fengie/heaven-toolbox@main` before other work.
 
 <!-- BEGIN RELEASE PREPARATION NOTES -->
 <details>

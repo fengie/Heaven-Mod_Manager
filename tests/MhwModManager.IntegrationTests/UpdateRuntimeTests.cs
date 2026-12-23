@@ -10,6 +10,7 @@ namespace MhwModManager.IntegrationTests;
 [Collection(UpdaterGlobalStateFixture.Name)]
 public sealed class UpdateRuntimeTests : IDisposable
 {
+    private readonly UpdatePackageStager.FixtureProfile profile = new();
     private static CancellationToken TestToken => TestContext.Current.CancellationToken;
     private readonly string root = Path.Combine(
         UpdatePackageStager.GetUpdaterRoot(), "tests", "runtime-" + Guid.NewGuid().ToString("N"));
@@ -23,6 +24,7 @@ public sealed class UpdateRuntimeTests : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(root, true); } catch { }
+        profile.Dispose();
     }
 
     [Fact]
