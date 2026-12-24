@@ -502,7 +502,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw 'Updater E2E evidence persistence staged invalid patch content.'
           }
-          git commit -m 'Persist updater installed-client E2E evidence [evidence-only]'
+          . .\scripts\release\Publish-VerificationCheckpoint.ps1
+          $checkpoint = New-VerificationCheckpoint -Kind installed-e2e -Version $version -Source $env:MHW_E2E_SOURCE_SHA -Parent $persistenceBaseSha
+          git commit -m 'Persist updater installed-client E2E evidence [evidence-only]' -m $checkpoint.Message
           if ($LASTEXITCODE -ne 0) {
             throw 'Failed to create updater installed-client E2E evidence commit.'
           }
@@ -515,18 +517,7 @@ jobs:
             throw "Updater E2E evidence commit escaped its one-file boundary: $($commitPaths -join ', ')"
           }
 
-          # A passing installed-client test is not authority to bypass the main
-          # ruleset. Stage exactly the tested one-file E2E closure as a PR candidate.
-          if ($env:GITHUB_RUN_ID -notmatch '^[1-9][0-9]*$' -or
-              $env:MHW_E2E_SOURCE_SHA -notmatch '^[0-9a-fA-F]{40}$' -or
-              $version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
-            throw 'Updater E2E evidence PR identity is malformed.'
-          }
-          $evidenceBranch = "verification/installed-e2e-v$($version)-run-$($env:GITHUB_RUN_ID)"
-          git push origin "HEAD:refs/heads/$evidenceBranch"
-          if ($LASTEXITCODE -ne 0) {
-            throw "Could not stage updater E2E evidence branch $evidenceBranch. Never push directly to protected main or discard unrelated user updater state."
-          }
-          $evidenceCommit = (git rev-parse HEAD).Trim()
+          $evidenceBranch = $checkpoint.Branch
+          $evidenceCommit = Publish-VerificationCheckpoint -Checkpoint $checkpoint
           Write-Host "::notice::EVIDENCE_PENDING_PR branch=$evidenceBranch tested_source=$env:MHW_E2E_SOURCE_SHA commit=$evidenceCommit. Evidence is not canonical until an enforced PR is merged."
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "EVIDENCE_PENDING_PR: $evidenceBranch at $evidenceCommit; tested updater source $env:MHW_E2E_SOURCE_SHA. Merge through required native PR admission; this branch is not canonical main."
