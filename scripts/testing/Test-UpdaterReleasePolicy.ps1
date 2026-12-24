@@ -613,7 +613,7 @@ foreach ($workflowName in 'windows-release-gate.yml', 'updater-publication-pr-ga
 # Protected main requires PR-only evidence promotion. A green verification,
 # signed release or E2E result is not authority to push directly to main.
 Assert-Equal $false ($releaseWorkflow.Contains('git push origin HEAD:main')) 'Windows release evidence never directly pushes protected main'
-Assert-Equal $true ($releaseWorkflow.Contains('git push origin "HEAD:refs/heads/$evidenceBranch"')) 'Windows release stages evidence under a bounded PR-only ref'
+Assert-Equal $true ($releaseWorkflow.Contains('Publish-VerificationCheckpoint -Checkpoint $checkpoint')) 'Windows release stages evidence under a bounded PR-only ref'
 Assert-Equal $true ($releaseWorkflow.Contains('EVIDENCE_PENDING_PR')) 'Windows release reports source evidence awaiting enforced PR admission'
 Assert-Equal $false ($releaseWorkflow.Contains('Persist hosted Windows verification evidence [skip ci]')) 'Evidence PR must not suppress its required checks'
 Assert-Equal $true ($releaseWorkflow.Contains('(''verification_report_sha256='' + $verificationHash)')) 'Release closure retains only digest of runner verification report'
@@ -622,7 +622,49 @@ Assert-Equal $true ($releaseWorkflow.Contains('(''release_artifact_sha256='' + [
 Assert-Equal $true ($releaseWorkflow.Contains('if (-not $overall.Success)')) 'Release closure refuses nonpassing verification summaries'
 Assert-Equal $false ($releaseWorkflow.Contains('(Get-Content -LiteralPath $verify.FullName -Raw)')) 'Release closure does not embed raw runner/user paths in public evidence'
 Assert-Equal $false ($installedE2EWorkflow.Contains('git push origin HEAD:main')) 'Updater installed E2E never directly pushes protected main'
-Assert-Equal $true ($installedE2EWorkflow.Contains('git push origin "HEAD:refs/heads/$evidenceBranch"')) 'Updater installed E2E stages durable evidence under a bounded PR ref'
+Assert-Equal $true ($installedE2EWorkflow.Contains('Publish-VerificationCheckpoint -Checkpoint $checkpoint')) 'Updater installed E2E stages durable evidence under a bounded PR ref'
 Assert-Equal $true ($installedE2EWorkflow.Contains('EVIDENCE_PENDING_PR')) 'Updater installed E2E reports source evidence awaiting enforced PR admission'
+
+foreach ($workflow in @($releaseWorkflow,$installedE2EWorkflow)) {
+    Assert-Equal $true ($workflow.Contains('[evidence-only]'' -m $checkpoint.Message')) 'Durable recovery metadata is part of the evidence commit'
+    Assert-Equal $false ($workflow -match '(?m)^\s*git push\b') 'Evidence uses only the guarded publisher'
+}
+
+# Keep provider faults deterministic and forbid network calls during policy tests.
+& {
+    . (Join-Path $repoRoot 'scripts/release/Publish-VerificationCheckpoint.ps1')
+    $head = 'a'*40
+    $parent = 'b'*40
+    $branch = 'verification/windows-v8.8.119-run-44630530978'
+    $ref = "refs/heads/$branch"
+    $checkpoint = [pscustomobject]@{Branch=$branch; Parent=$parent; Message='fixture'}
+    $fake = @{pushes=0; remote=$null; loseResponse=$true}
+    function git {
+        Set-Variable -Scope 1 -Name LASTEXITCODE -Value 0
+        switch ($args[0]) {
+            'rev-parse' { return 'a'*40 }
+            'show' {
+                if ($args[2] -eq '--format=%P') { return 'b'*40 }
+                Assert-Equal '--pretty=format:%b' $args[2] 'No extra record terminator'
+                return 'fixture'
+            }
+            'ls-remote' { if ($fake.remote) { return "$($fake.remote)`t$ref" } }
+            'push' {
+                Assert-Equal "push --no-follow-tags --recurse-submodules=no --force-with-lease=${ref}: origin ${head}:$ref" ($args -join ' ') 'Only an absent evidence ref may be created'
+                $fake.pushes++
+                if (!$fake.remote) { $fake.remote=$head }
+                if ($fake.loseResponse) { Set-Variable -Scope 1 -Name LASTEXITCODE -Value 1 }
+            }
+            default { throw 'Unexpected provider call.' }
+        }
+    }
+    Assert-Equal $head (Publish-VerificationCheckpoint $checkpoint) 'Lost response recovered from exact readback'
+    Assert-Equal $head (Publish-VerificationCheckpoint $checkpoint) 'Same checkpoint reused'
+    $fake.remote=$parent
+    $held=$false
+    try { Publish-VerificationCheckpoint $checkpoint } catch { $held=$_.Exception.Message.StartsWith('Preserve existing') }
+    Assert-Equal $true $held 'Even an ancestor is preserved'
+    Assert-Equal 1 $fake.pushes 'No repeat or overwrite'
+}
 
 Write-Host 'PASS: updater release publication policy' -ForegroundColor Green
