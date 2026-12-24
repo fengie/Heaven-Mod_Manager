@@ -102,9 +102,9 @@ Unresolved acceptance, risks and ownership constraints remain open until indepen
 
 ## Current release acceptance
 
-Current v8.8.211 Windows verification: source `4c47ca074b6e70fa1500e6af39d34778726cddbc`; run `51456899277` (0 failures).
+Current v8.8.211 Windows verification: source `fce52a56ce257a565870fa9e2ca15f1b1e1848ef`; run `51658338554` (0 failures).
 
-Verified immutable GitHub release: [updater-main-789](https://github.com/fengie/Heaven-Mod_Manager/releases/tag/updater-main-789), exact source `4c47ca074b6e70fa1500e6af39d34778726cddbc`, ZIP SHA-256 `1fd784fe864043120fac2b1e6a91f6d96e1ed36e7ee38b982462cd00e18b3390` and manifest SHA-256 `b7dd69d7d68f348c725c1c2b5907232f45aa04b9d4ad5bd6dbced8a66babf261`. Public release and tag ref independently match the built artifact.
+Public release status: **NOT VERIFIED** for source `fce52a56ce257a565870fa9e2ca15f1b1e1848ef`. Successful build or another source's same-version release is not proof of publication. The stored receipt for `updater-main-789` remains bound to shipped source `4c47ca074b6e70fa1500e6af39d34778726cddbc`.
 
 This receipt does not establish that the build is installed on Heaven2. Continue real archive corpus, installed UI latency, recovery and independent publisher-trust work from _AGENT_CONTEXT/PROJECT_PLAN.md.
 
