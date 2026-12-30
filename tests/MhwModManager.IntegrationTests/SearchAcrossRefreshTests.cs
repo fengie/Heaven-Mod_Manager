@@ -25,23 +25,41 @@ public sealed class SearchAcrossRefreshTests
             var box = new TextBox { DataContext = vm };
             box.SetBinding(TextBox.TextProperty, new Binding(nameof(vm.SearchText)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
             var peer = (IValueProvider)new TextBoxAutomationPeer(box);
-            vm.SelectedTab = 1;
-            await WaitForRowsAsync(vm.Mods, 2, ct);
-            peer.SetValue("Traveller Outfit");
-            vm.SubmitModSearchCommand.Execute(null);
-            var first = Assert.IsType<ModRowViewModel>(vm.SelectedLibraryItem);
-            first.StagedEnabled = true;
-            vm.SelectedTab = 4;
-            var third = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, "Refresh witness"));
-            File.WriteAllText(Path.Combine(third.FullName, "fixture.txt"), "unrelated");
-            vm.SelectedTab = 1;
-            peer.SetValue("Expedition Kit");
-            await WaitForRowsAsync(vm.Mods, 3, ct);
-            Assert.NotSame(first, Assert.Single(vm.Mods, row => row.Id == first.Id));
-            Assert.Equal("Expedition Kit", vm.SearchText);
-            Assert.Equal("Expedition Kit", box.Text);
-            Assert.Equal("Expedition Kit", Assert.IsType<ModRowViewModel>(Assert.Single(vm.LibraryView.Cast<object>())).DisplayName);
-            await vm.StopPageReadsAsync();
+            try
+            {
+                vm.SelectedTab = 1;
+                await WaitForRowsAsync(vm.Mods, 2, ct);
+                peer.SetValue("Traveller Outfit");
+                vm.SubmitModSearchCommand.Execute(null);
+                var first = Assert.IsType<ModRowViewModel>(vm.SelectedLibraryItem);
+                first.StagedEnabled = true;
+                vm.SelectedTab = 4;
+                var third = Directory.CreateDirectory(Path.Combine(services.Paths.ModsRoot, "Refresh witness"));
+                File.WriteAllText(Path.Combine(third.FullName, "fixture.txt"), "unrelated");
+                vm.SelectedTab = 1;
+                peer.SetValue("Expedition Kit");
+                await WaitForRowsAsync(vm.Mods, 3, ct);
+                AssertSearchResult();
+
+                // Publishing rows precedes analysis and inventory reads. Verify both
+                // the immediate result and the settled page before ending the session.
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                deadline.CancelAfter(TimeSpan.FromSeconds(30));
+                while (vm.PageReadsInProgress) await Task.Delay(10, deadline.Token);
+                AssertSearchResult();
+
+                void AssertSearchResult()
+                {
+                    Assert.NotSame(first, Assert.Single(vm.Mods, row => row.Id == first.Id));
+                    Assert.Equal("Expedition Kit", vm.SearchText);
+                    Assert.Equal("Expedition Kit", box.Text);
+                    Assert.Equal("Expedition Kit", Assert.IsType<ModRowViewModel>(Assert.Single(vm.LibraryView.Cast<object>())).DisplayName);
+                }
+            }
+            finally
+            {
+                await vm.StopPageReadsAsync();
+            }
         });
 
     private static async Task WaitForRowsAsync(
