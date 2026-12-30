@@ -59,8 +59,7 @@ internal static class IsolatedWpfSession
                         {
 
                             (services.Log as IDisposable)?.Dispose();
-                            await using var pool = await services.Database.OpenAsync(CancellationToken.None);
-                            Microsoft.Data.Sqlite.SqliteConnection.ClearPool(pool);
+                            services.Database.ClearConnectionPool();
                         }
                         root.Delete(recursive: true);
                     }
