@@ -157,6 +157,7 @@ public sealed class DuplicateCleanupService(
             if(custody.ContainsKey(ArmorOutfitPreference.ComponentSourcePrefix+id) || custody.Values.Contains(id,StringComparer.Ordinal)) continue;
             if (!mods.TryGetValue(id, out var mod) || mod.Enabled || !Directory.Exists(mod.SourcePath) ||
                 overlapping.Contains(Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.SourcePath)))) continue;
+            if (!mod.IsSuperseded && !keepers.ContainsKey(id)) continue;
             if (keepers.TryGetValue(id, out var keeperId) &&
                 (!mods.TryGetValue(keeperId, out var keeper) ||
                  !await ExactPackageCopies.SameContentsAsync(mod.SourcePath, keeper.SourcePath, ct))) continue;
@@ -169,7 +170,7 @@ public sealed class DuplicateCleanupService(
             faultInjector?.Invoke(DuplicateArchiveFaultPoint.AfterMoveBeforeDatabaseRetirement, id);
             try
             {
-                await db.RetireModAsync(id,ct);
+                await db.RetireArchiveCandidateAsync(mod, ct);
             }
             catch(Exception deleteError)
             {
