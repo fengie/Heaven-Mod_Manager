@@ -4,6 +4,7 @@ using MhwModManager.App;
 using MhwModManager.Core;
 using MhwModManager.Diagnostics;
 using MhwModManager.Filesystem;
+using MhwModManager.Testing;
 using Xunit;
 
 namespace MhwModManager.IntegrationTests;
@@ -61,7 +62,7 @@ internal static class IsolatedWpfSession
                             (services.Log as IDisposable)?.Dispose();
                             services.Database.ClearConnectionPool();
                         }
-                        root.Delete(recursive: true);
+                        await FixtureDatabases.DeleteRootAsync(root.FullName);
                     }
                     catch (Exception ex) { failure = failure is null ? ex : new AggregateException(failure, ex); }
                     if (failure is null) finished.SetResult();
