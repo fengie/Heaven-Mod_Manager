@@ -18,7 +18,7 @@ internal sealed class FixtureDatabases
         return database;
     }
 
-    public ValueTask DeleteFixtureAsync(string root)
+    public async ValueTask DeleteFixtureAsync(string root)
     {
         var failures = new List<Exception>();
         foreach (var database in databases)
@@ -31,11 +31,15 @@ internal sealed class FixtureDatabases
         }
 
         if (Directory.Exists(root))
-            TryCleanup(() => Directory.Delete(root, recursive: true));
+        {
+            try { await DeleteRootAsync(root); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                failures.Add(error);
+            }
+        }
         if (failures.Count > 0)
             throw new AggregateException($"Could not fully remove fixture '{root}'.", failures);
-
-        return ValueTask.CompletedTask;
 
         void TryCleanup(Action cleanup)
         {
@@ -43,6 +47,25 @@ internal sealed class FixtureDatabases
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException)
             {
                 failures.Add(error);
+            }
+        }
+    }
+
+    internal static async ValueTask DeleteRootAsync(string root)
+    {
+        // Windows can briefly retain a handle after the fixture releases its pool.
+        // Never retry access denials or suppress a persistent sharing/lock violation.
+        for (var retry = 0; ; retry++)
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+                return;
+            }
+            catch (IOException error) when (OperatingSystem.IsWindows() &&
+                retry < 5 && (error.HResult & 0xffff) is 32 or 33)
+            {
+                await Task.Delay(25 << retry, CancellationToken.None).ConfigureAwait(false);
             }
         }
     }

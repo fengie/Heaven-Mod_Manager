@@ -26,6 +26,25 @@ public sealed class FixtureDatabaseCleanupTests
     }
 
     [Fact]
+    public async Task CleanupSurvivesASharingViolationReleasedAfterTheFirstAttempt()
+    {
+        var root = Directory.CreateTempSubdirectory("MhwAutomationTests-");
+        try
+        {
+            ValueTask cleanup;
+            using (File.Create(Path.Combine(root.FullName, "session.db")))
+                cleanup = new FixtureDatabases().DeleteFixtureAsync(root.FullName);
+            await cleanup;
+            Assert.False(Directory.Exists(root.FullName));
+        }
+        finally
+        {
+            if (Directory.Exists(root.FullName))
+                root.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task LockedFirstDatabaseDoesNotKeepTheSecondOwnedPoolOpen()
     {
         var root = Path.Combine(Path.GetTempPath(), "MhwAutomationTests-" + Guid.NewGuid().ToString("N"));
