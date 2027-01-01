@@ -33,7 +33,21 @@ public static class CnsPackageLayout
     public static bool IsLegacySidecarTarget(GameProfile profile, string key)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
-        if (!HasCnsTarget(profile, key)) return false;
+        return HasCnsTarget(profile, key) && IsLegacyDefinition(key);
+    }
+
+    internal static bool IsMountedDefinition(string key)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
+        return key.StartsWith(@"root\", StringComparison.OrdinalIgnoreCase) &&
+            key.EndsWith(".dekcns.json", StringComparison.OrdinalIgnoreCase) &&
+            PathRules.IsSafeArchiveRelativePath(key.Replace('\\', '/')) &&
+            (IsSidecarPath(key[5..]) || IsLegacyDefinition(key));
+    }
+
+    private static bool IsLegacyDefinition(string key)
+    {
+        using var trace = MasterDebugLog.BeginMethod();
         var path = key[5..].Replace('\\', '/');
         if (!path.StartsWith(Root, StringComparison.OrdinalIgnoreCase)) return false;
         var leaf = path[Root.Length..];

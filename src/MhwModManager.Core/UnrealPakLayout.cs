@@ -48,8 +48,16 @@ public static class UnrealPakLayout
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var groups = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        HashSet<string>? definitionFolders = null;
         foreach (var path in files)
         {
+            // A deployed CNS definition accompanies its containers. It is not another
+            // container extension. Raw archive members and single stems stay strict.
+            if (!singleStem && CnsPackageLayout.IsMountedDefinition(path))
+            {
+                (definitionFolders ??= new(StringComparer.OrdinalIgnoreCase)).Add(Path.GetDirectoryName(path)!);
+                continue;
+            }
             var extension = Path.GetExtension(path);
             var flag = extension.ToLowerInvariant() switch
             {
@@ -58,6 +66,12 @@ public static class UnrealPakLayout
             if (flag == 0 || Path.GetFileNameWithoutExtension(path).Length == 0) return false;
             var key = path[..^extension.Length];
             groups[key] = groups.GetValueOrDefault(key) | flag;
+        }
+        if (definitionFolders is not null)
+        {
+            foreach (var stem in groups.Keys)
+                if (groups[stem] == 13) definitionFolders.Remove(Path.GetDirectoryName(stem)!);
+            if (definitionFolders.Count != 0) return false;
         }
         return groups.Count > 0 && (!singleStem || groups.Count == 1) &&
             groups.Values.All(mask => mask is 1 or 3 or 13 or 15);
