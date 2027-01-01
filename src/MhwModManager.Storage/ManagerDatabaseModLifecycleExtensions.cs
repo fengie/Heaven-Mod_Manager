@@ -12,6 +12,19 @@ public static class ManagerDatabaseModLifecycleExtensions
 {
     public static async Task RetireModAsync(this ManagerDatabase db, string modId, CancellationToken ct = default)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        await RetireModCoreAsync(db, modId, archiveCandidate: null, ct);
+    }
+
+    public static async Task RetireArchiveCandidateAsync(this ManagerDatabase db, ModDescriptor candidate, CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
+        await RetireModCoreAsync(db, candidate.Id, candidate, ct);
+    }
+
+    private static async Task RetireModCoreAsync(ManagerDatabase db, string modId, ModDescriptor? archiveCandidate,
+        CancellationToken ct)
+    {
         using var __mhwTrace = MasterDebugLog.BeginMethod($"modId={modId}");
         if (string.IsNullOrWhiteSpace(modId)) throw new ArgumentException("Mod ID is required.", nameof(modId));
 
@@ -79,8 +92,29 @@ public static class ManagerDatabaseModLifecycleExtensions
                 delete.Transaction = tx;
                 delete.CommandText = "DELETE FROM mods WHERE id=$m";
                 delete.Parameters.AddWithValue("$m", modId);
+                if (archiveCandidate is not null)
+                {
+                    // A changed catalog row must roll back retirement along with its metadata.
+                    delete.CommandText += """
+                         AND enabled=0 AND source_path=$source COLLATE BINARY AND priority=$priority
+                         AND (SELECT newer_mod_id FROM mod_supersession WHERE older_mod_id=$m) IS $replacement
+                         AND NOT EXISTS (
+                             SELECT 1 FROM settings
+                             WHERE substr(key,1,length($prefix))=$prefix
+                               AND (key=($prefix || $m) COLLATE NOCASE OR value=$m)
+                         )
+                        """;
+                    delete.Parameters.AddWithValue("$prefix", ArmorOutfitPreference.ComponentSourcePrefix);
+                    delete.Parameters.AddWithValue("$replacement", (object?)archiveCandidate.SupersededByModId ?? DBNull.Value);
+                    delete.Parameters.AddWithValue("$source", ManagerDatabase.SourceKey(modId, archiveCandidate.SourcePath));
+                    delete.Parameters.AddWithValue("$priority", archiveCandidate.Priority);
+                }
                 if (await delete.ExecuteNonQueryAsync(token) != 1)
+                {
+                    if (archiveCandidate is not null)
+                        throw new InvalidOperationException($"Mod '{modId}' changed while duplicate cleanup was running.");
                     throw new KeyNotFoundException($"Unknown mod '{modId}'.");
+                }
             }
 
             return null;

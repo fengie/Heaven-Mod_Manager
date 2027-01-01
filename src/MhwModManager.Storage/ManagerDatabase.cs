@@ -565,7 +565,7 @@ public sealed class ManagerDatabase
 
     // The unique source column keys a record within a manifest. A Windows file name
     // cannot contain '|'. Expose only the original file to filesystem consumers.
-    private static string SourceKey(string id, string path)
+    internal static string SourceKey(string id, string path)
     {
         using var trace = MasterDebugLog.BeginMethod();
         return id.StartsWith("cns-part-", StringComparison.Ordinal) ? path + "|" + id : path;
