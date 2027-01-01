@@ -246,6 +246,7 @@ public static class ImportWorkspaceMaintenance
 
     private static void DeleteOwnedWorkspace(string stagingPath, ref long reclaimedBytes, CancellationToken ct)
     {
+        using var __mhwTrace = MasterDebugLog.BeginMethod();
         ImportPublicationWorkspace.RejectReparseAncestors(stagingPath);
         var snapshot = SafeRecursiveTraversal.Snapshot(stagingPath, ct);
         Exception? deferredFile = null;
