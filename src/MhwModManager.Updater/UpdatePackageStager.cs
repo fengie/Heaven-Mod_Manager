@@ -151,7 +151,7 @@ public sealed class UpdatePackageStager(GitHubUpdateSource source, Action<string
         }
     }
 
-    private static string LocalData
+    internal static string LocalData
     {
         get
         {

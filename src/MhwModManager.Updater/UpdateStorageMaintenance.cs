@@ -54,7 +54,8 @@ public static class UpdateStorageMaintenance
                 "Updater cleanup minimum age may not be negative.");
 
         var fullRoot = NormalizeDirectory(updaterRoot);
-        EnsureCleanupRootAllowed(fullRoot);
+        if (!IsCleanupRootPresent(fullRoot))
+            return new UpdateStorageCleanupResult(0, 0, 0);
 
         string? protectedStagingAttempt;
         try
@@ -117,7 +118,7 @@ public static class UpdateStorageMaintenance
                         if (SamePath(attempt, await ReadPendingStagingAttemptAsync(fullRoot, ct)))
                             continue;
 
-                        reclaimedBytes += DeleteSafeTree(fullRoot, attempt, ct);
+                        DeleteSafeTree(fullRoot, attempt, ref reclaimedBytes, ct);
                         deferred.Remove(attempt);
                         deletedStaging++;
                         ReportStatus(log,
@@ -197,9 +198,10 @@ public static class UpdateStorageMaintenance
                             continue;
                         }
 
-                        reclaimedBytes += DeleteSafeTree(
+                        DeleteSafeTree(
                             fullRoot,
                             transaction,
+                            ref reclaimedBytes,
                             ct);
                         deferred.Remove(transaction);
                         deletedTransactions++;
@@ -208,17 +210,8 @@ public static class UpdateStorageMaintenance
                         continue;
                     }
 
-                    var journal = JsonSerializer.Deserialize<UpdateJournal>(
-                                      await File.ReadAllTextAsync(
-                                          journalPath,
-                                          ct),
-                                      UpdateProtocol.Json)
-                                  ?? throw new InvalidDataException(
-                                      "Updater recovery journal is empty.");
-                    if (journal.TargetBuildNumber != transactionBuild
-                        || journal.Phase is not (
-                            UpdateJournalPhase.Confirmed
-                                or UpdateJournalPhase.RolledBack))
+                    var journal = await ReadTerminalJournalAsync(fullRoot, transaction, transactionBuild, ct);
+                    if (journal is null)
                         continue;
 
                     var newestWriteUtc = InspectSafeTreeNewestWriteUtc(
@@ -242,7 +235,7 @@ public static class UpdateStorageMaintenance
                         continue;
                     }
 
-                    reclaimedBytes += DeleteSafeTree(fullRoot, transaction, ct);
+                    DeleteSafeTree(fullRoot, transaction, ref reclaimedBytes, ct);
                     deferred.Remove(transaction);
                     deletedTransactions++;
                     ReportStatus(log,
@@ -332,18 +325,7 @@ public static class UpdateStorageMaintenance
                 if (!TryParseTransactionBuild(Path.GetFileName(transaction), out var transactionBuild))
                     continue;
 
-                var journalPath = Path.Combine(transaction, "journal.json");
-                if (!HasTransactionMarker(updaterRoot, journalPath))
-                    continue;
-
-                var journal = JsonSerializer.Deserialize<UpdateJournal>(
-                                  await File.ReadAllTextAsync(journalPath, ct),
-                                  UpdateProtocol.Json)
-                              ?? throw new InvalidDataException("Updater recovery journal is empty.");
-                if (journal.TargetBuildNumber != transactionBuild
-                    || journal.Phase is not (
-                        UpdateJournalPhase.Confirmed
-                            or UpdateJournalPhase.RolledBack))
+                if (await ReadTerminalJournalAsync(updaterRoot, transaction, transactionBuild, ct) is null)
                     continue;
 
                 if (!await IsTerminalTransactionOwnerReleasedAsync(
@@ -382,8 +364,14 @@ public static class UpdateStorageMaintenance
             ct.ThrowIfCancellationRequested();
             try
             {
-                // Recheck the lease immediately before deleting. A terminal
-                // transaction may gain an active owner after candidate scan.
+                // Both recovery state and ownership can change after candidate scan.
+                if (await ReadTerminalJournalAsync(updaterRoot, candidate.Path, candidate.BuildNumber, ct) is null)
+                {
+                    ReportStatus(log,
+                        $"update storage generation cap preserved transaction={Path.GetFileName(candidate.Path)} because its terminal journal could not be confirmed");
+                    continue;
+                }
+
                 if (!await IsTerminalTransactionOwnerReleasedAsync(
                         updaterRoot,
                         candidate.Path,
@@ -395,7 +383,7 @@ public static class UpdateStorageMaintenance
                     continue;
                 }
 
-                reclaimedBytes += DeleteSafeTree(updaterRoot, candidate.Path, ct);
+                DeleteSafeTree(updaterRoot, candidate.Path, ref reclaimedBytes, ct);
                 deferred.Remove(candidate.Path);
                 deleted++;
                 ReportStatus(log,
@@ -404,7 +392,8 @@ public static class UpdateStorageMaintenance
             catch (Exception ex) when (
                 ex is IOException
                     or UnauthorizedAccessException
-                    or InvalidDataException)
+                    or InvalidDataException
+                    or JsonException)
             {
                 ReportStatus(log,
                     $"update storage generation cap preserved transaction={Path.GetFileName(candidate.Path)} type={ex.GetType().Name}");
@@ -412,6 +401,27 @@ public static class UpdateStorageMaintenance
         }
 
         return (deleted, reclaimedBytes);
+    }
+
+    private static async Task<UpdateJournal?> ReadTerminalJournalAsync(
+        string updaterRoot,
+        string transaction,
+        long transactionBuild,
+        CancellationToken ct)
+    {
+        using var __mhwTrace = MasterDebugLog.BeginMethod(
+            $"transaction={transaction}; build={transactionBuild}");
+        var journalPath = Path.Combine(transaction, "journal.json");
+        if (!HasTransactionMarker(updaterRoot, journalPath))
+            return null;
+        var journal = JsonSerializer.Deserialize<UpdateJournal>(
+                          await File.ReadAllTextAsync(journalPath, ct),
+                          UpdateProtocol.Json)
+                      ?? throw new InvalidDataException("Updater recovery journal is empty.");
+        return journal.TargetBuildNumber == transactionBuild
+            && journal.Phase is UpdateJournalPhase.Confirmed or UpdateJournalPhase.RolledBack
+            ? journal
+            : null;
     }
 
     private static async Task<bool> IsTerminalTransactionOwnerReleasedAsync(
@@ -466,12 +476,14 @@ public static class UpdateStorageMaintenance
         // The caller still owns the attempt lease. Preserve it if the pending
         // pointer landed before an error was reported, or cannot be validated.
         var fullRoot = NormalizeDirectory(updaterRoot);
-        EnsureCleanupRootAllowed(fullRoot);
+        if (!IsCleanupRootPresent(fullRoot))
+            return false;
         var attempt = GetCanonicalStagingAttemptRoot(fullRoot, payloadRoot, buildNumber);
         if (SamePath(attempt, await ReadPendingStagingAttemptAsync(fullRoot, CancellationToken.None)))
             return false;
 
-        DeleteSafeTree(fullRoot, attempt, CancellationToken.None);
+        long reclaimedBytes = 0;
+        DeleteSafeTree(fullRoot, attempt, ref reclaimedBytes, CancellationToken.None);
         return true;
     }
 
@@ -495,9 +507,11 @@ public static class UpdateStorageMaintenance
                 updaterRoot,
                 attemptRoot,
                 CancellationToken.None);
+            long reclaimedBytes = 0;
             DeleteSafeTree(
                 updaterRoot,
                 attemptRoot,
+                ref reclaimedBytes,
                 CancellationToken.None);
             ReportStatus(log,
                 $"update confirmed staging cleanup removed attempt={Path.GetFileName(attemptRoot)}");
@@ -511,12 +525,11 @@ public static class UpdateStorageMaintenance
         }
     }
 
-    private static void EnsureCleanupRootAllowed(string updaterRoot)
+    private static bool IsCleanupRootPresent(string updaterRoot)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
         var canonicalRoot = NormalizeDirectory(
             UpdatePackageStager.GetUpdaterRoot());
-        UpdatePackageStager.EnsureUpdaterRoot(canonicalRoot);
         var relative = Path.GetRelativePath(
             canonicalRoot,
             updaterRoot);
@@ -525,13 +538,22 @@ public static class UpdateStorageMaintenance
             throw new InvalidDataException(
                 "Updater cleanup root must be the canonical updater root or one of its descendants.");
 
-        if (!Directory.Exists(updaterRoot))
-            UpdatePathSafety.CreateDirectorySafely(
-                canonicalRoot,
-                updaterRoot);
         UpdatePathSafety.EnsureExistingComponentsNotReparse(
-            canonicalRoot,
+            UpdatePackageStager.LocalData,
             updaterRoot);
+
+        try
+        {
+            var attributes = File.GetAttributes(updaterRoot);
+            if ((attributes & FileAttributes.Directory) == 0 ||
+                (attributes & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Updater cleanup root must be a regular directory.");
+            return true;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static string GetCanonicalStagingAttemptRoot(
@@ -692,9 +714,10 @@ public static class UpdateStorageMaintenance
         return newest;
     }
 
-    private static long DeleteSafeTree(
+    private static void DeleteSafeTree(
         string updaterRoot,
         string directory,
+        ref long reclaimedBytes,
         CancellationToken ct)
     {
         using var __mhwTrace = MasterDebugLog.BeginMethod();
@@ -707,7 +730,6 @@ public static class UpdateStorageMaintenance
 
         var directories = new List<string>();
         var pending = new Stack<string>();
-        long reclaimedBytes = 0;
         pending.Push(directory);
         while (pending.Count > 0)
         {
@@ -732,6 +754,7 @@ public static class UpdateStorageMaintenance
 
                 var length = new FileInfo(entry).Length;
                 File.Delete(entry);
+                // Keep completed deletions in the receipt if a later entry is deferred.
                 reclaimedBytes += length;
             }
         }
@@ -745,8 +768,6 @@ public static class UpdateStorageMaintenance
                     $"Updater cleanup refuses reparse directory: {directories[i]}");
             Directory.Delete(directories[i], recursive: false);
         }
-
-        return reclaimedBytes;
     }
 
     private static bool IsOldEnough(

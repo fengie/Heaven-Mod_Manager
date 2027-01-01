@@ -22,6 +22,19 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         profile.Dispose();
     }
 
+    [Fact]
+    public async Task Cleanup_does_not_create_a_missing_updater_directory()
+    {
+        Assert.False(Directory.Exists(root));
+        var messages = new List<string>();
+        var result = await UpdateStorageMaintenance.CleanupRootAsync(root, DateTimeOffset.UtcNow,
+            UpdateStorageMaintenance.DefaultMinimumAge, messages.Add, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new UpdateStorageCleanupResult(0, 0, 0), result);
+        Assert.False(Directory.Exists(root));
+        Assert.Empty(messages);
+    }
+
     [Theory]
     [InlineData(false, null)]
     [InlineData(true, null)]
@@ -351,6 +364,37 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
     }
 
     [Fact]
+    public async Task Cleanup_reports_files_removed_before_a_locked_staging_file_defers_the_attempt()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var ct = TestContext.Current.CancellationToken;
+        var payloadDirectory = CreateStagingAttempt(105, now, "will be locked");
+        var attempt = Path.GetDirectoryName(payloadDirectory)!;
+        var removableFile = Path.Combine(attempt, "loose.bin");
+        await File.WriteAllBytesAsync(removableFile, [4, 5, 6, 7], ct);
+        var blockedFile = Path.Combine(payloadDirectory, "app.exe");
+        await File.WriteAllBytesAsync(blockedFile, [1, 2, 3], ct);
+
+        using (File.Open(blockedFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            var partial = await UpdateStorageMaintenance.CleanupRootAsync(root, now.AddHours(2),
+                TimeSpan.FromHours(1), log: null, ct);
+            Assert.False(File.Exists(removableFile));
+            Assert.True(File.Exists(blockedFile));
+            Assert.Equal(0, partial.DeletedStagingAttempts);
+            Assert.Equal(1, partial.DeferredEntries);
+            Assert.Equal(4, partial.ReclaimedBytes);
+        }
+
+        var retry = await UpdateStorageMaintenance.CleanupRootAsync(root, now.AddHours(2),
+            TimeSpan.FromHours(1), log: null, ct);
+        Assert.False(Directory.Exists(attempt));
+        Assert.Equal(1, retry.DeletedStagingAttempts);
+        Assert.Equal(0, retry.DeferredEntries);
+        Assert.Equal(3, retry.ReclaimedBytes);
+    }
+
+    [Fact]
     public async Task Cleanup_never_deletes_reparse_target()
     {
         var now = DateTimeOffset.UtcNow;
@@ -563,6 +607,59 @@ public sealed class UpdaterStorageMaintenanceTests : IDisposable
         Assert.True(Directory.Exists(terminals[2]));
         Assert.True(Directory.Exists(terminals[3]));
         Assert.Equal(1, result.DeletedTransactions);
+        Assert.Equal(3, result.DeferredEntries);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Cleanup_generation_cap_preserves_a_transaction_changed_after_scan(bool corruptLease)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var terminals = Enumerable.Range(0, 5)
+            .Select(index => CreateTransaction(
+                230 + index,
+                UpdateJournalPhase.RolledBack,
+                now - TimeSpan.FromMinutes(20 - index),
+                legacyName: false))
+            .ToArray();
+        var changedTransaction = terminals[1];
+        var firstRemoval = $"update storage generation cap removed excess terminal transaction={Path.GetFileName(terminals[2])}";
+        var mutationObserved = false;
+
+        var result = await UpdateStorageMaintenance.CleanupRootAsync(
+            root,
+            now,
+            TimeSpan.FromHours(1),
+            message =>
+            {
+                if (!string.Equals(message, firstRemoval, StringComparison.Ordinal))
+                    return;
+
+                mutationObserved = true;
+                if (corruptLease)
+                {
+                    File.WriteAllText(
+                        Path.Combine(changedTransaction, UpdatePreparedTransactionLeaseStore.FileName),
+                        "{");
+                    return;
+                }
+
+                File.WriteAllText(
+                    Path.Combine(changedTransaction, "journal.json"),
+                    JsonSerializer.Serialize(
+                        new UpdateJournal(UpdateJournalPhase.RollbackRequired, 231, "source-sha", now),
+                        UpdateProtocol.Json));
+            },
+            TestContext.Current.CancellationToken);
+
+        Assert.True(mutationObserved);
+        Assert.True(File.Exists(Path.Combine(changedTransaction, "backup", "large.bin")));
+        Assert.False(Directory.Exists(terminals[0]));
+        Assert.False(Directory.Exists(terminals[2]));
+        Assert.True(Directory.Exists(terminals[3]));
+        Assert.True(Directory.Exists(terminals[4]));
+        Assert.Equal(2, result.DeletedTransactions);
         Assert.Equal(3, result.DeferredEntries);
     }
 
