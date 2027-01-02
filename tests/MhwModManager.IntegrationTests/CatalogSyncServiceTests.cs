@@ -15,6 +15,61 @@ public sealed class CatalogSyncServiceTests : IAsyncDisposable
 
     public CatalogSyncServiceTests() => Directory.CreateDirectory(root);
 
+    [Fact]
+    public async Task Partial_search_files_never_replace_a_dedicated_file_list()
+    {
+        var repository = await CreateRepositoryAsync("partial-files");
+        var service = new CatalogSyncService(repository);
+        var game = GameProfile.MonsterHunterWorld(Path.Combine(root, "game-partial"));
+        var provider = new FakeProvider();
+        var file = provider.HydratedFiles.Single();
+        provider.HydratedFiles = [file, file with { ProviderFileId = "file-2" }];
+        var mod = CreateMod("fixture", "mod-1") with
+        {
+            Files = [file with { ProviderFileId = "latest-only" }]
+        };
+        provider.SearchResults = [mod];
+        var metadata = new CatalogSyncOptions(TimeSpan.FromMinutes(30), HydrateFiles: false);
+
+        await service.SyncAsync(provider, new CatalogBrowseRequest(game, "first"), metadata, TestToken);
+        var initial = await repository.GetAsync("fixture:mod-1", TestToken);
+        Assert.NotNull(initial);
+        Assert.Empty(initial.Mod.Files);
+        Assert.Equal(0, provider.FileHydrationCalls);
+
+        await service.SyncAsync(provider, new CatalogBrowseRequest(game),
+            new CatalogSyncOptions(TimeSpan.FromMinutes(30), HydrateFiles: true), TestToken);
+        Assert.Equal(1, provider.FileHydrationCalls);
+        var full = await repository.GetAsync("fixture:mod-1", TestToken);
+        Assert.NotNull(full);
+        Assert.Equal(["file-1", "file-2"], full.Mod.Files.Select(f => f.ProviderFileId).Order().ToArray());
+
+        provider.SearchResults = [mod with { Version = "2.0.0" }];
+        await service.SyncAsync(provider, new CatalogBrowseRequest(game, "next"), metadata, TestToken);
+        var refreshed = await repository.GetAsync("fixture:mod-1", TestToken);
+        Assert.NotNull(refreshed);
+        Assert.Equal("2.0.0", refreshed.Mod.Version);
+        Assert.Equal(["file-1", "file-2"], refreshed.Mod.Files.Select(f => f.ProviderFileId).Order().ToArray());
+        Assert.Equal(1, provider.FileHydrationCalls);
+    }
+
+    [Fact]
+    public async Task Search_preserves_inline_files_for_providers_without_a_file_endpoint()
+    {
+        var repository = await CreateRepositoryAsync("inline-files");
+        var provider = new FakeProvider { Capabilities = CatalogProviderCapabilities.Search };
+        provider.SearchResults = [CreateMod("fixture", "mod-1") with { Files = provider.HydratedFiles }];
+        var game = GameProfile.MonsterHunterWorld(Path.Combine(root, "game-inline"));
+
+        await new CatalogSyncService(repository).SyncAsync(provider, new CatalogBrowseRequest(game, "first"),
+            new CatalogSyncOptions(TimeSpan.FromMinutes(30), HydrateFiles: false), TestToken);
+
+        var stored = await repository.GetAsync("fixture:mod-1", TestToken);
+        Assert.NotNull(stored);
+        Assert.Equal("file-1", Assert.Single(stored.Mod.Files).ProviderFileId);
+        Assert.Equal(0, provider.FileHydrationCalls);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -574,7 +629,7 @@ public sealed class CatalogSyncServiceTests : IAsyncDisposable
     {
         public string ProviderId => "fixture";
         public string DisplayName => "Fixture Catalog";
-        public CatalogProviderCapabilities Capabilities =>
+        public CatalogProviderCapabilities Capabilities { get; init; } =
             CatalogProviderCapabilities.Search |
             CatalogProviderCapabilities.Browse |
             CatalogProviderCapabilities.Metadata |

@@ -204,10 +204,13 @@ public sealed class CatalogSyncService
                 attemptedAt,
                 ct).ConfigureAwait(false);
 
+            // Search results may include only the latest files. Only a dedicated fetch
+            // can replace the cached list when the provider has a file endpoint.
+            var inlineFilesOnly = !provider.Capabilities.HasFlag(CatalogProviderCapabilities.FileList);
             var persistenceBatch = prepared
                 .Select(cached => (
                     Cached: cached,
-                    ReplaceFiles: options.HydrateFiles || cached.Mod.Files.Count > 0))
+                    ReplaceFiles: options.HydrateFiles || (inlineFilesOnly && cached.Mod.Files.Count > 0)))
                 .ToArray();
             var health = await TryGetHealthAsync(provider, ct).ConfigureAwait(false);
             publishing = true;
@@ -270,8 +273,7 @@ public sealed class CatalogSyncService
 
             var mod = original;
             if (options.HydrateFiles
-                && provider.Capabilities.HasFlag(CatalogProviderCapabilities.FileList)
-                && mod.Files.Count == 0)
+                && provider.Capabilities.HasFlag(CatalogProviderCapabilities.FileList))
             {
                 var files = await provider.GetModFilesAsync(
                     request.Game,

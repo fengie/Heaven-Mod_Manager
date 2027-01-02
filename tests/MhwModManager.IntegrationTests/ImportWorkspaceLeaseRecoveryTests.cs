@@ -253,7 +253,6 @@ public sealed class ImportWorkspaceLeaseRecoveryTests
         // payload are durable, before any finally/normal cleanup can run.
         var executable = Path.Combine(AppContext.BaseDirectory, "MhwModManager.IntegrationTests.exe");
         Assert.True(File.Exists(executable), "The integration test executable is required for crash proof.");
-        var ready = Path.Combine(temp.Root, "worker-ready.txt");
         var psi = new ProcessStartInfo(executable)
         {
             UseShellExecute = false,
@@ -271,14 +270,17 @@ public sealed class ImportWorkspaceLeaseRecoveryTests
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
                 TestContext.Current.CancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            while (!File.Exists(ready))
+            // The marker appears inside the allocated workspace only after the payload
+            // is closed. Never reopen a marker file while Windows is finishing a rename.
+            string? staging;
+            while ((staging = Directory.EnumerateDirectories(workspace)
+                .SingleOrDefault(path => Directory.Exists(Path.Combine(path, "worker-ready")))) is null)
             {
                 Assert.False(worker.HasExited,
                     "Import crash worker exited before publishing its durable fixture marker.");
                 await Task.Delay(50, timeout.Token);
             }
 
-            var staging = Path.GetFullPath(File.ReadAllText(ready));
             Assert.Equal(workspace, Path.GetDirectoryName(staging), ignoreCase: true);
             var leasePath = staging + ImportWorkspaceMaintenance.LeaseSuffix;
             Assert.True(File.Exists(leasePath));
@@ -331,10 +333,7 @@ public sealed class ImportWorkspaceLeaseRecoveryTests
         var staging = ImportPublicationWorkspace.Allocate(modsRoot, "archive");
         Directory.CreateDirectory(staging);
         File.WriteAllText(Path.Combine(staging, "partial.bin"), "PARTIAL");
-        var ready = Path.Combine(root, "worker-ready.txt");
-        var temporary = ready + ".tmp";
-        File.WriteAllText(temporary, staging);
-        File.Move(temporary, ready);
+        Directory.CreateDirectory(Path.Combine(staging, "worker-ready"));
         // The parent forcibly terminates this process. No normal finally
         // executes to retire the lease or remove incomplete extraction.
         await Task.Delay(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken);
