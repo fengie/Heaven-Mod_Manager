@@ -20,6 +20,13 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem),
             new PropertyCondition(AutomationElement.AutomationIdProperty, "SettingsTab")));
 
+        // UI Automation can invoke an enabled button through the blocking overlay.
+        // The game switch itself rejects requests while that overlay is visible.
+        bool Busy() => window.FindFirst(TreeScope.Descendants, new AndCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text),
+            new PropertyCondition(AutomationElement.NameProperty, "Current operation phase"),
+            new PropertyCondition(AutomationElement.IsOffscreenProperty, false))) is not null;
+
         async Task<Task> OpenAddGameAsync()
         {
             var settings = await WaitForElementAsync(CurrentSettings,
@@ -27,7 +34,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
             ((SelectionItemPattern)settings.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
             var add = await WaitForElementAsync(() =>
             {
-                if (CurrentSettings() is not { } selected ||
+                if (Busy() || CurrentSettings() is not { } selected ||
                     !selected.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var selection) ||
                     selection is not SelectionItemPattern state || !state.Current.IsSelected)
                     return null;
@@ -36,7 +43,7 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
                     new PropertyCondition(AutomationElement.NameProperty, "Add Game"),
                     new PropertyCondition(AutomationElement.IsEnabledProperty, true),
                     new PropertyCondition(AutomationElement.IsOffscreenProperty, false)));
-            }, UiTimeout, "selected Settings and visible Add Game control", ct);
+            }, UiTimeout, "idle Settings and visible Add Game control", ct);
             return Task.Run(() => Invoke(add), ct);
         }
         async Task<AutomationElement> Dialog(string title) => await WaitForElementAsync(
@@ -212,9 +219,30 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         ((ValuePattern)filename.GetCurrentPattern(ValuePattern.Pattern)).SetValue(executable);
         await Choose(picker, "Open");
         await opening.WaitAsync(UiTimeout, ct);
-        await WaitForAsync(() => registry.GetActive() is { } active &&
-            PathRules.Comparer.Equals(active.ExecutablePath, executable) && ReadActiveGame(window) == active.DisplayName,
-            UiTimeout, "added game committed and displayed in the original window", ct);
+        try
+        {
+            await WaitForAsync(() => registry.GetActive() is { } active &&
+                PathRules.Comparer.Equals(active.ExecutablePath, executable) && ReadActiveGame(window) == active.DisplayName,
+                UiTimeout, "added game committed and displayed in the original window", ct);
+        }
+        catch (TimeoutException ex)
+        {
+            // Snapshot each condition independently without exposing local paths or game names.
+            static string Observe(Func<bool> condition)
+            {
+                try { return condition().ToString(); }
+                catch (Exception error) { return error.GetType().Name; }
+            }
+
+            var registered = Observe(() => registry.Load().Any(game =>
+                PathRules.Comparer.Equals(game.ExecutablePath, executable)));
+            var activePath = Observe(() => registry.GetActive() is { } active &&
+                PathRules.Comparer.Equals(active.ExecutablePath, executable));
+            var displayed = Observe(() => registry.Load().Any(game =>
+                PathRules.Comparer.Equals(game.ExecutablePath, executable) && ReadActiveGame(window) == game.DisplayName));
+            throw new TimeoutException(
+                $"{ex.Message}; registered={registered}; activePath={activePath}; displayed={displayed}; busy={Observe(Busy)}", ex);
+        }
         var added = Assert.Single(registry.Load(), game => PathRules.Comparer.Equals(game.ExecutablePath, executable));
         Assert.Equal(before.Length + 1, registry.Load().Count);
         foreach (var previous in before) Assert.Contains(previous, registry.Load());
