@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows.Automation;
 using System.Text.Json;
 using MhwModManager.Core;
@@ -122,105 +121,114 @@ public sealed partial class InstalledWpfModLifecycleE2ETests
         }, UiTimeout, "support bundle contains this game's deployed file and redacted settings", ct);
         passed.Add("Create support bundle with this profile's manifest");
         Invoke(await Button("Collect Diagnostics"));
-        var diagnosticStarted = Stopwatch.GetTimestamp();
-        await SelectTab("Settings");
-        var packageDirectory = Environment.GetEnvironmentVariable("MHW_WPF_E2E_PACKAGE_DIR")!;
-        Assert.False(MhwModManager.Updater.UpdateClientService.CanSelfUpdate(packageDirectory));
-        foreach (var (label, key) in new[] { ("Interface animations", "uiAnimationsEnabled"),
-            ("Remember last tab", "rememberLastTab"), ("Confirm before apply", "confirmBeforeApply"),
-            ("Confirm before discard", "confirmBeforeDiscardStaged"), ("Background metadata refresh", "backgroundMetadataRefreshEnabled"),
-            ("Automatic program updates", "autoUpdateEnabled"), ("Automatically enable discovered mods", "autoEnableDiscoveredMods") })
-        {
-            var box = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.CheckBox &&
-                item.Current.Name == label), UiTimeout, label, ct);
-            var pattern = (TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern);
-            bool Saved()
-            {
-                using var settings = JsonDocument.Parse(File.ReadAllBytes(run.SettingsPath));
-                return settings.RootElement.GetProperty(key).GetBoolean();
-            }
-            var before = Saved();
-            Assert.Equal(before, pattern.Current.ToggleState == ToggleState.On);
-            pattern.Toggle();
-            await WaitForAsync(() => Saved() != before && (pattern.Current.ToggleState == ToggleState.On) != before,
-                UiTimeout, label + " persisted", ct);
-            pattern.Toggle();
-            await WaitForAsync(() => Saved() == before && (pattern.Current.ToggleState == ToggleState.On) == before,
-                UiTimeout, label + " restored", ct);
-            passed.Add("Persist and restore " + label);
-        }
-        await WaitForElementAsync(() => Find(window, e => e.Current.ControlType == ControlType.Text &&
-            e.Current.Name.StartsWith("Storage totals refreshed", StringComparison.Ordinal)), UiTimeout, "storage measurement", ct);
-        passed.Add("Measure manager storage");
-        Assert.Equal(run.ModBytes, File.ReadAllBytes(run.LiveModPath));
-
-        await SelectTab("Installed files");
-        var filter = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.Edit &&
-            item.Current.AutomationId == "LocalModSearch"), UiTimeout, "installed file inventory filter", ct);
-        var inventoryQuery = (ValuePattern)filter.GetCurrentPattern(ValuePattern.Pattern);
-        var inventory = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.DataGrid &&
-            Find(item, header => header.Current.ControlType == ControlType.HeaderItem && header.Current.Name == "Evidence") is not null),
-            UiTimeout, "installed files evidence grid", ct);
-        var firstEvidence = Path.Combine(run.FirstGame.GameRoot, "Mods", "inventory-test", "mod.json");
-        var secondEvidence = Path.Combine(run.SecondGame.GameRoot, "Mods", "inventory-test", "mod.json");
-        foreach (var (expected, excluded) in new[] { (firstEvidence, secondEvidence), (secondEvidence, firstEvidence) })
-        {
-            inventoryQuery.SetValue(expected);
-            await WaitForAsync(() => Find(inventory, cell => cell.Current.Name == expected) is not null &&
-                Find(inventory, cell => cell.Current.Name == excluded) is null, UiTimeout, "inventory path filtering", ct);
-        }
-        inventoryQuery.SetValue("");
-        passed.Add("Filter installed file evidence across both registered game folders");
-
-        await SelectTab(game.SupportsSemanticCoverage ? "Outfits" : "Coverage");
-        if (game.SupportsSemanticCoverage)
-        {
-            var leather = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.DataItem &&
-                Find(item, cell => cell.Current.Name == "Leather") is not null &&
-                Find(item, cell => cell.Current.Name == "pl001_0000") is not null),
-                UiTimeout, "indexed armor name and model ID in the same row", ct);
-            Invoke(await WaitForElementAsync(() => FindButton(leather,"View outfits for Leather",enabled:true),UiTimeout,"Leather options",ct));
-            await SelectTab("Details");
-            await WaitForElementAsync(() => Find(window,item => item.Current.ControlType == ControlType.Text &&
-                item.Current.Name=="Winning pieces"),UiTimeout,"armor details",ct);
-            await SelectTab("Outfit options");
-            Invoke(await Button("Use outfit " + fixtureMod));
-            await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.Text &&
-                item.Current.Name.Contains("Preferred outfit",StringComparison.Ordinal)),UiTimeout,"saved Leather outfit",ct);
-            Assert.Equal(run.ModBytes,File.ReadAllBytes(run.LiveModPath));
-            Invoke(await Button("Use normal load order"));
-            await WaitForAsync(() => FindButton(window,"Use normal load order") is { Current.IsEnabled: false },UiTimeout,"cleared Leather preference",ct);
-            passed.Add("Choose and clear the Leather outfit from Coverage and verify installed bytes");
-        }
-        else
-        {
-            await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.Text &&
-                item.Current.Name.StartsWith("Detailed game-specific coverage is not available", StringComparison.Ordinal)),
-                UiTimeout, "unsupported semantic coverage explanation", ct);
-            Assert.Null(Find(window, item => item.Current.ControlType == ControlType.DataItem));
-            Invoke(await Button("See shared files"));
-            await Button("Why This Mod Wins");
-            passed.Add("Open generic coverage and inspect shared files");
-        }
-        await ExerciseFilteredLibraryActionsAsync(run, window, passed, ct);
-        await ExerciseWorkflowActionsAsync(run, window, passed, ct);
-
-        // The diagnostic subprocess can record while the remaining UI checks run.
-        // Only wait for completion within the original budget from launch.
+        // Start observing at launch. Unrelated UI work can outlast the entire capture
+        // deadline, even when the correct process was recorded almost immediately.
+        var managerPid = window.Current.ProcessId;
         var captures = Path.Combine(run.ManagerHome, "diagnostics");
-        await WaitForAsync(() =>
+        var capture = WaitForAsync(() =>
         {
             if (!Directory.Exists(captures)) return false;
             var meta = Directory.EnumerateFiles(captures, "capture.json", SearchOption.AllDirectories).SingleOrDefault();
-            if (meta is null || !File.Exists(Path.Combine(Path.GetDirectoryName(meta)!, "process.json"))) return false;
+            if (meta is null) return false;
+            var details = Path.Combine(Path.GetDirectoryName(meta)!, "process.json");
+            if (!File.Exists(details)) return false;
             try
             {
                 using var json = JsonDocument.Parse(File.ReadAllText(meta));
-                return json.RootElement.GetProperty("processId").GetInt32() == window.Current.ProcessId;
+                using var process = JsonDocument.Parse(File.ReadAllText(details));
+                return json.RootElement.GetProperty("processId").GetInt32() == managerPid &&
+                    process.RootElement.GetProperty("Id").GetInt32() == managerPid;
             }
             catch (Exception ex) when (ex is IOException or JsonException) { return false; }
-        }, UiTimeout - Stopwatch.GetElapsedTime(diagnosticStarted), "packaged diagnostics script captured this Manager process", ct);
+        }, UiTimeout, "packaged diagnostics script captured this Manager process", ct);
+
+        await Task.WhenAll(ExerciseRemainingActionsAsync(), capture);
         passed.Add("Collect diagnostics for the running Manager process");
+
+        async Task ExerciseRemainingActionsAsync()
+        {
+            await SelectTab("Settings");
+            var packageDirectory = Environment.GetEnvironmentVariable("MHW_WPF_E2E_PACKAGE_DIR")!;
+            Assert.False(MhwModManager.Updater.UpdateClientService.CanSelfUpdate(packageDirectory));
+            foreach (var (label, key) in new[] { ("Interface animations", "uiAnimationsEnabled"),
+                ("Remember last tab", "rememberLastTab"), ("Confirm before apply", "confirmBeforeApply"),
+                ("Confirm before discard", "confirmBeforeDiscardStaged"), ("Background metadata refresh", "backgroundMetadataRefreshEnabled"),
+                ("Automatic program updates", "autoUpdateEnabled"), ("Automatically enable discovered mods", "autoEnableDiscoveredMods") })
+            {
+                var box = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.CheckBox &&
+                    item.Current.Name == label), UiTimeout, label, ct);
+                var pattern = (TogglePattern)box.GetCurrentPattern(TogglePattern.Pattern);
+                bool Saved()
+                {
+                    using var settings = JsonDocument.Parse(File.ReadAllBytes(run.SettingsPath));
+                    return settings.RootElement.GetProperty(key).GetBoolean();
+                }
+                var before = Saved();
+                Assert.Equal(before, pattern.Current.ToggleState == ToggleState.On);
+                pattern.Toggle();
+                await WaitForAsync(() => Saved() != before && (pattern.Current.ToggleState == ToggleState.On) != before,
+                    UiTimeout, label + " persisted", ct);
+                pattern.Toggle();
+                await WaitForAsync(() => Saved() == before && (pattern.Current.ToggleState == ToggleState.On) == before,
+                    UiTimeout, label + " restored", ct);
+                passed.Add("Persist and restore " + label);
+            }
+            await WaitForElementAsync(() => Find(window, e => e.Current.ControlType == ControlType.Text &&
+                e.Current.Name.StartsWith("Storage totals refreshed", StringComparison.Ordinal)), UiTimeout, "storage measurement", ct);
+            passed.Add("Measure manager storage");
+            Assert.Equal(run.ModBytes, File.ReadAllBytes(run.LiveModPath));
+
+            await SelectTab("Installed files");
+            var filter = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.Edit &&
+                item.Current.AutomationId == "LocalModSearch"), UiTimeout, "installed file inventory filter", ct);
+            var inventoryQuery = (ValuePattern)filter.GetCurrentPattern(ValuePattern.Pattern);
+            var inventory = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.DataGrid &&
+                Find(item, header => header.Current.ControlType == ControlType.HeaderItem && header.Current.Name == "Evidence") is not null),
+                UiTimeout, "installed files evidence grid", ct);
+            var firstEvidence = Path.Combine(run.FirstGame.GameRoot, "Mods", "inventory-test", "mod.json");
+            var secondEvidence = Path.Combine(run.SecondGame.GameRoot, "Mods", "inventory-test", "mod.json");
+            foreach (var (expected, excluded) in new[] { (firstEvidence, secondEvidence), (secondEvidence, firstEvidence) })
+            {
+                inventoryQuery.SetValue(expected);
+                await WaitForAsync(() => Find(inventory, cell => cell.Current.Name == expected) is not null &&
+                    Find(inventory, cell => cell.Current.Name == excluded) is null, UiTimeout, "inventory path filtering", ct);
+            }
+            inventoryQuery.SetValue("");
+            passed.Add("Filter installed file evidence across both registered game folders");
+
+            await SelectTab(game.SupportsSemanticCoverage ? "Outfits" : "Coverage");
+            if (game.SupportsSemanticCoverage)
+            {
+                var leather = await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.DataItem &&
+                    Find(item, cell => cell.Current.Name == "Leather") is not null &&
+                    Find(item, cell => cell.Current.Name == "pl001_0000") is not null),
+                    UiTimeout, "indexed armor name and model ID in the same row", ct);
+                Invoke(await WaitForElementAsync(() => FindButton(leather,"View outfits for Leather",enabled:true),UiTimeout,"Leather options",ct));
+                await SelectTab("Details");
+                await WaitForElementAsync(() => Find(window,item => item.Current.ControlType == ControlType.Text &&
+                    item.Current.Name=="Winning pieces"),UiTimeout,"armor details",ct);
+                await SelectTab("Outfit options");
+                Invoke(await Button("Use outfit " + fixtureMod));
+                await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.Text &&
+                    item.Current.Name.Contains("Preferred outfit",StringComparison.Ordinal)),UiTimeout,"saved Leather outfit",ct);
+                Assert.Equal(run.ModBytes,File.ReadAllBytes(run.LiveModPath));
+                Invoke(await Button("Use normal load order"));
+                await WaitForAsync(() => FindButton(window,"Use normal load order") is { Current.IsEnabled: false },UiTimeout,"cleared Leather preference",ct);
+                passed.Add("Choose and clear the Leather outfit from Coverage and verify installed bytes");
+            }
+            else
+            {
+                await WaitForElementAsync(() => Find(window, item => item.Current.ControlType == ControlType.Text &&
+                    item.Current.Name.StartsWith("Detailed game-specific coverage is not available", StringComparison.Ordinal)),
+                    UiTimeout, "unsupported semantic coverage explanation", ct);
+                Assert.Null(Find(window, item => item.Current.ControlType == ControlType.DataItem));
+                Invoke(await Button("See shared files"));
+                await Button("Why This Mod Wins");
+                passed.Add("Open generic coverage and inspect shared files");
+            }
+            await ExerciseFilteredLibraryActionsAsync(run, window, passed, ct);
+            await ExerciseWorkflowActionsAsync(run, window, passed, ct);
+        }
     }
 
     // Only the pre-input acquisition is retryable. Re-resolve after SetFocus
